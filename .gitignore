@@ -1,0 +1,9 @@
+node_modules/
+dist/
+data/raw/
+data/work/
+shots/
+.codegraph/
+.atl/
+*.blend1
+__pycache__/
