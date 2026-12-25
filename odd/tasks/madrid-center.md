@@ -11,11 +11,11 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - A1 (assumption): only openly licensed data and assets, credited in the game; nothing copied from the reference site. Shop names are invented, no real trade marks.
 
 ## Tasks
-- [ ] T1 (S2) Data pipeline: Catastro, OSM, PNOA, terrain -> compact city files. Route: inline.
-- [ ] T2 (S3,S4) Engine: GPU-driven instancing, facades, ground, baked light, sky, post. Route: inline.
-- [ ] T3 (S1) Ride: bike physics, collisions, camera, cockpit, HUD, minimap, intro flight, sound. Route: inline.
-- [ ] T4 (S3,S5) Models in Blender: cockpit and gloves, facade modules, street furniture, trees, landmarks. Route: inline.
-- [ ] T5 (S1,S3) Life: cars, taxis, buses, pedestrians, traffic lights. Route: inline.
+- [x] T1 (S2) Data pipeline: Catastro, OSM, PNOA, terrain -> compact city files. Route: inline. Commits: f64a548, 0af8599.
+- [x] T2 (S3,S4) Engine: GPU-driven instancing, facades, ground, baked light, sky, post. Route: inline. Commits: 752fad0, 70bed94.
+- [x] T3 (S1) Ride: bike physics, collisions, camera, cockpit, HUD, minimap, intro flight, sound. Route: inline. Commit: fa228d2. Flight still to be tuned in T6.
+- [ ] T4 (S3,S5) Models in Blender: cockpit and gloves, facade modules, street furniture, trees, landmarks. Route: inline. Commit: 6375ab5 (street furniture); landmarks pending.
+- [x] T5 (S1,S3) Life: cars, taxis, buses, pedestrians, traffic lights. Route: inline. Commits: 7f03eff (traffic), d514bca (people).
 - [ ] T6 (S1,A1) Credits page, README, performance tiers, final visual pass. Route: inline.
 
 ## Log
@@ -24,3 +24,5 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - L3 (2026-12-25) Madrid sources checked: Catastro INSPIRE WFS (building parts with storeys), IGN PNOA WMS (25 cm imagery), IGN MDT 5 m WCS, OSM Overpass. All reachable without keys.
 - L4 (2026-12-25) Blender MCP addon is protocol 19 (server expects 23); `execute_blender_code` works, asset libraries are off. Left as is.
 - L5 Design: fixed late-afternoon sun, so city shadows and sky visibility are baked from the building heightfield; one real shadow cascade near the rider; GPU culling + indirect draws for facade cells.
+- L6 (2026-12-25) T5 evidence: `npx vitest run` 43 tests pass, among them simulations on the real map (no overlapping cars; nobody inside houses or on the carriageway off a zebra). 360 people cost 0.3 ms a frame, 60 fps at 1280x720 on this machine.
+- L7 (2026-12-25) Blender MCP runs in safe mode (user setting): modelling and export only, no file access from scripts. People are Microsoft Rocketbox avatars (MIT), vehicles CC BY models, see credits.
