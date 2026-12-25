@@ -6,7 +6,7 @@ import {
   Fn, If, abs, attribute, cameraPosition, clamp, cos, dot, finding, flat, float, floor, fract, fwidth, max, min, mix, mod, normalize, positionPrevious, positionWorld, saturate, select, pow, sin, smoothstep, step,
   storage, texture, uint, varying, vec2, vec3, vec4, normalGeometry, positionGeometry, sign, type Node,
 } from '../look/tsl'
-import { BLOCK, WALL, type City } from './data'
+import { BLOCK, H, W, WALL, type City } from './data'
 import { dice, noise, stones } from './ground'
 import { CELL, layout, type Layout } from './layout'
 import { C, P, pieces } from './modules'
@@ -327,7 +327,7 @@ function plainWalls(city: City, made: Layout) {
   for (let i = 0; i < walls.length; i += WALL.width) {
     const jog = Math.hypot(walls[i + WALL.x1] - walls[i + WALL.x0], walls[i + WALL.z1] - walls[i + WALL.z0]) < 0.36
     if ((walls[i + WALL.kind] === 0 && !jog) || made.clothed.has(i)) continue
-    const key = Math.floor((walls[i + 1] + 1200) / 300) + 8 * Math.floor((walls[i + 2] + 750) / 300)
+    const key = Math.floor((walls[i + 1] + W / 2) / 300) + Math.ceil(W / 300 + 1) * Math.floor((walls[i + 2] + H / 2) / 300)
     if (!bins.has(key)) bins.set(key, [])
     bins.get(key)!.push(i)
   }

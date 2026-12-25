@@ -33,7 +33,7 @@ export class Light {
     const r = reflect(eye, normal).toVar()
     const open = around.open
     const seen = clamp(open.x.add(dot(open.yzw, r).mul(3)), 0, 1)
-    const sky = pmremTexture(this.look.light, this.look.turn(r), rough).rgb.mul(vec3(1.4, 1.55, 1.95))
+    const sky = pmremTexture(this.look.light, this.look.turn(r), rough).rgb.mul(1.7)
     const s = smoothstep(0.22, 0.62, seen).mul(smoothstep(-0.12, 0.06, r.y).mul(0.9).add(0.1))
     return mix(around.glow.mul(1.15), sky, s)
   }
@@ -42,9 +42,9 @@ export class Light {
   air(colour: Node, at: Node) {
     const way = at.sub(cameraPosition).toVar()
     const far = way.length()
-    const thick = float(1).sub(exp(far.mul(-0.00016).mul(exp(max(at.y.add(cameraPosition.y).mul(0.5), 0).mul(-0.004)))))
+    const thick = float(1).sub(exp(far.mul(-0.00013).mul(exp(max(at.y.add(cameraPosition.y).mul(0.5), 0).mul(-0.004)))))
     const warm = pow(saturate(dot(way.div(far), this.bake.sun)), 6).mul(0.5)
-    return mix(colour, mix(HORIZON, vec3(1.7, 1.45, 1.15), warm), thick)
+    return mix(colour, mix(HORIZON, vec3(2.0, 1.62, 1.15), warm), thick)
   }
 
   dress<M extends THREE.MeshStandardNodeMaterial>(material: M, skin: Skin): M {

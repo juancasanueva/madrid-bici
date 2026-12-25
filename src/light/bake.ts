@@ -13,11 +13,11 @@ import {
 
 const RES = 2
 const NX = W / 4, NZ = H / 4, NY = 10, REACH = 64
-export const SKY = new THREE.Color(0.56, 0.76, 1.12)
+export const SKY = new THREE.Color(0.7, 0.79, 0.98)
 
 export class Bake {
   readonly sun = uniform(new THREE.Vector3(0, 1, 0))
-  readonly sunColour = uniform(new THREE.Color(1, 0.89, 0.73))
+  readonly sunColour = uniform(new THREE.Color(1, 0.8, 0.55))
   readonly skyColour = uniform(SKY.clone())
   readonly height = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false })
   readonly shade = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false })
@@ -25,6 +25,10 @@ export class Bake {
   readonly bounce = store(THREE.HalfFloatType)
   /** Shade of the trees on the ground; white until they are planted. */
   readonly leaves = texture(white())
+  /** Where leaves come down. x: right under the crowns, y: within reach of the wind. */
+  readonly fall = texture(white(0))
+  /** Pools of light under lamps and before shop windows, see look/glow.ts. */
+  readonly pools = texture(white(0))
   /** Middle and reach of the sharp shadows near the rider. */
   readonly near = uniform(new THREE.Vector4(0, 0, 0, 46))
   readonly land: THREE.DataTexture
@@ -50,6 +54,8 @@ export class Bake {
   distances(xz: Node): Node {
     return texture(this.field, xz.div(vec2(W, H)).add(0.5)).rg.mul(255).sub(128).div(8)
   }
+  /** From a place on the map to its spot in the pictures of the whole map. */
+  spread(xz: Node): Node { return xz.div(vec2(W, H)).add(0.5) }
   /** 0 in the shadow of a house, 1 in the sun. */
   sunlit(at: Node, soft: Node | number = 0.35): Node {
     const high = texture(this.shade.texture, at.xz.div(vec2(W, H)).add(0.5)).r
@@ -74,7 +80,9 @@ export class Bake {
     const open = a.div(share).toVar()
     const sky = clamp(open.x.add(dot(open.yzw, normal).mul(2)), 0.015, 1)
     const facing = clamp(float(1).sub(dot(normal, normalize(open.yzw.add(vec3(0, 1e-4, 0)))).mul(0.45)), 0.4, 1.5)
-    return { sky, glow: b.rgb.div(share).mul(facing), open }
+    // Lamps and shop windows light the lowest metres of the street.
+    const warm = this.pools.sample(at.xz.div(vec2(W, H)).add(0.5)).r.mul(smoothstep(3.4, 0.3, lift)).mul(normal.y.mul(0.3).add(0.7))
+    return { sky, glow: b.rgb.div(share).mul(facing).add(vec3(0.62, 0.41, 0.21).mul(warm)), open }
   }
 
   async run(renderer: THREE.WebGPURenderer, scene: THREE.Scene, hide: THREE.Object3D[], progress: (share: number) => void) {
@@ -110,8 +118,9 @@ export class Bake {
     shadow.fragmentNode = Fn(() => {
       const here = screenCoordinate.xy.toVar()
       const best = float(-100).toVar()
-      Loop({ start: int(1), end: int(190), type: 'int', condition: '<' }, ({ i }: any) => {
-        const t = float(i).mul(0.5).add(0.3)
+      Loop({ start: int(1), end: int(210), type: 'int', condition: '<' }, ({ i }: any) => {
+        // Finer near by; far enough for a tower under a low sun.
+        const t = float(i).mul(0.5).add(float(i).mul(float(i)).mul(0.0021)).add(0.3)
         const q = ivec2(here.add(way.mul(t).mul(RES)))
         If(q.x.lessThan(0).or(q.y.lessThan(0)).or(q.x.greaterThanEqual(W * RES)).or(q.y.greaterThanEqual(H * RES)), () => { Break() })
         best.assign(max(best, textureLoad(top, q).r.sub(t.mul(rise))))
@@ -171,8 +180,8 @@ export class Bake {
           const wall = normalize(vec3(slope.x, 0.001, slope.y))
           const n = mix(vec3(0, 1, 0), wall, upright)
           const lit = this.sunlit(p.add(n.mul(0.6)), 0.8).mul(max(dot(n, sun), 0))
-          const skin = mix(vec3(0.26, 0.25, 0.24), vec3(0.62, 0.5, 0.38), upright)
-          glow.addAssign(skin.mul(this.sunColour.mul(lit.mul(SUN)).add(this.skyColour.mul(0.32))))
+          const skin = mix(vec3(0.26, 0.25, 0.24), vec3(0.72, 0.53, 0.36), upright)
+          glow.addAssign(skin.mul(this.sunColour.mul(lit.mul(SUN)).add(this.skyColour.mul(0.36))))
         })
       })
       const w = float(1).sub(inside).add(0.0005)
@@ -201,8 +210,8 @@ function store(type: THREE.TextureDataType) {
   t.generateMipmaps = false
   return t as THREE.Texture
 }
-function white() {
-  const t = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat, THREE.UnsignedByteType)
+function white(level = 255) {
+  const t = new THREE.DataTexture(new Uint8Array([level, level, level, 255]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType)
   t.needsUpdate = true
   return t
 }

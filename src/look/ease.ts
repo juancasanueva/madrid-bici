@@ -1,7 +1,23 @@
-/** Keeps the ride smooth: where the pictures come too slowly, they are drawn at a lower resolution, one step at a time. */
-export interface Step { scale: number; ratio: number }
-/** Share of the window's resolution before it is brought up again, and the most pixels a point on the screen may take. */
-export const STEPS: Step[] = [{ scale: 0.7, ratio: 1.5 }, { scale: 0.6, ratio: 1.25 }, { scale: 0.55, ratio: 1 }, { scale: 0.45, ratio: 1 }]
+/** Keeps the ride smooth: where the pictures come too slowly, light effects go first, then resolution, one step at a time. */
+export interface Step {
+  /** Share of the window's resolution before the picture is brought up again. */
+  scale: number
+  /** The most pixels a point on the screen may take. */
+  ratio: number
+  /** Shafts of light in the haze. */
+  shafts: boolean
+  /** Soft shade in corners and where things meet the ground. */
+  hollows: boolean
+  /** Share of the leaves in the air. */
+  leaves: number
+}
+export const STEPS: Step[] = [
+  { scale: 0.75, ratio: 1.5, shafts: true, hollows: true, leaves: 1 },
+  { scale: 0.7, ratio: 1.25, shafts: false, hollows: true, leaves: 0.6 },
+  { scale: 0.62, ratio: 1, shafts: false, hollows: true, leaves: 0.45 },
+  { scale: 0.55, ratio: 1, shafts: false, hollows: false, leaves: 0.3 },
+  { scale: 0.45, ratio: 1, shafts: false, hollows: false, leaves: 0.2 },
+]
 const SLOW = 1 / 40, WATCH = 2.5, REST = 1.5
 /** The most seconds one picture counts for. */
 const HALT = 0.5

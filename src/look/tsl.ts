@@ -9,7 +9,7 @@ export const {
   cameraViewMatrix, screenCoordinate, screenUV, instanceIndex, vertexIndex, uv, time, output, velocity, mrt, pass,
   mix, step, smoothstep, clamp, saturate, min, max, abs, sign, floor, fract, mod, sin, cos, atan, pow, exp, sqrt, dot, cross, normalize, length,
   reflect, fwidth, dFdx, dFdy, select, hash, luminance, atomicAdd, atomicStore, frontFacing, renderOutput, materialReference, convertToTexture,
-  interleavedGradientNoise, cameraProjectionMatrix, cameraNear, cameraFar, uniformArray, array, instancedBufferAttribute,
+  interleavedGradientNoise, log2, rtt, cameraProjectionMatrix, cameraNear, cameraFar, uniformArray, array, instancedBufferAttribute,
 } = t
 export type Node = any
 /** Handed from the corners of a triangle to its inside without blending. */
