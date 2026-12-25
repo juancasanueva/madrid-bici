@@ -4,7 +4,7 @@ import type { Bike } from './bike'
 import type { Controls } from './controls'
 
 const approach = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt))
-export const EYE = { high: 1.57, back: 0.32 }
+export const EYE = { high: 1.5, back: 0 }
 
 export class Rider {
   /** Stands on the street under the saddle, looks along -z; leans with the bicycle. */
@@ -12,11 +12,13 @@ export class Rider {
   /** Turns with the fork. */
   readonly bar = new THREE.Group()
   private readonly head = new THREE.Vector3()
+  private readonly aside = new THREE.Vector3()
   private pitch = 0
   private roll = 0
   private sway = 0
   private shake = 0
   private wide = 0
+  private lean = 0
 
   constructor(readonly camera: THREE.PerspectiveCamera) {
     this.bicycle.rotation.order = 'YXZ'
@@ -46,6 +48,9 @@ export class Rider {
     this.head.set(bike.x - fx * EYE.back + Math.cos(bike.heading) * side, bike.y + EYE.high * Math.cos(bike.lean) + breath + jump * 0.55 + rough * 0.0006, bike.z - fz * EYE.back + Math.sin(bike.heading) * side)
     this.camera.position.copy(this.head)
     const { turn, tilt } = controls.look
+    // Whoever looks down at the wheel leans past the carrier.
+    this.lean = approach(this.lean, Math.min(Math.max((-tilt - 0.22) / 0.4, 0), 1), 6, dt)
+    this.camera.position.addScaledVector(this.aside.set(-fz, 0, fx), this.lean * 0.22).addScaledVector(this.aside.set(fx, 0, fz), this.lean * 0.05)
     // Eyes go ahead into the bend.
     this.camera.rotation.set(-0.183 + this.pitch + tilt - bike.jolt * 0.012, -(bike.heading + turn + bike.steer * 0.3), -this.roll * Math.cos(turn))
     this.wide = approach(this.wide, Math.min(Math.max(pace - 6, 0) / 8, 1), 2, dt)
