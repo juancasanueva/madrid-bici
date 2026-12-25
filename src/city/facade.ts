@@ -62,18 +62,19 @@ export function buildFacades(city: City, light: Light) {
       const only = floor(out.w.div(100).add(0.001)), share = max(fract(g2.w.mul(13.7)).mul(1.9).sub(0.9), 0.04)
       const drop = share.mul(select(only.equal(1), g1.w, select(only.equal(4), 2.05, 0)))
       const closed = step(7.5, mod(g3.z, 16)), gone = select(only.equal(2), float(1).sub(closed), select(only.equal(3), closed, 0))
-      return vec3(
+      const p = vec3(
         positionGeometry.x.mul(g1.z).mul(0.5).add(positionGeometry.y.mul(g1.x).mul(0.5)).add(positionGeometry.z),
         high.x.mul(g1.w).add(high.y.mul(g1.y)).add(high.z.mul(g2.x)).add(high.w).sub(drop),
         out.x.add(out.y.mul(g2.y)).add(out.z.mul(g2.z)),
       ).mul(float(1).sub(gone))
+      // The foot of a house goes into the ground, as streets slope.
+      return p.sub(vec3(0, step(p.y, 0.002).mul(g3.w), 0))
     })()
     const c = cos(g0.w), s = sin(g0.w)
     const turned = (v: Node) => vec3(v.x.mul(c).sub(v.z.mul(s)), v.y, v.x.mul(s).add(v.z.mul(c)))
     const m = new THREE.MeshStandardNodeMaterial()
     m.positionNode = Fn(() => {
-      // The foot of a house goes into the ground, as streets slope.
-      const p = turned(local.sub(vec3(0, step(local.y, 0.002).mul(g3.w), 0))).add(g0.xyz).toVar()
+      const p = turned(local).add(g0.xyz).toVar()
       positionPrevious.assign(p)
       return p
     })()
@@ -194,7 +195,7 @@ export function buildFacades(city: City, light: Light) {
         crease.mulAssign(float(1).sub(storeyed.mul(step(mix(0.2, 0.26, later), lip)).mul(smoothstep(0.42, 0.2, lip)).mul(0.35)))
         // The lowest storey scored to look like stone.
         const scored = low.mul(step(style.wall.w, 5.5)).mul(step(0.45, fract(style.seed.mul(71.7)))).mul(float(1).sub(corner))
-        const groove = stones(vec2(at.x, up), 0.95, 0.5, 0.014).joint.mul(scored)
+        const groove = stones(vec2(at.x, inCell.y.sub(cell.y)), 0.95, 0.5, 0.014).joint.mul(scored)
         colour.mulAssign(float(1).sub(groove.mul(0.45)))
         // Bricks set upright over the windows.
         If(is(style.wall.w, FINISH.later).and(opening.greaterThan(0.5)).and(middle.y.greaterThan(tall)).and(middle.y.lessThan(tall.add(0.24))).and(side.lessThan(half.add(0.12))), () => {
