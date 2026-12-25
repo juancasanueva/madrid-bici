@@ -2,10 +2,12 @@
 
 A bicycle ride through the centre of Madrid in the browser. You fly in past the Almudena and the Royal Palace, land on a bike on the Gran Vía and ride wherever you like, from the Royal Palace to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights and people who wait at the zebras.
 
-![Riding down the Calle de la Cava Baja after a shower](docs/cava-baja.webp)
+![Riding down the Gran Vía towards the Metrópolis building at dusk](docs/gran-via.webp)
 
 | | |
 | --- | --- |
+| ![Sunset over the Casa de Campo from the railing of the Royal Palace](docs/palace.webp) | ![The Gran Vía and the Telefónica tower in the evening](docs/telefonica.webp) |
+| ![Great houses of the 1920s on the Gran Vía](docs/houses.webp) | ![Riding down the Calle de la Cava Baja after a shower](docs/cava-baja.webp) |
 | ![The Metrópolis building against the sun, pigeons on the wet pavement](docs/metropolis.webp) | ![The Plaza Mayor with its towers and arcades](docs/plaza-mayor.webp) |
 | ![The Palacio de Cibeles behind a zebra crossing](docs/cibeles.webp) | ![Shops on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
 
@@ -58,6 +60,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/city/great.ts`, `stonework.ts` | Great houses of 1900 to 1950: how a front is put together from base, middle, top and corner turret, and the pieces of stone, iron and glass it is made of |
 | `src/city/roofsigns.ts` | Letters on iron frames on the roofs, lit in the evening |
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
+| `src/core/order.ts` | Halos, spray and fountains are drawn after the recorded groups; three.js alone would paint the houses over them |
 | `src/core/skyline.ts` | Knows the roofs, so that great buildings behind other houses are not drawn |
 | `src/light` | It is afternoon or evening, and neither the sun nor the lamps move: house shadows, open sky and the light of every street lamp are worked out once on loading; one sharp shadow map follows the rider |
 | `src/look` | Materials, the one way everything takes its light, mirrors on wet ground, and the final picture |
