@@ -25,6 +25,8 @@ export class Bake {
   readonly bounce = store(THREE.HalfFloatType)
   /** Shade of the trees on the ground; white until they are planted. */
   readonly leaves = texture(white())
+  /** Where leaves come down. x: right under the crowns, y: within reach of the wind. */
+  readonly fall = texture(white(0))
   /** Middle and reach of the sharp shadows near the rider. */
   readonly near = uniform(new THREE.Vector4(0, 0, 0, 46))
   readonly land: THREE.DataTexture
@@ -204,8 +206,8 @@ function store(type: THREE.TextureDataType) {
   t.generateMipmaps = false
   return t as THREE.Texture
 }
-function white() {
-  const t = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat, THREE.UnsignedByteType)
+function white(level = 255) {
+  const t = new THREE.DataTexture(new Uint8Array([level, level, level, 255]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType)
   t.needsUpdate = true
   return t
 }

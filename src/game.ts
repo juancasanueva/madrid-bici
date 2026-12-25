@@ -4,6 +4,7 @@ import { loadCity } from './city/data'
 import { buildFacades } from './city/facade'
 import { Floor } from './city/floor'
 import { buildGround, buildRoofs } from './city/ground'
+import { buildWear } from './city/litter'
 import { buildPaint } from './city/paint'
 import { Driving } from './city/driving'
 import { Fleet } from './city/fleet'
@@ -13,7 +14,7 @@ import { People } from './city/people'
 import { buildProps, clock } from './city/props'
 import { Roads } from './city/roads'
 import { Streets, type Places } from './city/streets'
-import { buildTrees, leafShade } from './city/trees'
+import { buildTrees, leafFall, leafShade } from './city/trees'
 import { json, picture } from './core/load'
 import { SunShadow } from './light/shadow'
 import { Bake, SUN } from './light/bake'
@@ -74,7 +75,9 @@ export async function start() {
   const landmarks = await buildLandmarks(city, light, facades.made)
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 360))
   bake.leaves.value = leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z))
-  scene.add(facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
+  bake.fall.value = leafFall(trees.crowns)
+  const wear = buildWear(city, floor, light)
+  scene.add(facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -100,7 +103,7 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  await bake.run(renderer, scene, [facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
   const post = new Post(renderer, scene, camera, bake, sun, { ...STEPS[0], scale: Number(query.get('scale') ?? STEPS[0].scale), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0' })
   const ease = query.has('scale') ? null : new Ease()

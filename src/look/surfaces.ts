@@ -4,22 +4,26 @@ import { bytes, json, picture } from '../core/load'
 import { Fn, float, texture, vec2, vec3, cos, sin, atan, clamp, cross, normalize, sqrt, max, mix, pow, smoothstep, type Node } from './tsl'
 
 /** Layer numbers; the order is that of tools/assets/surfaces.py. */
-export const S = { asphalt: 0, smooth: 1, sett: 2, slab: 3, plaster: 4, concrete: 5, brick: 6, granite: 7, limestone: 8, grass: 9, sand: 10, bark: 11 }
+export const S = { asphalt: 0, smooth: 1, sett: 2, slab: 3, plaster: 4, concrete: 5, brick: 6, granite: 7, limestone: 8, grass: 9, sand: 10, bark: 11, cracked: 12, plane: 13, fallen: 14, covers: 15 }
 
 /** Where the air is thickest: the colour far things fade to. */
 export const HORIZON = vec3(0.8, 0.88, 1.04)
 
-async function layers(path: string, colour: boolean) {
+/** The layers of a picture that holds them in rows, one after the other. */
+async function layers(path: string, size: number) {
   const image = await picture(path)
-  const size = image.width, count = image.height / size
+  const across = image.width / size, count = across * (image.height / size)
   const canvas = new OffscreenCanvas(size, size)
   const pen = canvas.getContext('2d', { willReadFrequently: true })!
   const data = new Uint8Array(size * size * 4 * count)
   for (let i = 0; i < count; i++) {
-    pen.drawImage(image, 0, -i * size)
+    pen.drawImage(image, -(i % across) * size, -Math.floor(i / across) * size)
     data.set(pen.getImageData(0, 0, size, size).data, i * size * size * 4)
   }
-  const t = new THREE.DataArrayTexture(data, size, size, count)
+  return { data, size, count }
+}
+function stack({ data, size, count }: { data: Uint8Array; size: number; count: number }, colour: boolean) {
+  const t = new THREE.DataArrayTexture(data as any, size, size, count)
   t.format = THREE.RGBAFormat
   t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
@@ -42,11 +46,15 @@ export class Look {
   private rows = 0.5
 
   async load() {
-    const [info, colour, relief, light, sky] = await Promise.all([
-      json<any>('look/look.json'), layers('look/surface-colour.webp', true), layers('look/surface-relief.webp', false), bytes('look/light.bin.gz'), picture('look/sky.webp'),
+    const info = await json<any>('look/look.json')
+    const [colour, relief, light, sky] = await Promise.all([
+      layers('look/surface-colour.webp', info.size), layers('look/surface-relief.webp', info.size), bytes('look/light.bin.gz'), picture('look/sky.webp'),
     ])
-    this.colour = colour
-    this.relief = relief
+    // Cut-out layers bring what they cover along with their relief; the colour is where it is asked for.
+    const each = info.size * info.size
+    for (const layer of info.cut) for (let i = layer * each; i < (layer + 1) * each; i++) colour.data[i * 4 + 3] = relief.data[i * 4 + 2]
+    this.colour = stack(colour, true)
+    this.relief = stack(relief, false)
     this.mean = info.mean.map((m: number[]) => m.map((c) => Math.pow(c, 2.2)))
     this.light = new THREE.DataTexture(new Uint16Array(light), 512, 256, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping)
     this.light.minFilter = this.light.magFilter = THREE.LinearFilter

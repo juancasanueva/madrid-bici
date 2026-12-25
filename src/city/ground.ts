@@ -3,7 +3,7 @@ import { H, W, type City, type Mesh } from './data'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
 import {
-  Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, time, saturate, length, type Node, normalLocal, flat, finding,
+  Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, time, saturate, length, type Node, normalLocal, flat, finding, cameraPosition, clamp, cos, dFdx, dFdy, mod,
 } from '../look/tsl'
 
 /** Splits a mesh into its squares, so that only those in view are drawn. */
@@ -53,79 +53,175 @@ export const stones = (at: Node, wide: number, deep: number, gap: number) => {
   return { joint, cell }
 }
 
+/** Round marks scattered over the ground, one a square at most: chewing gum, drops of oil. */
+const spots = (at: Node, cell: number, small: number, large: number, share: Node | number, salt: number) => {
+  const p = at.div(cell), c = floor(p).add(salt)
+  const a = dice(c), b = dice(c.add(5.7)), h = dice(c.add(11.3))
+  const r = mix(small, large, a.mul(b))
+  const away = fract(p).sub(0.5).sub(vec2(a, b).sub(0.5).mul(1 - (2.4 * large) / cell)).mul(cell).length()
+  const blur = fwidth(at.x).add(fwidth(at.y)).mul(0.7)
+  return smoothstep(r.add(blur), r.sub(blur.min(r.mul(0.6))), away).mul(step(h, share)).mul(saturate(float(small * 4).div(blur.add(1e-4))))
+}
+
+/**
+ * Leaves that have come down, and now and then a slip of paper: each one lies where chance puts it, thick under the
+ * trees, along kerbs and at the foot of walls. Laid over whatever is drawn at the spot.
+ */
+export const strewn = (light: Light, at: Node) => {
+  const { look, bake } = light
+  const colour = vec3(0).toVar(), slope = vec2(0).toVar(), cover = float(0).toVar()
+  const fall = bake.fall.sample(bake.spread(at)).rg.toVar()
+  const amount = float(0).toVar()
+  If(fall.g.greaterThan(0.01), () => {
+    const d = bake.distances(at).toVar()
+    const drift = noise(at.mul(0.8)).mul(0.75).add(noise(at.mul(2.9)).mul(0.5)).toVar()
+    const kerb = smoothstep(0.75, 0.1, abs(d.x.sub(0.12))), wall = smoothstep(1.1, 0.1, d.y)
+    amount.assign(saturate(fall.r.mul(0.4).mul(drift).add(fall.g.mul(kerb.mul(1.7).add(wall.mul(0.55)).mul(drift.mul(1.3).add(0.1)).add(0.075)))))
+  })
+  If(amount.greaterThan(0.004), () => {
+    const far = positionWorld.sub(cameraPosition).length()
+    const dx = dFdx(at).toVar(), dy = dFdy(at).toVar()
+    ;[[0.21, 0.4, 0], [0.15, 1.7, 31], [0.19, 2.9, 67]].forEach(([size, turn, salt], k) => {
+      const c0 = Math.cos(turn), s0 = Math.sin(turn)
+      const p = vec2(at.x.mul(c0).sub(at.y.mul(s0)), at.x.mul(s0).add(at.y.mul(c0))).div(size).toVar()
+      const cell = floor(p).add(salt).toVar()
+      const h = vec3(dice(cell), dice(cell.add(3.3)), dice(cell.add(8.1))).toVar()
+      const c = cos(h.x.mul(6.2832)).toVar(), s = sin(h.x.mul(6.2832)).toVar()
+      const turned = (v: Node) => vec2(v.x.mul(c).sub(v.y.mul(s)), v.x.mul(s).add(v.y.mul(c)))
+      const grown = mix(1.0, 1.5, h.y)
+      const q = turned(fract(p).sub(0.5).sub(vec2(h.y, h.z).sub(0.5).mul(0.34))).mul(grown).toVar()
+      const inside = step(max(abs(q.x), abs(q.y)), 0.49)
+      // One in a hundred is not a leaf.
+      const kind = fract(h.z.mul(13.7)), which = floor(kind.lessThan(0.985).select(fract(h.z.mul(57.1)).mul(13.99), fract(h.x.mul(31)).mul(2).add(14)))
+      const uvAt = vec2(mod(which, 4), floor(which.div(4))).add(q.add(0.5)).div(4)
+      const step_ = (v: Node) => { const w = vec2(v.x.mul(c0).sub(v.y.mul(s0)), v.x.mul(s0).add(v.y.mul(c0))); return turned(w).mul(grown).div(size * 4) }
+      const leaf = texture(look.colour, uvAt).depth(S.fallen).grad(step_(dx), step_(dy)).toVar()
+      const share = amount.mul(k === 0 ? 1 : 0.9)
+      const there = leaf.a.mul(1.6).sub(0.3).saturate().mul(inside).mul(step(fract(h.y.mul(71.7)), share)).toVar()
+      const age = fract(h.z.mul(91.3))
+      const tone = mix(vec3(0.42, 0.33, 0.25), vec3(0.95, 0.82, 0.66), age).mul(mix(0.82, 1.08, fract(p.x.mul(0.5).add(h.x))))
+      colour.assign(mix(colour, leaf.rgb.mul(tone), there))
+      slope.assign(mix(slope, vec2(h.x, h.y).sub(0.5).mul(0.7).add(q.mul(0.5)), there))
+      cover.assign(max(cover, there))
+    })
+    // From afar single leaves run together.
+    const blur = smoothstep(26, 60, far)
+    colour.assign(mix(colour, vec3(0.3, 0.17, 0.055), blur))
+    cover.assign(mix(cover, amount.mul(0.55), blur))
+  })
+  return { colour, slope, cover }
+}
+
 export function buildGround(city: City, light: Light) {
   const look = light.look, bake = light.bake
   const tag = flat(attribute('tag', 'float'))
   const is = (n: number) => abs(tag.sub(n)).lessThan(0.5)
   const at = positionWorld.xz
   const d = bake.distances(at).toVar()
-  const near = positionWorld.sub((THREE as any).TSL.cameraPosition).length()
+  const near = positionWorld.sub(cameraPosition).length()
   // Streets of the old town lie a little askew.
   const c = Math.cos(0.21), s = Math.sin(0.21)
   const askew = vec2(at.x.mul(c).sub(at.y.mul(s)), at.x.mul(s).add(at.y.mul(c))).toVar()
 
   const made = finding(() => {
     const colour = vec3(0.3).toVar(), rough = float(0.9).toVar(), slope = vec2(0).toVar(), crease = float(1).toVar()
-    const big = noise(at.mul(0.07)).toVar(), mid = noise(at.mul(0.55)).toVar()
+    const big = noise(at.mul(0.07)).toVar(), mid = noise(at.mul(0.55)).toVar(), small = noise(at.mul(2.7)).toVar()
+    /** Dirt in broad patches, drips and spilled things, as on any pavement walked for years. */
+    const walked = (joint: Node) => {
+      const stain = smoothstep(0.56, 0.86, noise(at.mul(0.9).add(17)).mul(0.6).add(small.mul(0.4)))
+      const gum = max(spots(at, 0.34, 0.009, 0.021, 0.42, 3), spots(at.add(0.17), 0.52, 0.012, 0.03, 0.4, 19))
+      colour.mulAssign(float(1).sub(stain.mul(0.24))).mulAssign(mix(vec3(1), vec3(0.92, 0.9, 0.86), mid))
+      colour.assign(mix(colour, vec3(0.055, 0.052, 0.05), gum.mul(0.62)))
+      const wall = smoothstep(0.65, 0.0, d.y)
+      colour.mulAssign(float(1).sub(wall.mul(small.mul(0.35).add(0.2))))
+      colour.assign(mix(colour, colour.mul(vec3(0.4, 0.37, 0.33)), joint.mul(small.mul(0.5).add(0.55))))
+      rough.assign(clamp(rough.sub(stain.mul(0.1)), 0.35, 1))
+    }
     If(is(0), () => {
-      const a = look.grain(S.asphalt, at.div(2.6)), b = look.grain(S.smooth, at.div(4.3).add(0.37))
-      const relief = look.rough(S.asphalt, at.div(2.6))
-      const base = mix(vec3(0.078, 0.077, 0.077), vec3(0.125, 0.121, 0.116), big.mul(0.6).add(mid.mul(0.4)))
-      // Mended places: straight-edged and darker.
-      const q = floor(askew.div(vec2(9.5, 6.2)))
-      const f = abs(fract(askew.div(vec2(9.5, 6.2))).sub(0.5))
-      const size = vec2(dice(q), dice(q.add(7.3))).mul(0.24).add(0.09)
-      const patch = step(0.72, dice(q.add(3.1))).mul(smoothstep(0, 0.01, size.x.sub(f.x))).mul(smoothstep(0, 0.015, size.y.sub(f.y)))
-      const seam = step(0.72, dice(q.add(3.1))).mul(smoothstep(0.012, 0.004, abs(size.x.sub(f.x))).mul(step(f.y, size.y)).add(smoothstep(0.016, 0.006, abs(size.y.sub(f.y))).mul(step(f.x, size.x))))
-      colour.assign(base.mul(mix(a, b, 0.35)).mul(mix(1, 0.66, patch)).mul(float(1).sub(seam.mul(0.5))))
-      // Dust and leaves gather by the kerb.
-      const edge = smoothstep(0.75, 0.0, d.x).mul(mid.mul(0.8).add(0.3))
-      colour.assign(mix(colour, vec3(0.155, 0.135, 0.11), edge.mul(0.62)))
-      const oil = smoothstep(0.66, 0.9, noise(at.mul(1.35))).mul(smoothstep(1.2, 2.6, d.x))
-      colour.mulAssign(float(1).sub(oil.mul(0.32)))
-      rough.assign(relief.z.mul(0.42).add(0.5).sub(oil.mul(0.18)))
-      slope.assign(relief.xy.mul(0.75))
+      const fine = look.grain(S.asphalt, at.div(1.25)), broad = look.grain(S.smooth, at.div(4.3).add(0.37))
+      const relief = look.rough(S.asphalt, at.div(1.25))
+      colour.assign(mix(vec3(0.098, 0.097, 0.097), vec3(0.158, 0.154, 0.147), big.mul(0.55).add(mid.mul(0.45))).mul(mix(fine, broad, 0.35)))
+      slope.assign(relief.xy.mul(0.95))
+      // Wheels have worn two tracks a lane, darker and smoother than the rest.
+      const lane = abs(fract(d.x.sub(0.45).div(1.62)).sub(0.5)).mul(1.62)
+      const worn = smoothstep(0.52, 0.16, lane).mul(smoothstep(1.4, 2.2, d.x)).mul(big.mul(0.7).add(0.45))
+      colour.mulAssign(float(1).sub(worn.mul(0.17)))
+      slope.mulAssign(float(1).sub(worn.mul(0.45)))
+      // Old stretches crazed all over, and single cracks that wander.
+      const old = smoothstep(0.5, 0.72, noise(at.mul(0.11).add(40)).mul(0.75).add(mid.mul(0.25)))
+      const net = look.grain(S.cracked, at.div(3.1))
+      colour.mulAssign(mix(vec3(1), net.mul(net).mul(net.x.mul(0.35).add(0.65)), old.mul(0.9)))
+      slope.addAssign(look.rough(S.cracked, at.div(3.1)).xy.mul(old.mul(0.9)))
+      const field = noise(at.mul(0.31).add(9)).add(noise(at.mul(1.9)).mul(0.16)).add(small.mul(0.035)).toVar()
+      const thick = float(0.0034).add(fwidth(field).mul(0.55))
+      const crack = smoothstep(thick, thick.mul(0.25), abs(field.sub(0.62))).mul(float(0.0045).div(thick).min(1)).mul(smoothstep(0.42, 0.6, noise(at.mul(0.13).add(80))))
+      colour.mulAssign(float(1).sub(crack.mul(0.82)))
+      // Oil where engines stand and wait, tar spots, drops.
+      const oil = smoothstep(0.62, 0.9, noise(at.mul(1.15).add(5)).mul(0.7).add(small.mul(0.3))).mul(smoothstep(1.1, 2.4, d.x))
+      const drops = max(spots(at, 0.9, 0.012, 0.075, 0.34, 7).mul(smoothstep(0.35, 0.6, mid)), spots(at, 0.42, 0.008, 0.028, 0.3, 23))
+      colour.mulAssign(float(1).sub(oil.mul(0.42))).mulAssign(float(1).sub(drops.mul(0.62)))
+      // The gutter: grey dust, damp dirt close to the kerb.
+      const dust = smoothstep(1.3, 0.1, d.x).mul(mid.mul(0.6).add(0.35))
+      colour.assign(mix(colour, vec3(0.19, 0.17, 0.143).mul(fine), dust.mul(0.5)))
+      colour.mulAssign(float(1).sub(smoothstep(0.34, 0.05, d.x).mul(small.mul(0.4).add(0.3))))
+      rough.assign(clamp(relief.z.mul(0.3).add(0.62).sub(worn.mul(0.2)).sub(oil.mul(0.24)).sub(drops.mul(0.15)), 0.3, 1))
+      crease.assign(float(1).sub(crack.mul(0.5)))
     }).ElseIf(is(1), () => {
       const p = askew.div(1.45)
       const r = look.rough(S.sett, p)
-      colour.assign(look.grain(S.sett, p).mul(vec3(0.205, 0.193, 0.182)).mul(mid.mul(0.35).add(0.8)))
-      slope.assign(r.xy.mul(0.9))
-      rough.assign(r.z.mul(0.7).add(0.15))
+      colour.assign(look.grain(S.sett, p).mul(vec3(0.215, 0.202, 0.188)).mul(mid.mul(0.35).add(0.8)).mul(small.mul(0.3).add(0.85)))
+      slope.assign(r.xy.mul(1.1))
+      rough.assign(r.z.mul(0.6).add(0.16))
+      walked(float(0))
     }).ElseIf(is(2), () => {
-      const st = stones(askew, 0.9, 0.6, 0.006)
-      const v = dice(st.cell)
-      const g = look.grain(S.granite, askew.div(0.8).add(v.mul(3)))
-      colour.assign(mix(vec3(0.225, 0.213, 0.198), vec3(0.305, 0.29, 0.268), v).mul(mix(vec3(1), g, 0.55)).mul(mix(0.86, 1.06, big)))
-      colour.mulAssign(float(1).sub(st.joint.mul(0.55)))
-      colour.mulAssign(float(1).sub(smoothstep(0.62, 0.85, noise(at.mul(2.3))).mul(0.1)))
-      rough.assign(mix(0.55, 0.75, v).add(st.joint.mul(0.2)))
-      slope.assign(look.rough(S.granite, askew.div(0.8)).xy.mul(0.12))
-      crease.assign(float(1).sub(st.joint.mul(0.4)))
+      // Granite slabs in running bond, no two alike.
+      const st = stones(askew, 0.6, 0.4, 0.004)
+      const v = dice(st.cell).toVar(), other = dice(st.cell.add(9.1)).toVar()
+      const place = askew.div(0.8).add(v.mul(3)).toVar()
+      const g = look.grain(S.granite, place)
+      colour.assign(mix(vec3(0.232, 0.223, 0.21), vec3(0.33, 0.315, 0.29), v).mul(mix(vec3(1), g, 0.85)).mul(mix(0.84, 1.06, big)))
+      colour.mulAssign(mix(vec3(1), vec3(1.13, 1.0, 0.88), step(0.86, other))).mulAssign(mix(1, 0.78, step(other, 0.06)))
+      rough.assign(mix(0.55, 0.78, v).add(st.joint.mul(0.2)))
+      // Each lies a hair out of true.
+      slope.assign(look.rough(S.granite, place).xy.mul(0.22).add(vec2(v, other).sub(0.5).mul(0.035)))
+      crease.assign(float(1).sub(st.joint.mul(0.45)))
+      walked(st.joint)
     }).ElseIf(is(8), () => {
-      const st = stones(askew, 0.4, 0.4, 0.005)
-      const v = dice(st.cell)
-      const g = look.grain(S.concrete, askew.div(1.7).add(v.mul(5)))
-      colour.assign(mix(vec3(0.21, 0.203, 0.193), vec3(0.262, 0.253, 0.24), v).mul(g).mul(mix(0.8, 1.05, big)))
-      colour.mulAssign(float(1).sub(st.joint.mul(0.5)))
-      const gum = smoothstep(0.80, 0.84, noise(at.mul(7.1)))
-      colour.mulAssign(float(1).sub(gum.mul(0.22)))
-      rough.assign(look.rough(S.concrete, askew.div(1.7)).z.mul(0.35).add(0.5))
-      slope.assign(look.rough(S.concrete, askew.div(1.7)).xy.mul(0.4))
+      // The city's cement tile: twenty centimetres, four studs to each.
+      const st = stones(askew, 0.4, 0.4, 0.0035), inner = stones(askew.add(0.1), 0.1, 0.1, 0.004)
+      const v = dice(st.cell).toVar(), other = dice(st.cell.add(4.4)).toVar()
+      const place = askew.div(1.3).add(v.mul(5)).toVar()
+      colour.assign(mix(vec3(0.226, 0.218, 0.207), vec3(0.292, 0.281, 0.264), v).mul(look.grain(S.concrete, place)).mul(look.grain(S.asphalt, askew.div(0.7)).mul(0.35).add(0.65)).mul(mix(0.8, 1.05, big)))
+      // Some were laid anew.
+      const fresh = step(0.6, noise(floor(askew.div(1.6)).mul(0.37))).mul(step(0.5, other))
+      colour.mulAssign(mix(vec3(1), vec3(1.16, 1.13, 1.08), fresh)).mulAssign(mix(1, 0.8, step(other, 0.04)))
+      colour.mulAssign(float(1).sub(inner.joint.mul(0.26)))
+      const relief = look.rough(S.concrete, place)
+      rough.assign(relief.z.mul(0.35).add(0.5))
+      slope.assign(relief.xy.mul(0.5).add(vec2(v, other).sub(0.5).mul(0.03)))
       crease.assign(float(1).sub(st.joint.mul(0.4)))
+      walked(st.joint)
     }).ElseIf(is(7).or(is(9)), () => {
-      const along = fract(at.x.add(at.y).mul(0.72))
+      // Kerbs of granite a metre long, chipped and rubbed by tyres.
+      const run = at.x.add(at.y).mul(0.72)
+      const along = fract(run), stone = dice(vec2(floor(run), 3))
       const joint = smoothstep(0.012, 0.003, min(along, float(1).sub(along)))
-      colour.assign(look.grain(S.granite, vec2(at.x.add(at.y), positionWorld.y.add(at.x.sub(at.y))).div(0.7)).mul(vec3(0.29, 0.283, 0.272)).mul(float(1).sub(joint.mul(0.5))).mul(mid.mul(0.25).add(0.8)))
-      rough.assign(0.72)
+      const g = look.grain(S.granite, vec2(at.x.add(at.y), positionWorld.y.add(at.x.sub(at.y))).div(0.55).add(stone.mul(3)))
+      colour.assign(g.mul(mix(vec3(0.27, 0.262, 0.25), vec3(0.36, 0.348, 0.328), stone)).mul(float(1).sub(joint.mul(0.62))).mul(mid.mul(0.3).add(0.74)))
+      colour.mulAssign(float(1).sub(smoothstep(0.55, 0.85, noise(at.mul(6.3))).mul(0.28)))
+      // The upright side is dark with rubber and splashes.
+      const side = smoothstep(0.8, 0.3, normalWorldGeometry.y)
+      colour.mulAssign(float(1).sub(side.mul(small.mul(0.25).add(0.22))))
+      rough.assign(0.74)
       crease.assign(mix(1, 0.75, step(8.5, tag)))
     }).ElseIf(is(4), () => {
       const g = look.tint(S.grass, at.div(1.6)).mul(0.62).add(look.tint(S.grass, askew.div(3.7)).mul(0.5))
-      colour.assign(g.mul(mix(vec3(0.74, 0.92, 0.42), vec3(1.05, 1.0, 0.62), big)).mul(mid.mul(0.5).add(0.62)))
+      colour.assign(g.mul(mix(vec3(0.7, 0.8, 0.4), vec3(1.05, 0.95, 0.56), big)).mul(mid.mul(0.5).add(0.62)))
       slope.assign(look.rough(S.grass, at.div(1.6)).xy.mul(0.9))
       rough.assign(0.95)
     }).ElseIf(is(5), () => {
-      colour.assign(look.grain(S.sand, at.div(2.4)).mul(mix(vec3(0.42, 0.34, 0.235), vec3(0.5, 0.42, 0.3), big)))
-      slope.assign(look.rough(S.sand, at.div(2.4)).xy.mul(0.35))
+      colour.assign(look.grain(S.sand, at.div(2.4)).mul(mix(vec3(0.36, 0.285, 0.195), vec3(0.44, 0.36, 0.255), big)).mul(small.mul(0.24).add(0.86)).mul(mid.mul(0.2).add(0.88)))
+      slope.assign(look.rough(S.sand, at.div(2.4)).xy.mul(0.5))
       rough.assign(0.95)
     }).Else(() => {
       const w = (k: number, sp: number, a: number) => sin(at.x.mul(Math.cos(a) * k).add(at.y.mul(Math.sin(a) * k)).add(time.mul(sp)))
@@ -138,7 +234,13 @@ export function buildGround(city: City, light: Light) {
     colour.mulAssign(mix(1, foot.mul(0.25).add(0.75), step(0.5, tag)))
     crease.mulAssign(foot.mul(0.35).add(0.65))
     const fade = saturate(float(1).sub(near.div(140)))
-    return { colour, rough, slope: slope.mul(fade), crease }
+    slope.mulAssign(fade)
+    const leaves = strewn(light, at)
+    const lies = leaves.cover.mul(step(0.5, rough))
+    colour.assign(mix(colour, leaves.colour, lies))
+    slope.assign(mix(slope, leaves.slope, lies))
+    rough.assign(mix(rough, 0.72, lies))
+    return { colour, rough, slope, crease }
   })
   const face = normalize(normalWorldGeometry)
   const normal = normalize(vec3(face.x.add(made.slope.x), face.y, face.z.add(made.slope.y)))

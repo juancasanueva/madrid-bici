@@ -250,4 +250,27 @@ export function leafShade(crowns: { x: number; z: number; y: number; r: number; 
   t.needsUpdate = true
   return t
 }
+
+/** Where leaves come to lie, seen from above. First colour: under the crowns; second: as far as the wind takes them. */
+export function leafFall(crowns: { x: number; z: number; r: number; bare?: boolean }[]) {
+  const canvas = new OffscreenCanvas(W, H)
+  const pen = canvas.getContext('2d', { willReadFrequently: true })!
+  pen.fillStyle = '#000'
+  pen.fillRect(0, 0, W, H)
+  pen.translate(W / 2, H / 2)
+  pen.globalCompositeOperation = 'lighter'
+  const blob = (x: number, z: number, r: number, inner: string) => {
+    const g = pen.createRadialGradient(x, z, r * 0.15, x, z, r)
+    g.addColorStop(0, inner)
+    g.addColorStop(1, '#000')
+    pen.fillStyle = g
+    pen.fillRect(x - r, z - r, r * 2, r * 2)
+  }
+  for (const t of crowns) if (!t.bare) { blob(t.x, t.z, t.r * 1.5 + 0.8, 'rgb(190,0,0)'); blob(t.x, t.z, t.r * 2 + 13, 'rgb(0,120,0)') }
+  const data = new Uint8Array(pen.getImageData(0, 0, W, H).data.buffer)
+  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType)
+  t.minFilter = t.magFilter = THREE.LinearFilter
+  t.needsUpdate = true
+  return t
+}
 void max
