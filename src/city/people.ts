@@ -10,6 +10,7 @@ import { Crowd, gesture, type Place, zebras } from './crowd'
 import type { City } from './data'
 import type { Driving } from './driving'
 import type { Floor } from './floor'
+import { lively, type Lively } from './lively'
 import type { Pole } from './props'
 import type { Roads } from './roads'
 import type { Rider } from './traffic'
@@ -102,7 +103,8 @@ export class People {
     this.of = Uint32Array.from({ length: count }, (_, i) => list[(i * 7 + Math.floor(i / list.length) * 5) % list.length])
     this.rows = new Float32Array(count * 16)
     const size = Array.from(this.of, () => r.range(0.94, 1.045)), walk = Array.from(this.of, () => pick(2))
-    this.crowd = new Crowd({ walks: city.town.walks, places: meeting(city), crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: ground(city, floor), poles }, Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)))
+    const much = lively(city.town)
+    this.crowd = new Crowd({ walks: city.town.walks, places: meeting(city, much), crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: ground(city, floor), poles, lively: much }, Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)))
     this.walk = Uint8Array.from(this.crowd.walkers, (w, i) => (w.phone ? TYPING : walk[i]))
     this.of.forEach((k, i) => {
       const w = this.crowd.walkers[i], { name, paces } = head.people[k]
@@ -264,12 +266,12 @@ const ground = (city: City, floor: Floor) => ({
   firm: (x: number, z: number) => { floor.at(x, z); return floor.tag !== 4 && floor.tag !== 6 },
 })
 /** Where people wait or look about: at bus stops, stairs to the metro, terraces. */
-function meeting(city: City): Place[] {
+function meeting(city: City, much: Lively): Place[] {
   const { stops, metro, terraces } = city.town
   return [
-    ...stops.map(([x, z, a]) => ({ x: x - Math.cos(a) * 0.4, z: z - Math.sin(a) * 0.4, look: Math.atan2(Math.cos(a), -Math.sin(a)) })),
-    ...metro.map(([x, z, a]) => ({ x: x - Math.cos(a) * 3, z: z - Math.sin(a) * 3, look: a })),
-    ...terraces.map(([x, z, a]) => ({ x: x + 2.5 * Math.cos(a), z: z + 2.5 * Math.sin(a), look: a })),
+    ...stops.map(([x, z, a]) => ({ x: x - Math.cos(a) * 0.4, z: z - Math.sin(a) * 0.4, look: Math.atan2(Math.cos(a), -Math.sin(a)), room: Math.round(1 + 5 * much(x, z)) })),
+    ...metro.map(([x, z, a]) => ({ x: x - Math.cos(a) * 3, z: z - Math.sin(a) * 3, look: a, room: Math.round(1 + 4 * much(x, z)) })),
+    ...terraces.map(([x, z, a]) => ({ x: x + 2.5 * Math.cos(a), z: z + 2.5 * Math.sin(a), look: a, room: 2 })),
   ]
 }
 /** A big picture for many small things: the near sizes sharp, the far ones calm. */

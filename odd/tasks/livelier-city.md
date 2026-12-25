@@ -13,7 +13,7 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript. Test runner: `npm test
 - S4 (rules that hold throughout) Only openly licensed data and assets, credited in `credits.html`; shop names invented; nothing copied from the reference site; artifacts in English; conventional commits without attribution lines.
 
 ## Tasks
-- [ ] T1 (S1.1) Where people walk and with whom. Route: inline.
+- [x] T1 (S1.1) Where people walk and with whom. Route: inline.
 - [ ] T2 (S1.2) More traffic where it belongs, more taxis and buses, buses that halt. Route: inline.
 - [ ] T3 (S1.3) People who sit: movements, seats at tables and on benches, cups in the hand. Route: inline.
 - [ ] T4 (S1.4) Larger terraces, the Plaza Mayor. Route: inline.
@@ -23,3 +23,4 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript. Test runner: `npm test
 - L1 (2026-12-25, user, verbatim): "I want to do this one first: **A busier, livelier city.** The Gran Vía is nearly empty. It needs more people, taxis and buses, and people sitting at the café terraces, because nobody in the game sits down yet."
 - L2 (2026-12-25) How it is now: 360 people within 135 m of the rider and 220 cars within 420 m, spread evenly by area; 5 of 100 vehicles are buses, 26 taxis. With 1000 people and 320 cars the Gran Vía still looks empty, because they fill the side streets and crowd at the bus stops. Price of these numbers: Gran Vía stays at 60, Calle Mayor 55 to 58 instead of 56 to 59. So the place counts more than the number.
 - L3 (2026-12-25) The people come from Microsoft Rocketbox (MIT). Its library of movements holds sitting on a chair and at a table (idle, waiting, touching hair or face, looking around, thinking, shrugging) and drinking. The figures hold their movements as stays of 96 pictures, so sitting fits in as further stays. Raw files were only in the worktree t3-742fdba1 under `~/.t3/worktrees/madrid-bike`.
+- L4 T1 done. `src/city/lively.ts` says how many people belong on a metre of pavement (street names known for their crowds, else the shops along them); `crowd.ts` keeps count in squares of 24 m and puts whoever left behind where most are missing. People use the whole width, a third walk in twos or threes, stops have room for a few only. Six tests failed first, then passed. 1000 people instead of 360: Gran Vía 60, Calle Mayor 53 to 55 (to be won back in T5); a step of the crowd takes 1 ms.

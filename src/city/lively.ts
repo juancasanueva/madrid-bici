@@ -1,0 +1,45 @@
+/** How busy each street is: people on a metre of pavement, by its name and by the shops along it. */
+import { H, W, type Town } from './data'
+
+/** Known for their crowds; the rest goes by its shops. */
+const BUSY: [RegExp, number][] = [
+  [/^(Gran Vía|Plaza de la Puerta del Sol|Plaza de Callao|Calle Preciados|Callejón de Preciados|Calle del Carmen|Calle de la Montera|Calle del Arenal|Calle Arenal|Plaza Mayor)$/, 1],
+  [/^(Calle Mayor|Calle de Fuencarral|Calle de las Postas|Calle de Tetuán|Plaza de Isabel II|Plaza de San Miguel|Cava de San Miguel|Calle de la Cava de San Miguel)$/, 0.75],
+  [/^(Calle de Alcalá|Calle de la Princesa|Calle de Hortaleza|Calle de Toledo|Carrera de San Jerónimo|Calle de las Huertas|Calle del Príncipe|Calle de la Cava Baja|Plaza de (Santa Ana|España|Oriente|Chueca|Santo Domingo|la Cibeles|la Independencia|Cánovas del Castillo|Dos de Mayo))$/, 0.45],
+  [/^(Paseo de(l Prado| Recoletos)|Calle de Atocha|Calle de Bailén|Plaza .*)$/, 0.22],
+]
+/** The quietest street, and what one shop adds to it, up to so much. */
+const QUIET = 0.035, SHOP = 0.02, MOST = 0.3
+const CELL = 8, COLS = Math.ceil(W / CELL), ROWS = Math.ceil(H / CELL)
+
+export const busyName = (name: string) => BUSY.find(([like]) => like.test(name))?.[1] ?? 0
+
+export type Lively = (x: number, z: number) => number
+export function lively(town: Pick<Town, 'names' | 'streets' | 'trade'>): Lively {
+  const by = new Float32Array(COLS * ROWS), shops = new Float32Array(COLS * ROWS)
+  const around = (x: number, z: number, r: number, each: (i: number, far: number) => void) => {
+    const u = Math.floor((x + W / 2) / CELL), v = Math.floor((z + H / 2) / CELL), n = Math.ceil(r / CELL)
+    for (let j = Math.max(v - n, 0); j <= Math.min(v + n, ROWS - 1); j++) for (let i = Math.max(u - n, 0); i <= Math.min(u + n, COLS - 1); i++) {
+      const far = Math.hypot((i + 0.5) * CELL - W / 2 - x, (j + 0.5) * CELL - H / 2 - z)
+      if (far < r) each(j * COLS + i, far)
+    }
+  }
+  const busy = town.names.map(busyName)
+  for (const s of town.streets) {
+    const much = busy[s.n]
+    if (!much) continue
+    // Up to the houses on both sides, and a few steps round the corners.
+    const r = s.w / 2 + 12
+    for (let i = 0; i + 1 < s.c.length; i++) {
+      const [a, b] = [s.c[i], s.c[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)
+      for (let k = 0; k <= n; k++) around(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, r, (c, far) => { by[c] = Math.max(by[c], much * Math.min(1, (r + 4 - far) / 8)) })
+    }
+  }
+  for (const spots of Object.values(town.trade)) for (const [x, z] of spots) around(x, z, 24, (c) => { shops[c] += SHOP })
+  return (x, z) => {
+    const u = Math.floor((x + W / 2) / CELL), v = Math.floor((z + H / 2) / CELL)
+    if (u < 0 || v < 0 || u >= COLS || v >= ROWS) return QUIET
+    const c = v * COLS + u
+    return Math.max(by[c], QUIET + Math.min(shops[c], MOST))
+  }
+}
