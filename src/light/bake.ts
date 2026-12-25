@@ -1,0 +1,247 @@
+/**
+ * The city's own light, worked out once on the graphics card when the game loads:
+ *  - height: the city seen from straight above, metres
+ *  - shade: how high the shadow of the houses reaches at every spot, for a sun that stands still
+ *  - volume: how much sky, and how much light from sunny walls and streets, comes in at every spot of the air
+ */
+import * as THREE from 'three/webgpu'
+import { H, W, type City } from '../city/data'
+import { Skyline } from '../core/skyline'
+import {
+  Fn, If, Loop, Break, float, int, vec2, vec3, vec4, ivec2, uvec3, uniform, shared, texture, texture3D, textureLoad, textureStore, screenCoordinate,
+  positionWorld, instanceIndex, max, min, clamp, smoothstep, sqrt, cos, sin, fract, floor, dot, normalize, abs, mix, step, select, type Node,
+} from '../look/tsl'
+
+const RES = 2
+const NX = W / 4, NZ = H / 4, NY = 10, REACH = 64
+export const SKY = new THREE.Color(0.7, 0.79, 0.98)
+
+export class Bake {
+  readonly sun = shared(new THREE.Vector3(0, 1, 0))
+  readonly sunColour = shared(new THREE.Color(1, 0.8, 0.55))
+  readonly skyColour = shared(SKY.clone())
+  readonly height = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false })
+  readonly shade = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false })
+  readonly sight = store(THREE.HalfFloatType)
+  readonly bounce = store(THREE.HalfFloatType)
+  /**
+   * What is known of every metre of ground, in one picture because a material may only use sixteen.
+   * r: shade of the trees; g: leaves that come down right under the crowns, b: as far as the wind takes them;
+   * a: pools of light under lamps and before shop windows, see look/glow.ts.
+   */
+  readonly marks = texture(white())
+  /** Middle and reach of the sharp shadows near the rider. */
+  readonly near = shared(new THREE.Vector4(0, 0, 0, 46))
+  readonly land: THREE.DataTexture
+  readonly field: THREE.DataTexture
+
+  constructor(city: City) {
+    const { land, field } = city
+    const half = new Uint16Array(land.grid.length)
+    for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(land.grid[i])
+    this.land = new THREE.DataTexture(half, land.cols, land.rows, THREE.RedFormat, THREE.HalfFloatType)
+    this.field = new THREE.DataTexture(field.data as any, W, H, THREE.RGFormat, THREE.UnsignedByteType)
+    for (const t of [this.land, this.field]) {
+      t.minFilter = t.magFilter = THREE.LinearFilter
+      t.needsUpdate = true
+    }
+  }
+
+  /** Terrain height at a place on the map. */
+  ground(xz: Node): Node {
+    return texture(this.land, xz.add(vec2(W / 2, H / 2)).div(5).add(0.5).div(vec2(W / 5 + 1, H / 5 + 1))).level(0).r
+  }
+  /** x: metres into the carriageway from the kerb, y: metres from the nearest wall. */
+  distances(xz: Node): Node {
+    return texture(this.field, xz.div(vec2(W, H)).add(0.5)).rg.mul(255).sub(128).div(8)
+  }
+  /** From a place on the map to its spot in the pictures of the whole map. */
+  spread(xz: Node): Node { return xz.div(vec2(W, H)).add(0.5) }
+  /** Roofs and streets as seen from above. */
+  top(xz: Node): Node { return textureLoad(this.height.texture, ivec2(clamp(xz.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))).r }
+  /** The same without steps: roofs slope evenly from one point of the picture to the next. */
+  roof(xz: Node): Node {
+    const p = xz.add(vec2(W / 2, H / 2)).mul(RES).sub(0.5).toVar(), i = floor(p).toVar(), f = p.sub(i).toVar()
+    const at = (x: number, y: number) => textureLoad(this.height.texture, ivec2(clamp(i.add(vec2(x, y)), vec2(0), vec2(W * RES - 1, H * RES - 1)))).r
+    return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y)
+  }
+  /** 0 in the shadow of a house, 1 in the sun. */
+  sunlit(at: Node, soft: Node | number = 0.35): Node {
+    const high = texture(this.shade.texture, at.xz.div(vec2(W, H)).add(0.5)).r
+    return smoothstep(float(soft).negate(), soft, at.y.sub(high))
+  }
+  /** The same with the shade of far trees, which the sharp shadows near the rider leave out. */
+  shaded(at: Node) {
+    const from = at.sub(this.near.xyz)
+    const side = from.sub(this.sun.mul(dot(from, this.sun))).length()
+    const low = smoothstep(4.5, 0.8, at.y.sub(this.ground(at.xz)))
+    const far = smoothstep(this.near.w.mul(0.72), this.near.w.mul(0.98), side).mul(low)
+    return this.sunlit(at).mul(mix(1, this.marks.sample(at.xz.div(vec2(W, H)).add(0.5)).r, far))
+  }
+  /** Light from the sky and from around. sky: share of open sky for this normal, glow: light from sunny surfaces, open: mean openness with direction. */
+  around(at: Node, normal: Node) {
+    const lift = max(at.y.sub(this.ground(at.xz)).sub(0.4), 0.0)
+    const w = sqrt(lift.div(REACH)).mul(NY - 1).add(0.5).div(NY)
+    const p = vec3(at.xz.div(vec2(W, H)).add(0.5), w)
+    const a = texture3D(this.sight, p).toVar()
+    const b = texture3D(this.bounce, p).toVar()
+    const share = max(b.w, 0.02)
+    const open = a.div(share).toVar()
+    const sky = clamp(open.x.add(dot(open.yzw, normal).mul(2)), 0.015, 1)
+    const facing = clamp(float(1).sub(dot(normal, normalize(open.yzw.add(vec3(0, 1e-4, 0)))).mul(0.45)), 0.4, 1.5)
+    // Lamps and shop windows light the lowest metres of the street.
+    const warm = this.marks.sample(at.xz.div(vec2(W, H)).add(0.5)).a.mul(smoothstep(3.4, 0.3, lift)).mul(normal.y.mul(0.3).add(0.7))
+    return { sky, glow: b.rgb.div(share).mul(facing).add(vec3(0.62, 0.41, 0.21).mul(warm)), open }
+  }
+
+  /** The roofs once more for the processor, which wants to know what they hide. In strips: the whole picture is 86 MB. */
+  async skyline(renderer: THREE.WebGPURenderer) {
+    const out = new Skyline(W, H), deep = 200
+    for (let from = 0; from < H; from += deep) out.lay((await renderer.readRenderTargetPixelsAsync(this.height, 0, from * RES, W * RES, deep * RES)) as Float32Array, from, deep, RES)
+    return out
+  }
+
+  async run(renderer: THREE.WebGPURenderer, scene: THREE.Scene, hide: THREE.Object3D[], progress: (share: number) => void) {
+    // One piece after the other: given all at once, the graphics card would halt the page and the whole desktop for seconds.
+    const rest = () => (renderer.backend as any).device.queue.onSubmittedWorkDone() as Promise<void>
+    // From above.
+    const camera = new THREE.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, 1, 600)
+    camera.position.set(0, 300, 0)
+    camera.up.set(0, 0, -1)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    const plain = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
+    plain.blending = THREE.NoBlending
+    plain.outputNode = vec4(positionWorld.y, 0, 0, 1)
+    const was = hide.map((o) => o.visible)
+    hide.forEach((o) => (o.visible = false))
+    const before = { background: scene.background, override: scene.overrideMaterial, tone: renderer.toneMapping }
+    scene.background = null
+    scene.overrideMaterial = plain
+    renderer.toneMapping = THREE.NoToneMapping
+    renderer.setRenderTarget(this.height)
+    renderer.setClearColor(0x000000, 1)
+    renderer.render(scene, camera)
+    scene.overrideMaterial = before.override
+    scene.background = before.background
+    hide.forEach((o, i) => (o.visible = was[i]))
+
+    // Along the way to the sun: the highest roof line that stands before it.
+    const top = this.height.texture
+    const sun = this.sun
+    const flat = sun.xz.length()
+    const way = sun.xz.div(flat)
+    const rise = sun.y.div(flat)
+    const shadow = new THREE.NodeMaterial()
+    shadow.fragmentNode = Fn(() => {
+      const here = screenCoordinate.xy.toVar()
+      const best = float(-100).toVar()
+      Loop({ start: int(1), end: int(270), type: 'int', condition: '<' }, ({ i }: any) => {
+        // Finer near by; far enough for a tower under a low sun.
+        const t = float(i).mul(0.5).add(float(i).mul(float(i)).mul(0.0021)).add(0.3)
+        const q = ivec2(here.add(way.mul(t).mul(RES)))
+        If(q.x.lessThan(0).or(q.y.lessThan(0)).or(q.x.greaterThanEqual(W * RES)).or(q.y.greaterThanEqual(H * RES)), () => { Break() })
+        best.assign(max(best, textureLoad(top, q).r.sub(t.mul(rise))))
+      })
+      return vec4(best, 0, 0, 1)
+    })()
+    shadow.blending = THREE.NoBlending
+    const quad = new THREE.QuadMesh(shadow)
+    this.shade.scissorTest = true
+    renderer.autoClear = false
+    const strips = 12
+    for (let s = 0; s < strips; s++) {
+      this.shade.scissor.set(0, (s * H * RES) / strips, W * RES, (H * RES) / strips)
+      renderer.setRenderTarget(this.shade)
+      quad.render(renderer)
+      progress(0.4 * ((s + 1) / strips))
+      await rest()
+    }
+    this.shade.scissorTest = false
+    renderer.autoClear = true
+    renderer.setRenderTarget(null)
+    renderer.toneMapping = before.tone
+
+    // Light in the air: rays from every point against the city's heights.
+    const level = uniform(0, 'uint'), from = uniform(0, 'uint'), PARTS = 3
+    const RAYS = 56
+    const fill = Fn(() => {
+      const me = instanceIndex.add(from), ix = me.mod(NX), iz = me.div(NX)
+      const xz = vec2(float(ix).add(0.5).mul(4).sub(W / 2), float(iz).add(0.5).mul(4).sub(H / 2)).toVar()
+      const share = float(level).div(NY - 1)
+      const y = this.ground(xz).add(0.4).add(share.mul(share).mul(REACH)).toVar()
+      const cell = (p: Node) => ivec2(clamp(p.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))
+      const tall = (p: Node) => textureLoad(top, cell(p)).r
+      const open = vec4(0).toVar()
+      const glow = vec3(0).toVar()
+      const inside = step(y, tall(xz)).toVar()
+      const turn = fract(sin(dot(xz, vec2(12.9898, 78.233)).add(float(level).mul(3.7))).mul(43758.5453)).toVar()
+      Loop(RAYS, ({ i }: any) => {
+        const h = float(i).add(0.5).div(RAYS).mul(2).sub(1).toVar()
+        const a = float(i).mul(2.39996323).add(turn.mul(6.2832)).toVar()
+        const r = sqrt(max(float(1).sub(h.mul(h)), 0))
+        const d = vec3(cos(a).mul(r), h, sin(a).mul(r)).toVar()
+        const t = float(0.7).toVar(), hit = float(0).toVar(), last = float(0).toVar()
+        const q = vec3(0).toVar()
+        Loop(26, () => {
+          q.assign(vec3(xz.x, y, xz.y).add(d.mul(t)))
+          If(tall(q.xz).greaterThan(q.y), () => { hit.assign(1); Break() })
+          last.assign(t)
+          t.assign(t.mul(1.17).add(0.35))
+        })
+        If(hit.lessThan(0.5), () => {
+          open.addAssign(vec4(1, d))
+        }).Else(() => {
+          const p = vec3(xz.x, y, xz.y).add(d.mul(last)).toVar()
+          const slope = vec2(tall(p.xz.sub(vec2(2, 0))).sub(tall(p.xz.add(vec2(2, 0)))), tall(p.xz.sub(vec2(0, 2))).sub(tall(p.xz.add(vec2(0, 2))))).toVar()
+          const upright = step(p.y.add(0.7), tall(q.xz))
+          const wall = normalize(vec3(slope.x, 0.001, slope.y))
+          const n = mix(vec3(0, 1, 0), wall, upright)
+          const lit = this.sunlit(p.add(n.mul(0.6)), 0.8).mul(max(dot(n, sun), 0))
+          const skin = mix(vec3(0.26, 0.25, 0.24), vec3(0.72, 0.53, 0.36), upright)
+          glow.addAssign(skin.mul(this.sunColour.mul(lit.mul(SUN)).add(this.skyColour.mul(0.36))))
+        })
+      })
+      const w = float(1).sub(inside).add(0.0005)
+      const cellAt = uvec3(ix, iz, level)
+      textureStore(this.sight, cellAt, open.div(RAYS).mul(w)).toWriteOnly()
+      textureStore(this.bounce, cellAt, vec4(glow.div(RAYS).mul(w), w)).toWriteOnly()
+    })().compute((NX * NZ) / PARTS)
+    for (let l = 0; l < NY * PARTS; l++) {
+      level.value = Math.floor(l / PARTS)
+      from.value = ((l % PARTS) * NX * NZ) / PARTS
+      renderer.compute(fill)
+      progress(0.4 + 0.6 * ((l + 1) / (NY * PARTS)))
+      await rest()
+    }
+  }
+}
+
+/** Strength of the sun over that of the sky, divided by pi as walls give light back in all directions. */
+export const SUN = 9.4 / Math.PI
+
+function store(type: THREE.TextureDataType) {
+  const t = new (THREE as any).Storage3DTexture(NX, NZ, NY)
+  t.format = THREE.RGBAFormat
+  t.type = type
+  t.minFilter = t.magFilter = THREE.LinearFilter
+  t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping
+  t.generateMipmaps = false
+  return t as THREE.Texture
+}
+/** Before anything is known: full sun, no leaves, no lamps. */
+function white() {
+  const t = new THREE.DataTexture(new Uint8Array([255, 0, 0, 0]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType)
+  t.needsUpdate = true
+  return t
+}
+/** Puts the three pictures of the ground into one, a point a metre. */
+export function marksOf(shade: Uint8Array, fall: Uint8Array, pools: Uint8Array) {
+  const data = new Uint8Array(shade.length * 4)
+  for (let i = 0; i < shade.length; i++) { data[i * 4] = shade[i]; data[i * 4 + 1] = fall[i * 4]; data[i * 4 + 2] = fall[i * 4 + 1]; data[i * 4 + 3] = pools[i] }
+  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType)
+  t.minFilter = t.magFilter = THREE.LinearFilter
+  t.needsUpdate = true
+  return t
+}
+void [abs, floor, min, select]

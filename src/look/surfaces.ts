@@ -1,0 +1,144 @@
+/** Photographed surfaces in layers of one texture, and the sky. */
+import * as THREE from 'three/webgpu'
+import { bytes, json, picture } from '../core/load'
+import { Fn, float, texture, vec2, vec3, cos, sin, atan, clamp, cross, dot, normalize, saturate, sqrt, max, mix, pow, smoothstep, type Node } from './tsl'
+
+/** Layer numbers; the order is that of tools/assets/surfaces.py. */
+export const S = { asphalt: 0, smooth: 1, sett: 2, slab: 3, plaster: 4, concrete: 5, brick: 6, granite: 7, limestone: 8, grass: 9, sand: 10, bark: 11, cracked: 12, plane: 13, fallen: 14, covers: 15 }
+
+/** Where the air is thickest: the colour far things fade to. */
+export const HORIZON = vec3(0.86, 0.9, 1.0)
+/** From the brightness of the photographed sky to that of the city's light. */
+export const DAY = 2.3
+
+/** The layers of a picture that holds them in rows, one after the other. */
+async function layers(path: string, size: number, deep = size) {
+  const image = await picture(path)
+  const across = image.width / size, count = across * (image.height / deep)
+  const canvas = new OffscreenCanvas(size, deep)
+  const pen = canvas.getContext('2d', { willReadFrequently: true })!
+  const data = new Uint8Array(size * deep * 4 * count)
+  for (let i = 0; i < count; i++) {
+    pen.drawImage(image, -(i % across) * size, -Math.floor(i / across) * deep)
+    data.set(pen.getImageData(0, 0, size, deep).data, i * size * deep * 4)
+  }
+  return { data, size, deep, count }
+}
+function stack({ data, size, deep, count }: { data: Uint8Array; size: number; deep: number; count: number }, colour: boolean) {
+  const t = new THREE.DataArrayTexture(data as any, size, deep, count)
+  t.format = THREE.RGBAFormat
+  t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.minFilter = THREE.LinearMipmapLinearFilter
+  t.magFilter = THREE.LinearFilter
+  t.generateMipmaps = true
+  t.anisotropy = 8
+  t.needsUpdate = true
+  return t
+}
+
+export class Look {
+  colour!: THREE.DataArrayTexture
+  relief!: THREE.DataArrayTexture
+  light!: THREE.DataTexture
+  sky!: THREE.Texture
+  /** Rooms behind shop fronts and windows, see tools/assets/rooms.py. */
+  rooms!: THREE.DataArrayTexture
+  mean!: number[][]
+  sun = new THREE.Vector3()
+  private spin = 0
+  private rows = 0.5
+
+  async load() {
+    const info = await json<any>('look/look.json')
+    const [colour, relief, light, sky, rooms] = await Promise.all([
+      layers('look/surface-colour.webp', info.size), layers('look/surface-relief.webp', info.size), bytes('look/light.bin.gz'), picture('look/sky.webp'), layers('look/rooms.webp', 1024, 512),
+    ])
+    // Cut-out layers bring what they cover along with their relief; the colour is where it is asked for.
+    const each = info.size * info.size
+    for (const layer of info.cut) for (let i = layer * each; i < (layer + 1) * each; i++) colour.data[i * 4 + 3] = relief.data[i * 4 + 2]
+    this.colour = stack(colour, true)
+    this.relief = stack(relief, false)
+    this.rooms = stack(rooms, true)
+    this.rooms.wrapS = this.rooms.wrapT = THREE.ClampToEdgeWrapping
+    this.mean = info.mean.map((m: number[]) => m.map((c) => Math.pow(c, 2.2)))
+    this.light = new THREE.DataTexture(new Uint16Array(light), 512, 256, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping)
+    this.light.minFilter = this.light.magFilter = THREE.LinearFilter
+    // Rows run from the zenith down in the file.
+    this.light.flipY = false
+    this.light.needsUpdate = true
+    const t = new THREE.Texture(sky as any)
+    t.wrapS = THREE.RepeatWrapping
+    t.minFilter = THREE.LinearFilter
+    t.generateMipmaps = false
+    t.flipY = false
+    t.needsUpdate = true
+    this.sky = t
+    this.rows = info.sky.rows / info.sky.height
+    // South-west, as on an afternoon; the height is that of the photographed sun.
+    const elevation = (info.sky.elevation * Math.PI) / 180, bearing = (233 * Math.PI) / 180
+    this.sun.set(Math.sin(bearing) * Math.cos(elevation), Math.sin(elevation), -Math.cos(bearing) * Math.cos(elevation))
+    this.spin = Math.atan2(this.sun.z, this.sun.x) - (info.sky.u - 0.5) * 2 * Math.PI
+    return this
+  }
+
+  /** From the world's directions to those of the photographed sky. */
+  turn(d: Node): Node {
+    const c = Math.cos(-this.spin), s = Math.sin(-this.spin)
+    return vec3(d.x.mul(c).sub(d.z.mul(s)), d.y, d.x.mul(s).add(d.z.mul(c)))
+  }
+  skyAt(way: Node): Node {
+    const d = this.turn(way)
+    const u = atan(d.z, d.x).div(2 * Math.PI).add(0.5)
+    const v = float(0.5).sub(d.y.clamp(-1, 1).asin().div(Math.PI)).div(this.rows)
+    // Kept as c / (c + 1) with more steps for the dark, see tools/assets/surfaces.py.
+    const kept = pow(texture(this.sky, vec2(u, clamp(v, 0.001, 0.995))).level(0).rgb, vec3(1.6)).toVar()
+    const c = kept.div(max(float(1).sub(kept), 0.02)).mul(DAY)
+    const low = smoothstep(0.15, 0.0, d.y)
+    return mix(c, HORIZON, low.mul(low).mul(0.6))
+  }
+  /** The sky with its sun, as one sees it: a small disc in a wide glow. */
+  heaven(way: Node, sun: Node, colour: Node): Node {
+    const c = saturate(dot(way, sun)).toVar()
+    const halo = pow(c, 900).mul(5).add(pow(c, 90).mul(0.85)).add(pow(c, 9).mul(0.32))
+    return this.skyAt(way).add(colour.mul(halo.add(smoothstep(0.99985, 0.99995, c).mul(60))))
+  }
+
+  /** Colour of a layer, its average taken out: multiply by the colour wanted. */
+  grain(layer: number, at: Node): Node {
+    const m = this.mean[layer]
+    return texture(this.colour, at).depth(layer).rgb.div(vec3(m[0], m[1], m[2]))
+  }
+  tint(layer: Node | number, at: Node): Node { return texture(this.colour, at).depth(layer).rgb }
+  /** xy: slope, z: roughness */
+  rough(layer: Node | number, at: Node): Node {
+    const r = texture(this.relief, at).depth(layer).rgb
+    return vec3(r.xy.mul(2).sub(1), r.z)
+  }
+}
+
+/**
+ * What one sees through a pane in the plane z = 0: a room as a box, its walls a photographed panorama taken from the
+ * middle. at: metres from the room's middle and from its floor; way: view direction, z negative into the house.
+ */
+export const roomSeen = (look: Look, layer: Node, at: Node, way: Node, half: number, tall: Node | number, deep: number, blur: Node): Node => {
+  const safe = (v: Node) => v.abs().max(2e-3).mul(v.lessThan(0).select(-1, 1))
+  const dx = safe(way.x), dy = safe(way.y), dz = way.z.negate().max(0.02)
+  const tx = dx.sign().mul(half).sub(at.x).div(dx).max(0), ty = dy.greaterThan(0).select(float(tall), 0).sub(at.y).div(dy).max(0), tz = float(deep).div(dz)
+  const t = tx.min(ty).min(tz)
+  const to = vec3(at, 0).add(vec3(way.xy, dz.negate()).mul(t)).sub(vec3(0, float(tall).mul(0.46), -deep * 0.36)).toVar()
+  const round = atan(to.x, to.z.negate()).abs()
+  const u = round.greaterThan(Math.PI / 2).select(float(Math.PI).sub(round), round).mul(to.x.sign()).div(Math.PI).add(0.5)
+  const v = float(40 / 90).sub(normalize(to).y.asin().div(Math.PI / 2))
+  // Points of the picture to a point of the screen, for the right copy of it.
+  const fine = blur.mul(t.mul(0.25).add(1)).mul(1024 / Math.PI).div(to.length()).log2().clamp(0, 7)
+  return texture(look.rooms, vec2(u.clamp(0.002, 0.998), v.clamp(0.004, 0.996))).depth(layer).level(fine).rgb
+}
+
+/** Bends a world normal by a slope given along the horizontal and upward directions of the surface. */
+export const bend = Fn(([n, slope]: any) => {
+  const side = normalize(cross(vec3(0, 1, 0), n).add(vec3(1e-5, 0, 0)))
+  const up = cross(n, side)
+  return normalize(n.mul(sqrt(max(float(1).sub(slope.dot(slope)), 0.05))).add(side.mul(slope.x)).add(up.mul(slope.y)))
+})
+void [cos, sin]

@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from pyproj import Transformer
 
-from area import RAW, X0, X1, Y0, Y1
+from area import CX, CY, FAR, RAW, RIM, X0, X1, Y0, Y1
 
 AGENT = {"User-Agent": "citybuild/0.1"}
 STEP = 300
@@ -52,6 +52,29 @@ def jobs():
                    "https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
                    "&LAYERS=OI.OrthoimageCoverage&STYLES=&CRS=EPSG:25830"
                    f"&BBOX={box}&WIDTH={PIXELS}&HEIGHT={PIXELS}&FORMAT=image/jpeg", None, b"\xff\xd8")
+    # Around the area: buildings and a coarser picture, then one wide picture out to the horizon.
+    for x in range(X0 - RIM, X1 + RIM, STEP):
+        for y in range(Y0 - RIM, Y1 + RIM, STEP):
+            if X0 <= x < X1 and Y0 <= y < Y1:
+                continue
+            box = f"{x},{y},{x + STEP},{y + STEP}"
+            yield (f"rim_{x}_{y}.xml",
+                   "http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=wfs&version=2.0.0&request=getfeature"
+                   f"&typenames=BU.BUILDINGPART&srsname=EPSG::25830&bbox={box}", None, b"FeatureCollection")
+    photo = ("https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
+             "&LAYERS=OI.OrthoimageCoverage&STYLES=&CRS=EPSG:25830&FORMAT=image/jpeg")
+    for x in range(X0 - RIM, X1 + RIM, 600):
+        for y in range(Y0 - RIM, Y1 + RIM, 600):
+            yield (f"rim_{x}_{y}.jpg", f"{photo}&BBOX={x},{y},{x + 600},{y + 600}&WIDTH=800&HEIGHT=800", None, b"\xff\xd8")
+    for i in range(4):
+        for j in range(4):
+            side = FAR // 2
+            x, y = CX - FAR + i * side, CY - FAR + j * side
+            yield (f"far_{i}_{j}.jpg", f"{photo}&BBOX={x},{y},{x + side},{y + side}&WIDTH=640&HEIGHT=640", None, b"\xff\xd8")
+    yield ("far.asc",
+           "https://servicios.idee.es/wcs-inspire/mdt?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage"
+           "&COVERAGEID=Elevacion25830_25&FORMAT=application/asc"
+           f"&SUBSET=x({CX - FAR - 50},{CX + FAR + 50})&SUBSET=y({CY - FAR - 50},{CY + FAR + 50})", None, b"")
     yield ("mdt.asc",
            "https://servicios.idee.es/wcs-inspire/mdt?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage"
            "&COVERAGEID=Elevacion25830_5&FORMAT=application/asc"
@@ -62,6 +85,10 @@ def jobs():
     west, east = min(c[0] for c in corners), max(c[0] for c in corners)
     query = f"[out:json][timeout:120][bbox:{south},{west},{north},{east}];(node;way;relation;);out body qt;"
     yield ("osm.json", "https://overpass-api.de/api/interpreter",
+           urllib.parse.urlencode({"data": query}).encode(), b"elements")
+    # Parks that reach beyond the area need their whole outline.
+    query = f"[out:json][timeout:60];relation[leisure=park]({south},{west},{north},{east});out geom;"
+    yield ("parks.json", "https://overpass-api.de/api/interpreter",
            urllib.parse.urlencode({"data": query}).encode(), b"elements")
 
 

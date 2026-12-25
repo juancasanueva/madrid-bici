@@ -1,0 +1,260 @@
+import * as THREE from 'three/webgpu'
+import { buildBeyond } from './city/beyond'
+import { H, loadCity, W } from './city/data'
+import { buildFacades } from './city/facade'
+import { Floor } from './city/floor'
+import { buildGround, buildRoofs } from './city/ground'
+import { buildWear } from './city/litter'
+import { buildPaint } from './city/paint'
+import { Driving } from './city/driving'
+import { Fleet } from './city/fleet'
+import { buildParked } from './city/parked'
+import { buildLandmarks, Hiding } from './city/landmarks'
+import { People } from './city/people'
+import { buildProps, clock, passer } from './city/props'
+import { Roads } from './city/roads'
+import { Streets, type Places } from './city/streets'
+import { buildTrees, leafFall, leafShade } from './city/trees'
+import { json, picture } from './core/load'
+import { SunShadow } from './light/shadow'
+import { Bake, marksOf, SUN } from './light/bake'
+import { Light } from './look/lit'
+import { Ease, STEPS, listen } from './look/ease'
+import { Post } from './look/post'
+import { Look } from './look/surfaces'
+import { normalize, normalWorldGeometry } from './look/tsl'
+import { Bike, type Post as Pole } from './ride/bike'
+import { Cockpit } from './ride/cockpit'
+import { Controls } from './ride/controls'
+import { Flight } from './ride/flight'
+import { buildHalos, Glows, shopPools, spread } from './look/glow'
+import { Herd } from './core/herd'
+import { Grass } from './city/grass'
+import { Jets } from './city/jets'
+import { Spray } from './city/spray'
+import { Leaves } from './city/leaves'
+import { Focus } from './ride/focus'
+import { EYE, Rider } from './ride/rider'
+import { Sound } from './ride/sound'
+import { Hud } from './ui/hud'
+
+/** Where the ride begins: on the Gran Vía a little east of Callao, in the middle of the right lane, the Telefónica ahead. */
+const START = { x: -205, z: -236.5, heading: 1.67 }
+/** How far one can ride. */
+const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
+
+export async function start() {
+  const query = new URLSearchParams(location.search)
+  const line = document.getElementById('line')!, beat = listen()
+  if (!navigator.gpu) throw new Error('This browser has no WebGPU yet. Try a current Chrome, Edge or Safari.')
+  const canvas = document.getElementById('view') as HTMLCanvasElement
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+  await renderer.init()
+  // The picture is developed in look/post.ts.
+  renderer.toneMapping = THREE.NoToneMapping
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 6000)
+
+  const [city, look, places, airImage] = await Promise.all([loadCity(), new Look().load(), json<Places>('city/places.json'), picture('city/sky.webp')])
+  const air = new THREE.Texture(airImage as any)
+  air.colorSpace = THREE.SRGBColorSpace
+  air.flipY = false
+  air.generateMipmaps = true
+  air.anisotropy = 8
+  air.needsUpdate = true
+
+  const bake = new Bake(city)
+  bake.sun.value.copy(look.sun)
+  const light = new Light(bake, look)
+  Herd.roofs = (xz) => bake.top(xz)
+  const sun = new THREE.DirectionalLight(bake.sunColour.value as THREE.Color, SUN * Math.PI)
+  sun.position.copy(look.sun).multiplyScalar(300)
+  scene.add(sun, sun.target)
+  const shadow = new SunShadow(sun, look.sun)
+  ;(scene as any).backgroundNode = look.heaven(normalize(normalWorldGeometry), bake.sun, bake.sunColour)
+
+  scene.add(buildGround(city, light), buildRoofs(city, light, air))
+  const floor = new Floor(city.ground, city.land)
+  const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = await buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads)
+  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 220))
+  // Only scenery: without it one can still ride.
+  const beyond = await buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
+  const landmarks = await buildLandmarks(city, light, facades.made)
+  const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 360))
+  bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
+  const wear = buildWear(city, floor, light)
+  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
+  const halos = buildHalos(props.lamps, light), glows = new Glows(light)
+  // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
+  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, paint, wear, landmarks.group, beyond)
+
+  // What a rider bumps into, by squares of eight metres.
+  const poles = new Map<string, Pole[]>()
+  const stand = (x: number, z: number, r: number) => {
+    const key = `${Math.floor(x / 8)},${Math.floor(z / 8)}`
+    if (!poles.has(key)) poles.set(key, [])
+    poles.get(key)!.push({ x, z, r })
+  }
+  for (const [x, z] of city.town.trees) stand(x, z, 0.24)
+  for (const p of [...props.poles, ...parked.poles, ...landmarks.poles]) stand(p.x, p.z, p.r)
+  const bike = new Bike({
+    floor: (x, z) => floor.at(x, z), wall: (x, z) => city.field.wall(x, z), road: (x, z) => city.field.road(x, z),
+    posts: (x, z) => {
+      const out: Pole[] = []
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = poles.get(`${Math.floor(x / 8) + i},${Math.floor(z / 8) + j}`); if (list) out.push(...list) }
+      driving.posts(x, z, out)
+      people.posts(x, z, out)
+      return out
+    },
+  })
+  const rider = new Rider(camera)
+  scene.add(rider.bicycle)
+  const cockpit = await Cockpit.load(rider, light)
+  rider.bicycle.visible = false
+
+  await facades.ready
+  await bake.run(renderer, scene, [halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
+
+  const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })
+  const ease = query.has('scale') ? null : new Ease(beat())
+  let most = STEPS[0].ratio
+  const size = () => {
+    const ratio = Math.min(devicePixelRatio, most)
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(innerWidth, innerHeight, false)
+    post.fit()
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+  }
+  addEventListener('resize', size)
+  size()
+
+  const controls = new Controls(canvas), streets = new Streets(city.town.names, city.town.streets), sound = new Sound()
+  const hud = new Hud(city, streets, places, controls)
+  /** Neither people nor cars where the rider comes to stand. */
+  const clear = () => { people.makeRoom(bike); driving.makeRoom(bike) }
+  /** Puts the rider on the nearest carriageway or square, looking along the street. */
+  const land = (x: number, z: number) => {
+    const spot = streets.near(x, z, (s) => s.w > 3)
+    if (spot) bike.place(spot.x, spot.z, spot.heading)
+    else bike.place(START.x, START.z, START.heading)
+    clear()
+  }
+  hud.onGoTo = land
+  const wake = () => sound.wake()
+  addEventListener('pointerdown', wake)
+  addEventListener('keydown', wake)
+  hud.onSound = () => hud.sound(sound.toggle())
+  controls.on((a) => {
+    if (a === 'bell') sound.bell()
+    if (a === 'sound') hud.sound(sound.toggle())
+    if (a === 'reset') land(bike.x, bike.z)
+  })
+
+  // ?view= holds the camera still, ?fly=0.4 the flight at that share of its way, ?on=street[,part] rides from there, ?ride skips the flight.
+  let mode: 'still' | 'fly' | 'ride' = 'fly'
+  bike.place(START.x, START.z, START.heading)
+  if (query.has('at')) { const [x, z, h] = query.get('at')!.split(',').map(Number); bike.place(x, z, (h * Math.PI) / 180) }
+  if (query.has('on')) {
+    const [name, part] = query.get('on')!.replaceAll('_', ' ').split(',')
+    const found = city.town.streets.filter((s) => city.town.names[s.n] === name).sort((a, b) => b.c.length - a.c.length)[0]
+    if (!found) throw new Error(`no street ${name}`)
+    const i = Math.max(Math.min(Number(part ?? Math.floor(found.c.length / 2 - 1)), found.c.length - 2), 0), [a, b] = [found.c[i], found.c[i + 1]]
+    bike.place(a[0], a[1], Math.atan2(b[0] - a[0], -(b[1] - a[1])))
+  }
+  // From where to where; heights are over the street.
+  const lookFrom = (v: number[]) => {
+    camera.position.set(v[0], v[1] + city.land.at(v[0], v[2]), v[2])
+    camera.lookAt(v[3], v[4] + city.land.at(v[3], v[5]), v[5])
+  }
+  if (query.has('view')) { mode = 'still'; lookFrom(query.get('view')!.split(',').map(Number)) } else if (query.has('ride') || query.has('on') || query.has('at')) mode = 'ride'
+
+  const begin = () => {
+    mode = 'ride'
+    rider.bicycle.visible = true
+    hud.show(true)
+    hud.help(controls.touch)
+  }
+  let flight: Flight | null = null
+  if (mode === 'ride') begin()
+  else if (mode === 'fly') {
+    rider.update(1, bike, controls, 0)
+    flight = new Flight(camera.position.clone(), camera.quaternion.clone())
+    flight.step(0, camera)
+    if (query.has('fly')) { flight.at(Number(query.get('fly')), camera); flight = null; mode = 'still' }
+    for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true })
+  }
+
+  const herds = [facades.herd, trees.herd, props.herd, parked.herd, driving.herd, people.herd]
+  const middle = () => (mode === 'ride' ? bike : camera.position), focus = new Focus(middle()), nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
+  /** Brings traffic and people to where one is now, but nobody onto the landing spot. */
+  const fill = () => {
+    driving.start({ x: focus.x, z: focus.z, heading: 0, speed: 0 })
+    people.start(focus)
+    clear()
+  }
+  fill()
+  line.textContent = 'opening the streets'
+  rider.bicycle.visible = true
+  camera.updateMatrixWorld()
+  shadow.follow(camera)
+  await post.warm()
+  rider.bicycle.visible = mode === 'ride'
+  document.getElementById('cover')!.classList.add('gone')
+  let frames = 0, before = performance.now(), rough = 0, green = 0
+  const demo = query.get('demo')?.split(',').map(Number)
+  renderer.setAnimationLoop(() => {
+    const now = performance.now()
+    const last = before, dt = Math.min((now - before) / 1000, 0.1)
+    before = now
+    if (mode === 'fly' && flight) {
+      const high = !flight.landing, there = flight.step(dt, camera)
+      if (there || (high && flight.landing)) clear()
+      if (there) { flight = null; begin() }
+    } else if (mode === 'ride') {
+      const input = hud.open ? { go: 0, brake: 0.6, steer: 0, sprint: false } : controls.read(dt)
+      if (demo) { input.go = demo[0]; input.steer = demo[1] ?? 0; input.sprint = !!demo[2] }
+      // Small steps keep the wheels on the ground when the picture is slow.
+      const steps = Math.ceil(dt / (1 / 90))
+      for (let i = 0; i < steps; i++) { bike.step(dt / steps, input); if (bike.knock > 1) sound.bump(bike.knock / 6) }
+      if (Math.abs(bike.x) > EDGE.x || Math.abs(bike.z) > EDGE.z) { bike.x = Math.max(-EDGE.x, Math.min(EDGE.x, bike.x)); bike.z = Math.max(-EDGE.z, Math.min(EDGE.z, bike.z)); bike.speed *= 0.9 }
+      rider.update(dt, bike, controls, now / 1000)
+      cockpit.show(Math.abs(bike.speed) * 3.6, bike.rolled)
+      hud.update(dt, bike.x, bike.z, bike.heading, bike.speed)
+      post.speed.value = Math.max(0, Math.abs(bike.speed) - 5) / 9
+      if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35; green = trees.crowns.reduce((n, t) => n + (Math.abs(t.x - bike.x) < 25 && Math.abs(t.z - bike.z) < 25 ? 1 : 0), 0) / 14 }
+      const step = ease?.feel((now - last) / 1000) ?? null
+      if (step !== null) { most = STEPS[step].ratio; size(); post.ease(STEPS[step]); leaves.ease(STEPS[step]) }
+      sound.update(dt, { speed: bike.speed, pedalling: input.go > 0, rolled: bike.rolled, rough: rough + bike.jolt, green: Math.min(green, 1), car: driving.heard(bike) })
+    }
+    if (focus.follow(middle())) fill()
+    grass.follow(middle())
+    clock.value += dt
+    const rider_ = mode === 'ride' || flight?.landing ? bike : nobody
+    passer.value.set(rider_.x, 0, rider_.z)
+    driving.step(dt, clock.value, [rider_, ...people.crossing()], focus)
+    people.step(dt, clock.value, rider_, focus, driving)
+    camera.updateMatrixWorld()
+    const foot = shadow.follow(camera)
+    bake.near.value.set(foot.x, foot.y, foot.z, shadow.reach)
+    const over = camera.position.y - city.land.at(camera.position.x, camera.position.z)
+    Herd.look(camera.position, over, city.town.gates)
+    hiding.look(camera.position, over)
+    for (const herd of herds) herd.update(renderer, camera, look.sun, foot, shadow.reach, 1)
+    leaves.update(renderer, dt, clock.value, middle(), mode === 'ride' ? bike : null, driving.traffic.cars)
+    spray.update(dt, mode === 'ride' ? bike : null, driving.traffic.cars, camera.position)
+    jets.update(camera.position)
+    glows.begin(camera.position)
+    driving.shine(glows)
+    props.shine(glows)
+    glows.end()
+    post.render()
+    frames++
+    ;(window as any).frames = frames
+  })
+  Object.assign(window as any, { game: { STEPS, ease, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
+  void EYE
+}

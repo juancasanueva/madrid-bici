@@ -12,13 +12,16 @@ from collections import defaultdict
 import mapbox_earcut as earcut
 import numpy as np
 import shapely
+from shapely import affinity
 from PIL import Image, ImageDraw
 from pyproj import Transformer
 from scipy import ndimage
+from scipy.spatial import cKDTree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
 from area import CX, CY, H, OUT, RAW, W, WORK, X0, X1, Y0, Y1, local
+from crowns import crowns
 
 START = time.time()
 
@@ -30,6 +33,14 @@ def say(*what):
 BASE = 640.0  # metres above sea level that become height 0
 KERB = 0.13
 HALF_W, HALF_H = W / 2, H / 2
+# Houses everybody knows, by a place inside them; layout.ts dresses them in the same order, counted from one.
+KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 444, -77), ("bellas", 509, -6), ("correos", -110, 171),
+         ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299), ("cervantes", 578, -122), ("biblioteca", 1120, -590)]
+# What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
+STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "teatro": (5, 9.1, 9.1, 20, 20, 20, 29), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,), "banco": (5, 7.5, 12, 14, 20.5, 20.5, 24)}
+# Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
+PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle"]
+FIRST_PART = 40
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
@@ -152,12 +163,25 @@ class Map:
                         rings.setdefault(member["role"] or "outer", []).append(LineString(self.line(way)))
                 def faces(lines):
                     merged = linemerge(lines) if len(lines) > 1 else (lines[0] if lines else None)
-                    return [Polygon(l.coords).buffer(0) for l in getattr(merged, "geoms", [merged] if merged else []) if l.is_ring]
+                    return [Polygon(l.coords).buffer(0) for l in getattr(merged, "geoms", [merged] if merged else []) if l.is_ring and len(l.coords) > 3]
                 outer, inner = unary_union(faces(rings["outer"])), unary_union(faces(rings["inner"]))
                 for p in polygons(outer.difference(inner)):
                     yield p, tags
 
 
+def parks():
+    """Parks that reach beyond the area, by their whole outline."""
+    to = Transformer.from_crs(4326, 25830, always_xy=True)
+    out = []
+    for e in json.loads((RAW / "parks.json").read_text())["elements"]:
+        lines = [LineString([local(*to.transform(p["lon"], p["lat"])) for p in m["geometry"]])
+                 for m in e["members"] if m["type"] == "way" and m["role"] != "inner" and len(m.get("geometry", [])) > 1]
+        merged = linemerge(lines) if len(lines) > 1 else lines[0]
+        out += [Polygon(l.coords).buffer(0) for l in getattr(merged, "geoms", [merged]) if l.is_ring and len(l.coords) > 3]
+    return out
+
+
+BAY = 2.05
 DRIVE = {"trunk": 3.2, "primary": 3.2, "secondary": 3.1, "tertiary": 3.0, "residential": 3.2, "living_street": 3.4,
          "service": 3.0, "tertiary_link": 3.2, "secondary_link": 3.2, "primary_link": 3.2, "trunk_link": 3.2, "unclassified": 3.1}
 
@@ -186,7 +210,7 @@ def roads(streets):
         parking += 2 * (tags.get("parking:both") in ("lane", "street_side") or tags.get("parking:lane:both") in ("parallel", "diagonal"))
         parking = min(parking, 2)
         flush = kind == "living_street" or tags.get("surface") in ("sett", "paving_stones", "unhewn_cobblestone") and kind in ("residential", "service", "living_street")
-        wide = lanes * DRIVE[kind] + 0.7 + parking * 2.05
+        wide = lanes * DRIVE[kind] + 0.7 + parking * BAY
         if tags.get("width"):
             wide = max(3.0, number(tags["width"], wide))
         line = [n for n in way["nodes"] if n in streets.at]
@@ -196,6 +220,19 @@ def roads(streets):
                         flush=flush, width=wide, surface=tags.get("surface", ""), speed=number(tags.get("maxspeed"), 30),
                         shared=tags.get("cycleway") == "shared_lane" or any(tags.get(f"cycleway:{s}") == "shared_lane" for s in ("left", "right", "both"))))
     return out
+
+
+def bays(ways, streets, solid):
+    """Residents park wherever the houses leave room for it, which the street map hardly ever says."""
+    shapely.prepare(solid)
+    for w in ways:
+        curve = LineString([streets.at[n] for n in w["nodes"]])
+        if w["kind"] != "residential" or w["flush"] or w["parking"] or w["lanes"] > 1 or not w["oneway"] or curve.length < 28:
+            continue
+        spots = shapely.points([curve.interpolate(at).coords[0] for at in np.arange(5, curve.length - 4, 3)])
+        free = 2 * np.percentile(shapely.distance(spots, solid), 15) - w["width"]
+        w["parking"] = 2 if free > 2 * BAY + 3.0 else 1 if free > BAY + 2.4 else 0
+        w["width"] += w["parking"] * BAY
 
 
 # ---------------------------------------------------------------- meshes
@@ -253,12 +290,18 @@ class Mesh:
         points = np.concatenate(self.points)
         extra = np.concatenate(self.extra).astype(np.float32)
         tris = np.concatenate(self.tris).astype(np.uint32)
+        # Faces that lie look up.
+        a, b, c = points[tris[:, 0]], points[tris[:, 1]], points[tris[:, 2]]
+        n = np.cross(b - a, c - a)
+        under = n[:, 1] < -1e-6 * np.abs(n).max(1).clip(1e-9)
+        tris[under] = tris[under][:, ::-1]
         # A square of the city at a time, so that the renderer can leave out what is behind.
         middle = points[tris].mean(1)
-        tile = np.floor((middle[:, 0] + HALF_W) / 300).clip(0, 7) + 8 * np.floor((middle[:, 2] + HALF_H) / 300).clip(0, 4)
+        across, down = W // 300, H // 300
+        tile = np.floor((middle[:, 0] + HALF_W) / 300).clip(0, across - 1) + across * np.floor((middle[:, 2] + HALF_H) / 300).clip(0, down - 1)
         order = np.argsort(tile, kind="stable")
         tris, tile = tris[order], tile[order].astype(int)
-        groups = [[int(np.searchsorted(tile, t)) * 3, int((tile == t).sum()) * 3] for t in range(40)]
+        groups = [[int(np.searchsorted(tile, t)) * 3, int((tile == t).sum()) * 3] for t in range(across * down)]
         write(name + ".pos", points)
         write(name + ".tag", extra)
         write(name + ".idx", tris)
@@ -267,6 +310,85 @@ class Mesh:
 
 def write(name, array):
     (OUT / f"{name}.bin.gz").write_bytes(gzip.compress(np.ascontiguousarray(array).tobytes(), 9, mtime=0))
+
+
+def seen(high, base, kind):
+    """Whether so much of a wall stands out over what is before it that it is drawn."""
+    return high - base > (0.6 if kind == 0 else 1.2)
+
+
+def close_fronts(sides, high, most=1.0):
+    """Beside a front the look outwards may end in the house next door. Hidden bits shorter than `most` metres next to a
+    street front become part of it, or one could see through the corner. sides: a ring of [from, to, base, kind] by steps."""
+    # The ends of a side that is a front otherwise.
+    for a, b, base, kind in sides:
+        few = min(int(most / (math.dist(a, b) / len(base))), len(base) - 1)
+        for order in (range(len(base)), range(len(base) - 1, -1, -1)):
+            order = list(order)
+            at = next((k for k, i in enumerate(order) if seen(high, base[i], kind[i])), None)
+            if at and at <= few and kind[order[at]] == 0:
+                for i in order[:at]:
+                    base[i], kind[i] = base[order[at]], 0
+    # Whole short sides between others.
+    steps = [(s, i, math.dist(s[0], s[1]) / len(s[2])) for s in sides for i in range(len(s[2]))]
+    n = len(steps)
+    shown = [seen(high, s[2][i], s[3][i]) for s, i, _ in steps]
+    front = [ok and s[3][i] == 0 for ok, (s, i, _) in zip(shown, steps)]
+    if not any(front):
+        return
+    first = front.index(True)
+    k = 1
+    while k < n:
+        at = (first + k) % n
+        if shown[at]:
+            k += 1
+            continue
+        run = 0
+        while k + run < n and not shown[(first + k + run) % n]:
+            run += 1
+        gap = [(first + k + j) % n for j in range(run)]
+        beside = next((q for q in ((gap[0] - 1) % n, (gap[-1] + 1) % n) if front[q]), None)
+        if beside is not None and sum(steps[g][2] for g in gap) < most:
+            s, i, _ = steps[beside]
+            for g in gap:
+                steps[g][0][2][steps[g][1]], steps[g][0][3][steps[g][1]] = s[2][i], 0
+        k += run
+
+
+def seams(walls):
+    """Outlines of neighbours miss each other by some centimetres. Where a wall ends because the house next door hides
+    what follows, a narrow strip runs on into that house, a little inwards so that it stays behind a flush front."""
+    w = np.array(walls)
+    ends = np.concatenate([w[:, 1:3], w[:, 3:5]])
+    owner = np.tile(np.arange(len(w)), 2)
+    pairs = cKDTree(ends).query_pairs(0.6, output_type="ndarray")
+    gap = np.linalg.norm(ends[pairs[:, 0]] - ends[pairs[:, 1]], axis=1)
+    a, b = owner[pairs[:, 0]], owner[pairs[:, 1]]
+    own, other = (w[a, 0] == w[b, 0]) & (gap < 0.03), (w[a, 0] != w[b, 0]) & (gap > 0.015)
+    joined, close = np.zeros(len(ends), bool), np.zeros(len(ends), bool)
+    joined[pairs[own].ravel()] = True
+    close[pairs[other].ravel()] = True
+    out = []
+    for e in np.nonzero(close & ~joined)[0]:
+        n, x0, z0, x1, z1, low, high, kind = walls[owner[e]]
+        long = math.dist((x0, z0), (x1, z1))
+        dx, dz = (x1 - x0) / long, (z1 - z0) / long
+        p, s = (np.array([x0, z0]), -1) if e < len(w) else (np.array([x1, z1]), 1)
+        q = p + np.array([dx, dz]) * s * 0.2 - np.array([dz, -dx]) * 0.05
+        out.append([n, *(q if s < 0 else p), *(p if s < 0 else q), low, high, kind or 1])
+    return out
+
+
+def earth(air, pix):
+    """Bare ground as seen from the air: bright and more red than blue. Cells of two metres, then rounded off."""
+    n = 2 * pix
+    mean = air.reshape(H // 2, n, W // 2, n, 3).mean((1, 3))
+    bare = ndimage.median_filter((mean.mean(2) > 104) & (mean[..., 0] > mean[..., 2] * 1.1), 3)
+    strips = []
+    for r, row in enumerate(bare):
+        edge = np.flatnonzero(np.diff(np.r_[0, row.astype(int), 0]))
+        strips += [box(a * 2 - HALF_W, r * 2 - HALF_H, b * 2 - HALF_W, r * 2 + 2 - HALF_H) for a, b in edge.reshape(-1, 2)]
+    return unary_union(strips).buffer(1.5, quad_segs=3).buffer(-2.4, quad_segs=3).buffer(1.2, quad_segs=3).simplify(0.4)
 
 
 # ---------------------------------------------------------------- the parts together
@@ -287,7 +409,8 @@ def main():
     groups = defaultdict(list)
     for plot, floors, faces in parts.values():
         groups[plot, floors].extend(faces)
-    skip = json.loads((RAW.parent / "landmarks.json").read_text())
+    marks = json.loads((RAW.parent / "landmarks.json").read_text())
+    skip = [l for l in marks if "house" not in l]
     gone = [Point(l["x"], l["z"]).buffer(l["r"]) if "r" in l else Polygon(l["ring"]) for l in skip]
     blocks = []
     for (plot, floors), faces in groups.items():
@@ -295,14 +418,44 @@ def main():
             if shape.area < 4 or not shape.intersects(AREA):
                 continue
             c = shape.representative_point()
-            if any(g.contains(c) for g in gone):
+            if any(g.contains(c) for g, l in zip(gone, skip) if not l.get("cut")):
                 continue
-            blocks.append([plot, floors, shape])
+            left = unary_union([g for g, l in zip(gone, skip) if l.get("cut") and g.intersects(shape)])
+            if left.is_empty:
+                blocks.append([plot, floors, shape])
+            else:  # A model takes the place of part of the house: thin leftovers go too.
+                blocks += [[plot, floors, p] for p in polygons(shape.difference(left)) if not p.buffer(-1.6).is_empty]
+    # Houses drawn by hand: they take the place of all parts the cadastre has in that plot.
+    own = []
+    for name in dict.fromkeys(l["house"] for l in marks if "house" in l):
+        spot = Point(next(k[1:] for k in KNOWN if k[0] == name))
+        plot = min(blocks, key=lambda b: b[2].distance(spot))[0]
+        blocks = [b for b in blocks if b[0] != plot]
+        higher = Polygon()
+        for l in sorted((l for l in marks if l.get("house") == name), key=lambda l: -l["high"]):
+            for shape in polygons(Polygon(l["ring"], l.get("holes", [])).difference(higher)):
+                if shape.area > 1:
+                    own.append((l, [plot, max(2, round(l["high"] / 3.6)), shape]))
+            higher = higher.union(Polygon(l["ring"]).buffer(0.01))
+    drawn = {len(blocks) + i: l for i, (l, _) in enumerate(own)}
+    blocks += [b for _, b in own]
     plots = sorted({b[0] for b in blocks})
     index = {p: i for i, p in enumerate(plots)}
     say("parts", len(parts), "blocks", len(blocks), "plots", len(plots))
 
-    def tall(plot, floors):
+    known = {}
+    for k, (name, x, z) in enumerate(KNOWN):
+        here = {b[0] for b in blocks if b[2].distance(Point(x, z)) < 1} or {min(blocks, key=lambda b: b[2].distance(Point(x, z)))[0]}
+        known.update({plot: k + 1 for plot in here})
+        say("known", name, [(p, round(sum(b[2].area for b in blocks if b[0] == p)), max(b[1] for b in blocks if b[0] == p)) for p in here])
+
+    def tall(plot, floors, n):
+        if n in drawn:
+            return drawn[n]["high"], 5, (drawn[n]["high"] - 5) / max(floors - 1, 1)
+        name = KNOWN[known[plot] - 1][0] if plot in known else ""
+        if name in STOREYS:
+            high = STOREYS[name][min(floors, len(STOREYS[name])) - 1]
+            return high, min(high, 5), max((high - 5) / max(floors - 1, 1), 1)
         year, use = info.get(plot, (1900, ""))
         low, up = (4.6, 3.45) if year < 1960 else (4.2, 3.05)
         if "office" in use or "public" in use:
@@ -313,7 +466,7 @@ def main():
     RES = 4
     ids = Image.new("I", (W * RES, H * RES), 0)
     pen = ImageDraw.Draw(ids)
-    for n in sorted(range(len(blocks)), key=lambda n: blocks[n][1]):
+    for n in sorted(range(len(blocks)), key=lambda n: drawn[n]["high"] / 3.6 if n in drawn else blocks[n][1]):
         shape = blocks[n][2]
         to = lambda r: [((x + HALF_W) * RES - .5, (z + HALF_H) * RES - .5) for x, z in r.coords]
         if shape.interiors:
@@ -332,11 +485,22 @@ def main():
     free, _ = ndimage.label(ids[::2, ::2] == 0)
     sizes = np.bincount(free.ravel())
     sizes[0] = 0
-    open_air = free == sizes.argmax()
+    # Squares closed in by arches count as street: wherever several points of a named street lie.
+    streets = Map()
+    met = np.zeros(len(sizes), int)
+    for w in streets.ways.values():
+        t = w.get("tags", {})
+        if t.get("name") and t.get("highway") in ("pedestrian", "residential", "living_street", "tertiary", "secondary", "primary") and t.get("area") != "yes":
+            for x, z in {tuple(q) for q in streets.line(w)}:
+                r, c = int((z + HALF_H) * RES) // 2, int((x + HALF_W) * RES) // 2
+                if 0 <= r < free.shape[0] and 0 <= c < free.shape[1]:
+                    met[free[r, c]] += 1
+    met[0] = 0
+    open_air = (free == sizes.argmax()) | ((met >= 4) & (sizes > 400))[free]
     say("street share", open_air.mean())
 
     # Outer walls: what is seen above the neighbour, street sides apart from courtyards.
-    heights = np.array([0.0] + [tall(p, f)[0] for p, f, _ in blocks])
+    heights = np.array([0.0] + [tall(p, f, n)[0] for n, (p, f, _) in enumerate(blocks)])
     walls = []
     feet = {}
     for n, (plot, floors, shape) in enumerate(blocks):
@@ -346,9 +510,13 @@ def main():
             pts = np.array(shapely.simplify(r, 0.12).coords)
             if r.is_ccw != (k == 0):
                 pts = pts[::-1]
+            # Starting with the longest wall, every short step has a wall before it.
+            first = int(np.argmax(np.hypot(*np.diff(pts, axis=0).T)))
+            pts = np.vstack([pts[first:-1], pts[:first + 1]])
+            sides = []
             for a, b in zip(pts[:-1], pts[1:]):
                 length = math.dist(a, b)
-                if length < 0.3:
+                if length < 0.02:
                     continue
                 along = (b - a) / length
                 out = np.array([along[1], -along[0]])
@@ -360,10 +528,16 @@ def main():
                 other = ids[row, col]
                 base = np.where(other == n + 1, 1e3, heights[other])
                 kind = np.where(other > 0, 2, np.where(open_air[row // 2, col // 2], 0, 1))
-                start = 0
+                # A short step in the wall looks into its own corner: it belongs to the wall before it.
+                if length < 0.9 and base[0] > 900 and sides:
+                    base, kind = np.full(steps, sides[-1][2][-1]), np.full(steps, sides[-1][3][-1])
+                sides.append([a, b, base.astype(float), kind])
+            close_fronts(sides, high)
+            for a, b, base, kind in sides:
+                steps, start = len(base), 0
                 for i in range(1, steps + 1):
                     if i == steps or abs(base[i] - base[start]) > 0.4 or kind[i] != kind[start]:
-                        if high - base[start] > (0.6 if kind[start] == 0 else 1.2):
+                        if seen(high, base[start], kind[start]):
                             p0, p1 = a + (b - a) * (start / steps), a + (b - a) * (i / steps)
                             walls.append([n, *p0, *p1, base[start], high, kind[start]])
                             if kind[start] == 0:
@@ -372,7 +546,9 @@ def main():
         probe = np.array(street) if street else np.array(shape.exterior.coords)
         feet.setdefault(plot, []).append(ground.at(probe[:, 0], probe[:, 1]))
     foot = {p: float(np.concatenate(v).max()) + KERB for p, v in feet.items()}
-    say("walls", len(walls), {k: sum(w[7] == k for w in walls) for k in (0, 1, 2)})
+    strips = seams(walls)
+    walls += strips
+    say("walls", len(walls), "strips", len(strips), {k: sum(w[7] == k for w in walls) for k in (0, 1, 2)})
 
     # Roof colours and the roof picture, from the air.
     PIX = 2
@@ -384,7 +560,6 @@ def main():
     sky.save(OUT / "sky.webp", quality=78, method=6)
     air = np.asarray(sky).astype(np.float32)
 
-    streets = Map()
     ways = roads(streets)
     grand = unary_union([LineString([streets.at[n] for n in w["nodes"]]) for w in ways
                          if w["name"] in ("Gran Vía", "Calle de Alcalá", "Paseo del Prado", "Paseo de Recoletos", "Plaza de Cibeles", "Calle Mayor", "Calle de Serrano")
@@ -395,16 +570,16 @@ def main():
     roof = Mesh()
     for n, (plot, floors, shape) in enumerate(blocks):
         year, use = info.get(plot, (1900, ""))
-        high, low, up = tall(plot, floors)
+        high, low, up = tall(plot, floors, n)
         x, z = shape.representative_point().coords[0]
         inner = shape.buffer(-1.0)
         spot = np.array([p.coords[0] for q in polygons(inner)[:3] for p in [q.representative_point(), q.centroid]] or [(x, z)])
         c = ((spot[:, 0] + HALF_W) * PIX).astype(int).clip(3, W * PIX - 4)
         r = ((spot[:, 1] + HALF_H) * PIX).astype(int).clip(3, H * PIX - 4)
         colour = np.median(np.concatenate([air[b - 3:b + 4, a - 3:a + 4].reshape(-1, 3) for a, b in zip(c, r)]), 0)
-        tiled = colour[0] > colour[2] * 1.28 and shape.area > 25 and floors < 9
+        tiled = n not in drawn and colour[0] > colour[2] * 1.28 and shape.area > 25 and floors < 9
         kind = 0 if "residential" in use else 1 if "office" in use else 2 if "retail" in use else 3
-        flags = (1 if grand.intersects(shape) else 0) + (2 if mayor.intersects(shape) else 0) + (4 if tiled else 0)
+        flags = (1 if grand.intersects(shape) else 0) + (2 if mayor.intersects(shape) else 0) + (4 if tiled else 0) + 8 * (FIRST_PART + PARTS.index(drawn[n]["part"]) if n in drawn else known.get(plot, 0))
         y = foot[plot]
         table[n] = [index[plot], floors, year, kind, flags, y, high, low, up, *(colour / 255)]
         top = y + high + (0.35 if tiled else 0)
@@ -428,7 +603,12 @@ def main():
     # The ground.
     say('blocks written')
     solid = unary_union([b[2] for b in blocks] + [g for g, l in zip(gone, skip) if l.get("solid", True)]).buffer(0)
+    gates = passages(streets, solid)
+    solid = solid.difference(unary_union([LineString([g[:2], g[2:4]]).buffer(g[4] / 2, cap_style=3) for g in gates])).buffer(0)
+    say("passages", len(gates))
     line = lambda w: LineString([streets.at[n] for n in w["nodes"]])
+    bays(ways, streets, solid)
+    say("bays", sum(1 for w in ways if w["parking"]))
     carriage = unary_union([line(w).buffer(w["width"] / 2, cap_style=2 if len(w["nodes"]) > 1 else 1, join_style=1) for w in ways if not w["flush"]]
                            + [Point(streets.at[n]).buffer(w["width"] / 2 - .2) for w in ways if not w["flush"] for n in (w["nodes"][0], w["nodes"][-1])])
     for relation in streets.areas(lambda t: t.get("area:highway") in ("primary", "secondary", "tertiary", "residential")):
@@ -442,11 +622,16 @@ def main():
     say('carriage')
     green = lambda t: t.get("landuse") in ("grass", "flowerbed", "meadow", "forest") or t.get("leisure") == "garden" and t.get("access") != "private" or t.get("natural") in ("scrub", "shrubbery")
     lawn = unary_union([p for p, t in streets.areas(green)])
-    park = unary_union([p for p, t in streets.areas(lambda t: t.get("leisure") == "park")])
+    park = unary_union([p for p, t in streets.areas(lambda t: t.get("leisure") == "park")] + parks())
     water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")])
     plaza = unary_union([p for p, t in streets.areas(lambda t: t.get("highway") == "pedestrian" or t.get("place") == "square")]
                         + [line(dict(nodes=[n for n in w["nodes"] if n in streets.at])).buffer(5) for w in streets.ways.values()
                            if w.get("tags", {}).get("highway") == "pedestrian" and w.get("tags", {}).get("area") != "yes" and w.get("tags", {}).get("layer", "0") in ("0", "1") and len([n for n in w["nodes"] if n in streets.at]) > 1])
+    # In the great parks one walks on earth where the picture from the air shows it and on the paths, and on green elsewhere.
+    great = unary_union([p for p in polygons(park) if p.area > 40000]).intersection(AREA)
+    walks = unary_union([LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1])
+    lawn = unary_union([lawn, great.difference(earth(air, PIX)).difference(walks)])
+    plaza = plaza.difference(unary_union([p for p in polygons(park) if p.area > 40000]))
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
     layers["asphalt"] = carriage
@@ -461,7 +646,7 @@ def main():
     layers["walk"] = rest
     say('layers')
     floor = Mesh()
-    tiles = [box(-HALF_W + i * 100, -HALF_H + j * 100, -HALF_W + i * 100 + 100, -HALF_H + j * 100 + 100) for i in range(24) for j in range(15)]
+    tiles = [box(-HALF_W + i * 100, -HALF_H + j * 100, -HALF_W + i * 100 + 100, -HALF_H + j * 100 + 100) for i in range(W // 100) for j in range(H // 100)]
     for name, shape in layers.items():
         before = sum(len(t) for t in floor.tris)
         faces = polygons(shape)
@@ -487,6 +672,7 @@ def main():
         say(name, sum(len(t) for t in floor.tris) - before)
     # The upright face of the kerb.
     for p in polygons(carriage):
+        p = shapely.geometry.polygon.orient(p)
         for r in [p.exterior, *p.interiors]:
             pts = np.array(shapely.segmentize(r, 9).coords)
             y = ground.at(pts[:, 0], pts[:, 1])
@@ -517,13 +703,63 @@ def main():
     write("field", field)
 
     say('field')
-    town(streets, ways, ground, carriage, solid, shared, plaza, meta)
+    town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates)
     meta.update(width=W, height=H, base=BASE, kerb=KERB, plots=len(plots))
     (OUT / "meta.json").write_text(json.dumps(meta))
     print({p.name: p.stat().st_size // 1024 for p in sorted(OUT.iterdir())})
 
 
-def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
+def passages(streets, solid):
+    """Ways through houses: [x, z, x, z, width] from face to face, short ones only."""
+    out = []
+    for w in streets.ways.values():
+        t = w.get("tags", {})
+        if t.get("tunnel") != "building_passage" or t.get("highway") not in ("pedestrian", "footway", "steps", "service", "living_street", "residential"):
+            continue
+        p = np.array(streets.line(w))
+        if len(p) < 2 or np.linalg.norm(np.diff(p, axis=0), axis=1).sum() > 18 or np.linalg.norm(p[-1] - p[0]) < 2:
+            continue
+        d = (p[-1] - p[0]) / np.linalg.norm(p[-1] - p[0])
+        inner = [q for q in getattr(LineString([p[0] - d * 16, p[-1] + d * 16]).intersection(solid), "geoms", [LineString([p[0] - d * 16, p[-1] + d * 16]).intersection(solid)])
+                 if q.length > 1.5 and q.distance(LineString(p)) < 0.5]
+        if not inner:
+            continue
+        ends = np.array([c for q in inner for c in q.coords])
+        run = (ends - p[0]) @ d
+        a, b = p[0] + d * run.min(), p[0] + d * run.max()
+        if run.max() - run.min() > 26 or not (abs(a[0]) < HALF_W - 6 and abs(a[1]) < HALF_H - 6):
+            continue
+        out.append([*[round(float(v), 2) for v in (*a, *b)], 4.4 if t["highway"] in ("pedestrian", "steps") else 3.0])
+    return out
+
+
+def zebras(found):
+    """One set of bars a crossing, the widest first, and no bar across another. found: (node, bars, stop line or None)."""
+    out, laid, done = [], [], set()
+    for node, bars, stop in sorted(found, key=lambda f: -len(f[1])):
+        if node in done or not bars:
+            continue
+        done.add(node)
+        tree = shapely.STRtree([shape for shape, _ in laid])
+        free, turned = [], 0.0
+        for bar in bars:
+            _, x, z, angle, long, wide = bar
+            shape = affinity.translate(affinity.rotate(box(-long / 2, -wide / 2, long / 2, wide / 2), angle, (0, 0), use_radians=True), x, z)
+            hits = tree.query(shape.buffer(0.3), "intersects")
+            turned = max([turned, *(abs(math.sin(angle - laid[k][1])) for k in hits)])
+            if not len(hits):
+                free.append((shape, bar))
+        # The rest of a zebra goes on beside another one only where both look the same way.
+        if len(free) < (2 if turned < 0.2 else max(3, len(bars) * 0.6)):
+            continue
+        laid.extend((shape, bar[3]) for shape, bar in free)
+        out.extend(bar for _, bar in free)
+        if stop:
+            out.append(stop)
+    return out
+
+
+def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
     """Everything that is a list: streets, markings, trees, lamps, shops, walks."""
     r2 = lambda v: round(float(v), 2)
     inside = lambda x, z, pad=0: abs(x) < HALF_W - pad and abs(z) < HALF_H - pad
@@ -547,7 +783,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
             if len(pts) > 1 and any(inside(*p) for p in pts):
                 lines.append(dict(n=names.index(tags["name"]), k="walk", l=0, o=0, w=6, f=1, p=0, v=0, b=0, i=[], c=[[r2(x), r2(z)] for x, z in pts]))
 
-    # Paint: [kind, x, z, angle, length, width]; 0 line, 1 zebra bar, 2 arrow, 3 bicycle with 30.
+    # Paint: [kind, x, z, angle, length, width]; 0 line, 1 zebra bar, 2 arrow, 3 bicycle with 30, 4 green line of the residents.
     paint = []
     widest = defaultdict(float)
     for w in ways:
@@ -557,7 +793,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
     near_circle = shapely.STRtree(circles)
     room = carriage.buffer(-0.15)
     shapely.prepare(room)
-    def dash(curve, on, off, wide):
+    def dash(curve, on, off, wide, kind=0):
         for piece in getattr(curve, "geoms", [curve]):
             at = 0.0
             while at < piece.length:
@@ -566,9 +802,9 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
                     a, b = np.array(piece.interpolate(at).coords[0]), np.array(piece.interpolate(end).coords[0])
                     m = (a + b) / 2
                     if inside(*m) and room.contains(Point(m)):
-                        paint.append([0, *m, math.atan2(b[1] - a[1], b[0] - a[0]), math.dist(a, b), wide])
+                        paint.append([kind, *m, math.atan2(b[1] - a[1], b[0] - a[0]), math.dist(a, b), wide])
                 at = end + off
-    crossings = set()
+    crossings, found = set(), []
     for i, _, tags in streets.points(lambda t: str(t.get("highway", "")).startswith("crossing")):
         if tags.get("crossing") not in ("no", "unmarked", "informal"):
             crossings.add(i)
@@ -580,6 +816,10 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
         zebra = [streets.at[n] for n in w["nodes"] if n in crossings]
         cut = unary_union([circles[k] for k in near_circle.query(curve.buffer(12))])
         gap = unary_union([cut] + [Point(p).buffer(4.2) for p in zebra])
+        for side in (1, -1)[:w["parking"]]:
+            edge = curve.offset_curve(side * (w["width"] / 2 - BAY)).difference(gap)
+            if not edge.is_empty:
+                dash(edge, 1.2, 1.2, 0.11, 4)
         for k in range(1, lanes):
             offset = (k - lanes / 2) * wide
             try:
@@ -595,16 +835,18 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
             if n not in crossings:
                 continue
             p = np.array(streets.at[n])
-            q = np.array(streets.at[w["nodes"][i + 1 if i + 1 < len(w["nodes"]) else i - 1]])
-            d = (q - p) / max(1e-6, math.dist(p, q))
+            a, b = (np.array(streets.at[w["nodes"][k]]) for k in (max(i - 1, 0), min(i + 1, len(w["nodes"]) - 1)))
+            d = (b - a) / max(1e-6, math.dist(a, b))
             side = np.array([-d[1], d[0]])
+            bars, line = [], None
             for s in np.arange(-w["width"] / 2 - 2, w["width"] / 2 + 2, 1.0):
                 m = p + side * s
                 if room.contains(Point(m)):
-                    paint.append([1, *m, math.atan2(d[1], d[0]), 3.6, 0.5])
+                    bars.append([1, *m, math.atan2(d[1], d[0]), 3.6, 0.5])
             stop = p - d * 3.6
             if room.contains(Point(stop)) and streets.nodes[n]["tags"].get("crossing") == "traffic_signals":
-                paint.append([0, *stop, math.atan2(side[1], side[0]), w["lanes"] * wide - 0.4, 0.4])
+                line = [0, *stop, math.atan2(side[1], side[0]), w["lanes"] * wide - 0.4, 0.4]
+            found.append((n, bars, line))
         if w["kind"] in ("primary", "secondary", "tertiary", "trunk") and w["oneway"]:
             for at in np.arange(18, curve.length - 14, 120):
                 a, b = np.array(curve.interpolate(at).coords[0]), np.array(curve.interpolate(at + 1).coords[0])
@@ -614,8 +856,12 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
                     if room.contains(Point(m)) and inside(*m) and not cut.contains(Point(m)):
                         paint.append([3 if k == lanes - 1 else 2, *m, math.atan2(d[1], d[0]), 3.4, 1.6])
         elif w["speed"] <= 30 and w["oneway"] and curve.length > 40:
-            a, b = np.array(curve.interpolate(12).coords[0]), np.array(curve.interpolate(13).coords[0])
+            at = next((d for d in range(12, int(curve.length) - 8, 4) if all(curve.interpolate(d).distance(Point(p)) > 5.5 for p in zebra)), None)
+            if at is None:
+                continue
+            a, b = np.array(curve.interpolate(at).coords[0]), np.array(curve.interpolate(at + 1).coords[0])
             paint.append([3, *a, math.atan2(*(b - a)[::-1]), 3.4, 1.6])
+    paint.extend(zebras(found))
     seen = {}
     for p in paint:
         seen[p[0], round(p[1] * 2), round(p[2] * 2)] = p
@@ -641,6 +887,24 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
             row = LineString(streets.line(w))
             for at in np.arange(0, row.length, 7):
                 plant(*row.interpolate(at).coords[0], w["tags"])
+    # Parks are woods the street map hardly knows: their trees are those seen from the air, clear of the paths.
+    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")])
+    paths = [LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1]
+    wood = park.intersection(AREA).difference(unary_union([solid.buffer(2.5), *paths]))
+    shapely.prepare(wood)
+    near = {(round(x / 5), round(z / 5)) for x, z, *_ in trees}
+    air = Image.open(OUT / "sky.webp").convert("RGB")
+    cols, rows = crowns(air.resize((W * 4 // 3, H * 4 // 3), Image.LANCZOS), 4 / 3, 7.5)
+    seen = np.c_[(cols + .5) * .75 - HALF_W, (rows + .5) * .75 - HALF_H]
+    known = len(trees)
+    # How uneven the picture is, in cells of four metres.
+    rough = np.asarray(air.convert("L").resize((W * 2, H * 2)), np.float32).reshape(H // 4, 8, W // 4, 8).std((1, 3))
+    for x, z in seen[shapely.contains_xy(wood, seen[:, 0], seen[:, 1])]:
+        cell = (round(x / 5), round(z / 5))
+        if cell not in near and inside(x, z, 2) and rough[int((z + HALF_H) / 4), int((x + HALF_W) / 4)] > 7:  # an even green is a lawn
+            near.add(cell)
+            trees.append([r2(x), r2(z), 0 if (x * 13 + z * 7) % 1 < 0.55 else 1, 0])
+    say("trees seen from the air", len(trees) - known)
     off_road = carriage.buffer(0.35)
     shapely.prepare(off_road)
     trees = [t for t in trees if not off_road.contains(Point(t[0], t[1]))]
@@ -720,7 +984,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
                             walks.append(c)
     ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0])]
     data = dict(names=names, streets=lines, trees=trees, lamps=lamps, signals=signals, benches=benches, bins=bins, stops=stops, metro=metro,
-                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds)
+                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates)
     say({k: len(v) for k, v in data.items()})
     (OUT / "town.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 

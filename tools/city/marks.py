@@ -1,7 +1,11 @@
 """Writes data/landmarks.json: monuments that are modelled by hand, with their outlines from the street map."""
 import json
+import math
 
-from shapely.geometry import Polygon
+import numpy as np
+import shapely
+from shapely.geometry import Point, Polygon, box
+from shapely.ops import unary_union
 
 from area import RAW
 from build import Map
@@ -13,9 +17,82 @@ for name, way in WAYS.items():
     ring = streets.line(streets.ways[way])
     shape = Polygon(ring)
     c = shape.centroid
-    box = list(shape.minimum_rotated_rectangle.exterior.coords)
-    out.append(dict(name=name, x=round(c.x, 2), z=round(c.y, 2), ring=[[round(a, 2), round(b, 2)] for a, b in ring], box=[[round(a, 2), round(b, 2)] for a, b in box[:4]]))
+    around = list(shape.minimum_rotated_rectangle.exterior.coords)
+    out.append(dict(name=name, x=round(c.x, 2), z=round(c.y, 2), ring=[[round(a, 2), round(b, 2)] for a, b in ring], box=[[round(a, 2), round(b, 2)] for a, b in around[:4]]))
+    if name == "alcala":
+        out[-1]["solid"] = False  # People walk and ride through its arches.
     print(name, round(c.x, 1), round(c.y, 1), "area", round(shape.area, 1), out[-1]["box"])
+def turned(x, z, dx, dz, shape):
+    """A plan drawn looking at the front, x to the right and o towards the eye, put where its front looks along (dx, dz)."""
+    long = (dx * dx + dz * dz) ** .5
+    dx, dz = dx / long, dz / long
+    return shapely.transform(shape, lambda p: np.column_stack([x + p[:, 0] * dz + p[:, 1] * dx, z - p[:, 0] * dx + p[:, 1] * dz]))
+
+
+# Whole models that take the place of a house, or stand where the cadastre has none. The same places as SPOTS in landmarks.ts.
+almudena = unary_union([box(-20.3, -48, 20.3, .4), box(-34, -65, 34, -47.3), box(-25, -84, 25, -64), Point(0, -83).buffer(20.5)])
+francisco = unary_union([Point(0, 0).buffer(30.4), box(-25.6, 15, 25.6, 26)])
+PLANS = [
+    ("almudena", -1017, 208.8, .113, -.9936, almudena, True), ("francisco", -1021.5, 843, .945, -.327, francisco, True),
+    ("velazquez", 846, 488.6, -.98, .196, box(-10.2, -6.2, 10.2, 3.2), True), ("congreso", 511.7, 221.3, -.363, .932, box(-10.4, .2, 10.4, 9), True),
+    ("debod", -1284.6, -669.9, .966, -.26, box(-6.3, -12.5, 6.3, 5.5), False), ("cervantes", -851, -571.5, -.81, .59, box(-7.4, -6.4, 7.4, 8), False),
+    ("oriente", -820.2, -33, .99, -.1, box(-5.1, -3.8, 5.1, 3.8), False),
+]
+for name, x, z, dx, dz, plan, cut in PLANS:
+    shape = turned(x, z, dx, dz, plan)
+    out.append(dict(name=name, x=x, z=z, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], cut=cut))
+# Small works of the records that stand where a model does: the platform in the pool of Debod, a sentry box on the steps of the Congress.
+out += [dict(name="pool", x=-1247, z=-681, r=34, solid=False, cut=True), dict(name="box", x=508.5, z=239, r=4, solid=False)]
+
+
+# Great houses drawn by hand in a few clear blocks, where the cadastre splits them into dozens: (part, metres up to the roof, outline).
+# The part says which bays from Blender dress it (GREAT in kits.ts); what lies inside a higher part goes to that one.
+def local(x, z, dx, dz):
+    """Outlines drawn as seen from the front: x to the right, o towards the eye, the front looking along (dx, dz)."""
+    return lambda *pts: shapely.transform(Polygon(pts), lambda p: np.column_stack([x + (p[:, 0] * dz + p[:, 1] * dx) / math.hypot(dx, dz), z + (-p[:, 0] * dx + p[:, 1] * dz) / math.hypot(dx, dz)]))
+
+
+def rect(x0, x1, o0, o1):
+    return (x0, o0), (x1, o0), (x1, o1), (x0, o1)
+
+
+spain = local(-728.9, -662.5, -.818, .576)
+phone, arts, post, books = local(50.8, -232.8, .108, .994), local(502, -35, -.272, -.962), local(876.25, -95.5, -.782, -.624), local(1055.8, -618.6, -.942, -.336)
+TOWER = [(-814.5, -736.5), (-800.5, -712.5), (-803, -701), (-822, -688), (-834, -705), (-836, -716), (-830, -727)]
+# The prow of the Capitol is round.
+PROW = Polygon([(-356, -277.5), (-315.3, -242.5), (-384, -247), (-380, -258), (-366.5, -265), (-361, -275.5)])
+PROW = PROW.buffer(-4.3).buffer(4.3, quad_segs=5).union(PROW.intersection(box(-400, -300, -335, -200)))
+MASSES = {
+    "españa": [
+        ("espana_wing", 48.6, Polygon([(-725, -727.7), (-717.8, -726.3), (-665.4, -649.6), (-666.7, -642), (-694, -622), (-703.2, -624.2), (-713, -640), (-744.4, -684), (-754.8, -699.5), (-753, -708.6)])),
+        ("espana_side", 74.6, spain(*rect(-36, 36, -34, -6))), ("espana", 80.2, spain(*rect(-30.5, 30.5, -40, .3))), ("espana_top", 106.8, spain(*rect(-17, 17, -28, -1.8)))],
+    "torre": [
+        ("torre", 126, Polygon(TOWER)), ("torre_top", 137.6, Polygon(TOWER).buffer(-3.4, join_style=2)),
+        ("torre_wing", 62.2, Polygon([(-822, -688), (-833, -680), (-846, -698.5), (-834, -705)])), ("torre_wing", 39.8, Polygon([(-833, -680), (-839.5, -674.5), (-854.5, -695), (-845.5, -701), (-846, -698.5)])),
+        ("torre_wing", 36, Polygon([(-824, -756), (-813, -734), (-830, -727), (-836, -716), (-834, -705), (-845.5, -701), (-863, -733), (-829.7, -747.5), (-831, -752)]))],
+    "capitol": [
+        ("capitol", 36, PROW), ("capitol_prow", 39.6, PROW.intersection(box(-342, -300, -300, -200))), ("capitol_top", 56.4, PROW.buffer(-1.1).intersection(box(-337, -300, -300, -200)))],
+    "telefonica": [
+        ("telefonica", 45.3, Polygon([(32.5, -288), (27, -238.5), (30, -235), (71.5, -230.5), (74.3, -232.3), (84.5, -265.5), (58, -274.5), (59, -280)])),
+        ("telefonica", 50.6, phone(*rect(-15, 15, -26, -1.6))), ("telefonica", 56.4, phone(*rect(-7.6, 7.6, -15.6, -.3)))],
+    "bellas": [
+        ("bellas", 25, Polygon([(487.7, -31), (516, -39), (527.4, 1), (526.4, 3), (528.5, 4), (533.5, 21.5), (507.7, 29), (491.7, -19)])),
+        ("bellas_step", 33.6, arts(*rect(-14.2, 11.5, -44, -3.6))), ("bellas_step", 41.4, arts(*rect(-12.4, 6, -30, -7.4))), ("bellas_tower", 50, arts(*rect(4.6, 13.2, -20.5, -12)))],
+    "cibeles": [
+        ("cib_wing", 20.8, Polygon([(890.6, -132), (921.5, -137.5), (922, -12), (842.5, -17.6), (839.4, -30), (845, -66), (844.8, -74), (861.5, -77), (891, -114)])),
+        ("cib_wing", 20.8, Polygon([(937.6, -140), (957.4, -143), (957.8, -9.6), (938, -11)])),
+        ("cib_attic", 29.3, post(*rect(-20.3, 20.3, -17, -4.6))), ("cib_model", 30, post(*rect(-10.4, 10.4, -14.6, .4))), ("cib_model", 38, post(*rect(-8, 8, -17.6, -1.6))), ("cib_model", 57, post(*rect(-4.6, 4.6, -14.2, -5))),
+        ("cib_model", 31.5, local(896.1, -127.5, -.1, -.995)(*rect(-5.4, 5.4, -5.4, 5.4))), ("cib_model", 31.5, local(850.2, -70.1, -.12, -.993)(*rect(-5.4, 5.4, -5.4, 5.4))), ("cib_model", 31.5, local(845, -23.6, -.995, .1)(*rect(-5.4, 5.4, -5.4, 5.4))),
+        ("cib_model", 36.9, Point(891.7, -119.3).buffer(4.3)), ("cib_model", 36.9, Point(857, -76.4).buffer(4.3))],
+    "cervantes": [
+        ("cer_low", 22, Polygon([(541.5, -158.4), (548.6, -159.5), (580.6, -164.5), (582.8, -121.2), (578.2, -115), (550.7, -110), (548.8, -119.9), (553.9, -121), (550.9, -137.3), (545.5, -137.4)])),
+        ("cer_top", 28, Polygon([(541.5, -158.4), (575.1, -163.6), (577.2, -123.4), (573.6, -119.4), (549.6, -115.4), (548.8, -119.9), (553.9, -121), (550.9, -137.3), (545.5, -137.4)]))],
+    "biblioteca": [
+        ("bib_wing", 17.5, books(*rect(-59.4, 59.4, -121, -4.3))), *[("bib_pavilion", 20.3, books(*rect(a, a + 12.6, b, b + 12.6))) for a in (-60.6, 48) for b in (-121.7, -16.2)], ("bib_middle", 20.4, books(*rect(-10.4, 10.4, -20, .5)))],
+}
+for house, parts in MASSES.items():
+    for part, high, shape in parts:
+        out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords]))
 (RAW.parent / "landmarks.json").write_text(json.dumps(out))
 for way in (16322055, 192107181, 1353629692, 254145873, 4291319):
     p = Polygon(streets.line(streets.ways[way]))

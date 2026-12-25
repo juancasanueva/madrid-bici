@@ -1,0 +1,77 @@
+@import '@fontsource-variable/figtree';
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; background: #9fb0c0; }
+body { user-select: none; -webkit-user-select: none; font: 500 15px/1.35 'Figtree Variable', system-ui, sans-serif; color: #fff; }
+button { all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; }
+button:focus-visible { outline: 2px solid #f6c65b; outline-offset: 3px; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s; }
+#ui.riding { opacity: 1; }
+#ui:not(.riding) * { pointer-events: none; }
+
+.corner { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px; }
+.round { width: 148px; height: 148px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 2px #ffffff2e, 0 4px 18px #0007; }
+.round canvas { width: 100%; height: 100%; display: block; }
+.names, .pace { text-shadow: 0 1px 3px #000a, 0 0 12px #0006; }
+.street { font-size: 21px; font-weight: 700; line-height: 1.2; }
+.place { font-size: 14.5px; opacity: .92; margin-top: 3px; }
+.pace { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); display: flex; align-items: baseline; gap: 7px; font-variant-numeric: tabular-nums; }
+.pace b { font-size: 46px; font-weight: 800; line-height: 1; }
+.pace span { font-size: 15px; opacity: .85; }
+
+.card { position: absolute; top: max(22px, env(safe-area-inset-top)); left: 50%; width: min(400px, calc(100vw - 48px)); box-sizing: border-box; padding: 14px 20px 15px; border-radius: 14px; background: #14181ce0; transform: translate(-50%, -14px); opacity: 0; transition: opacity .5s, transform .5s; }
+.card.on { opacity: 1; transform: translate(-50%, 0); }
+.card strong { font-size: 19px; font-weight: 750; }
+.card em { font-style: normal; margin-left: 9px; color: #f6c65b; font-weight: 650; }
+.card p { margin: 4px 0 0; font-size: 14.5px; color: #dfe4e8; }
+
+.hint { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; padding: 11px 18px; border-radius: 12px; background: #14181cc4; opacity: 0; transition: opacity .8s, top .5s; width: max-content; max-width: calc(100vw - 60px); box-sizing: border-box; }
+.hint.on { opacity: 1; }
+/* What is told of a sight comes first. */
+.card.on ~ .hint { top: max(9%, 156px); }
+kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; background: #ffffff24; }
+
+.tools { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); display: flex; flex-direction: row-reverse; gap: 8px; }
+.tool { padding: 7px 13px; border-radius: 9px; background: #14181c99; font-size: 13.5px; }
+.tool:hover, .close:hover { background: #14181cdd; }
+
+.large { position: absolute; inset: 0; background: #0c0f12e6; display: grid; place-content: center; justify-items: center; gap: 12px; visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s; }
+.riding .large.on { visibility: visible; opacity: 1; pointer-events: auto; }
+.paper { position: relative; width: min(94vw, calc((100vh - 120px) * 1.6)); aspect-ratio: 1.6; border-radius: 10px; overflow: hidden; cursor: crosshair; pointer-events: auto; }
+.paper canvas { width: 100%; height: 100%; display: block; }
+.me { position: absolute; width: 0; height: 0; margin: -10px 0 0 -7px; border: solid transparent; border-width: 0 7px 19px; border-bottom-color: #ff5a43; filter: drop-shadow(0 0 3px #000); }
+.pin { position: absolute; width: 13px; height: 13px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #0007; }
+.pin.found { background: #f6c65b; }
+.pin span { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 12.5px; font-weight: 600; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 2px #000; }
+.pin.left span { left: auto; right: 18px; }
+.pin.mute:not(:hover, :focus-visible) span { opacity: 0; }
+.pin:hover { z-index: 2; box-shadow: 0 0 0 4px #ffffff66; }
+.tip { margin: 0; font-size: 14.5px; color: #cfd6db; }
+.source { margin: 0; font-size: 13px; color: #9fa9b1; pointer-events: auto; }
+.source a { color: #f6c65b; text-underline-offset: 3px; }
+.close { position: absolute; top: 18px; right: 20px; padding: 8px 15px; border-radius: 9px; background: #ffffff1f; }
+
+.stick { position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; box-shadow: inset 0 0 0 2px #ffffff55; background: #0002; opacity: 0; transition: opacity .2s; }
+.stick.on { opacity: 1; }
+.stick i { position: absolute; left: 37px; top: 37px; width: 50px; height: 50px; border-radius: 50%; background: #ffffff80; }
+.bell { position: absolute; right: 24px; bottom: 96px; width: 72px; height: 72px; border-radius: 50%; background: #14181c8c; display: grid; place-items: center; text-align: center; font-weight: 650; }
+
+#cover { position: fixed; inset: 0; display: grid; place-items: center; transition: opacity 1.2s; background: #9db4c8 center / cover no-repeat url('/look/cover.webp'); }
+#cover.gone { opacity: 0; pointer-events: none; }
+#line { padding: .5em 1.1em; border-radius: .6em; background: #0d0f12b8; font-size: clamp(20px, 4vmin, 34px); }
+
+@media (max-width: 720px) {
+  .round { width: 104px; height: 104px; }
+  .street { font-size: 17px; }
+  .place { font-size: 13px; }
+  .names { max-width: 42vw; }
+  .pace b { font-size: 36px; }
+  .pin span { display: none; }
+  /* Below the two buttons. */
+  .card { top: 62px; }
+  .card.on ~ .hint { top: max(9%, 196px); }
+}
+@media (max-height: 520px) {
+  .hint { top: 64px; }
+  .card.on ~ .hint { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
