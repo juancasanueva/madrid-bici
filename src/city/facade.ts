@@ -260,7 +260,7 @@ export function buildFacades(city: City, light: Light) {
         const cave = step(C.arcade - 0.5, kind)
         const way = normalize(eye)
         const room = roomSeen(look, mix(floor(cell3.z.div(128)), 19, cave), vec2(middle.x.sub(cell2.z), middle.y), way, 4.3, cell.w.add(0.45), 8.4, blur)
-        const lamp = mix(0.5, 0.92, fract(taste.mul(31.7)))
+        const lamp = mix(0.4, 0.76, fract(taste.mul(31.7)))
         colour.assign(vec3(0.012))
         glow.assign(room.mul(vec3(1.12, 0.96, 0.78)).mul(lamp).mul(mix(1, 0.16, cave)))
         rough.assign(mix(0.05, 0.9, cave))

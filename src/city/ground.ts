@@ -220,7 +220,7 @@ export function buildGround(city: City, light: Light) {
       const joint = smoothstep(0.012, 0.003, min(along, float(1).sub(along)))
       const g = look.grain(S.granite, vec2(at.x.add(at.y), positionWorld.y.add(at.x.sub(at.y))).div(0.55).add(stone.mul(3)))
       colour.assign(g.mul(mix(vec3(0.27, 0.262, 0.25), vec3(0.36, 0.348, 0.328), stone)).mul(float(1).sub(joint.mul(0.62))).mul(mid.mul(0.3).add(0.74)))
-      colour.mulAssign(float(1).sub(smoothstep(0.55, 0.85, noise(at.mul(6.3))).mul(0.28)))
+      colour.mulAssign(float(1).sub(smoothstep(0.55, 0.85, noise(vec2(at.x.add(at.y), positionWorld.y.add(at.x.sub(at.y))).mul(6.3))).mul(0.28)))
       // The upright side is dark with rubber and splashes.
       const side = smoothstep(0.8, 0.3, normalWorldGeometry.y)
       colour.mulAssign(float(1).sub(side.mul(small.mul(0.25).add(0.22))))
@@ -248,7 +248,8 @@ export function buildGround(city: City, light: Light) {
     const fade = saturate(float(1).sub(near.div(140)))
     slope.mulAssign(fade)
     const leaves = strewn(light, at)
-    const lies = leaves.cover.mul(step(0.5, rough))
+    // Nothing comes to rest on an upright side.
+    const lies = leaves.cover.mul(step(0.5, rough)).mul(smoothstep(0.6, 0.85, normalWorldGeometry.y))
     colour.assign(mix(colour, leaves.colour, lies))
     slope.assign(mix(slope, leaves.slope, lies))
     rough.assign(mix(rough, 0.72, lies))
