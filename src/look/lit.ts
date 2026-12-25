@@ -24,7 +24,7 @@ export interface Skin {
   glass?: boolean
   /** A clear layer on top, smooth as a mirror: car paint, varnish, glazed tiles. 0 to 1. */
   coat?: Node | number
-  /** Water on the ground, x how much of it, y how still it lies: 1 is a mirror. What it shows is put in by the picture, see mirrors.ts. */
+  /** Water on the ground, x how much of it, y how still it lies: 1 is a mirror, 2 open water with ripples. What it shows is put in by the picture, see mirrors.ts. */
   wet?: Node
   at?: Node
 }
@@ -107,7 +107,7 @@ export class Light {
     m.envMapIntensity = 0
     const bake = this.bake
     // How much of the light the water throws back: little from above, most of it far ahead.
-    const film = skin.wet && skin.wet.x.mul(pow(float(1).sub(saturate(dot(normal, normalize(cameraPosition.sub(at))))), 5).mul(0.98).add(0.02)).mul(skin.wet.y.mul(0.45).add(0.55)).toVar()
+    const film = skin.wet && skin.wet.x.mul(pow(float(1).sub(saturate(dot(normal, normalize(cameraPosition.sub(at))))), 5).mul(0.98).add(0.02)).mul(min(skin.wet.y, 1).mul(0.45).add(0.55)).toVar()
     if (film) m.mrtNode = mrt({ velocity: vec4(velocity.xy, film, skin.wet.y) })
     m.receivedShadowNode = Fn(([near]: any) => min(near, bake.shaded(at.add(face.mul(0.7)))))
     m.emissiveNode = Fn(() => {

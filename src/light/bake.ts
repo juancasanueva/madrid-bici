@@ -48,7 +48,7 @@ export class Bake {
 
   /** Terrain height at a place on the map. */
   ground(xz: Node): Node {
-    return texture(this.land, xz.add(vec2(W / 2, H / 2)).div(5).add(0.5).div(vec2(W / 5 + 1, H / 5 + 1))).r
+    return texture(this.land, xz.add(vec2(W / 2, H / 2)).div(5).add(0.5).div(vec2(W / 5 + 1, H / 5 + 1))).level(0).r
   }
   /** x: metres into the carriageway from the kerb, y: metres from the nearest wall. */
   distances(xz: Node): Node {

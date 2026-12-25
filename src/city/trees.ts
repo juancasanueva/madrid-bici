@@ -253,6 +253,9 @@ export async function buildTrees(city: City, floor: Floor, light: Light) {
     const wide = vec3(mix(more.z, 1, isPit), 1, mix(more.z, 1, isPit))
     m.positionNode = Fn(() => {
       const p = turned(positionGeometry.mul(mix(more.x, more.w, isPit)).mul(wide)).add(place.xyz).toVar()
+      // The square of earth lies on the street, however that slopes.
+      const lies = light.bake.ground(p.xz).sub(light.bake.ground(place.xz))
+      p.y.addAssign(lies.mul(isPit))
       const gust = sin(time.mul(1.1).add(p.x.mul(0.11)).add(p.z.mul(0.07))).mul(0.5).add(0.6)
       const sway = vec3(sin(time.mul(1.7).add(place.x)), 0, cos(time.mul(1.3).add(place.z))).mul(0.05)
       const flutter = vec3(sin(time.mul(3.9).add(p.y.mul(2.1)).add(p.z.mul(1.7))), sin(time.mul(4.7).add(p.x.mul(2.3))), sin(time.mul(4.3).add(p.y.mul(1.9)))).mul(0.022)

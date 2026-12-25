@@ -1,5 +1,6 @@
 /** What the wet ground shows: first what stands in the picture itself, and where that ends the city's heights and the sky. */
-import { Fn, If, Loop, Break, abs, clamp, cos, float, fract, interleavedGradientNoise, max, min, mix, normalize, reflect, screenCoordinate, screenUV, sin, smoothstep, sqrt, vec2, vec3, vec4, type Node } from './tsl'
+import { Fn, If, Loop, Break, abs, clamp, cos, float, fract, interleavedGradientNoise, max, min, mix, normalize, reflect, screenCoordinate, screenUV, sin, smoothstep, sqrt, time, vec2, vec3, vec4, type Node } from './tsl'
+import { noise, ripples } from './noise'
 import type { Light } from './lit'
 
 export interface Seen {
@@ -31,8 +32,13 @@ export const mirrors = (light: Light, seen: Seen): Node => {
       // Damp stone throws the light back in a narrow fan. One ray a picture; the blending over time gathers them.
       const turn = interleavedGradientNoise(screenCoordinate.xy.add(seen.tick.mul(5.588))).toVar()
       const other = fract(turn.mul(17.31).add(seen.tick.mul(0.7548777))).toVar()
-      const wide = float(1).sub(water.y).mul(0.16).mul(sqrt(other)), a = turn.mul(6.2832)
-      const n = normalize(flat.add(vec3(cos(a).mul(wide), 0, sin(a).mul(wide)))).toVar()
+      const wide = float(1).sub(water.y).max(0).mul(0.16).mul(sqrt(other)), a = turn.mul(6.2832)
+      const lean = vec2(cos(a).mul(wide), sin(a).mul(wide)).toVar()
+      If(water.y.greaterThan(1.5), () => { lean.assign(ripples(spot.xz, away)) }).ElseIf(water.y.greaterThan(0.9).and(away.lessThan(25)), () => {
+        // A breath of wind over the pools.
+        lean.addAssign(vec2(noise(spot.xz.mul(3.1).add(time.mul(0.9))), noise(spot.xz.mul(3.7).sub(time.mul(0.7)))).sub(0.5).mul(0.014))
+      })
+      const n = normalize(flat.add(vec3(lean.x, 0, lean.y))).toVar()
       const look = normalize(spot.sub(seen.eye)).toVar()
       const r = reflect(look, n).toVar()
       r.y.assign(max(r.y, 0.015)); r.assign(normalize(r))

@@ -3,10 +3,10 @@ import { BLOCK, H, W, type City, type Mesh } from './data'
 import { hollows, onTar, soak } from './rain'
 import { layOf } from './rooftops'
 import type { Light } from '../look/lit'
-import { noise } from '../look/noise'
+import { noise, ripples } from '../look/noise'
 import { bend, S } from '../look/surfaces'
 import {
-  Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, time, saturate, length, type Node, normalLocal, flat, finding, cameraPosition, clamp, cos, dFdx, dFdy, mod, varying,
+  Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, saturate, length, type Node, normalLocal, flat, finding, cameraPosition, clamp, cos, dFdx, dFdy, mod, varying,
 } from '../look/tsl'
 
 /** Splits a mesh into its squares, so that only those in view are drawn. */
@@ -37,17 +37,7 @@ export function squares(mesh: Mesh, normals: boolean, material: THREE.Material, 
   return group
 }
 
-/** How still water leans: ripples of four sizes that cross, each turned against the last so that no grid shows. Flat far off, where they would only flicker. */
-export const ripples = (at: Node, away: Node): Node => {
-  const lean = vec2(0).toVar()
-  for (const [turn, size, pace, high] of [[0.5, 0.55, 0.23, 0.05], [1.9, 1.3, 0.41, 0.045], [3.4, 2.9, 0.74, 0.035], [5.0, 6.7, 1.3, 0.02]]) {
-    const c = Math.cos(turn), s = Math.sin(turn), p = vec2(at.x.mul(c).add(at.y.mul(s)), at.y.mul(c).sub(at.x.mul(s))).mul(size).add(vec2(time.mul(pace), time.mul(pace * 0.37)))
-    const here = noise(p), step_ = 0.22, dx = noise(p.add(vec2(step_, 0))).sub(here), dy = noise(p.add(vec2(0, step_))).sub(here)
-    lean.addAssign(vec2(dx.mul(c).sub(dy.mul(s)), dx.mul(s).add(dy.mul(c))).mul(high / step_))
-  }
-  return lean.div(away.mul(0.02).add(1))
-}
-export { noise }
+export { noise, ripples }
 export const dice = (p: Node) => fract(sin(dot(p, vec2(41.3, 289.1))).mul(26737.13))
 
 /** Laid stones: x how much of a joint, yz the stone's own number. */
@@ -135,7 +125,7 @@ export function buildGround(city: City, light: Light) {
     const big = noise(at.mul(0.07)).toVar(), mid = noise(at.mul(0.55)).toVar(), small = noise(at.mul(2.7)).toVar()
     const colour = vec3(0.3).toVar(), rough = float(0.9).toVar(), slope = vec2(0).toVar(), crease = float(1).toVar()
     /** How deep rain stands here, metres or so: less than nothing where it has run off. */
-    const stands = float(-1).toVar(), hollow = hollows(at).toVar()
+    const stands = float(-1).toVar(), open = float(0).toVar(), hollow = hollows(at).toVar()
         /** Dirt in broad patches, drips and spilled things, as on any pavement walked for years. */
     const walked = (joint: Node) => {
       const stain = smoothstep(0.56, 0.86, noise(at.mul(0.9).add(17)).mul(0.6).add(small.mul(0.4)))
@@ -245,16 +235,20 @@ export function buildGround(city: City, light: Light) {
       colour.assign(look.grain(S.sand, at.div(2.4)).mul(mix(vec3(0.36, 0.285, 0.195), vec3(0.44, 0.36, 0.255), big)).mul(small.mul(0.24).add(0.86)).mul(mid.mul(0.2).add(0.88)))
       slope.assign(look.rough(S.sand, at.div(2.4)).xy.mul(0.5))
       rough.assign(0.95)
+      stands.assign(hollow.sub(0.64))
     }).Else(() => {
       slope.assign(ripples(at, near))
       colour.assign(vec3(0.016, 0.034, 0.03))
       rough.assign(0.08)
+      open.assign(1)
     })
     // Dark at the foot of the walls.
     const foot = smoothstep(0.0, 1.1, d.y)
     colour.mulAssign(mix(1, foot.mul(0.25).add(0.75), step(0.5, tag)))
     crease.mulAssign(foot.mul(0.35).add(0.65))
     const wet = soak({ colour, rough, slope, stands, lying: smoothstep(0.7, 0.92, normalWorldGeometry.y) })
+    // Basins and ponds, see mirrors.ts.
+    wet.assign(mix(wet, vec2(1, 2), open))
     const fade = saturate(float(1).sub(near.div(140)))
     slope.mulAssign(fade)
     const leaves = strewn(light, at)
