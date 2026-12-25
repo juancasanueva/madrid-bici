@@ -69,7 +69,7 @@ npm run build    # static files in dist/, ready for any web host
 | `tools/city` | Python: open data in, compact files in `public/city` out |
 | `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, the rider's gloves and bicycle |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks |
-| `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file. `clutter.py` makes the kiosks, plants and other small things |
+| `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file, and `tools/assets/mend.py`, run after it, puts right a few faces the export gets wrong. `clutter.py` makes the kiosks, plants and other small things |
 
 Coordinates are metres: x to the east, z to the south, y up from 640 m above sea level, with the origin in the middle of the 3000 × 1800 m area (EPSG:25830).
 
