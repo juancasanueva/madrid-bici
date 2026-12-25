@@ -10,7 +10,16 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', headless: true, ignoreDefaultArgs: ['--headless', '--headless=old', '--disable-gpu'],
   args: ['--headless=new', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ozone-platform=headless', '--no-sandbox', '--mute-audio'],
 })
+const plain = (q) => /^view=[-\d.,]+$/.test(q)
+/** Views need the city loaded only once. */
+let open = null
 for (const [name, query] of jobs) {
+  if (open && plain(query)) {
+    await open.evaluate((v) => { window.game.lookFrom(v); window.game.from = window.frames }, query.slice(5).split(',').map(Number))
+    await open.waitForFunction((n) => window.frames > window.game.from + n, Number(process.env.FRAMES ?? 30), { timeout: 40000, polling: 100 }).catch(() => console.log(`[${name}] slow`))
+    await open.screenshot({ path: `shots/${name}.jpg`, type: 'jpeg', quality: 85, timeout: 20000 })
+    continue
+  }
   const page = await browser.newPage({ viewport: { width, height } })
   const seen = new Set()
   const say = (text) => { const t = text.slice(0, 700); if (!seen.has(t) && seen.size < 6) { seen.add(t); console.log(`[${name}] ${t}`) } }
@@ -30,6 +39,6 @@ for (const [name, query] of jobs) {
     console.log(`[${name}] ready ${Date.now() - from} ms, ${(((b[0] - a[0]) * 1000) / (b[1] - a[1])).toFixed(1)} fps`, await page.evaluate(() => JSON.stringify(window.stats ?? '')))
   } catch { console.log(`[${name}] not ready:`, await page.evaluate(() => document.getElementById('line')?.textContent)) }
   await page.screenshot({ path: `shots/${name}.jpg`, type: 'jpeg', quality: 85, timeout: 20000 }).catch((e) => console.log(String(e).slice(0, 200)))
-  await page.close()
+  if (plain(query) && !broken) { await open?.close(); open = page } else await page.close()
 }
 await browser.close()

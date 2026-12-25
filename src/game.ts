@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { buildBeyond } from './city/beyond'
-import { loadCity } from './city/data'
+import { H, loadCity, W } from './city/data'
 import { buildFacades } from './city/facade'
 import { Floor } from './city/floor'
 import { buildGround, buildRoofs } from './city/ground'
@@ -32,7 +32,9 @@ import { Sound } from './ride/sound'
 import { Hud } from './ui/hud'
 
 /** Where the ride begins: on the Calle de Alcalá, the Gran Vía opening ahead. */
-const START = { x: 276, z: 57, heading: -1.87 }
+const START = { x: -205, z: -237.2, heading: 1.67 }
+/** How far one can ride. */
+const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
 
 export async function start() {
   const query = new URLSearchParams(location.search)
@@ -146,13 +148,12 @@ export async function start() {
     const i = Math.max(Math.min(Number(part ?? Math.floor(found.c.length / 2 - 1)), found.c.length - 2), 0), [a, b] = [found.c[i], found.c[i + 1]]
     bike.place(a[0], a[1], Math.atan2(b[0] - a[0], -(b[1] - a[1])))
   }
-  if (query.has('view')) {
-    mode = 'still'
-    // Heights are over the street.
-    const v = query.get('view')!.split(',').map(Number)
+  // From where to where; heights are over the street.
+  const lookFrom = (v: number[]) => {
     camera.position.set(v[0], v[1] + city.land.at(v[0], v[2]), v[2])
     camera.lookAt(v[3], v[4] + city.land.at(v[3], v[5]), v[5])
-  } else if (query.has('ride') || query.has('on') || query.has('at')) mode = 'ride'
+  }
+  if (query.has('view')) { mode = 'still'; lookFrom(query.get('view')!.split(',').map(Number)) } else if (query.has('ride') || query.has('on') || query.has('at')) mode = 'ride'
 
   const begin = () => {
     mode = 'ride'
@@ -192,7 +193,7 @@ export async function start() {
       // Small steps keep the wheels on the ground when the picture is slow.
       const steps = Math.ceil(dt / (1 / 90))
       for (let i = 0; i < steps; i++) { bike.step(dt / steps, input); if (bike.knock > 1) sound.bump(bike.knock / 6) }
-      if (Math.abs(bike.x) > 1188 || Math.abs(bike.z) > 738) { bike.x = Math.max(-1188, Math.min(1188, bike.x)); bike.z = Math.max(-738, Math.min(738, bike.z)); bike.speed *= 0.9 }
+      if (Math.abs(bike.x) > EDGE.x || Math.abs(bike.z) > EDGE.z) { bike.x = Math.max(-EDGE.x, Math.min(EDGE.x, bike.x)); bike.z = Math.max(-EDGE.z, Math.min(EDGE.z, bike.z)); bike.speed *= 0.9 }
       rider.update(dt, bike, controls, now / 1000)
       cockpit.show(Math.abs(bike.speed) * 3.6, bike.rolled)
       hud.update(dt, bike.x, bike.z, bike.heading, bike.speed)
@@ -215,6 +216,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls } })
+  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls, lookFrom } })
   void EYE
 }

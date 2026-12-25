@@ -1,4 +1,4 @@
-/** The way in: over the Puerta de Alcalá, down its street past Cibeles and on to the saddle. */
+/** The way in: round the cathedral and the royal palace, over the roofs of the opera to Callao and on to the saddle in the Gran Vía. */
 import * as THREE from 'three/webgpu'
 
 export class Flight {
@@ -7,13 +7,15 @@ export class Flight {
   private t = 0
   private readonly way = new THREE.Quaternion()
   private readonly there = new THREE.Quaternion()
-  constructor(private readonly end: THREE.Vector3, private readonly turn: THREE.Quaternion, readonly seconds = 11) {
+  constructor(private readonly end: THREE.Vector3, private readonly turn: THREE.Quaternion, readonly seconds = 17) {
     const p = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
     const back = p(0, 0, 1).applyQuaternion(turn)
     back.y = 0
     back.normalize()
-    this.path = new THREE.CatmullRomCurve3([p(1165, 232, -205), p(960, 118, -112), p(790, 62, -46), p(630, 44, -26), p(490, 34, 2), end.clone().addScaledVector(back, 72).add(p(0, 17, 0)), end.clone().addScaledVector(back, 16).add(p(0, 2.2, 0)), end], false, 'centripetal')
-    this.eyes = new THREE.CatmullRomCurve3([p(640, 30, 30), p(585, 44, 52), p(480, 22, 30), p(300, 16, 50), p(144, 30, 73), end.clone().addScaledVector(back, -60).add(p(0, 6, 0))], false, 'centripetal')
+    // The last stretch comes down the street behind the rider.
+    const near = (metres: number, up: number) => end.clone().addScaledVector(back, metres).add(p(0, up, 0))
+    this.path = new THREE.CatmullRomCurve3([p(-1150, 60, 60), p(-1065, 52, 135), p(-960, 46, 130), p(-862, 40, 50), p(-790, 42, -60), p(-670, 62, -210), p(-560, 72, -400), p(-455, 66, -386), p(-368, 55, -313), p(-312, 46, -264), near(62, 18), near(15, 2.4), end], false, 'centripetal')
+    this.eyes = new THREE.CatmullRomCurve3([p(-1015, 34, 215), p(-1000, 30, 90), p(-985, 22, 0), p(-900, 18, -60), p(-760, 20, -140), p(-600, 40, -330), p(-430, 46, -360), p(-330, 42, -262), p(-200, 34, -240), near(-60, 6)], false, 'centripetal')
   }
   /** Puts the camera where it is after a share of the whole way. */
   at(t: number, camera: THREE.PerspectiveCamera) { this.t = t; this.step(0, camera) }

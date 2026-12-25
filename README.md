@@ -35,8 +35,9 @@ On a phone the left thumb rides and steers, the right side looks around.
 | `tools/city` | Python: open data in, compact files in `public/city` out |
 | `tools/assets` | Python: surfaces, leaves, vehicles and people |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks |
+| `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file |
 
-Coordinates are metres: x to the east, z to the south, y up from 640 m above sea level, with the origin in the middle of the 2400 × 1500 m area (EPSG:25830).
+Coordinates are metres: x to the east, z to the south, y up from 640 m above sea level, with the origin in the middle of the 3000 × 1800 m area (EPSG:25830).
 
 ## Build the city again
 
@@ -48,7 +49,7 @@ uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/build.p
 uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/rim.py      # what lies around it
 ```
 
-`tools/city/area.py` holds the borders of the area. Moving them is the first step towards more of Madrid; buildings with a known style are listed in `src/city/layout.ts`, landmarks in `src/city/landmarks.ts`.
+`tools/city/area.py` holds the borders of the area. Moving them is the first step towards more of Madrid; buildings with a known style are listed in `src/city/layout.ts`, landmarks in `src/city/landmarks.ts`. Great houses can be dressed with bays from Blender (`KITS` in `layout.ts`): the walls stay those of the cadastre, the bays are fitted to them.
 
 ## Look at it without riding
 
