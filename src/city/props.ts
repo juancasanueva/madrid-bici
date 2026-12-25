@@ -2,9 +2,10 @@
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
+import type { Glows } from '../look/glow'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
-import { attribute, cos, finding, flat, float, floor as down, Fn, fract, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, sin, step, uniform, varying, vec3, vec4, type Node } from '../look/tsl'
+import { abs, attribute, cos, finding, flat, float, floor as down, Fn, fract, max, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, step, uniform, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
 import type { City } from './data'
 import type { Floor } from './floor'
 import { noise } from './ground'
@@ -15,7 +16,24 @@ import { GREEN, ROUND, type Roads } from './roads'
 /** Seconds, the same for the lights as for the cars. */
 export const clock = uniform(0)
 
+/** Parts that are more than a colour: cloth in the colour of the thing, the lamps of a traffic light, street lamps, posters. */
+const PART: Record<string, number> = { canvas: 1, redlight: 2, amber: 3, greenoff: 4, milk: 5, ad: 6 }
+
+/** The middles of the lamps of a shape, those of one part that lie close together taken as one. */
+export function bulbs(shape: THREE.BufferGeometry, part = PART.milk) {
+  const { position: p, feel } = shape.attributes, found: { x: number; y: number; z: number; n: number }[] = []
+  for (let i = 0; i < p.count; i++) {
+    if (feel.getW(i) !== part) continue
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    let b = found.find((b) => Math.hypot(b.x - x, b.y - y, b.z - z) < 0.55)
+    if (!b) found.push((b = { x, y, z, n: 0 }))
+    b.x += (x - b.x) / ++b.n; b.y += (y - b.y) / b.n; b.z += (z - b.z) / b.n
+  }
+  return found
+}
+
 export interface Pole { x: number; z: number; r: number }
+const SIGNAL = [[1, 0.08, 0.04], [1, 0.5, 0.06], [0.08, 1, 0.45]]
 const CANVAS = [0x7a2a24, 0x2f4a3a, 0xc9bfa8, 0x23405e, 0x8a7a56, 0x3a3a3c, 0xb5532f, 0xd8d0bc].map((h) => new THREE.Color(h))
 
 function awning() {
@@ -36,10 +54,24 @@ function cross() {
   return f.build()
 }
 
+/** A poster behind glass, none like the other: two colours, a shape, and lines that pass for words. */
+const poster = (at: Node, seed: Node): Node => {
+  const own = (k: number) => fract(seed.mul(k * 17.31 + 3.7).add(k * 0.37))
+  const u = fract(at.x.add(at.z).mul(0.86).add(0.5)), v = at.y.sub(0.35).div(1.65)
+  const hue = (h: Node, s: number, l: number) => vec3(cos(h.mul(6.283)), cos(h.mul(6.283).sub(2.09)), cos(h.mul(6.283).add(2.09))).mul(s).add(l)
+  const ground = hue(own(1), 0.24, 0.42), ink = hue(own(1).add(own(2).mul(0.4)).add(0.33), 0.3, 0.38)
+  const d = vec2(u.sub(own(3).mul(0.4).add(0.3)), v.sub(own(4).mul(0.25).add(0.55)).mul(1.4))
+  const round = smoothstep(0.31, 0.3, d.length()), slab = step(abs(d.x.add(d.y.mul(own(5).sub(0.5)))), 0.16)
+  const shape = mix(round, slab, step(0.55, own(6)))
+  const line = step(0.35, fract(v.mul(26))).mul(step(v, 0.24)).mul(step(0.05, v)).mul(step(0.12, u)).mul(step(u, own(7).mul(0.3).add(0.5).add(sin(down(v.mul(26)).mul(4.1)).mul(0.12))))
+  const title = step(abs(v.sub(0.88)), 0.035).mul(step(0.1, u)).mul(step(u, own(8).mul(0.3).add(0.55)))
+  return mix(mix(ground, ink, shape), vec3(0.9, 0.88, 0.82), max(line.mul(0.8), title)).mul(smoothstep(0.02, 0.03, u).mul(smoothstep(0.98, 0.97, u)).mul(0.75).add(0.25))
+}
+
 const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Independencia|Cánovas|España|Colón|la Lealtad)|Calle Mayor|Calle del Arenal|Plaza de (Oriente|Isabel II)|Plaza Mayor)/
 
 export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
-  const shapes = await models('models/street.glb', (m) => (m === 'canvas' || m === 'ad' ? 1 : ['redlight', 'amber', 'greenoff'].indexOf(m) + 1 ? ['redlight', 'amber', 'greenoff'].indexOf(m) + 2 : 0))
+  const shapes = await models('models/street.glb', (m) => PART[m] ?? 0)
   shapes.set('awning', awning())
   shapes.set('cross', cross())
   const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, awning: 260, dock: 170, cross: 260 }
@@ -179,6 +211,23 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     mark(x, z)
   }
 
+  // Street lamps burn already, it is late in the day; traffic lights change, so theirs are gathered for every picture.
+  const lamps: { x: number; y: number; z: number; r: number; tone: [number, number, number] }[] = []
+  const at = new Map(names.map((n) => [n, bulbs(shapes.get(n)!)])), red = bulbs(shapes.get('signal')!, PART.redlight), lime = bulbs(shapes.get('signal')!, PART.greenoff), amber = bulbs(shapes.get('signal')!, PART.amber)
+  const signals: { x: number; y: number; z: number; wx: number; wz: number; place: number; lamp: number }[] = []
+  of.forEach((kind, i) => {
+    const [x, y, z, turn] = rows.slice(i * 12, i * 12 + 4), c = Math.cos(turn), s = Math.sin(turn)
+    for (const b of at.get(names[kind])!) lamps.push({ x: x + b.x * c - b.z * s, y: y + b.y, z: z + b.x * s + b.z * c, r: names[kind] === 'lampsteel' ? 1.3 : 0.85, tone: [0.62, 0.4, 0.17] })
+    // Those for cars only, they hang on the side of the post.
+    if (names[kind] === 'signal') [red, amber, lime].forEach((list, lamp) => { for (const b of list) if (b.x < 0.2) signals.push({ x: x + b.x * c - b.z * s, y: y + b.y, z: z + b.x * s + b.z * c, wx: -s, wz: c, place: rows[i * 12 + 7], lamp }) })
+  })
+  const shine = (glows: Glows) => {
+    for (const l of signals) {
+      const t = (((clock.value / ROUND - l.place) % 1) + 1) % 1, on = t < GREEN ? 2 : t < GREEN + 0.05 ? 1 : 0
+      if (on === l.lamp) glows.add(l.x, l.y, l.z, 0.34, l.wx, l.wz, SIGNAL[l.lamp], 0.5)
+    }
+  }
+
   const herd = new Herd(kinds, new Float32Array(rows), new Uint32Array(of), 3, (r) => {
     const a = r(0)
     return vec4(a.x, a.y.add(2.4), a.z, 5.6)
@@ -206,19 +255,23 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
       colour.assign(mix(colour, vec3(0.16, 0.14, 0.12), float(1).sub(step(0.35, local.y)).mul(0.25).mul(wear)))
       const relief = light.look.rough(S.concrete, local.xy.add(local.zz).mul(1.7))
       // The lamps of the lights follow the clock the cars follow; those for people on foot are lit the other way round.
-      const lamp = step(1.5, feel.w), t = fract(clock.div(ROUND).sub(size.w)), foot = step(0.2, local.x)
+      const lamp = step(1.5, feel.w).mul(step(feel.w, 4.5)), t = fract(clock.div(ROUND).sub(size.w)), foot = step(0.2, local.x)
       const go = step(t, GREEN), slow = step(GREEN, t).mul(step(t, GREEN + 0.05)), stop = step(GREEN + 0.05, t)
       const walk = step(GREEN + 0.08, t).mul(step(t, 0.94))
       const red = mix(stop, float(1).sub(walk), foot), amber = slow.mul(float(1).sub(foot)), lime = mix(go, walk, foot)
       const shone = vec3(1, 0.05, 0.02).mul(red).mul(step(feel.w, 2.5)).add(vec3(1, 0.42, 0.03).mul(amber).mul(step(2.5, feel.w).mul(step(feel.w, 3.5)))).add(vec3(0.04, 1, 0.42).mul(lime).mul(step(3.5, feel.w)))
       const dull = select(feel.w.lessThan(2.5), vec3(0.09, 0.008, 0.006), select(feel.w.lessThan(3.5), vec3(0.1, 0.05, 0.006), vec3(0.006, 0.06, 0.03)))
       colour.assign(mix(colour, dull, lamp))
-      return { colour, rough: feel.x.add(relief.z.sub(0.5).mul(0.25)), metal: feel.y, glow: mix(tone.mul(feel.z), shone.mul(4.5), lamp) }
+      const milk = step(4.5, feel.w).mul(step(feel.w, 5.5)), ad = step(5.5, feel.w)
+      const sheet = poster(local, seed).mul(ad)
+      colour.assign(mix(mix(colour, vec3(0.62, 0.55, 0.42), milk), sheet, ad))
+      const glow = mix(tone.mul(feel.z), shone.mul(6), lamp).add(vec3(1, 0.62, 0.27).mul(milk).mul(2.6)).add(sheet.mul(0.55))
+      return { colour, rough: feel.x.add(relief.z.sub(0.5).mul(0.25)), metal: feel.y, glow }
     })
     light.dress(m, { albedo: f.colour, rough: f.rough, metal: f.metal, face, glow: f.glow })
     void down
     return names.map(() => [m])
   })
   herd.group.name = 'props'
-  return { herd, poles, count: of.length, shades }
+  return { herd, poles, count: of.length, shades, lamps, shine }
 }

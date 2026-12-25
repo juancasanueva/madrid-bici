@@ -66,7 +66,8 @@ export class Light {
       const wall = normalize(vec3(r.x.negate(), 0.12, r.z.negate())), lit = bake.sunlit(p, 1).mul(saturate(dot(wall, bake.sun).mul(1.2)))
       const up = p.y.sub(bake.ground(p.xz)), house = fract(sin(dot(floor(p.xz.div(17)), vec2(12.99, 78.2))).mul(4375.5))
       const tone = mix(vec3(0.5, 0.4, 0.3), vec3(0.62, 0.55, 0.45), house)
-      const along = dot(p.xz, normalize(vec2(r.z.negate(), r.x)))
+      // Along fixed lines of the map: measured across the ray it would flicker, the numbers being hundreds of metres.
+      const along = dot(p.xz, vec2(0.78, 0.62))
       const hole = smoothstep(0.3, 0.24, abs(fract(along.div(2.9)).sub(0.5))).mul(smoothstep(0.42, 0.36, abs(fract(up.div(3.4)).sub(0.5)))).mul(smoothstep(0.5, 1.5, up))
       const face = tone.mul(float(1).sub(hole.mul(0.72))).mul(smoothstep(0, 1.2, up).mul(0.5).add(0.5))
       colour.assign(face.mul(bake.sunColour.mul(lit.mul(SUN)).add(bake.skyColour.mul(0.34)).add(glow.mul(0.8))))

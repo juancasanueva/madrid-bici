@@ -27,7 +27,7 @@ import { Bike, type Post as Pole } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
-import { shopPools, spread } from './look/glow'
+import { buildHalos, Glows, shopPools, spread } from './look/glow'
 import { Leaves } from './city/leaves'
 import { Focus } from './ride/focus'
 import { EYE, Rider } from './ride/rider'
@@ -78,10 +78,11 @@ export async function start() {
   const beyond = await buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
   const landmarks = await buildLandmarks(city, light, facades.made)
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 360))
-  bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread(shopPools(facades.made.shops), W, H))
+  bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light)
-  scene.add(leaves.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
+  const halos = buildHalos(props.lamps, light), glows = new Glows(light)
+  scene.add(halos, glows.mesh, leaves.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -218,6 +219,10 @@ export async function start() {
     bake.near.value.set(foot.x, foot.y, foot.z, shadow.reach)
     for (const herd of herds) herd.update(renderer, camera, look.sun, foot, shadow.reach, 1)
     leaves.update(renderer, dt, clock.value, middle(), mode === 'ride' ? bike : null, driving.traffic.cars)
+    glows.begin(camera.position)
+    driving.shine(glows)
+    props.shine(glows)
+    glows.end()
     post.render()
     frames++
     ;(window as any).frames = frames

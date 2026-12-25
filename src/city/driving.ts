@@ -2,12 +2,15 @@
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import type { Herd } from '../core/herd'
+import type { Glows } from '../look/glow'
 import { SIZE, type Fleet } from './fleet'
 import type { Floor } from './floor'
 import { anyCar, paintOf } from './parked'
 import type { Pole } from './props'
 import type { Roads } from './roads'
 import { Traffic, type Rider } from './traffic'
+
+const HEAD = [1, 0.9, 0.72], TAIL = [1, 0.06, 0.03]
 
 export class Driving {
   readonly herd: Herd
@@ -56,6 +59,17 @@ export class Driving {
       rows[o + 6] = -(c.rolled / this.fleet.hubs.get(c.kind)!) % (Math.PI * 2)
     })
     this.herd.data.needsUpdate = true
+  }
+
+  /** Head lamps, tail lamps and brake lights that shine towards the eye. */
+  shine(glows: Glows) {
+    this.traffic.cars.forEach((c, i) => {
+      const o = i * 16, y = this.rows[o + 1], fx = Math.sin(c.heading), fz = -Math.cos(c.heading), { front, rear } = this.fleet.lamps.get(c.kind)!, pitch = Math.sin(this.rows[o + 4])
+      for (const side of [1, -1]) {
+        glows.add(c.x - fx * front[2] - fz * front[0] * side, y + front[1] - front[2] * pitch, c.z - fz * front[2] + fx * front[0] * side, 0.55, fx, fz, HEAD, 0.8)
+        glows.add(c.x - fx * rear[2] - fz * rear[0] * side, y + rear[1] - rear[2] * pitch, c.z - fz * rear[2] + fx * rear[0] * side, 0.42, -fx, -fz, TAIL, 0.12 + 0.9 * c.braking)
+      }
+    })
   }
 
   /** What a bicycle can run into near a place. */
