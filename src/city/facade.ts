@@ -5,23 +5,33 @@ import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import { clad, hall, is, lettered, office, pane, seenRoom, Signs, slatted, spot, wall, WALLS, Walls, type Dress } from './fronts'
 import {
-  Fn, If, abs, attribute, cameraPosition, cos, dot, finding, flat, float, floor, fract, fwidth, max, min, mix, mod, normalize, positionPrevious, positionWorld, saturate, select, pow, sin, smoothstep, step,
+  Fn, If, abs, atan, attribute, cameraPosition, cos, dot, finding, flat, float, floor, fract, fwidth, max, min, mix, mod, normalize, positionPrevious, positionWorld, saturate, select, pow, sin, smoothstep, step,
   storage, uint, varying, vec2, vec3, vec4, normalGeometry, positionGeometry, sign, type Node,
 } from '../look/tsl'
 import { BLOCK, H, W, WALL, type City } from './data'
+import { EXTRA, ORDERS, roofSigns } from './great'
 import { dice, noise, stones } from './ground'
-import { CELL, FINISH, layout, NOTE, WAYS, type Layout } from './layout'
+import { CELL, FINISH, LAST, layout, NOTE, WAYS, type Layout } from './layout'
 import { C, P, pieces } from './modules'
+import { buildRoofSigns } from './roofsigns'
 import { SHOP, shopRow } from './shops'
 import { CARDS } from './signs'
+import { DEEP, SPRING } from './stonework'
+import { slits } from './walls'
 
 /** How far the small things are drawn. */
-const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0], [C.fins]: [45, 200, 900], [C.coping]: [45, 150, 5000], [C.pane]: [40, 140, 0], [C.board]: [30, 110, 1600], [C.roller]: [40, 160, 0], [C.blade]: [35, 190, 0], [C.lamp]: [30, 90, 0], [C.note]: [30, 85, 0], [C.cable]: [35, 110, 0], [C.canopy]: [35, 260, 0] }
+const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0], [C.fins]: [45, 200, 900], [C.coping]: [45, 150, 5000], [C.pane]: [40, 140, 0], [C.board]: [30, 110, 1600], [C.roller]: [40, 160, 0], [C.blade]: [35, 190, 0], [C.lamp]: [30, 90, 0], [C.note]: [30, 85, 0], [C.cable]: [35, 110, 0], [C.canopy]: [35, 260, 0],
+  [C.orielfoot]: [38, 120, 1200], [C.orielcap]: [38, 120, 2000], [C.pilaster]: [34, 110, 5000], [C.pier]: [34, 110, 5000], [C.column]: [42, 140, 5000], [C.cornice]: [34, 90, 2500], [C.string]: [30, 80, 900], [C.eaves]: [36, 110, 2500], [C.balus]: [30, 80, 1200], [C.tribune]: [34, 100, 900], [C.mansard]: [45, 140, 5000],
+  [C.garland]: [30, 90, 0], [C.shield]: [38, 130, 0], [C.urn]: [30, 100, 1200], [C.pinnacle]: [40, 120, 3000], [C.tfoot]: [40, 130, 2500], [C.tring]: [45, 140, 5000], [C.dome]: [60, 200, 5000], [C.spire]: [60, 200, 5000], [C.tflat]: [50, 160, 5000] }
+/** Whose shadow is cast by the coarsest copy. */
+const COARSE = new Set<number>([C.cornice, C.string, C.eaves, C.balus, C.oriel, C.bay])
+/** Cast none: too flat to be missed, or their shade is worked out by the shader. */
+const NONE = new Set<number>([C.blank, C.belt, C.pane, C.note, C.cable, C.lamp, C.noble, C.arched, C.triple, C.gallery, C.band])
 /** Pieces drawn by the shader for shops and small things, the rest is the house itself. */
 const STREET = new Set<number>([C.shop, C.entry, C.arcade, C.plants, C.toldo, C.cool, C.board, C.roller, C.blade, C.lamp, C.note, C.cable, C.canopy])
 /** What each shader can paint: the shorter the list, the faster it runs. */
 const USED = {
-  house: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.base, P.zinc],
+  house: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.base, P.zinc, P.slab, P.slate, P.lead, P.flute],
   street: [P.wall, P.shop, P.clad, P.sign, P.frame, P.base, P.trim, P.iron, P.metal, P.roller, P.blade, P.note, P.canvas, P.wire, P.bulb, P.leaf, P.pot, P.awning, P.vent],
   far: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.sign, P.shop, P.clad],
   clear: [P.clear],
@@ -36,7 +46,7 @@ function styleTable(made: Layout) {
   made.signs.forEach((s, i) => data.set(shopRow(s), made.styles.length * 16 + i * SHOP * 4))
   made.styles.forEach((st, i) => {
     const later = st.way !== 'none', wall = later ? linear(st.wall).multiplyScalar(0.86) : warmed(st.wall, 0.7), trim = later ? linear(st.trim).multiplyScalar(0.8) : warmed(st.trim, 0.7), frame = linear(st.frame), slats = linear(st.slats)
-    data.set([wall.r, wall.g, wall.b, st.layer, trim.r, trim.g, trim.b, WAYS.indexOf(st.way), frame.r, frame.g, frame.b, st.seed, slats.r, slats.g, slats.b, st.manner === 'stone' ? 1 : 0], i * 16)
+    data.set([wall.r, wall.g, wall.b, st.layer, trim.r, trim.g, trim.b, WAYS.indexOf(st.way), frame.r, frame.g, frame.b, st.seed, slats.r, slats.g, slats.b, st.manner === 'stone' ? 1 + ORDERS.indexOf(st.order) : 0], i * 16)
   })
   return storage(new THREE.StorageBufferAttribute(data, 4), 'vec4', data.length / 4).toReadOnly()
 }
@@ -63,18 +73,20 @@ export function buildFacades(city: City, light: Light) {
       const only = floor(out.w.div(100).add(0.001)), share = max(fract(g2.w.mul(13.7)).mul(1.9).sub(0.9), 0.04)
       const drop = share.mul(select(only.equal(1), g1.w, select(only.equal(4), 2.05, 0)))
       const closed = step(7.5, mod(g3.z, 16)), gone = select(only.equal(2), float(1).sub(closed), select(only.equal(3), closed, 0))
-      return vec3(
-        positionGeometry.x.mul(g1.z).mul(0.5).add(positionGeometry.y.mul(g1.x).mul(0.5)).add(positionGeometry.z),
+      const p = vec3(
+        // What runs along two fronts is cut slantwise where they meet.
+        positionGeometry.x.mul(g1.z).mul(0.5).add(positionGeometry.y.mul(g1.x).mul(0.5)).add(positionGeometry.z).add(select(only.equal(5), out.x.mul(select(positionGeometry.y.greaterThan(0), g2.x, g2.y.negate())), 0)),
         high.x.mul(g1.w).add(high.y.mul(g1.y)).add(high.z.mul(g2.x)).add(high.w).sub(drop),
         out.x.add(out.y.mul(g2.y)).add(out.z.mul(g2.z)),
       ).mul(float(1).sub(gone))
+      // The foot of a house goes into the ground, as streets slope.
+      return p.sub(vec3(0, step(p.y, 0.002).mul(g3.w), 0))
     })()
     const c = cos(g0.w), s = sin(g0.w)
     const turned = (v: Node) => vec3(v.x.mul(c).sub(v.z.mul(s)), v.y, v.x.mul(s).add(v.z.mul(c)))
     const m = new THREE.MeshStandardNodeMaterial()
     m.positionNode = Fn(() => {
-      // The foot of a house goes into the ground, as streets slope.
-      const p = turned(local.sub(vec3(0, step(local.y, 0.002).mul(g3.w), 0))).add(g0.xyz).toVar()
+      const p = turned(local).add(g0.xyz).toVar()
       positionPrevious.assign(p)
       return p
     })()
@@ -106,7 +118,21 @@ export function buildFacades(city: City, light: Light) {
       const half = cell.z.mul(0.5), tall = cell.w
       const low = step(0.1, cell3.w).toVar(), up = mix(float(9), inCell.y, low).toVar()
       const isShop = select(kinds(C.shop, C.entry), 1, 0).toVar(), later = step(0.5, style.trim.w).toVar()
-      const last = select(cell3.z.greaterThan(15.5).or(kinds(C.arcade)), 0, step(3.5, mod(cell3.z, 8))).toVar()
+      const shops = kinds(C.shop, C.entry, C.arcade, C.board), told = (bit: number) => (part_ === 'house' || part_ === 'far' ? step(bit - 0.5, mod(cell3.z, bit * 2)).mul(part_ === 'far' ? select(shops, 0, 1) : 1) : float(0))
+      const last = part_ === 'house' ? told(LAST).toVar() : select(part_ === 'far' ? shops : cell3.z.greaterThan(15.5).or(kinds(C.arcade)), 0, step(3.5, mod(cell3.z, 8))).toVar()
+      // Great houses: whether this is one, a base of large blocks, a cornice above, pillars at both sides.
+      const great = step(1.5, style.slats.w).toVar(), rust = max(told(EXTRA.rust), low.mul(great)), under_ = told(EXTRA.under), pillars = told(EXTRA.pillars)
+      // What stands on the roof lies behind the plane of the wall and is no hole.
+      sunk.mulAssign(step(kind, C.balus - 0.5))
+      const round = step(C.tfoot - 0.5, kind)
+      if (part_ === 'house' || part_ === 'far') If(round.greaterThan(0.5), () => {
+        // The eight sides of a turret, each worked out as if it were a wall of its own.
+        const side = floor(atan(inCell.x, inCell.z).div(Math.PI / 4).add(0.5)), a = side.mul(Math.PI / 4), ca = cos(a), sa = sin(a)
+        const u = inCell.x.mul(ca).sub(inCell.z.mul(sa)), before = inCell.x.mul(sa).add(inCell.z.mul(ca))
+        middle.x.assign(u); at.x.assign(u.add(side.mul(5.3)).add(cell3.x))
+        eye.assign(vec3(eye.x.mul(ca).sub(eye.z.mul(sa)), eye.y, eye.x.mul(sa).add(eye.z.mul(ca))))
+        sunk.assign(select(kinds(C.tstone, C.drum), max(cell.x.mul(0.5 * 0.924).mul(select(kinds(C.drum), 0.94, 1)).sub(before), 0).min(DEEP), 0))
+      })
       // What the shop behind this is like: letters and room, front, board, ink, the rest.
       const stall = part_ === 'house' || part_ === 'clear' ? null : (() => {
         const has = kinds(C.shop, C.entry, C.board, C.roller, C.blade, C.lamp, C.canopy), first = select(has, floor(cell3.z.div(16)), float(0)).mul(SHOP).add(made.styles.length * 4 + 0.5)
@@ -123,7 +149,14 @@ export function buildFacades(city: City, light: Light) {
         const slant = eye.xy.div(max(eye.z.abs(), eye.length().mul(0.13))).toVar(), y = middle.y.toVar(), x = middle.x.toVar()
         const across = select(kinds(C.ribbon, C.curtain, C.attic), 1, 0).toVar(), reach = half.add(across.mul(9))
         const inside = step(abs(x), reach).mul(step(0, y)).mul(step(y, tall)).mul(step(0.5, kind)).toVar()
-        const deep = select(kinds(C.closed), 0.1, cell2.y), b = middle.add(slant.mul(deep)).toVar()
+        // Round heads, and the three little arches of a gallery.
+        const arch = (u: Node, wide: Node, k: number) => { const v = max(y.sub(tall.mul(k)), 0).div(tall.mul(1 - k)); return vec2(u.div(wide), v).length().sub(1) }
+        const heads = select(kinds(C.arched, C.tstone, C.drum), arch(x, half, SPRING), select(kinds(C.gallery), arch(fract(x.div(cell.z).add(0.5).mul(3)).sub(0.5).mul(cell.z.div(3)), cell.z.div(6).sub(0.09), 0.76), -1)).toVar()
+        inside.mulAssign(step(heads, 0))
+        // Bays of iron and glass: panels below, panes, a deep beam above.
+        const glazed = select(kinds(C.tglass), 1, select(kinds(C.oriel, C.bay), step(0.05, inCell.z), 0)).toVar()
+        inside.mulAssign(float(1).sub(glazed))
+        const deep = select(kinds(C.closed), 0.1, max(cell2.y, select(round.greaterThan(0.5), DEEP, 0))), b = middle.add(slant.mul(deep)).toVar()
         const seen = inside.mul(step(abs(b.x), reach)).mul(step(0, b.y)).mul(step(b.y, tall)).toVar()
         const paned = float(1).sub(select(kinds(C.door, C.shop, C.entry, C.arcade), 1, 0)), thin = step(blur, 0.14)
         const share = max(fract(own.mul(13.7)).mul(1.9).sub(0.9), 0.04)
@@ -153,8 +186,25 @@ export function buildFacades(city: City, light: Light) {
           const bar = max(step(abs(abs(x).sub(half)), 0.04), step(abs(x), 0.04)).mul(thin)
           code.assign(select(bar.greaterThan(0.5), P.frame, select(inside.greaterThan(0.5), P.glass, P.tinted))); sunk.assign(0)
         })
+        If(great.greaterThan(0.5).or(kinds(C.bay)), () => {
+          const stone = (on: Node) => code.assign(select(on.greaterThan(0.5), P.trim, code))
+          If(glazed.greaterThan(0.5), () => {
+            const v = inCell.y, top_ = cell.y.sub(0.46), pane_ = step(0.86, v).mul(step(v, top_)), bar = max(step(abs(fract(x.div(0.62)).sub(0.5)), 0.07), step(abs(v.sub(cell.y.sub(0.98))), 0.04)).mul(thin)
+            code.assign(select(pane_.mul(float(1).sub(bar)).greaterThan(0.5), P.glass, P.frame)); sunk.assign(0)
+          }).ElseIf(kinds(C.triple), () => {
+            // Slender columns between the lights, a panel under them.
+            stone(inside.mul(step(abs(abs(x).sub(half.div(3))), 0.1)))
+            const panel = max(abs(x).sub(half.mul(0.9)), abs(y.add(cell2.x.mul(0.5)).add(0.06)).sub(cell2.x.mul(0.5).sub(0.18)))
+            stone(step(panel, 0).mul(step(-0.06, panel)).mul(thin))
+          }).ElseIf(kinds(C.band), () => { stone(max(step(tall.add(0.08), y).mul(step(y, tall.add(0.26))), step(-0.14, y).mul(step(y, 0)))) })
+            .ElseIf(kinds(C.noble), () => {
+              // The gable: a beam and what rises over it.
+              const v = y.sub(tall), w = half.add(0.42), over = v.sub(0.5)
+              stone(step(0.34, v).mul(step(v, 0.5)).mul(step(abs(x), w))); stone(step(0, over).mul(step(abs(over.sub(float(0.4).mul(float(1).sub(abs(x).div(w))))), 0.07)).mul(step(abs(x), w)))
+            }).ElseIf(kinds(C.arched, C.tstone, C.drum, C.gallery), () => { stone(step(0, heads).mul(step(heads, select(kinds(C.gallery), 0.2, 0.24))).mul(step(tall.mul(select(kinds(C.gallery), 0.76, SPRING)), y))) })
+        })
         const edge = max(abs(x).sub(half), max(y.sub(tall), y.negate()))
-        const ring = step(0, edge).mul(step(edge, mix(0.17, 0.05, later))).mul(step(0.5, kind)).mul(max(float(1).sub(later), select(kinds(C.panel), 1, 0))).mul(paned).mul(float(1).sub(across))
+        const ring = step(0, edge).mul(step(edge, mix(0.17, 0.05, later))).mul(step(0.5, kind)).mul(max(float(1).sub(later), select(kinds(C.panel), 1, 0))).mul(paned).mul(float(1).sub(across)).mul(select(kinds(C.oriel, C.bay, C.tglass, C.gallery, C.band, C.arched, C.tstone, C.drum), 0, 1))
         code.assign(select(ring.greaterThan(0.5), select(later.greaterThan(0.5), P.metal, P.trim), code))
         const slatsHere = select(kinds(C.shutter), 1, 0).mul(step(half, abs(x))).mul(step(abs(x), half.mul(1.52))).mul(step(0, y)).mul(step(y, tall))
         code.assign(select(slatsHere.greaterThan(0.5), P.louvre, code))
@@ -178,7 +228,7 @@ export function buildFacades(city: City, light: Light) {
         const side = abs(middle.x), under = middle.y.negate(), opening = step(0.5, kind).mul(step(sunk, 0.02)).toVar(), flush = step(sunk, 0.02)
         // Corner stones, long and short in turn, where the house ends.
         const end = float(1).sub(isShop).mul(step(0.3, fract(style.seed.mul(37.3)))).mul(step(style.wall.w, 6.5)).mul(float(1).sub(later))
-        const ends = mod(cell3.z, 4), atEnd = max(step(0.5, mod(ends, 2)).mul(step(0, middle.x)), step(1.5, ends).mul(step(middle.x, 0))).mul(end)
+        const ends = mod(cell3.z, 4), atEnd = max(step(0.5, mod(ends, 2)).mul(step(0, middle.x)), step(1.5, ends).mul(step(middle.x, 0))).mul(end).mul(float(1).sub(rust))
         const course = floor(positionWorld.y.div(0.44)), toEnd = cell.x.mul(0.5).sub(side)
         const corner = atEnd.mul(step(toEnd, mix(0.36, 0.56, mod(course, 2)))).mul(flush).toVar()
         If(corner.greaterThan(0.5), () => {
@@ -186,16 +236,24 @@ export function buildFacades(city: City, light: Light) {
           colour.assign(style.trim.rgb.mul(look.grain(S.limestone, at.div(1.7))).mul(dice(vec2(course, style.seed.mul(300))).mul(0.16).add(0.86)).mul(float(1).sub(joint.mul(0.5))))
         })
         // Old houses have a moulded band under every floor, or none; brick ones of the sixties show the edge of the slab.
-        const storeyed = float(1).sub(low).mul(flush).mul(select(kinds(C.blank, C.curtain, C.ribbon, C.panel), step(style.trim.w, 0.5).mul(0.0), 1)).mul(step(0.45, fract(style.seed.mul(11.3)))).mul(step(style.trim.w, 1.5))
+        const storeyed = float(1).sub(low).mul(flush).mul(select(kinds(C.blank, C.curtain, C.ribbon, C.panel), step(style.trim.w, 0.5).mul(0.0), 1)).mul(step(0.45, fract(style.seed.mul(11.3)))).mul(step(style.trim.w, 1.5)).mul(float(1).sub(great))
         const lip = cell.y.sub(inCell.y), band = storeyed.mul(step(lip, mix(0.2, 0.26, later))).toVar()
         If(band.greaterThan(0.5), () => {
           colour.assign(style.trim.rgb.mul(mix(vec3(1), look.grain(S.concrete, at.div(1.3)), 0.6)).mul(smoothstep(0.2, 0.12, lip).mul(0.25).add(0.72)))
           slope.assign(vec2(0, smoothstep(0.02, 0.06, lip).sub(smoothstep(0.12, 0.2, lip)).mul(0.5).mul(float(1).sub(later))))
         })
         crease.mulAssign(float(1).sub(storeyed.mul(step(mix(0.2, 0.26, later), lip)).mul(smoothstep(0.42, 0.2, lip)).mul(0.35)))
+        // The base of a great house: blocks with deep joints, of pale stone even under walls of brick.
+        if (part_ !== 'clear') If(rust.mul(flush).greaterThan(0.5), () => {
+          // Counted from the first floor down and up, so that courses run on over the sloping street.
+          const high_ = mix(cell.y.div(floor(cell.y.div(0.47).add(0.5))), 0.47, low), q = vec2(at.x.div(1.18), inCell.y.sub(cell.y.mul(low)).div(high_)), row_ = floor(q.y), u = fract(q.x.add(mod(row_, 2).mul(0.5))), v = fract(q.y)
+          const toSide = min(u, float(1).sub(u)).mul(1.18), toBed = min(v, float(1).sub(v)).mul(high_), seam = saturate(float(0.045).div(blur.add(0.004)).sub(0.3)), joint = max(smoothstep(0.045, 0.012, toBed), smoothstep(0.04, 0.01, toSide)).mul(seam)
+          colour.assign(select(is(style.wall.w, FINISH.plaster, FINISH.brick), style.trim.rgb.mul(0.92), style.wall.rgb).mul(mix(vec3(1), look.grain(S.limestone, at.div(2.6)), 0.6)).mul(dice(vec2(floor(q.x.add(mod(row_, 2).mul(0.5))), row_.add(style.seed.mul(90)))).mul(0.16).add(0.88)).mul(float(1).sub(joint.mul(0.5))))
+          slope.assign(vec2(0, smoothstep(0.07, 0.03, toBed).mul(sign(v.sub(0.5))).mul(0.55).mul(seam)))
+        })
         // The lowest storey scored to look like stone.
-        const scored = low.mul(step(style.wall.w, 5.5)).mul(step(0.45, fract(style.seed.mul(71.7)))).mul(float(1).sub(corner))
-        const groove = stones(vec2(at.x, up), 0.95, 0.5, 0.014).joint.mul(scored)
+        const scored = low.mul(float(1).sub(great)).mul(step(style.wall.w, 5.5)).mul(step(0.45, fract(style.seed.mul(71.7)))).mul(float(1).sub(corner))
+        const groove = stones(vec2(at.x, inCell.y.sub(cell.y)), 0.95, 0.5, 0.014).joint.mul(scored)
         colour.mulAssign(float(1).sub(groove.mul(0.45)))
         // Bricks set upright over the windows.
         If(is(style.wall.w, FINISH.later).and(opening.greaterThan(0.5)).and(middle.y.greaterThan(tall)).and(middle.y.lessThan(tall.add(0.24))).and(side.lessThan(half.add(0.12))), () => {
@@ -369,6 +427,19 @@ export function buildFacades(city: City, light: Light) {
           colour.assign(mix(vec3(0.5, 0.49, 0.45).mul(noise(at.mul(vec2(5, 1.2))).mul(0.35).add(0.68)), mix(vec3(0.02), vec3(0.2), rings.mul(saturate(float(0.012).div(blur.add(1e-4)))).mul(0.8)), fan)); rough.assign(0.55)
         }],
         [[P.zinc], () => { colour.assign(mix(vec3(0.2, 0.205, 0.21), style.wall.rgb.mul(0.8), step(0.5, fract(style.seed.mul(83)))).mul(noise(at.mul(vec2(4, 1.1))).mul(0.4).add(0.66))); rough.assign(0.5) }],
+        [[P.slate], () => {
+          // Rows of slates, each a little different, that shine where they are wet with sky.
+          const q = vec2(at.x.div(0.27), positionWorld.y.div(0.17)), row_ = floor(q.y), u = q.x.add(mod(row_, 2).mul(0.5)), v = fract(q.y), seam = saturate(float(0.05).div(blur.add(1e-3)).sub(0.3))
+          const joint = max(smoothstep(0.16, 0.02, v), smoothstep(0.06, 0.02, min(fract(u), float(1).sub(fract(u))))).mul(seam)
+          colour.assign(mix(vec3(0.062, 0.07, 0.084), vec3(0.09, 0.092, 0.098), noise(at.mul(0.6))).mul(mix(0.95, dice(vec2(floor(u), row_)).mul(0.5).add(0.7), seam)).mul(float(1).sub(joint.mul(0.6)))); rough.assign(0.44)
+        }],
+        [[P.lead], () => { colour.assign(vec3(0.17, 0.18, 0.19).mul(noise(at.mul(vec2(5, 1.3))).mul(0.4).add(0.72))); rough.assign(0.5) }],
+        [[P.flute], () => {
+          // Twenty hollows round the shaft of a column.
+          const a = atan(inCell.x, inCell.z.sub(0.3)).mul(20), seam = saturate(float(0.03).div(blur.add(1e-3)).sub(0.2)), hollow = cos(a).mul(0.5).add(0.5)
+          colour.assign(style.trim.rgb.mul(mix(vec3(1), look.grain(S.limestone, at.div(1.3)), 0.6)).mul(noise(at.mul(vec2(1.7, 0.5))).mul(0.16).add(0.84)).mul(mix(0.88, hollow.mul(0.34).add(0.7), seam)))
+          slope.assign(vec2(sin(a).mul(0.6).mul(seam), 0)); rough.assign(0.8)
+        }],
         [[P.clear], () => { colour.assign(vec3(0.1, 0.13, 0.12)); rough.assign(0.05) }],
       ]
       const used = USED[part_].map((k) => parts.find(([n]) => n.includes(k))!).filter(Boolean)
@@ -385,10 +456,12 @@ export function buildFacades(city: City, light: Light) {
       const open = mix(1, through, step(0.02, sunk)).toVar()
       // Balconies and eaves throw theirs down the wall; near the rider the sharp shadows do that.
       const away = smoothstep(38, 60, toEye.length()), reach = max(cell2.z.mul(select(kinds(C.wide, C.french, C.simple, C.shutter, C.terrace), 1, 0)), 0)
-      const over_ = mix(select(reach.greaterThan(0.05), cell2.x.sub(0.1), 90), select(later.greaterThan(0.5), 90, -0.2), last), out_ = mix(reach, 0.6, last)
-      const down = cell.y.add(over_).sub(inCell.y).div(max(ray.y, 0.05)), wide_ = select(kinds(C.wide, C.terrace), 9, half.add(0.28)).add(last.mul(9))
+      const over_ = mix(mix(select(reach.greaterThan(0.05), cell2.x.sub(0.1), 90), select(later.greaterThan(0.5), 90, -0.2), last), -0.1, under_), out_ = mix(mix(reach, mix(0.6, 0.36, great), last), 0.95, under_)
+      const down = cell.y.add(over_).sub(inCell.y).div(max(ray.y, 0.05)), wide_ = select(kinds(C.wide, C.terrace), 9, half.add(0.28)).add(max(last, under_).mul(9))
       const shade = step(0, down).mul(smoothstep(soft.negate(), soft, out_.sub(facing.mul(down).add(sunk.negate())))).mul(step(abs(middle.x.add(ray.x.mul(down))), wide_)).mul(float(1).sub(low)).mul(away)
       open.mulAssign(float(1).sub(shade).mul(cast))
+      // So do the pillars between the bays of an office house.
+      if (part_ === 'house' || part_ === 'far') open.mulAssign(float(1).sub(pillars.mul(away).mul(step(cell.x.mul(0.5).sub(0.34), sign(ray.x).mul(middle.x).add(abs(ray.x).mul(float(0.24).add(sunk)).div(facing))))))
       const shine = select(rough.lessThan(0.08), select(kinds(C.curtain).or(kinds(C.ribbon)), 0.13, 0.07), 0.04)
       return { colour, rough, slope, crease, metal, glow, open, sunk, shine }
     })
@@ -409,7 +482,7 @@ export function buildFacades(city: City, light: Light) {
   const shapes = pieces()
   const kinds: Kind[] = shapes.map(([name, forms], k) => ({
     name, shapes: forms,
-    until: UNTIL[k] ?? [38, 125, 5000], shadow: k === C.blank || k === C.belt || k === C.pane || k === C.note || k === C.cable || k === C.lamp ? -1 : 1,
+    until: UNTIL[k] ?? [38, 125, 5000], shadow: NONE.has(k) ? -1 : COARSE.has(k) ? 2 : 1,
   }))
   const herd = new Herd(kinds, made.cells, made.kinds, CELL / 4, (r) => {
     const a = r(0), b = r(1)
@@ -466,11 +539,13 @@ export function buildFacades(city: City, light: Light) {
     mesh.matrixAutoUpdate = false
     herd.group.add(mesh)
   }
+  herd.group.add(buildRoofSigns(roofSigns(city, made.styles), light, signs))
   return { herd, group: herd.group, made, ready: Promise.all([walls.ready, signs.ready]) }
 }
 
 function plainWalls(city: City, made: Layout) {
-  const { walls, blocks } = city
+  const { blocks } = city, more = slits(city.walls, blocks), walls = new Float32Array(city.walls.length + more.length)
+  walls.set(city.walls); walls.set(more, city.walls.length)
   const bins = new Map<number, number[]>()
   for (let i = 0; i < walls.length; i += WALL.width) {
     const jog = Math.hypot(walls[i + WALL.x1] - walls[i + WALL.x0], walls[i + WALL.z1] - walls[i + WALL.z0]) < 0.36

@@ -17,10 +17,12 @@ export const wanted = (k: Kit) => [...k.bays, ...(k.pier ? [k.pier[0]] : []), ..
 /** One piece in its place: `at` maps a corner of the shape to the world. */
 export interface Piece { shape: THREE.BufferGeometry; x: number; z: number; place: (x: number, y: number, z: number, to: number[]) => void; turn: (x: number, y: number, z: number, to: number[]) => void }
 
-const direction = (f: Dressed) => { const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0) || 1; return [(f.x1 - f.x0) / l, (f.z1 - f.z0) / l, l] }
+/** One wall as seen from above. */
+type Line = Pick<Dressed, 'x0' | 'z0' | 'x1' | 'z1'>
+const direction = (f: Line) => { const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0) || 1; return [(f.x1 - f.x0) / l, (f.z1 - f.z0) / l, l] }
 
 /** How far a corner moves along the wall for every metre it stands out, so that two fronts meet: more than nothing round an outer corner. */
-export function mitre(a: Dressed, b: Dressed) {
+export function mitre(a: Line, b: Line) {
   const [ax, az] = direction(a), [bx, bz] = direction(b), cos = ax * bx + az * bz, outer = az * bx - ax * bz < 0
   return Math.min(Math.tan(Math.acos(Math.min(Math.max(cos, -0.9), 1)) / 2), 1.3) * (outer ? 1 : -1)
 }
