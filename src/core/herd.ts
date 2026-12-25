@@ -30,6 +30,15 @@ export function throughs(gates: [number, number, number, number, number][], x: n
 }
 export const SHADOW_LAYER = 1
 
+/** How often pictures were exchanged that settled materials read, and the recordings that hold on to the old ones. */
+let swaps = 0
+const recorded: { needsUpdate: boolean }[] = []
+/** To be called when a texture that settled materials read gives way to another: each takes one more look at what it reads. */
+export function unsettle() {
+  swaps++
+  for (const r of recorded) r.needsUpdate = true
+}
+
 /**
  * Tells the renderer that nothing of a single thing drawn with this material changes from one picture to the next, neither
  * its place nor its shape: what does change (camera, sun, clock) is the same for all of them. Else it would look every one
@@ -38,10 +47,14 @@ export const SHADOW_LAYER = 1
 export function settled<T extends THREE.Material>(material: T): T {
   const m = material as any, was = m.setupObserver
   m.setupObserver = function (builder: any) {
-    const watch = was.call(this, builder)
+    const watch = was.call(this, builder), looked = new WeakMap<object, number>()
     watch.hasNode = false
     watch.needsVelocity = () => false
-    watch.equals = () => true
+    watch.equals = (thing: object) => {
+      if ((looked.get(thing) ?? 0) === swaps) return true
+      looked.set(thing, swaps)
+      return false
+    }
     return watch
   }
   return material
@@ -112,6 +125,7 @@ export class Herd {
     // The calls are always the same, only the counts they read change: they are recorded once and played again for every picture.
     // What one sees through stays out, it has to come after everything solid.
     const still = new (THREE as any).BundleGroup() as THREE.Group
+    recorded.push(still as any)
     this.group.add(still)
     for (const m of new Set(materials.flat())) if (!m.transparent) settled(m)
     kinds.forEach((kind, k) => {

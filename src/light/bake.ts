@@ -1,16 +1,18 @@
 /**
- * The city's own light, worked out on the graphics card when the game loads and when the hour changes:
+ * The city's own light, worked out once on the graphics card when the game loads:
  *  - height: the city seen from straight above, metres
  *  - shade: how high the shadow of the houses reaches at every spot, for a sun that stands still
- *  - volume: how much sky, and how much light from sunny or lamplit walls and streets, comes in at every spot of the air
+ *  - volume: how much sky, and how much light from walls and streets, comes in at every spot of the air: from sunny ones,
+ *    and from those the lamps shine on. The ways of the light are the same at any hour, so both come out of one run.
  */
 import * as THREE from 'three/webgpu'
 import { H, W, type City } from '../city/data'
+import { unsettle } from '../core/herd'
 import { Skyline } from '../core/skyline'
-import { evening } from './hour'
+import { evening, MOODS, type Hour } from './hour'
 import type { Lamplight } from './lamps'
 import {
-  Fn, If, Loop, Break, float, int, vec2, vec3, vec4, ivec2, uvec3, uniform, shared, texture, texture3D, textureLoad, textureStore, screenCoordinate,
+  Fn, If, Loop, Break, float, int, vec2, vec3, vec4, ivec2, uvec3, uniform, shared, exchangeable, texture, texture3D, textureLoad, textureStore, screenCoordinate,
   positionWorld, instanceIndex, max, min, clamp, smoothstep, sqrt, cos, sin, fract, floor, dot, normalize, abs, mix, step, select, type Node,
 } from '../look/tsl'
 
@@ -25,12 +27,11 @@ export class Bake {
   readonly height = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false })
   private readonly shade = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false })
   /** What stands in the place of `shade`: by day the shadows, in the evening the light of the lamps. No material has room for both. */
-  private readonly slot = texture(this.shade.texture)
-  private lamps: THREE.DataTexture | null = null
-  private shadowed = false
-  private air: ((renderer: THREE.WebGPURenderer, progress: (share: number) => void) => Promise<void>) | null = null
+  private readonly slot = exchangeable(this.shade.texture)
+  private lamps!: THREE.DataTexture
   readonly sight = store(THREE.HalfFloatType)
-  readonly bounce = store(THREE.HalfFloatType)
+  private readonly bounces: Record<Hour, THREE.Texture> = { afternoon: store(THREE.HalfFloatType), evening: store(THREE.HalfFloatType) }
+  private readonly bounce = texture3D(this.bounces.afternoon)
   /**
    * What is known of every metre of ground, in one picture because a material may only use sixteen.
    * r: shade of the trees; g: leaves that come down right under the crowns, b: as far as the wind takes them;
@@ -76,14 +77,15 @@ export class Bake {
     return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y)
   }
   /** 0 in the shadow of a house, 1 in the sun. */
-  sunlit(at: Node, soft: Node | number = 0.35): Node {
-    const high = this.slot.sample(this.spread(at.xz)).level(0).r
-    return smoothstep(float(soft).negate(), soft, at.y.sub(high)).mul(evening.oneMinus())
+  sunlit(at: Node, soft: Node | number = 0.35): Node { return this.unshaded(this.slot, at, soft).mul(evening.oneMinus()) }
+  private unshaded(shade: Node, at: Node, soft: Node | number): Node {
+    const high = shade.sample(this.spread(at.xz)).level(0).r
+    return smoothstep(float(soft).negate(), soft, at.y.sub(high))
   }
-  /** Light of the lamps around a place, up in metres over the street: how much falls on a thing there, the way to it in xyz and how far it is. */
-  private lit(xz: Node, up: Node) {
+  /** Light of the lamps around a place, up in metres over the street: its colour, how much more or less of it than on the street, and the way to the lamp. */
+  private around_(lamps: Node, xz: Node, up: Node) {
     const spot = this.spread(xz).mul(vec2(1, 0.5)).toVar()
-    const a = this.slot.sample(spot).level(0).toVar(), b = this.slot.sample(spot.add(vec2(0, 0.5))).level(0).xyz.toVar()
+    const a = lamps.sample(spot).level(0).toVar(), b = lamps.sample(spot.add(vec2(0, 0.5))).level(0).xyz.toVar()
     // The picture tells how it is on the street; up here the lamp is nearer or farther. Most lamps keep their light from going up.
     const rise = a.w.sub(up).toVar(), near = b.z.mul(b.z).toVar(), far2 = near.add(rise.mul(rise)).toVar()
     const more = near.add(a.w.mul(a.w)).div(max(far2, 0.5)), under = mix(0.24, 1, smoothstep(2.6, 0, rise.negate()))
@@ -94,9 +96,7 @@ export class Bake {
     return Fn(() => {
       const sum = vec3(0).toVar()
       If(evening.greaterThan(0.5), () => {
-        const { tone, more, way } = this.lit(xz, up)
-        // Where lamps stand all around their ways cancel out: that part comes from everywhere.
-        sum.assign(tone.mul(min(more, 7)).mul(max(dot(way, normal), 0).add(float(1).sub(way.length()).max(0).mul(0.32)).add(0.05)))
+        sum.assign(this.fallen(this.slot, xz, up, normal))
         const { torch, aim } = this, to = vec3(torch.x.sub(xz.x), torch.z.sub(up), torch.y.sub(xz.y)).toVar(), far = to.length().max(0.3).toVar()
         to.divAssign(far)
         sum.addAssign(vec3(1, 0.95, 0.86).mul(torch.w).mul(smoothstep(0.9, 0.99, dot(to, aim).negate())).mul(max(dot(to, normal), 0)).div(far.mul(far).add(0.8)).mul(smoothstep(34, 14, far)))
@@ -104,8 +104,13 @@ export class Bake {
       return sum
     })()
   }
+  private fallen(lamps: Node, xz: Node, up: Node, normal: Node): Node {
+    const { tone, more, way } = this.around_(lamps, xz, up)
+    // Where lamps stand all around their ways cancel out: that part comes from everywhere.
+    return tone.mul(min(more, 7)).mul(max(dot(way, normal), 0).add(float(1).sub(way.length()).max(0).mul(0.32)).add(0.05))
+  }
   /** Light of the lamps that haze in the air throws about. */
-  misty(xz: Node, up: Node): Node { const { tone, more } = this.lit(xz, up); return tone.mul(min(more, 3)) }
+  misty(xz: Node, up: Node): Node { const { tone, more } = this.around_(this.slot, xz, up); return tone.mul(min(more, 3)) }
   /** The same with the shade of far trees, which the sharp shadows near the rider leave out. */
   shaded(at: Node) {
     const from = at.sub(this.near.xyz)
@@ -120,7 +125,7 @@ export class Bake {
     const w = sqrt(lift.div(REACH)).mul(NY - 1).add(0.5).div(NY)
     const p = vec3(at.xz.div(vec2(W, H)).add(0.5), w)
     const a = texture3D(this.sight, p).toVar()
-    const b = texture3D(this.bounce, p).toVar()
+    const b = this.bounce.sample(p).toVar()
     const share = max(b.w, 0.02)
     const open = a.div(share).toVar()
     const sky = clamp(open.x.add(dot(open.yzw, normal).mul(2)), 0.015, 1)
@@ -165,27 +170,27 @@ export class Bake {
     hide.forEach((o, i) => (o.visible = was[i]))
   }
 
-  /** Lights the city for an hour. The sun and the sky have their numbers already, see `strike`; lamps: what burns in the evening. */
-  async light(renderer: THREE.WebGPURenderer, lamps: Lamplight | null, progress: (share: number) => void = () => {}) {
-    if (lamps && !this.lamps) {
-      this.lamps = new THREE.DataTexture(lamps.data, W, H * 2, THREE.RGBAFormat, THREE.HalfFloatType)
-      this.lamps.minFilter = this.lamps.magFilter = THREE.LinearFilter
-      this.lamps.needsUpdate = true
-    }
-    if (!lamps && !this.shadowed) await this.shadows(renderer, (s) => progress(s * 0.4))
-    this.slot.value = lamps ? this.lamps : this.shade.texture
-    this.air ??= this.volume()
-    await this.air(renderer, (s) => progress(lamps ? s : 0.4 + 0.6 * s))
+  /** Works out the light of every hour. sun: where it stands in the afternoon; lamps: what burns in the evening. */
+  async light(renderer: THREE.WebGPURenderer, sun: THREE.Vector3, lamps: Lamplight, progress: (share: number) => void = () => {}) {
+    this.lamps = new THREE.DataTexture(lamps.data, W, H * 2, THREE.RGBAFormat, THREE.HalfFloatType)
+    this.lamps.minFilter = this.lamps.magFilter = THREE.LinearFilter
+    this.lamps.needsUpdate = true
+    await this.shadows(renderer, sun, (s) => progress(s * 0.2))
+    await this.volume(renderer, sun, (s) => progress(0.2 + 0.8 * s))
+  }
+  /** From now on the light of this hour. */
+  show(hour: Hour) {
+    this.slot.value = hour === 'evening' ? this.lamps : this.shade.texture
+    this.bounce.value = this.bounces[hour]
+    unsettle()
   }
 
   /** Along the way to the sun: the highest roof line that stands before it. */
-  private async shadows(renderer: THREE.WebGPURenderer, progress: (share: number) => void) {
+  private async shadows(renderer: THREE.WebGPURenderer, to: THREE.Vector3, progress: (share: number) => void) {
     const tone = renderer.toneMapping
     renderer.toneMapping = THREE.NoToneMapping
     const top = this.height.texture
-    const sun = this.sun, flat = sun.xz.length()
-    const way = sun.xz.div(flat)
-    const rise = sun.y.div(flat)
+    const flat = Math.hypot(to.x, to.z), way = vec2(to.x / flat, to.z / flat), rise = to.y / flat
     const shadow = new THREE.NodeMaterial()
     shadow.fragmentNode = Fn(() => {
       const here = screenCoordinate.xy.toVar()
@@ -215,12 +220,11 @@ export class Bake {
     renderer.autoClear = true
     renderer.setRenderTarget(null)
     renderer.toneMapping = tone
-    this.shadowed = true
   }
 
   /** Light in the air: rays from every point against the city's heights. */
-  private volume() {
-    const top = this.height.texture, sun = this.sun
+  private async volume(renderer: THREE.WebGPURenderer, to: THREE.Vector3, progress: (share: number) => void) {
+    const top = this.height.texture, sun = vec3(to.x, to.y, to.z), shade = texture(this.shade.texture), lamps = texture(this.lamps), { afternoon, evening: dusk } = MOODS
     const level = uniform(0, 'uint'), from = uniform(0, 'uint'), PARTS = 3
     const RAYS = 56
     const fill = Fn(() => {
@@ -231,7 +235,7 @@ export class Bake {
       const cell = (p: Node) => ivec2(clamp(p.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))
       const tall = (p: Node) => textureLoad(top, cell(p)).r
       const open = vec4(0).toVar()
-      const glow = vec3(0).toVar()
+      const glow = vec3(0).toVar(), late = vec3(0).toVar()
       const inside = step(y, tall(xz)).toVar()
       const turn = fract(sin(dot(xz, vec2(12.9898, 78.233)).add(float(level).mul(3.7))).mul(43758.5453)).toVar()
       Loop(RAYS, ({ i }: any) => {
@@ -255,24 +259,24 @@ export class Bake {
           const upright = step(p.y.add(0.7), tall(q.xz))
           const wall = normalize(vec3(slope.x, 0.001, slope.y))
           const n = mix(vec3(0, 1, 0), wall, upright)
-          const lit = this.sunlit(p.add(n.mul(0.6)), 0.8).mul(max(dot(n, sun), 0))
+          const lit = this.unshaded(shade, p.add(n.mul(0.6)), 0.8).mul(max(dot(n, sun), 0))
           const skin = mix(vec3(0.26, 0.25, 0.24), vec3(0.72, 0.53, 0.36), upright)
-          glow.addAssign(skin.mul(this.sunColour.mul(lit.mul(SUN)).add(this.skyColour.mul(0.36)).add(this.lamplight(p.xz.add(n.xz.mul(0.8)), p.y.sub(this.ground(p.xz)).max(0), n))))
+          glow.addAssign(skin.mul(vec3(...afternoon.sun).mul(lit.mul(SUN)).add(vec3(...afternoon.sky).mul(0.36))))
+          late.addAssign(skin.mul(vec3(...dusk.sky).mul(0.36).add(this.fallen(lamps, p.xz.add(n.xz.mul(0.8)), p.y.sub(this.ground(p.xz)).max(0), n))))
         })
       })
       const w = float(1).sub(inside).add(0.0005)
       const cellAt = uvec3(ix, iz, level)
       textureStore(this.sight, cellAt, open.div(RAYS).mul(w)).toWriteOnly()
-      textureStore(this.bounce, cellAt, vec4(glow.div(RAYS).mul(w), w)).toWriteOnly()
+      textureStore(this.bounces.afternoon, cellAt, vec4(glow.div(RAYS).mul(w), w)).toWriteOnly()
+      textureStore(this.bounces.evening, cellAt, vec4(late.div(RAYS).mul(w), w)).toWriteOnly()
     })().compute((NX * NZ) / PARTS)
-    return async (renderer: THREE.WebGPURenderer, progress: (share: number) => void) => {
-      for (let l = 0; l < NY * PARTS; l++) {
-        level.value = Math.floor(l / PARTS)
-        from.value = ((l % PARTS) * NX * NZ) / PARTS
-        renderer.compute(fill)
-        progress((l + 1) / (NY * PARTS))
-        await rest(renderer)
-      }
+    for (let l = 0; l < NY * PARTS; l++) {
+      level.value = Math.floor(l / PARTS)
+      from.value = ((l % PARTS) * NX * NZ) / PARTS
+      renderer.compute(fill)
+      progress((l + 1) / (NY * PARTS))
+      await rest(renderer)
     }
   }
 }

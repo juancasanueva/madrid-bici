@@ -87,7 +87,7 @@ export class Look {
 
   private fetch(hour: Hour) {
     const name = hour === 'evening' ? '-evening' : ''
-    return (this.skies[hour] ??= Promise.all([picture(`look/sky${name}.webp`), bytes(`look/light${name}.bin.gz`)]).then(([sky, light]) => ({ sky: sky as ImageBitmap, light: new Uint16Array(light) })))
+    return (this.skies[hour] ??= Promise.all([picture(`look/sky${name}.webp`), bytes(`look/light${name}.bin.gz`)]).then(([sky, light]) => ({ sky: sky as ImageBitmap, light: new Uint16Array(light) }), (error) => { delete this.skies[hour]; throw error }))
   }
   /** Gets the other sky ready; `dawn` puts it up. */
   async prepare(hour: Hour) { await this.fetch(hour) }
