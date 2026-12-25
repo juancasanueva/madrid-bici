@@ -6,6 +6,7 @@ import { bend, S } from '../look/surfaces'
 import { abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, positionWorld, select, smoothstep, step, uniform, varying, vec2, vec3 } from '../look/tsl'
 import { BLOCK, KERB, type City } from './data'
 import { noise, ripples } from './ground'
+import { fountains, without } from './jets'
 import { GLASS, lay, lumps, PART, shaded, stand, straightened, wanted, type Dressed, type Piece } from './kits'
 import { cupolas, HOUSE, type Layout } from './layout'
 import { Faces } from './models'
@@ -87,7 +88,7 @@ export function outline(name: string): Pole[] {
   return out
 }
 
-const TEXTURE: Record<string, number> = { stone: 1, granite: 1, ashlar: 1, sand: 1, white: 1, greystone: 1, marble: 5, lime: 5, stucco: 5, slate: 2, water: 3, brick: 4, redbrick: 4, glass: GLASS }
+const TEXTURE: Record<string, number> = { stone: 1, granite: 1, ashlar: 1, sand: 1, white: 1, greystone: 1, marble: 5, lime: 5, stucco: 5, slate: 2, water: 3, brick: 4, redbrick: 4, glass: GLASS, jet: 7 }
 
 const GRANITE = [0.36, 0.35, 0.33], LIME = [0.5, 0.46, 0.39], ASHLAR = [0.47, 0.45, 0.41]
 
@@ -140,7 +141,10 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
 const NONE = new THREE.Vector4()
 
 export async function buildLandmarks(city: City, light: Light, made: Layout) {
-  const shapes = await shaded('models/landmarks.glb.gz', (m) => TEXTURE[m] ?? 0), group = new THREE.Group(), poles: Pole[] = [], look = light.look
+  const shapes = await shaded('models/landmarks.glb.gz', (m) => TEXTURE[m] ?? 0)
+  // The water of the great fountains flies (see jets.ts); in the models it stands still.
+  for (const name of ['cibeles', 'neptuno']) shapes.set(name, without(shapes.get(name)!, TEXTURE.jet))
+  const group = new THREE.Group(), poles: Pole[] = [], look = light.look
   const feel = varying(attribute('feel', 'vec4')), tone = varying(attribute('tone', 'vec3')), at = positionWorld, n = normalWorldGeometry
   const is = (k: number) => step(abs(feel.w.sub(k)), 0.5)
   const f = finding(() => {
@@ -244,5 +248,5 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
   works.matrixAutoUpdate = false
   group.add(works)
   group.name = 'landmarks'
-  return { group, poles }
+  return { group, poles, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
 }
