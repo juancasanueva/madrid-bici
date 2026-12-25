@@ -83,7 +83,7 @@ export class Light {
     const way = at.sub(cameraPosition).toVar()
     const far = way.length()
     const thick = float(1).sub(exp(far.mul(-0.00011).mul(exp(max(at.y.add(cameraPosition.y).mul(0.5), 0).mul(-0.004)))))
-    const warm = pow(saturate(dot(way.div(far), this.bake.sun)), 6).mul(0.42)
+    const warm = pow(saturate(dot(way.div(far), this.bake.sun)), 6).mul(0.3)
     return mix(colour, mix(HORIZON, vec3(1.7, 1.42, 1.08), warm), thick)
   }
 

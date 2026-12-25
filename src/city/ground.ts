@@ -152,21 +152,23 @@ export function buildGround(city: City, light: Light) {
     If(is(0), () => {
       const fine = look.grain(S.asphalt, at.div(1.25)), broad = look.grain(S.smooth, at.div(4.3).add(0.37))
       const relief = look.rough(S.asphalt, at.div(1.25))
-      colour.assign(mix(vec3(0.098, 0.097, 0.097), vec3(0.158, 0.154, 0.147), big.mul(0.55).add(mid.mul(0.45))).mul(mix(fine, broad, 0.35)))
+      colour.assign(mix(vec3(0.076, 0.076, 0.078), vec3(0.124, 0.122, 0.118), big.mul(0.55).add(mid.mul(0.45))).mul(mix(fine, broad, 0.35)))
       slope.assign(relief.xy.mul(0.95))
       // Wheels have worn two tracks a lane, darker and smoother than the rest.
       const lane = abs(fract(d.x.sub(0.45).div(1.62)).sub(0.5)).mul(1.62)
       const worn = smoothstep(0.52, 0.16, lane).mul(smoothstep(1.4, 2.2, d.x)).mul(big.mul(0.7).add(0.45))
       colour.mulAssign(float(1).sub(worn.mul(0.17)))
       slope.mulAssign(float(1).sub(worn.mul(0.45)))
-      // Old stretches crazed all over, and single cracks that wander.
-      const old = smoothstep(0.5, 0.72, noise(at.mul(0.11).add(40)).mul(0.75).add(mid.mul(0.25)))
+      // A few old stretches are crazed all over; elsewhere single cracks wander.
+      const old = smoothstep(0.64, 0.8, noise(at.mul(0.11).add(40)).mul(0.75).add(mid.mul(0.25)))
       const net = look.grain(S.cracked, at.div(3.1))
-      colour.mulAssign(mix(vec3(1), net.mul(net).mul(net.x.mul(0.35).add(0.65)), old.mul(0.9)))
+      colour.mulAssign(mix(vec3(1), net.mul(net).mul(net.x.mul(0.35).add(0.65)), old.mul(0.6)))
       slope.addAssign(look.rough(S.cracked, at.div(3.1)).xy.mul(old.mul(0.9)))
-      const field = noise(at.mul(0.31).add(9)).add(noise(at.mul(1.9)).mul(0.16)).add(small.mul(0.035)).toVar()
-      const thick = float(0.0034).add(fwidth(field).mul(0.55))
-      const crack = smoothstep(thick, thick.mul(0.25), abs(field.sub(0.62))).mul(float(0.0045).div(thick).min(1)).mul(smoothstep(0.42, 0.6, noise(at.mul(0.13).add(80))))
+      const winding = (p: Node) => noise(p.mul(0.23).add(9)).add(noise(p.mul(1.7)).mul(0.13)).add(noise(p.mul(6.1)).mul(0.028))
+      const field = winding(at).toVar(), fall = vec2(winding(at.add(vec2(0.06, 0))), winding(at.add(vec2(0, 0.06)))).sub(field).div(0.06).length().toVar()
+      // Metres from the line: it is as wide everywhere, and leaves off where it would run into a blot.
+      const off = abs(field.sub(0.6)).div(max(fall, 0.02)), thick = float(0.008).add(fwidth(at.x).add(fwidth(at.y)).mul(0.5))
+      const crack = smoothstep(thick, thick.mul(0.3), off).mul(float(0.011).div(thick).min(1)).mul(smoothstep(0.09, 0.2, fall)).mul(smoothstep(0.44, 0.6, noise(at.mul(0.13).add(80))))
       colour.mulAssign(float(1).sub(crack.mul(0.82)))
       // Oil where engines stand and wait, tar spots, drops.
       const oil = smoothstep(0.62, 0.9, noise(at.mul(1.15).add(5)).mul(0.7).add(small.mul(0.3))).mul(smoothstep(1.1, 2.4, d.x))
@@ -174,9 +176,9 @@ export function buildGround(city: City, light: Light) {
       colour.mulAssign(float(1).sub(oil.mul(0.42))).mulAssign(float(1).sub(drops.mul(0.62)))
       // The gutter: grey dust, damp dirt close to the kerb.
       const dust = smoothstep(1.3, 0.1, d.x).mul(mid.mul(0.6).add(0.35))
-      colour.assign(mix(colour, vec3(0.19, 0.17, 0.143).mul(fine), dust.mul(0.5)))
+      colour.assign(mix(colour, vec3(0.165, 0.149, 0.127).mul(fine), dust.mul(0.45)))
       colour.mulAssign(float(1).sub(smoothstep(0.34, 0.05, d.x).mul(small.mul(0.4).add(0.3))))
-      rough.assign(clamp(relief.z.mul(0.3).add(0.62).sub(worn.mul(0.2)).sub(oil.mul(0.24)).sub(drops.mul(0.15)), 0.3, 1))
+      rough.assign(clamp(relief.z.mul(0.24).add(0.74).sub(worn.mul(0.17)).sub(oil.mul(0.24)).sub(drops.mul(0.15)), 0.3, 1))
       crease.assign(float(1).sub(crack.mul(0.5)))
     }).ElseIf(is(1), () => {
       const p = askew.div(1.45)
@@ -228,7 +230,11 @@ export function buildGround(city: City, light: Light) {
       crease.assign(mix(1, 0.75, step(8.5, tag)))
     }).ElseIf(is(4), () => {
       const g = look.tint(S.grass, at.div(1.6)).mul(0.62).add(look.tint(S.grass, askew.div(3.7)).mul(0.5))
-      colour.assign(g.mul(mix(vec3(0.74, 0.72, 0.46), vec3(1.08, 0.92, 0.6), big)).mul(mid.mul(0.5).add(0.62)))
+      // Dry and trodden in places, clumps that differ, darker down between the blades.
+      const dry = smoothstep(0.45, 0.8, noise(at.mul(0.19).add(3)).mul(0.6).add(noise(at.mul(0.9).add(31)).mul(0.4)))
+      colour.assign(g.mul(mix(vec3(0.56, 0.58, 0.42), vec3(0.78, 0.7, 0.5), big)).mul(mid.mul(0.6).add(0.5)).mul(small.mul(0.5).add(0.72)))
+      colour.assign(mix(colour, vec3(dot(colour, vec3(0.21, 0.72, 0.07))).mul(vec3(1.5, 1.2, 0.72)), dry.mul(0.55)))
+      crease.assign(small.mul(0.35).add(0.65))
       slope.assign(look.rough(S.grass, at.div(1.6)).xy.mul(0.9))
       rough.assign(0.95)
     }).ElseIf(is(5), () => {

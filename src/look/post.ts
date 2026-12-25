@@ -170,7 +170,7 @@ export class Post {
       // Mostly forward: strong towards the sun, faint away from it.
       const c = dot(way, bake.sun)
       const phase = float(0.055).add(float(0.115).div(pow(float(1.36).sub(c.mul(1.2)), 1.5)))
-      return vec4(vec3(1.0, 0.8, 0.55).mul(sum.mul(phase).mul(0.0023).mul(this.haze)), 1)
+      return vec4(vec3(1.0, 0.8, 0.55).mul(sum.mul(phase).mul(0.0014).mul(this.haze)), 1)
     })()
   }
 
