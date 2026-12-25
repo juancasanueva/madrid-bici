@@ -7,6 +7,7 @@ Sources, as published by Microsoft (MIT), under data/raw/rocketbox:
 uv run --with ufbx,numpy,scipy,pillow,meshoptimizer python -I tools/assets/people.py [read] [pack] [picture]
 """
 import ctypes
+import itertools
 import gc
 import gzip
 import json
@@ -45,6 +46,8 @@ DRINKS = "drink_drinking"
 WALK, STAY, RATE = 32, 96, 10
 # Triangles of the coarser shapes.
 FINE = (2800, 600)
+# Triangles of the body drawn afar, where somebody is less than fifty points high.
+AFAR = 260
 BODY, HEADS, HAIR, PACK, SCARF, PHONE, WET, GLASS = range(8)
 CELL, WIDE, HIGH = 682, 4096, 5968
 
@@ -654,6 +657,46 @@ def coarser(v, tris, want):
     return np.concatenate(out)
 
 
+def afar(v, tris, high, want):
+    """A body for the distance. Seams keep the other simplifier from going this far, so here corners of one place are taken as one; afterwards every triangle looks for corners that lie together on the picture."""
+    from meshoptimizer import simplifier
+    part, out, extra = v["part"][tris[:, 0]], [], []
+    # Neither eyes nor what is held in the hand can be made out.
+    for p, n in ((BODY, want * 0.6), (HEADS, want * 0.12), (HAIR, want * 0.28), (SCARF, 16), (PACK, 16)):
+        t = tris[part == p]
+        if not len(t):
+            continue
+        used = np.unique(t)
+        _, first, place = np.unique(v["pos"][used].round(3), axis=0, return_index=True, return_inverse=True)
+        place = place.reshape(-1)
+        joined = np.zeros(len(v["pos"]), np.int64)
+        joined[used] = place
+        t = joined[t]
+        t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
+        idx, spot = t.reshape(-1).astype(np.uint32), np.ascontiguousarray(v["pos"][used][first], np.float32)
+        new = np.zeros(len(idx), np.uint32)
+        got = simplifier.simplify(new, idx, spot, target_index_count=int(n) * 3, target_error=1.0)
+        twins = [used[place == k][:6] for k in range(len(first))]
+        for tri in new[:got].reshape(-1, 3):
+            some = list(itertools.product(*(twins[k] for k in tri)))
+            uv = v["uv"][np.array(some)]
+            wide = np.abs(uv - np.roll(uv, 1, 1)).sum(2)
+            best = int(wide.sum(1).argmin())
+            pick, wide = list(some[best]), wide[best]
+            # A triangle across a seam takes its colour from one side: the odd corner gets a twin with the place of its neighbour on the picture.
+            if wide.max() > 0.18:
+                near = int(wide.argmin())
+                odd = (near + 1) % 3
+                extra.append((pick[odd], pick[near]))
+                pick[odd] = len(v["pos"]) + len(extra) - 1
+            out.append(pick)
+    if extra:
+        of, like = np.array(extra).T
+        v = {k: np.concatenate([a, a[like if k == "uv" else of]]) for k, a in v.items()}
+        high = np.concatenate([high, high[like]])
+    return v, np.array(out), high
+
+
 def ordered(tris, n):
     from meshoptimizer._loader import lib
     one = np.ascontiguousarray(tris.reshape(-1), np.uint32)
@@ -692,6 +735,8 @@ def one_person(n):
     tris, foam = glass(v, tris, body, frames, 3 * WALK + 7 * STAY)
     high = np.concatenate([high, np.zeros(before - len(high), int), foam])
     lods = [tris] + [coarser(v, tris, k) for k in FINE]
+    v, last, high = afar(v, tris, high, AFAR)
+    lods.append(last)
     lods = [ordered(t, len(v["pos"])) for t in lods]
     # Corners in the order they are first asked for.
     every = np.concatenate(lods)

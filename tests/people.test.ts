@@ -24,13 +24,16 @@ const middle = (who: number, bone: number) => {
 const apart = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 describe('the pack of people', () => {
-  it('holds two dozen people in three finenesses each, of human size', () => {
+  it('holds two dozen people in four finenesses each, of human size', () => {
     expect(head.people.length).toBe(24)
     for (const p of head.people) {
-      const [a, b, c] = p.lods.map((l) => l[1] / 3)
+      const [a, b, c, d] = p.lods.map((l) => l[1] / 3)
       expect(a, p.name).toBeGreaterThan(8000)
       expect(b, p.name).toBeLessThan(4200)
       expect(c, p.name).toBeLessThan(1600)
+      // Hundreds of them stand in the distance.
+      expect(d, p.name).toBeLessThan(320)
+      expect(d, p.name).toBeGreaterThan(150)
       expect(p.high, p.name).toBeGreaterThan(1.55)
       expect(p.high, p.name).toBeLessThan(2)
     }
@@ -44,6 +47,14 @@ describe('the pack of people', () => {
     expect(wrong).toBe(0)
     head.people.forEach((p) => p.lods.forEach(([start, long]) => { for (let i = start; i < start + long; i += 7) if (pack.index[i] < p.first || pack.index[i] >= p.first + p.corners) wrong++ }))
     expect(wrong).toBe(0)
+  })
+  it('keeps the height and width of a body in the coarsest one', () => {
+    const size = (p: (typeof head.people)[number], l: number) => {
+      const [start, long] = p.lods[l], low = [9, 9, 9], high = [-9, -9, -9]
+      for (let i = start; i < start + long; i++) if (pack.joints[pack.index[i] * 4 + 3] <= 1) for (let k = 0; k < 3; k++) { const x = pack.position[pack.index[i] * 3 + k]; low[k] = Math.min(low[k], x); high[k] = Math.max(high[k], x) }
+      return high.map((h, k) => h - low[k])
+    }
+    for (const p of head.people) { const fine = size(p, 0), far = size(p, 3); expect(Math.abs(far[1] - fine[1]), p.name).toBeLessThan(0.06); expect(Math.abs(far[0] - fine[0]), p.name).toBeLessThan(0.08) }
   })
   it('is refused when it does not belong to its list, as after half a download', () => {
     expect(() => opened(head, body.slice(0, body.byteLength - 1000))).toThrow(/people/)
