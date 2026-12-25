@@ -131,6 +131,34 @@ describe('people who have met', () => {
     for (let t = 200; t < 200 + STAY * 2; t += 1) expect(gesture(a, t).kind).toBe('wait')
     b.x -= 60
   })
+  it('begin to talk with the next round when they meet in the middle of one', () => {
+    const [a, b] = pairs[1]
+    b.x += 60
+    let last = gesture(a, 300), back = false
+    for (let t = 300; t < 300 + STAY * 2.5; t += 1 / 30) {
+      const now = gesture(a, t)
+      if (!back) expect(now.kind).toBe('wait')
+      if (!back && t > 300 + STAY && now.part > 0.4 && now.part < 0.6) { b.x -= 60; back = true; expect(gesture(a, t).kind).toBe('wait') }
+      if (now.kind !== last.kind) { expect(back).toBe(true); expect(now.part).toBeLessThan(0.01) }
+      last = now
+    }
+    expect(last.kind).not.toBe('wait')
+  })
+  it('count at once where they are placed anew, for nobody saw them before', () => {
+    const other = new Crowd({ walks, places: [], crossings: [], ground: square, poles: [] }, Array.from({ length: 200 }, () => 1.3))
+    other.settle({ x: 0, z: 0 })
+    const seen = new Set<string>()
+    for (const w of other.walkers.filter((o) => o.doing === 'stand')) {
+      const before = gesture(w, 50).kind === 'wait'
+      other.makeRoom(w, 0.01)
+      const now = gesture(w, 50).kind === 'wait'
+      expect(now).toBe(!w.with)
+      seen.add(`${before} ${now}`)
+    }
+    // Some lose company by it and others find it.
+    expect(seen).toContain('false true')
+    expect(seen).toContain('true false')
+  })
   it('leaves whoever stands alone waiting', () => {
     const alone = crowd.walkers.find((w) => w.doing === 'stand' && !w.with)!
     expect(gesture(alone, 3).kind).toBe('wait')
