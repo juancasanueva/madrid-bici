@@ -120,6 +120,8 @@ def main():
             if (name, made) in STRAYS:
                 at, normal, faces = (view(info, body, i) for i in (part["attributes"]["POSITION"], part["attributes"]["NORMAL"], part["indices"]))
                 back = straighten(at, normal, faces.reshape(-1, 3), STRAYS[name, made])
+                if back:
+                    info["accessors"][part["attributes"]["POSITION"]].update(min=at.min(0).tolist(), max=at.max(0).tolist())
                 del at, normal, faces
                 print(f"{name} {made}: {back} corners put back")
                 total += back
