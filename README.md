@@ -1,6 +1,6 @@
 # Ride a bike through Madrid
 
-A bicycle ride through the centre of Madrid in the browser. You fly in over the Puerta de Alcalá, land on a bike on the Calle de Alcalá and ride wherever you like, from the Plaza de España to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights and people who wait at the zebras.
+A bicycle ride through the centre of Madrid in the browser. You fly in past the Almudena and the Royal Palace, land on a bike on the Gran Vía and ride wherever you like, from the Royal Palace to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights and people who wait at the zebras.
 
 Needs a browser with WebGPU (current Chrome, Edge or Safari) and a real graphics card.
 
@@ -12,6 +12,14 @@ npm run dev      # http://localhost:5199
 npm test         # physics, traffic, crowd and city data
 npm run build    # static files in dist/, ready for any web host
 ```
+
+Chromium on Linux may keep WebGPU switched off. This opens the game with it, in a profile of its own:
+
+```sh
+chromium --user-data-dir="$HOME/.cache/madrid-bike-browser" --ozone-platform=x11 --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan --app=http://localhost:5199/
+```
+
+`--ozone-platform=x11` matters: with Vulkan under Wayland, Chromium 159 leaves every 2D canvas empty, so the maps, the shop signs and the number of the bike are missing. Headless pictures do not show this. The game follows the refresh rate of the screen its window is on.
 
 | Ride | Keys |
 | --- | --- |
