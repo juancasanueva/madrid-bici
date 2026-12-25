@@ -63,9 +63,9 @@ def jobs():
                    f"&typenames=BU.BUILDINGPART&srsname=EPSG::25830&bbox={box}", None, b"FeatureCollection")
     photo = ("https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
              "&LAYERS=OI.OrthoimageCoverage&STYLES=&CRS=EPSG:25830&FORMAT=image/jpeg")
-    for x in range(X0 - RIM, X1 + RIM, 900):
-        for y in range(Y0 - RIM, Y1 + RIM, 900):
-            yield (f"rim_{x}_{y}.jpg", f"{photo}&BBOX={x},{y},{x + 900},{y + 900}&WIDTH=1200&HEIGHT=1200", None, b"\xff\xd8")
+    for x in range(X0 - RIM, X1 + RIM, 600):
+        for y in range(Y0 - RIM, Y1 + RIM, 600):
+            yield (f"rim_{x}_{y}.jpg", f"{photo}&BBOX={x},{y},{x + 600},{y + 600}&WIDTH=800&HEIGHT=800", None, b"\xff\xd8")
     for i in range(4):
         for j in range(4):
             side = FAR // 2

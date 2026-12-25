@@ -33,6 +33,12 @@ def say(*what):
 BASE = 640.0  # metres above sea level that become height 0
 KERB = 0.13
 HALF_W, HALF_H = W / 2, H / 2
+# Houses everybody knows, by a place inside them; layout.ts dresses them in the same order, counted from one.
+KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 444, -77), ("bellas", 509, -6), ("correos", -110, 171),
+         ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299)]
+# What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
+STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "teatro": (5, 9.1, 9.1, 20, 20, 20, 29), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,)}
+RISE = {"españa": (7, 4.5), "torre": (6, 3.75)}  # the ground floor, and each floor above
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
@@ -155,7 +161,7 @@ class Map:
                         rings.setdefault(member["role"] or "outer", []).append(LineString(self.line(way)))
                 def faces(lines):
                     merged = linemerge(lines) if len(lines) > 1 else (lines[0] if lines else None)
-                    return [Polygon(l.coords).buffer(0) for l in getattr(merged, "geoms", [merged] if merged else []) if l.is_ring]
+                    return [Polygon(l.coords).buffer(0) for l in getattr(merged, "geoms", [merged] if merged else []) if l.is_ring and len(l.coords) > 3]
                 outer, inner = unary_union(faces(rings["outer"])), unary_union(faces(rings["inner"]))
                 for p in polygons(outer.difference(inner)):
                     yield p, tags
@@ -289,10 +295,11 @@ class Mesh:
         tris[under] = tris[under][:, ::-1]
         # A square of the city at a time, so that the renderer can leave out what is behind.
         middle = points[tris].mean(1)
-        tile = np.floor((middle[:, 0] + HALF_W) / 300).clip(0, 7) + 8 * np.floor((middle[:, 2] + HALF_H) / 300).clip(0, 4)
+        across, down = W // 300, H // 300
+        tile = np.floor((middle[:, 0] + HALF_W) / 300).clip(0, across - 1) + across * np.floor((middle[:, 2] + HALF_H) / 300).clip(0, down - 1)
         order = np.argsort(tile, kind="stable")
         tris, tile = tris[order], tile[order].astype(int)
-        groups = [[int(np.searchsorted(tile, t)) * 3, int((tile == t).sum()) * 3] for t in range(40)]
+        groups = [[int(np.searchsorted(tile, t)) * 3, int((tile == t).sum()) * 3] for t in range(across * down)]
         write(name + ".pos", points)
         write(name + ".tag", extra)
         write(name + ".idx", tris)
@@ -370,6 +377,18 @@ def seams(walls):
     return out
 
 
+def earth(air, pix):
+    """Bare ground as seen from the air: bright and more red than blue. Cells of two metres, then rounded off."""
+    n = 2 * pix
+    mean = air.reshape(H // 2, n, W // 2, n, 3).mean((1, 3))
+    bare = ndimage.median_filter((mean.mean(2) > 104) & (mean[..., 0] > mean[..., 2] * 1.1), 3)
+    strips = []
+    for r, row in enumerate(bare):
+        edge = np.flatnonzero(np.diff(np.r_[0, row.astype(int), 0]))
+        strips += [box(a * 2 - HALF_W, r * 2 - HALF_H, b * 2 - HALF_W, r * 2 + 2 - HALF_H) for a, b in edge.reshape(-1, 2)]
+    return unary_union(strips).buffer(1.5, quad_segs=3).buffer(-2.4, quad_segs=3).buffer(1.2, quad_segs=3).simplify(0.4)
+
+
 # ---------------------------------------------------------------- the parts together
 
 SURFACE = dict(asphalt=0, sett=1, slab=2, stone=3, grass=4, sand=5, water=6, kerb=7, walk=8)
@@ -396,14 +415,31 @@ def main():
             if shape.area < 4 or not shape.intersects(AREA):
                 continue
             c = shape.representative_point()
-            if any(g.contains(c) for g in gone):
+            if any(g.contains(c) for g, l in zip(gone, skip) if not l.get("cut")):
                 continue
-            blocks.append([plot, floors, shape])
+            left = unary_union([g for g, l in zip(gone, skip) if l.get("cut") and g.intersects(shape)])
+            if left.is_empty:
+                blocks.append([plot, floors, shape])
+            else:  # A model takes the place of part of the house: thin leftovers go too.
+                blocks += [[plot, floors, p] for p in polygons(shape.difference(left)) if not p.buffer(-1.6).is_empty]
     plots = sorted({b[0] for b in blocks})
     index = {p: i for i, p in enumerate(plots)}
     say("parts", len(parts), "blocks", len(blocks), "plots", len(plots))
 
+    known = {}
+    for k, (name, x, z) in enumerate(KNOWN):
+        here = {b[0] for b in blocks if b[2].distance(Point(x, z)) < 1} or {min(blocks, key=lambda b: b[2].distance(Point(x, z)))[0]}
+        known.update({plot: k + 1 for plot in here})
+        say("known", name, [(p, round(sum(b[2].area for b in blocks if b[0] == p)), max(b[1] for b in blocks if b[0] == p)) for p in here])
+
     def tall(plot, floors):
+        name = KNOWN[known[plot] - 1][0] if plot in known else ""
+        if name in STOREYS:
+            high = STOREYS[name][min(floors, len(STOREYS[name])) - 1]
+            return high, min(high, 5), max((high - 5) / max(floors - 1, 1), 1)
+        if name in RISE:
+            low, up = RISE[name]
+            return low + (floors - 1) * up, low, up
         year, use = info.get(plot, (1900, ""))
         low, up = (4.6, 3.45) if year < 1960 else (4.2, 3.05)
         if "office" in use or "public" in use:
@@ -527,7 +563,7 @@ def main():
         colour = np.median(np.concatenate([air[b - 3:b + 4, a - 3:a + 4].reshape(-1, 3) for a, b in zip(c, r)]), 0)
         tiled = colour[0] > colour[2] * 1.28 and shape.area > 25 and floors < 9
         kind = 0 if "residential" in use else 1 if "office" in use else 2 if "retail" in use else 3
-        flags = (1 if grand.intersects(shape) else 0) + (2 if mayor.intersects(shape) else 0) + (4 if tiled else 0)
+        flags = (1 if grand.intersects(shape) else 0) + (2 if mayor.intersects(shape) else 0) + (4 if tiled else 0) + 8 * known.get(plot, 0)
         y = foot[plot]
         table[n] = [index[plot], floors, year, kind, flags, y, high, low, up, *(colour / 255)]
         top = y + high + (0.35 if tiled else 0)
@@ -575,7 +611,10 @@ def main():
     plaza = unary_union([p for p, t in streets.areas(lambda t: t.get("highway") == "pedestrian" or t.get("place") == "square")]
                         + [line(dict(nodes=[n for n in w["nodes"] if n in streets.at])).buffer(5) for w in streets.ways.values()
                            if w.get("tags", {}).get("highway") == "pedestrian" and w.get("tags", {}).get("area") != "yes" and w.get("tags", {}).get("layer", "0") in ("0", "1") and len([n for n in w["nodes"] if n in streets.at]) > 1])
-    # In the great parks one walks on earth, squares and all.
+    # In the great parks one walks on earth where the picture from the air shows it and on the paths, and on green elsewhere.
+    great = unary_union([p for p in polygons(park) if p.area > 40000]).intersection(AREA)
+    walks = unary_union([LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1])
+    lawn = unary_union([lawn, great.difference(earth(air, PIX)).difference(walks)])
     plaza = plaza.difference(unary_union([p for p in polygons(park) if p.area > 40000]))
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
@@ -591,7 +630,7 @@ def main():
     layers["walk"] = rest
     say('layers')
     floor = Mesh()
-    tiles = [box(-HALF_W + i * 100, -HALF_H + j * 100, -HALF_W + i * 100 + 100, -HALF_H + j * 100 + 100) for i in range(24) for j in range(15)]
+    tiles = [box(-HALF_W + i * 100, -HALF_H + j * 100, -HALF_W + i * 100 + 100, -HALF_H + j * 100 + 100) for i in range(W // 100) for j in range(H // 100)]
     for name, shape in layers.items():
         before = sum(len(t) for t in floor.tris)
         faces = polygons(shape)
@@ -838,12 +877,15 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
     wood = park.intersection(AREA).difference(unary_union([solid.buffer(2.5), *paths]))
     shapely.prepare(wood)
     near = {(round(x / 5), round(z / 5)) for x, z, *_ in trees}
-    cols, rows = crowns(Image.open(OUT / "sky.webp").convert("RGB").resize((W * 4 // 3, H * 4 // 3), Image.LANCZOS), 4 / 3, 7.5)
+    air = Image.open(OUT / "sky.webp").convert("RGB")
+    cols, rows = crowns(air.resize((W * 4 // 3, H * 4 // 3), Image.LANCZOS), 4 / 3, 7.5)
     seen = np.c_[(cols + .5) * .75 - HALF_W, (rows + .5) * .75 - HALF_H]
     known = len(trees)
+    # How uneven the picture is, in cells of four metres.
+    rough = np.asarray(air.convert("L").resize((W * 2, H * 2)), np.float32).reshape(H // 4, 8, W // 4, 8).std((1, 3))
     for x, z in seen[shapely.contains_xy(wood, seen[:, 0], seen[:, 1])]:
         cell = (round(x / 5), round(z / 5))
-        if cell not in near and inside(x, z, 2):
+        if cell not in near and inside(x, z, 2) and rough[int((z + HALF_H) / 4), int((x + HALF_W) / 4)] > 7:  # an even green is a lawn
             near.add(cell)
             trees.append([r2(x), r2(z), 0 if (x * 13 + z * 7) % 1 < 0.55 else 1, 0])
     say("trees seen from the air", len(trees) - known)

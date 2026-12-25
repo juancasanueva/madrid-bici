@@ -45,7 +45,7 @@ def pictures():
     near = Image.new("RGB", (WIDE * 4 // 3, DEEP * 4 // 3))
     for path in RAW.glob("rim_*.jpg"):
         _, x, y = path.stem.split("_")
-        near.paste(Image.open(path), ((int(x) - X0 + RIM) * 4 // 3, (Y1 + RIM - int(y) - 900) * 4 // 3))
+        near.paste(Image.open(path), ((int(x) - X0 + RIM) * 4 // 3, (Y1 + RIM - int(y) - 600) * 4 // 3))
     far = Image.new("RGB", (2560, 2560))
     for path in RAW.glob("far_*.jpg"):
         _, i, j = path.stem.split("_")

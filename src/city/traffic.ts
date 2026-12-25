@@ -1,5 +1,6 @@
 /** Who drives where: every car follows its lane, keeps its distance, waits at the lights and lets others over a crossing first. */
 import { dice } from '../core/dice'
+import { H, W } from './data'
 import { green, type Crossing, type Lane, type Rolling, type Roads } from './roads'
 
 export interface Rider { x: number; z: number; heading: number; speed: number }
@@ -76,7 +77,7 @@ export class Traffic {
       const from = this.grand.length && this.rnd.chance(0.68) ? this.grand : this.open, lane = from[Math.floor(this.rnd.next() * from.length)]
       if (c.kind === 'bus' ? !BROAD.test(lane.kind) || lane.index > 0 : lane.kind === 'service' && this.rnd.chance(0.8)) continue
       const s = this.rnd.range(4, lane.long - 3), p = this.roads.at(lane, s, this.spot), d = Math.hypot(p.x - x, p.z - z)
-      if (d < near || d > far || Math.abs(p.x) > 1150 || Math.abs(p.z) > 700) continue
+      if (d < near || d > far || Math.abs(p.x) > W / 2 - 50 || Math.abs(p.z) > H / 2 - 50) continue
       if (lane.cars.some((o) => Math.abs(o.s - s) < c.long / 2 + (o as Car).long / 2 + 5)) continue
       this.put(c, lane, s)
       return true

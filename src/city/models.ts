@@ -1,12 +1,14 @@
 /** Reads models made in Blender: the colour and feel of every material goes into the corners, so that one shader draws them all. */
 import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { bytes } from '../core/load'
 
 /** feel: roughness, metal, glow, and 1 where the colour of the single thing comes in, 2 to 4 for the lamps of a traffic light. */
 export type Tint = (material: string) => number
 
 export async function models(path: string, tinted: Tint = () => 0) {
-  const file = await new GLTFLoader().loadAsync(path)
+  // Big ones are packed like the city itself.
+  const file = await new GLTFLoader().parseAsync(await bytes(path), '')
   const out = new Map<string, THREE.BufferGeometry>()
   for (const node of file.scene.children) out.set(node.name, merged(node, tinted))
   return out
@@ -35,13 +37,13 @@ export function merged(node: THREE.Object3D, tinted: Tint = () => 0) {
   return geometry(pos, nor, tone, feel, idx)
 }
 
-export function geometry(pos: number[], nor: number[], tone: number[], feel: number[], idx: number[]) {
+export function geometry(pos: ArrayLike<number>, nor: ArrayLike<number>, tone: ArrayLike<number>, feel: ArrayLike<number>, idx: ArrayLike<number>) {
   const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3))
-  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3))
-  g.setAttribute('tone', new THREE.BufferAttribute(new Float32Array(tone), 3))
-  g.setAttribute('feel', new THREE.BufferAttribute(new Float32Array(feel), 4))
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
+  g.setAttribute('position', new THREE.BufferAttribute(pos instanceof Float32Array ? pos : new Float32Array(pos), 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(nor instanceof Float32Array ? nor : new Float32Array(nor), 3))
+  g.setAttribute('tone', new THREE.BufferAttribute(tone instanceof Float32Array ? tone : new Float32Array(tone), 3))
+  g.setAttribute('feel', new THREE.BufferAttribute(feel instanceof Float32Array ? feel : new Float32Array(feel), 4))
+  g.setIndex(new THREE.BufferAttribute(idx instanceof Uint32Array ? idx : new Uint32Array(idx), 1))
   return g
 }
 

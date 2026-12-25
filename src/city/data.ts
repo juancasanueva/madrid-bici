@@ -1,7 +1,7 @@
 import { floats, json, words, bytes } from '../core/load'
 
-export const W = 2400
-export const H = 1500
+export const W = 3000
+export const H = 1800
 export const KERB = 0.13
 
 export interface MeshInfo { points: number; index: number; width: number; groups: [number, number][] }

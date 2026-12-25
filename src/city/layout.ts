@@ -1,6 +1,7 @@
 /** Works out, from the records of each house, what its street front looks like: bays, storeys, balconies, shops. */
 import { dice } from '../core/dice'
 import { BLOCK, KERB, WALL, type City } from './data'
+import type { Dressed, Kit } from './kits'
 import { C } from './modules'
 
 export type Manner = 'old' | 'stone' | 'modern' | 'mayor'
@@ -13,15 +14,31 @@ const PLAIN = [0xb9b3a9, 0xd6ccb9, 0xc9c2b4, 0xddd6c8]
 const FRAMES = [0xefece2, 0xe6e0d2, 0x2f4a3a, 0x5a3b26, 0x3c3a37, 0xefece2, 0x6b4a30]
 const SLATS = [0x3f5b48, 0x4b6a55, 0x5e4430, 0x8a8f86, 0x74563c, 0xd9d3c4, 0x35503f]
 
-/** Houses everybody knows, by plot: the Palacio de Cibeles, the Banco de España, Telefónica, Capitol, Metrópolis, Bellas Artes, the Casa de Correos. */
+/** Houses everybody knows, in the order of KNOWN in tools/city/build.py, which writes their number above the flags. */
+export const HOUSE = { cibeles: 1, banco: 2, telefonica: 3, capitol: 4, metropolis: 5, bellas: 6, correos: 7, palacio: 8, almudena: 9, teatro: 10, espana: 11, torre: 12, prado: 13, francisco: 14, congreso: 15, miguel: 16 }
 const KNOWN: Record<number, Partial<Style>> = {
-  3233: { wall: 0xe6dfd2, trim: 0xeee8dc, frame: 0x3c3a37, slats: 0xbdb5a6 }, 2981: { wall: 0xdacfba, trim: 0xe6decf, frame: 0x3c3a37 }, 1544: { wall: 0xdbcfb9, trim: 0xe4dac8, frame: 0x4a4036 },
-  400: { wall: 0xcfc2ab, trim: 0xd9cfbc, frame: 0x3c3a37 }, 2291: { wall: 0xebe5da, trim: 0xf0ebe1, frame: 0xe6e0d2 }, 2566: { wall: 0xddd2bd, trim: 0xe4dccc, frame: 0x3c3a37 },
-  1148: { wall: 0xcbb096, trim: 0xe7dfd0, frame: 0xefece2, layer: 4 },
+  [HOUSE.cibeles]: { wall: 0xe6dfd2, trim: 0xeee8dc, frame: 0x3c3a37, slats: 0xbdb5a6 }, [HOUSE.banco]: { wall: 0xdacfba, trim: 0xe6decf, frame: 0x3c3a37 }, [HOUSE.telefonica]: { wall: 0xdbcfb9, trim: 0xe4dac8, frame: 0x4a4036 },
+  [HOUSE.capitol]: { wall: 0xcfc2ab, trim: 0xd9cfbc, frame: 0x3c3a37 }, [HOUSE.metropolis]: { wall: 0xebe5da, trim: 0xf0ebe1, frame: 0xe6e0d2 }, [HOUSE.bellas]: { wall: 0xddd2bd, trim: 0xe4dccc, frame: 0x3c3a37 },
+  [HOUSE.correos]: { wall: 0xcbb096, trim: 0xe7dfd0, frame: 0xefece2, layer: 4 },
+  [HOUSE.palacio]: { wall: 0xe2dccf, trim: 0xf0ebdf, frame: 0xefece2 }, [HOUSE.almudena]: { wall: 0xd9d2c4, trim: 0xe8e2d5, frame: 0x3c3a37 }, [HOUSE.teatro]: { wall: 0xdcc6a2, trim: 0xe9e0cd, frame: 0xefece2 },
+  [HOUSE.espana]: { wall: 0xb0705a, trim: 0xe9e2d3, frame: 0xefece2, layer: 6 }, [HOUSE.torre]: { wall: 0xddd8ce, trim: 0xe9e4da, frame: 0x8d9092, layer: 5 },
+  [HOUSE.prado]: { wall: 0xb98872, trim: 0xdcd5c8, frame: 0xefece2, layer: 6 }, [HOUSE.francisco]: { wall: 0xcfc4b0, trim: 0xded5c3, frame: 0x3c3a37 },
+  [HOUSE.congreso]: { wall: 0xd0c4ae, trim: 0xded5c3, frame: 0x3c3a37 },
+}
+/** Those without shops on the street. */
+const CIVIC = new Set([HOUSE.cibeles, HOUSE.banco, HOUSE.correos, HOUSE.palacio, HOUSE.almudena, HOUSE.teatro, HOUSE.prado, HOUSE.francisco, HOUSE.congreso])
+const ARCADE: Kit = { over: 8, bays: ['arcade'], high: 9.1, wide: 4.8 }
+/** Houses whose fronts are made of bays from Blender instead: the first kit the house is high enough for. */
+export const KITS: Record<number, Kit[]> = {
+  [HOUSE.palacio]: [{ over: 20, bays: ['royal_a', 'royal_b'], pier: ['royal_c', 2], high: 31, wide: 5.6 }, ARCADE],
+  [HOUSE.almudena]: [ARCADE],
+  [HOUSE.teatro]: [{ over: 25, bays: ['teatro_b'], high: 29, wide: 5 }, { over: 15, bays: ['teatro_a'], high: 20, wide: 5 }, ARCADE],
+  [HOUSE.prado]: [{ over: 9, bays: ['prado_bay'], high: 16.5, wide: 5.4, ground: true }],
+  [HOUSE.miguel]: [{ over: 5, bays: ['market'], high: 7, wide: 3.7 }],
 }
 
 export function styleOf(plot: number, year: number, use: number, floors: number, flags: number): Style {
-  const known = KNOWN[plot], st = guess(plot, year, use, floors, flags)
+  const known = KNOWN[flags >> 3], st = guess(plot, year, use, floors, flags)
   return known ? { ...st, manner: 'stone', layer: 8, bay: 3.3, wide: 1.55, slats: 0x8a8f86, ...known } : st
 }
 function guess(plot: number, year: number, use: number, floors: number, flags: number): Style {
@@ -70,7 +87,11 @@ export const SIGNS_A_TRADE = 12
 
 export interface Layout { cells: Float32Array; kinds: Uint32Array; styles: Style[]; shops: { x: number; z: number; nx: number; nz: number; trade: number; wide: number }[]
   /** Ways through houses, with the height of their ceiling. */
-  gates: { x0: number; z0: number; x1: number; z1: number; wide: number; top: number }[] }
+  gates: { x0: number; z0: number; x1: number; z1: number; wide: number; top: number }[]
+  /** Fronts that wait for bays from Blender. */
+  dressed: Dressed[]
+  /** Walls over a lower neighbour that get them too, by their place in the table. */
+  clothed: Set<number> }
 
 export function layout(city: City): Layout {
   const { blocks, walls, land, town } = city
@@ -95,12 +116,20 @@ export function layout(city: City): Layout {
     return found
   }
 
-  const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
+  const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = [], dressed: Dressed[] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
+  const kitOf = (t: Float32Array) => KITS[t[BLOCK.flags] >> 3]?.find((k) => t[BLOCK.high] > k.over)
+  const clothed = new Set<number>()
+  for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 2 && walls[i + WALL.to] - walls[i + WALL.from] > 5) {
+    const [b, x0, z0, x1, z1] = walls.subarray(i, i + 5), t = blocks.subarray(b * BLOCK.width, (b + 1) * BLOCK.width), kit = kitOf(t)
+    if (kit) { clothed.add(i); dressed.push({ x0, z0, x1, z1, foot: t[BLOCK.foot], top: t[BLOCK.foot] + t[BLOCK.high], kit }) }
+  }
   for (const front of fronts(walls)) {
     const t = blocks.subarray(front.block * BLOCK.width, (front.block + 1) * BLOCK.width)
-    const st = styles[front.block]
+    const st = styles[front.block], civic = CIVIC.has(t[BLOCK.flags] >> 3)
     const floors = t[BLOCK.floors], foot = t[BLOCK.foot], low = t[BLOCK.low], up = t[BLOCK.up]
     const long = Math.hypot(front.x1 - front.x0, front.z1 - front.z0)
+    const kit = kitOf(t)
+    if (kit) { dressed.push({ x0: front.x0, z0: front.z0, x1: front.x1, z1: front.z1, foot, top: foot + t[BLOCK.high], kit }); continue }
     if (long < 0.35) continue
     const ax = (front.x1 - front.x0) / long, az = (front.z1 - front.z0) / long
     const turn = Math.atan2(-az, -ax), nx = az, nz = -ax
@@ -149,8 +178,8 @@ export function layout(city: City): Layout {
       else if (manner === 'mayor') put(C.arcade, i, here, high, w - 0.95, Math.min(high - 0.9, 3.7), 0, 2.4, 0, 0, 0.8)
       else if (i === doorAt && (long > 6 || n < 3) && !(n < 3 && r.chance(0.5))) put(C.door, i, here, high, Math.min(1.55, w - 0.8), Math.min(high - 0.75, 3.35), 0.05, 0.35, 0, 0, 0.8)
       else {
-        const trade = tradeNear(x, z)
-        if (trade >= 0 ? r.chance(0.93) : r.chance(manner === 'stone' ? 0.55 : 0.3)) {
+        const trade = civic ? -1 : tradeNear(x, z)
+        if (civic ? false : trade >= 0 ? r.chance(0.93) : r.chance(manner === 'stone' ? 0.55 : 0.3)) {
           const kind = trade >= 0 ? trade : 8
           put(C.shop, i, here, high, w - (manner === 'old' ? 0.75 : 0.55), Math.min(high - 1.15, 3.2), 0.12, 0.28, 0, kind * SIGNS_A_TRADE + Math.floor(((st.seed * 97 + Math.floor(i / 2) * 0.37) % 1) * SIGNS_A_TRADE), 0.8)
           shops.push({ x, z, nx, nz, trade: kind, wide: w })
@@ -181,5 +210,33 @@ export function layout(city: City): Layout {
       if (floors > 1 || long > 3) put(C.crown, i, foot + t[BLOCK.high], 1, 1, 1, 0, 0, 0, 0)
     }
   }
-  return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops, gates: gates.filter((g) => g.top > -1e3) }
+  return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops, dressed, clothed, gates: gates.filter((g) => g.top > -1e3) }
+}
+
+/** Little domes over the corners of old stone houses, as along the Gran Vía and the Calle de Alcalá: at most one a house, and never two close together. */
+export function cupolas(city: City, styles: Style[]) {
+  const { blocks, walls } = city, all = fronts(walls), out: { x: number; y: number; z: number; turn: number; size: number; kind: number }[] = [], done = new Set<number>()
+  const along = (f: Front) => { const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0) || 1; return [(f.x1 - f.x0) / l, (f.z1 - f.z0) / l, l] }
+  const starts = new Map<number, Front[]>()
+  for (const f of all) { if (!starts.has(f.block)) starts.set(f.block, []); starts.get(f.block)!.push(f) }
+  const next = (f: Front) => starts.get(f.block)!.find((o) => o !== f && Math.hypot(o.x0 - f.x1, o.z0 - f.z1) < 0.3)
+  for (const a of all) {
+    const t = blocks.subarray(a.block * BLOCK.width, (a.block + 1) * BLOCK.width), st = styles[a.block]
+    if (done.has(a.block) || st.manner !== 'stone' || t[BLOCK.flags] >> 3 || t[BLOCK.floors] < 5 || t[BLOCK.year] > 1950 || !(t[BLOCK.flags] & 1 || st.seed < 0.35)) continue
+    const [ax, az, long] = along(a)
+    if (long < 7) continue
+    // Round the corner, or across the short face that cuts it off.
+    let b = next(a)
+    const cut = b && along(b)[2] < 8 ? b : undefined
+    if (cut) b = next(cut)
+    if (!b) continue
+    const [bx, bz, wide] = along(b), angle = Math.atan2(ax * bz - az * bx, ax * bx + az * bz)
+    // Outside is at the left of the way round, so an outer corner turns right.
+    if (wide < 7 || angle < 0.8 || angle > 2.3) continue
+    const x = cut ? (cut.x0 + cut.x1) / 2 : a.x1, z = cut ? (cut.z0 + cut.z1) / 2 : a.z1, nx = az + bz, nz = -ax - bx, l = Math.hypot(nx, nz), size = 0.85 + st.seed * 0.3, back = (cut ? 3.1 : 3.3 / Math.max(Math.cos(angle / 2), 0.5)) * size
+    const spot = { x: x - (nx / l) * back, y: t[BLOCK.foot] + t[BLOCK.high] + 1.1 * size, z: z - (nz / l) * back, turn: Math.atan2(-nx, nz), size, kind: Math.floor(st.seed * 23) % 2 }
+    if (out.some((o) => Math.hypot(o.x - spot.x, o.z - spot.z) < 24)) continue
+    done.add(a.block); out.push(spot)
+  }
+  return out
 }

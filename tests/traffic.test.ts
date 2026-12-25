@@ -97,9 +97,9 @@ describe('Traffic', () => {
   })
   it('is there at once after a jump, and gone from where it was', () => {
     const map = JSON.parse(readFileSync('public/city/town.json', 'utf8')), roads = new Roads(map.streets, map.signals)
-    const traffic = new Traffic(roads, Array(150).fill('sedan'), long, 3), to = { x: -545, z: -95, heading: 0, speed: 0 }
-    traffic.settle({ x: 700, z: 0, heading: 0, speed: 0 }, 16, 400)
-    for (let i = 0; i < 300; i++) traffic.step(1 / 30, i / 30, [nobody], { x: 700, z: 0 })
+    const traffic = new Traffic(roads, Array(150).fill('sedan'), long, 3), to = { x: -245, z: -245, heading: 0, speed: 0 }
+    traffic.settle({ x: 1000, z: -150, heading: 0, speed: 0 }, 16, 400)
+    for (let i = 0; i < 300; i++) traffic.step(1 / 30, i / 30, [nobody], { x: 1000, z: -150 })
     traffic.settle(to, 16, 400)
     const far = traffic.cars.map((c) => Math.hypot(c.x - to.x, c.z - to.z))
     expect(far.filter((d) => d < 120).length).toBeGreaterThan(5)
@@ -111,7 +111,7 @@ describe('Traffic', () => {
     const map = JSON.parse(readFileSync('public/city/town.json', 'utf8'))
     const roads = new Roads(map.streets, map.signals)
     const kinds = Array.from({ length: 150 }, (_, i) => (i % 25 === 0 ? 'bus' : 'sedan'))
-    const traffic = new Traffic(roads, kinds, (k) => (k === 'bus' ? 12 : 4.4), 3), at = { x: 100, z: 60 }
+    const traffic = new Traffic(roads, kinds, (k) => (k === 'bus' ? 12 : 4.4), 3), at = { x: 400, z: -90 }
     traffic.settle({ ...at, heading: 0, speed: 0 }, 0, 400)
     let sum = 0, n = 0, crash = 0
     for (let clock = 0; clock < 120; clock += 1 / 30) {

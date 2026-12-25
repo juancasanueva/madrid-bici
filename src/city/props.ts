@@ -39,7 +39,7 @@ function cross() {
 const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Independencia|Cánovas|España|Colón|la Lealtad)|Calle Mayor|Calle del Arenal|Plaza de (Oriente|Isabel II)|Plaza Mayor)/
 
 export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
-  const shapes = await models('./models/street.glb', (m) => (m === 'canvas' || m === 'ad' ? 1 : ['redlight', 'amber', 'greenoff'].indexOf(m) + 1 ? ['redlight', 'amber', 'greenoff'].indexOf(m) + 2 : 0))
+  const shapes = await models('models/street.glb', (m) => (m === 'canvas' || m === 'ad' ? 1 : ['redlight', 'amber', 'greenoff'].indexOf(m) + 1 ? ['redlight', 'amber', 'greenoff'].indexOf(m) + 2 : 0))
   shapes.set('awning', awning())
   shapes.set('cross', cross())
   const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, awning: 260, dock: 170, cross: 260 }

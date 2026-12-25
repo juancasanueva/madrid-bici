@@ -97,7 +97,7 @@ describe('Crowd on the map of Madrid', () => {
 
   it('knows the zebras of the town', () => { expect(crossings.length).toBeGreaterThan(200) })
   it('fills the Puerta del Sol, keeps people out of the houses and moving', () => {
-    const crowd = new Crowd({ walks: town.walks, places: [], crossings, ground: ground_, poles: [] }, Array.from({ length: 260 }, () => 1.3)), sol = { x: -410, z: 300 }
+    const crowd = new Crowd({ walks: town.walks, places: [], crossings, ground: ground_, poles: [] }, Array.from({ length: 260 }, () => 1.3)), sol = { x: -110, z: 150 }
     crowd.settle(sol)
     let inside = 0, road = 0, all = 0
     const from = crowd.walkers.map((w) => w.walked)
@@ -111,9 +111,9 @@ describe('Crowd on the map of Madrid', () => {
     expect(moved).toBeGreaterThan(130)
   })
   it('is there at once after a jump to another street', () => {
-    const crowd = new Crowd({ walks: town.walks, places: [], crossings, ground: ground_, poles: [] }, Array.from({ length: 300 }, () => 1.2)), to = { x: -545, z: -95 }
-    crowd.settle({ x: 276, z: 57 })
-    crowd.step(1 / 30, 0, nobody, { x: 276, z: 57 }, [])
+    const crowd = new Crowd({ walks: town.walks, places: [], crossings, ground: ground_, poles: [] }, Array.from({ length: 300 }, () => 1.2)), to = { x: -245, z: -245 }
+    crowd.settle({ x: 576, z: -93 })
+    crowd.step(1 / 30, 0, nobody, { x: 576, z: -93 }, [])
     crowd.settle(to)
     crowd.makeRoom(to)
     const far = crowd.walkers.map((w) => Math.hypot(w.x - to.x, w.z - to.z))
@@ -122,7 +122,7 @@ describe('Crowd on the map of Madrid', () => {
   })
   it('makes room where a rider lands', () => {
     const crowd = new Crowd({ walks: town.walks, places: [], crossings: [], ground: ground_, poles: [] }, Array.from({ length: 300 }, () => 1.2))
-    const at = { x: -410, z: 290 }
+    const at = { x: -110, z: 140 }
     crowd.settle(at)
     crowd.makeRoom(at)
     expect(Math.min(...crowd.walkers.map((w) => Math.hypot(w.x - at.x, w.z - at.z)))).toBeGreaterThan(7)

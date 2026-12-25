@@ -326,12 +326,11 @@ function plainWalls(city: City, made: Layout) {
   const bins = new Map<number, number[]>()
   for (let i = 0; i < walls.length; i += WALL.width) {
     const jog = Math.hypot(walls[i + WALL.x1] - walls[i + WALL.x0], walls[i + WALL.z1] - walls[i + WALL.z0]) < 0.36
-    if (walls[i + WALL.kind] === 0 && !jog) continue
+    if ((walls[i + WALL.kind] === 0 && !jog) || made.clothed.has(i)) continue
     const key = Math.floor((walls[i + 1] + 1200) / 300) + 8 * Math.floor((walls[i + 2] + 750) / 300)
     if (!bins.has(key)) bins.set(key, [])
     bins.get(key)!.push(i)
   }
-  void made
   return [...bins.values()].map((list) => {
     const n = list.length
     const pos = new Float32Array(n * 12), nor = new Float32Array(n * 12), met = new Float32Array(n * 16), blk = new Float32Array(n * 4), idx = new Uint32Array(n * 6)
