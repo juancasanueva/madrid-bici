@@ -123,6 +123,17 @@ describe('Traffic', () => {
     expect(on.lane.cars.filter((o) => o === on).length).toBe(1)
     expect(lost()).toBe(before)
   })
+  it('leaves it every time, buses too, however hard another place is to find', () => {
+    const map = JSON.parse(readFileSync('public/city/town.json', 'utf8')), roads = new Roads(map.streets, map.signals), rider = { x: -205, z: -237.2 }
+    const traffic = new Traffic(roads, Array.from({ length: 150 }, (_, i) => (i % 10 ? 'sedan' : 'bus')), (kind) => (kind === 'bus' ? 12 : 4.4), 3)
+    traffic.settle({ ...rider, heading: 0, speed: 0 }, 16, 400)
+    const lane = roads.lanes.find((l) => l.long > 30 && Math.hypot(roads.at(l, 35).x - rider.x, roads.at(l, 35).z - rider.z) < 1.5)!
+    for (const c of traffic.cars) {
+      traffic.put(c, lane, 34)
+      traffic.makeRoom(rider)
+      expect(Math.hypot(c.x - rider.x, c.z - rider.z)).toBeGreaterThan(100)
+    }
+  })
   it('gives way in time to a rider who has just landed', () => {
     const roads = new Roads([street([1, 2], [[0, 0], [900, 0]])], []), rider = { x: 300, z: 0, heading: 1.57, speed: 0 }
     // A row of cars at full speed: whichever is near when the rider comes down, none may touch the bicycle.

@@ -90,7 +90,9 @@ export class Traffic {
     for (const c of this.cars) {
       const dx = at.x - c.x, dz = at.z - c.z, fx = Math.sin(c.heading), fz = -Math.cos(c.heading)
       const along = dx * fx + dz * fz, room = c.long / 2 + 1.4
-      if (along > -room && along < room + c.v && Math.abs(dx * fz - dz * fx) < 1.9) this.find(c, at.x, at.z, 260, 420)
+      if (along < -room || along > room + c.v || Math.abs(dx * fz - dz * fx) > 1.9) continue
+      // Most tries miss so narrow a ring, and a car that finds no place would stay: it is widened until one is found.
+      for (let far = 420, tries = 0; tries < 30 && !this.find(c, at.x, at.z, 260, far); tries++) far *= 1.4
     }
   }
 
@@ -183,7 +185,7 @@ export class Traffic {
       const p = this.forward(c, along), side = Math.min(Math.hypot(rider.x - p.x, rider.z - p.z), along < 7 ? Math.abs(dx * fz - dz * fx) : 9)
       // Those who come across will soon be in the way.
       const across = Math.abs(Math.sin(rider.heading - c.heading)) > 0.7 && rider.speed > 0.3 && Math.sin(rider.heading - c.heading) * (dx * -fz + dz * fx) < 0
-      if (side < (across ? 3.6 : 1.5)) follow(along - c.long / 2 - (across ? 1.6 : 0.9), Math.max(rider.speed * Math.cos(rider.heading - c.heading), 0))
+      if (side < (across ? 3.6 : c.kind === 'bus' ? 1.9 : 1.5)) follow(along - c.long / 2 - (across ? 1.6 : 0.9), Math.max(rider.speed * Math.cos(rider.heading - c.heading), 0))
     }
     a = Math.max(a, -7.5)
     c.braking = a < -0.7 || (c.v < 0.3 && a < 0.1) ? 1 : 0

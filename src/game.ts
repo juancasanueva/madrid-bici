@@ -38,8 +38,8 @@ import { EYE, Rider } from './ride/rider'
 import { Sound } from './ride/sound'
 import { Hud } from './ui/hud'
 
-/** Where the ride begins: on the Gran Vía a little east of Callao, the Telefónica ahead. */
-const START = { x: -205, z: -237.2, heading: 1.67 }
+/** Where the ride begins: on the Gran Vía a little east of Callao, in the middle of the right lane, the Telefónica ahead. */
+const START = { x: -205, z: -236.5, heading: 1.67 }
 /** How far one can ride. */
 const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
 
