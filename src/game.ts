@@ -90,7 +90,7 @@ export async function start() {
   // Only scenery: without it one can still ride.
   const beyond = await buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
   const landmarks = await buildLandmarks(city, light, facades.made)
-  const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 1000))
+  const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], props.seats, Number(query.get('people') ?? 1000))
   bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)

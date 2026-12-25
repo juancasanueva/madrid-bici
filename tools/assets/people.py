@@ -37,11 +37,15 @@ WAITS = ["idle_neutral_01", "idle_neutral_03", "idle_neutral_05", "idle_waiting_
 TALKS = ["gestic_talk_neutral_01", "gestic_talk_neutral_02", "gestic_talk_relaxed_01", "gestic_talk_excited_01"]
 HEARS = ["gestic_listen_neutral_01", "gestic_listen_neutral_02", "gestic_listen_relaxed_01"]
 TEXTS = "cell_phone_textmessage"
+# On a chair with the hands in the lap, and at a table with the hands on it.
+SITS = ["sit_chair_idle_neutral_01", "sit_chair_idle_relaxed_01", "sit_chair_idle_neutral_02", "sit_chair_idle_waiting_01"]
+LEANS = ["sit_table_idle_neutral_01", "sit_table_idle_waiting_01", "sit_table_idle_relaxed_01", "sit_table_idle_neutral_02"]
+DRINKS = "drink_drinking"
 # Pictures of a round of the legs, and of a stay, ten a second.
 WALK, STAY, RATE = 32, 96, 10
 # Triangles of the coarser shapes.
 FINE = (2800, 600)
-BODY, HEADS, HAIR, PACK, SCARF, PHONE, WET = range(7)
+BODY, HEADS, HAIR, PACK, SCARF, PHONE, WET, GLASS = range(8)
 CELL, WIDE, HIGH = 682, 4096, 5968
 
 
@@ -95,7 +99,8 @@ def read(source, target):
 
 def clips_of(n, who):
     s = "f" if "Female" in who else "m"
-    return [f"{s}_{WALKS[s][n % 6]}", f"{s}_{WALKS[s][(n + 2) % 6]}", f"{s}_{WAITS[n % 4]}", f"{s}_{TALKS[(n // 2) % 4]}", f"{s}_{HEARS[(n // 2) % 3]}", f"{s}_{TEXTS}"]
+    return [f"{s}_{WALKS[s][n % 6]}", f"{s}_{WALKS[s][(n + 2) % 6]}", f"{s}_{WAITS[n % 4]}", f"{s}_{TALKS[(n // 2) % 4]}", f"{s}_{HEARS[(n // 2) % 3]}", f"{s}_{TEXTS}",
+            f"{s}_{SITS[(n + n // 4) % 4]}", f"{s}_{LEANS[(n + n // 4) % 4]}", f"{s}_{DRINKS}"]
 
 
 def reading():
@@ -157,6 +162,7 @@ class Body:
         still = Clip(f"{self.sex}_walk_neutral_01")
         self.calm = {b: np.linalg.inv(still.at("Head", 0)) @ still.at(b, 0) for b in FACE}
         self.high = self.rest["Pelvis"][1, 3]
+        self.stands = np.median(still.m[:, still.of["Pelvis"], 1, 3])
 
     def index(self, b):
         """The bone that carries this one."""
@@ -205,7 +211,9 @@ class Clip:
         """Turns of the bones, place of the hips and look of the face at a time."""
         head = np.linalg.inv(self.at("Head", second))
         turns = {b: Body.ABOUT @ pure(self.at(b, second)) for b in body.order if b in self.of and b not in FACE and body.index(b) < BONES.index("MJaw") and not body.index(b) == HEAD or b == "Head"}
-        size = body.high / np.median(self.m[:, self.of["Pelvis"], 1, 3])
+        # Metres of the clip in metres of the body, by the height of the hips; whoever sits is measured by somebody who stands.
+        hips = np.median(self.m[:, self.of["Pelvis"], 1, 3])
+        size = body.high / (hips if hips > 0.75 else body.stands)
         return turns, Body.ABOUT @ self.at("Pelvis", second)[:3, 3] * size, {b: np.linalg.inv(body.calm[b]) @ head @ self.at(b, second) for b in FACE}
 
 
@@ -218,9 +226,30 @@ def between(a, b, t):
     return turns, a[1] * (1 - t) + b[1] * t, {k: a[2][k] * (1 - t) + b[2][k] * t for k in a[2]}
 
 
+ARMS = ("Clavicle", "UpperArm", "Forearm", "Hand")
+
+
+def seated(sit, up, body, sides="LR"):
+    """The arms and the head of somebody who stands on a body that sits. A hand that would hang down beside the seat stays in the lap."""
+    lean = sit[0]["Spine2"] @ up[0]["Spine2"].T
+    turns = dict(sit[0])
+    turns.update({b: lean @ up[0][b] for b in ("Neck", "Head")})
+    raised = {b: lean @ t for b, t in up[0].items()}
+    full_ = body.pose({**turns, **{b: t for b, t in raised.items() if b[:1] in "LR" and (b.split(" ")[-1] in ARMS or "Finger" in b)}}, sit[1], sit[2])
+    for side in sides:
+        # Metres over the hips.
+        over = full_[f"{side} Hand"][1, 3] - full_["Pelvis"][1, 3]
+        much = smooth((over - 0.03) / 0.16)
+        for b in raised:
+            if b[:1] == side and (b.split(" ")[-1] in ARMS or "Finger" in b):
+                turns[b] = pure(sit[0][b] * (1 - much) + raised[b] * much)
+    return turns, sit[1], up[2]
+
+
 def moves(n, body):
-    """All pictures of a body in the order of the game: two walks, one with the telephone; waiting, talking, listening, typing."""
-    one, two, wait, talk, hear, text = [Clip(c) for c in clips_of(n, body.who)]
+    """All pictures of a body in the order of the game: two walks, one with the telephone; waiting, talking, listening, typing;
+    sitting, chatting, leaning on a table, drinking and reading, all four on a chair."""
+    one, two, wait, talk, hear, text, sit, table, drink = [Clip(c) for c in clips_of(n, body.who)]
     shots, paces, periods = [], [], []
     typing = text.key(body, 4.0)
     curl = None
@@ -246,6 +275,18 @@ def moves(n, body):
             key = clip.key(body, (4.0 if clip is text else 0.0) + k / RATE)
             # A stay begins and ends in the same attitude, so that any may follow any.
             shots.append(between(key, base, max(1 - smooth(k / 7), smooth((k - STAY + 11) / 11))))
+    # The sips lie in the middle of what is taken of the clip.
+    lap, sip = sit.key(body, 1.0), 0.0 if body.sex == "f" else 1.6
+    for what in ("sit", "chat", "lean", "sip", "read"):
+        def at(k):
+            t = k / RATE
+            # The legs stay where they are, or everybody would kick those across the table.
+            still = sit.key(body, 1.0 + t)
+            still = ({b: lap[0][b] if b == "Pelvis" or b.split(" ")[-1] in ("Thigh", "Calf", "Foot", "Toe0") else v for b, v in still[0].items()}, lap[1], still[2])
+            return dict(sit=lambda: still, chat=lambda: seated(still, talk.key(body, t), body), lean=lambda: table.key(body, 1.0 + t),
+                        sip=lambda: seated(still, drink.key(body, sip + t), body, "R"), read=lambda: seated(still, text.key(body, 4.0 + t), body, "R"))[what]()
+        base = lap if what in ("sit", "chat") else at(0)
+        shots += [between(at(k), base, max(1 - smooth(k / 7), smooth((k - STAY + 11) / 11))) for k in range(STAY)]
     posed = [body.pose(*s) for s in shots]
     # The hands keep the bend of their fingers, only the arms move.
     curl = {b: np.linalg.inv(body.skin(posed[0], b[:2] + "Hand")) @ body.skin(posed[0], b) for b in body.rest if "Finger" in b}
@@ -545,6 +586,46 @@ def phone(v, tris, body, frames, at):
     return np.concatenate([tris, faces + base]), k
 
 
+def glass(v, tris, body, frames, at):
+    """A small beer or a coffee in the right hand, upright when the hand rests. The upper hem, white with foam or milk, is told by its zone."""
+    k = HAND[1]
+    f = frames[at, k]
+    own = (v["w"][:, k] > 0.9) & (v["part"] == BODY)
+    p = v["pos"][own] @ f[:, :3].T + f[:, 3]
+    wrist = f[:, :3] @ body.rest[BONES[k]][:3, 3] + f[:, 3]
+    reach = p.mean(0) - wrist
+    reach[1] = 0
+    middle = p.mean(0) + reach / np.linalg.norm(reach) * 0.028
+    pos, nor, faces, zone = [], [], [], []
+    rings = [(0.027, -0.045, 0), (0.033, 0.04, 0), (0.033, 0.04, 2), (0.0345, 0.056, 2)]
+    many = 12
+    for r, y, z in rings:
+        for i in range(many):
+            a = 2 * np.pi * i / many
+            pos.append(middle + [r * np.cos(a), y, r * np.sin(a)])
+            nor.append([np.cos(a), 0.05, np.sin(a)])
+            zone.append(z)
+    for a in (0, 2 * many):
+        faces += [(a + i, a + many + i, a + (i + 1) % many) for i in range(many)] + [(a + many + i, a + many + (i + 1) % many, a + (i + 1) % many) for i in range(many)]
+    for ring, up in ((0, -1), (3, 1)):
+        base = len(pos)
+        for i in range(many):
+            pos.append(pos[ring * many + i])
+            nor.append([0, up, 0])
+            zone.append(rings[ring][2])
+        faces += [(base, base + i + 1, base + i) if up > 0 else (base, base + i, base + i + 1) for i in range(1, many - 1)]
+    back = np.linalg.inv(f[:, :3])
+    pos = (np.array(pos) - f[:, 3]) @ back.T
+    nor = np.array(nor, float) @ f[:, :3]
+    nor /= np.linalg.norm(nor, axis=1, keepdims=True)
+    w = np.zeros((len(pos), len(BONES)))
+    w[:, k] = 1
+    base = len(v["pos"])
+    for key, a in dict(pos=pos, nor=nor, uv=np.tile([0.75, 0.5], (len(pos), 1)), w=w, part=np.full(len(pos), GLASS)).items():
+        v[key] = np.concatenate([v[key], a])
+    return np.concatenate([tris, np.array(faces) + base]), np.array(zone)
+
+
 def coarser(v, tris, want):
     """Fewer triangles of the same corners; every part gives its share, the face the least."""
     from meshoptimizer import simplifier
@@ -557,7 +638,7 @@ def coarser(v, tris, want):
     out = []
     main = np.isin(part, (BODY, HEADS, HAIR))
     # Inside the mouth nobody looks from afar; eyes stay.
-    for p, n in ((BODY, want * 0.55), (HEADS, want * 0.33), (HAIR, want * 0.12), (WET, 60 if want > 1000 else 12), (SCARF, want * 0.12), (PACK, want * 0.12), (PHONE, 12)):
+    for p, n in ((BODY, want * 0.55), (HEADS, want * 0.33), (HAIR, want * 0.12), (WET, 60 if want > 1000 else 12), (SCARF, want * 0.12), (PACK, want * 0.12), (PHONE, 12), (GLASS, 40 if want > 1000 else 16)):
         t = tris[part == p]
         if not len(t):
             continue
@@ -586,6 +667,8 @@ def cell(n, part):
     """Where a picture lies on the sheet: left, top, width, height."""
     if part in (BODY, HEADS, WET):
         return n % 6 * CELL, n // 6 * CELL + (0 if part == BODY else 4 * CELL), CELL, CELL
+    if part == GLASS:
+        return cell(n, PHONE)
     if part == HAIR:
         return n % 16 * 256, 8 * CELL + n // 16 * 256, 256, 256
     return {PACK: (2560, 8 * CELL + 256, 512, 256), SCARF: (2048, 8 * CELL + 256, 512, 256), PHONE: (3072, 8 * CELL + 256, 256, 256)}[part]
@@ -605,7 +688,9 @@ def one_person(n):
     tris = scarf(v, tris, body, solid)
     tris = backpack(v, tris, body, solid, chest)
     tris, hand = phone(v, tris, body, frames, 3 * WALK + 3 * STAY)
-    high = np.concatenate([high, np.zeros(len(v["pos"]) - len(high), int)])
+    before = len(v["pos"])
+    tris, foam = glass(v, tris, body, frames, 3 * WALK + 7 * STAY)
+    high = np.concatenate([high, np.zeros(before - len(high), int), foam])
     lods = [tris] + [coarser(v, tris, k) for k in FINE]
     lods = [ordered(t, len(v["pos"])) for t in lods]
     # Corners in the order they are first asked for.
@@ -627,18 +712,24 @@ def one_person(n):
     lows = np.array([((np.einsum("nbj,nj->nb", f[k][:, 1, :3][top[own]], v["pos"][own]) + f[k][:, 1, 3][top[own]]) * w[own]).sum(1).min() for k in range(len(f))])
     # What may follow each other stands on one ground.
     s = stretches()
-    for a, b in s[:3] + [(s[3][0], s[5][1]), s[6]]:
+    for a, b in s[:3] + [(s[3][0], s[5][1]), s[6], (s[7][0], s[8][1]), s[9], (s[10][0], s[11][1])]:
         f[a:b, :, 1, 3] -= np.percentile(lows[a:b], 40)
         lows[a:b] -= np.percentile(lows[a:b], 40)
-    at = np.array([cell(n, p) for p in range(7)])[v["part"]]
+    # How high the chair has to be: what is lowest around the hips.
+    a = s[7][0]
+    pose_ = lambda k, c: (np.einsum("cbij,cj->cbi", f[k][top[c]][:, :, :, :3], v["pos"][c]) + f[k][top[c]][:, :, :, 3]) * w[c][:, :, None]
+    round_ = np.flatnonzero((v["part"] == BODY) & (v["w"][:, [BONES.index("Pelvis"), BONES.index("L Thigh"), BONES.index("R Thigh")]].sum(1) > 0.8))
+    there = pose_(a, round_).sum(1)
+    seat = np.percentile(there[(np.abs(there[:, 2] + 0.03) < 0.12)][:, 1], 4)
+    at = np.array([cell(n, p) for p in range(8)])[v["part"]]
     uv = (at[:, :2] + 1 + np.clip(v["uv"], 0, 1) * (at[:, 2:] - 2)) / [WIDE, HIGH]
-    about = dict(name=who, man=body.sex == "m", paces=[round(p, 4) for p in paces], periods=[round(p, 4) for p in periods], high=round(float(v["pos"][:, 1].max()), 3), hand=int(hand), lows=[round(float(lows.min()), 3), round(float(lows.max()), 3)])
+    about = dict(name=who, man=body.sex == "m", paces=[round(p, 4) for p in paces], periods=[round(p, 4) for p in periods], high=round(float(v["pos"][:, 1].max()), 3), hand=int(hand), seat=round(float(seat), 3), lows=[round(float(lows.min()), 3), round(float(lows.max()), 3)])
     return about, dict(pos=v["pos"], nor=v["nor"], uv=uv, joints=np.column_stack([top, v["part"]]), weights=np.column_stack([(w * 255).round(), high * 100])), lods, f
 
 
 def stretches():
     out, at = [], 0
-    for long in (WALK, WALK, WALK, STAY, STAY, STAY, STAY):
+    for long in (WALK,) * 3 + (STAY,) * 9:
         out.append((at, at + long))
         at += long
     return out
@@ -665,7 +756,7 @@ def write(made):
             index += len(t)
         corner += len(v["pos"])
         people.append(about)
-        print(about["name"], "corners", about["corners"], "triangles", [x[1] // 3 for x in about["lods"]], "paces", about["paces"], "soles", about["lows"], "hand", BONES[about["hand"]])
+        print(about["name"], "corners", about["corners"], "triangles", [x[1] // 3 for x in about["lods"]], "paces", about["paces"], "soles", about["lows"], "seat", about["seat"], "hand", BONES[about["hand"]])
     whole = {k: np.concatenate([m[1][k] for m in made]) for k in made[0][1]}
     small = lambda a, s, k: (np.clip(a, -s, s) / s * k).round()
     for column in small(whole["pos"], 2.2, 32767).T:

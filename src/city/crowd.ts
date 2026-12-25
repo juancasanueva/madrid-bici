@@ -2,6 +2,7 @@
 import { dice } from '../core/dice'
 import type { Pole } from './props'
 import { green, phase, GREEN, ROUND } from './roads'
+import { filled, type Seat } from './seats'
 import type { Rider } from './traffic'
 
 export interface Ground {
@@ -24,7 +25,7 @@ export interface Walker {
   walked: number
   /** 0 walking, 1 standing. */
   rest: number
-  doing: 'walk' | 'roam' | 'kerb' | 'cross' | 'stand'
+  doing: 'walk' | 'roam' | 'kerb' | 'cross' | 'stand' | 'sit'
   pace: number
   line: number; seg: number; way: number
   /** Where on the pavement one walks: 0 at its left edge, 1 at its right. */
@@ -46,15 +47,30 @@ export interface Walker {
   phone: boolean
   /** Stands there for a bus or for somebody, not for a chat. */
   waits: boolean
+  /** The seat one has taken. */
+  seat: Seat | null
 }
 /** Seconds a round of gestures takes; it begins and ends in the same attitude. */
 export const STAY = 9.6
+export type Gesture = 'wait' | 'talk' | 'hear' | 'sit' | 'chat' | 'lean' | 'sip' | 'read'
+/** What somebody on a seat has in mind for as long as they sit: the telephone, a drink, elbows on the table, or company. */
+const habit = (w: Walker): Gesture => (w.phone ? 'read' : w.seat!.of !== 'table' ? 'sit' : w.seed < 0.3 ? 'sip' : w.seed > 0.82 ? 'lean' : 'sit')
 /**
- * What somebody who stands does with hands and head: two who have met take turns. part: 0 to 1 through the round.
+ * What somebody who stands or sits does with hands and head: those who have met take turns. part: 0 to 1 through the round.
  * Meeting and parting count from the next round on, for only its ends share an attitude.
  */
-export function gesture(w: Walker, time: number): { kind: 'wait' | 'talk' | 'hear'; part: number } {
-  const at = time / STAY + w.beat, round = Math.floor(at), part = at - round, o = w.with
+export function gesture(w: Walker, time: number): { kind: Gesture; part: number } {
+  const { seat } = w, at = time / STAY + (seat && habit(w) === 'sit' ? (seat.with[0].x * 0.37 + 512) % 1 : w.beat), round = Math.floor(at), part = at - round, o = w.with
+  if (seat) {
+    const kind = habit(w)
+    if (kind !== 'sit') return { kind, part }
+    if (w.round !== round) {
+      w.round = round
+      const all = seat.with.filter((s) => s.taken && habit(s.taken) === 'sit')
+      w.met = all.length > 1 && all[round % all.length] === seat
+    }
+    return { kind: w.met ? 'chat' : 'sit', part }
+  }
   if (w.round !== round) { w.round = round; w.met = !!o && o.with === w && w.doing === 'stand' && o.doing === 'stand' && Math.hypot(o.x - w.x, o.z - w.z) < 1.8 }
   return { kind: w.met ? ((round % 2 === 0) === w.first ? 'talk' : 'hear') : 'wait', part }
 }
@@ -66,17 +82,17 @@ const REACH = 135
 const PLOT = 24, STEP = 4
 /** The clear way beside a line along the houses is this wide at most, and keeps so far from walls and from the kerb. */
 const WIDE = 7.5, WALL = 0.95, EDGE = -0.75
-/** What people come for: to walk along the houses, to be on a square, to wait at a place. */
-const WALK = 0, YARD = 1, WAIT = 2
+/** What people come for: to walk along the houses, to be on a square, to wait at a place, to sit. */
+const WALK = 0, YARD = 1, WAIT = 2, SIT = 3, ALL = [WALK, YARD, WAIT, SIT]
 /** How much sooner somebody goes there than along a street that lacks as many. */
-const SOONER = [1, 1.6, 4]
+const SOONER = [1, 1.6, 4, 5]
 /** Of a hundred square metres of an open square, and people on a metre of line, where nothing else is said. */
 const OPEN = 3, EVEN = 1
 /** Of those who walk, so many bring somebody. */
 const TOGETHER = 0.36
 
 /** A square of the plan: how many people belong there, how many are there, and where they can be put. */
-interface Plot { x: number; z: number; want: number[]; here: number[]; lines: [number, number, number][]; yard: Spot[]; places: Place[] }
+interface Plot { x: number; z: number; want: number[]; here: number[]; lines: [number, number, number][]; yard: Spot[]; places: Place[]; seats: Seat[] }
 
 /** Reads the zebras out of the painted bars: neighbours a metre apart belong together. */
 export function zebras(paint: Float32Array, ground: Ground, light: (x: number, z: number) => number): Zebra[] {
@@ -108,7 +124,7 @@ export function zebras(paint: Float32Array, ground: Ground, light: (x: number, z
 }
 
 export interface Paths {
-  walks: Spot[][]; places: Place[]; crossings: Zebra[]; ground: Ground; poles: Pole[]
+  walks: Spot[][]; places: Place[]; crossings: Zebra[]; ground: Ground; poles: Pole[]; seats?: Seat[]
   /** People on a metre of line. */
   lively?: (x: number, z: number) => number
 }
@@ -123,6 +139,7 @@ export class Crowd {
   private readonly near = new Map<number, Walker[]>()
   private readonly plots = new Map<number, Plot>()
   private readonly stops = new Map<number, Place[]>()
+  private readonly seats = new Map<number, Seat[]>()
   /** Clear metres left and right of each line, every few steps; filled in when somebody comes by. */
   private readonly room: Float32Array[] = []
   private readonly start: Float32Array[] = []
@@ -134,7 +151,7 @@ export class Crowd {
   constructor(readonly paths: Paths, paces: number[], seed = 5) {
     this.rnd = dice(seed)
     this.walkers = paces.map((pace) => ({
-      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, lane: 0.5, lead: null, side: 0, mates: [], goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(), with: null, beat: 0, first: false, round: NaN, met: false, phone: false, waits: false,
+      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, lane: 0.5, lead: null, side: 0, mates: [], goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(), with: null, beat: 0, first: false, round: NaN, met: false, phone: false, waits: false, seat: null,
     }))
     // Some wait or walk with their eyes on the telephone.
     for (const w of this.walkers) { w.beat = (w.seed * 97) % 1; w.phone = w.seed < 0.05 || (w.seed > 0.5 && w.seed < 0.57) }
@@ -151,6 +168,7 @@ export class Crowd {
       this.room[l] = new Float32Array((Math.floor(at[c.length - 1] / STEP) + 2) * 2).fill(NaN)
     })
     for (const p of paths.places) push(this.stops, key(p.x, p.z, PLOT), p)
+    for (const s of paths.seats ?? []) push(this.seats, key(s.x, s.z, PLOT), s)
     for (const z of paths.crossings) { push(this.ends, key(...z.a, 12), [z, 0]); push(this.ends, key(...z.b, 12), [z, 1]) }
     for (const p of paths.poles) push(this.posts, key(p.x, p.z, 4), p)
   }
@@ -175,6 +193,7 @@ export class Crowd {
     if (w.with) { if (w.with.with === w) w.with.with = null; w.with = null }
     const plot = w.x < 9e4 ? this.plots.get(key(w.x, w.z, PLOT)) : null
     if (plot) this.count(plot, sort(w), -1)
+    if (w.seat) { w.seat.taken = null; w.seat = null }
     w.lead = null; w.zebra = null; w.since = 0; w.vx = w.vz = 0; w.round = NaN
     this.set(w, 1e5, 1e5)
   }
@@ -186,7 +205,7 @@ export class Crowd {
     const k = key((i + 0.5) * PLOT, (j + 0.5) * PLOT, PLOT), had = this.plots.get(k)
     if (had) return had
     const { ground, walks, lively = () => EVEN } = this.paths, x0 = i * PLOT, z0 = j * PLOT
-    const plot: Plot = { x: x0 + PLOT / 2, z: z0 + PLOT / 2, want: [0, 0, 0], here: [0, 0, 0], lines: [], yard: [], places: this.stops.get(k) ?? [] }
+    const plot: Plot = { x: x0 + PLOT / 2, z: z0 + PLOT / 2, want: [0, 0, 0, 0], here: [0, 0, 0, 0], lines: [], yard: [], places: this.stops.get(k) ?? [], seats: this.seats.get(k) ?? [] }
     const seen = new Set<number>()
     for (let u = 6; u < PLOT; u += 12) for (let v = 6; v < PLOT; v += 12) for (const [l, s] of this.lines.get(key(x0 + u, z0 + v, 12)) ?? []) {
       if (seen.has(l * 65536 + s)) continue
@@ -206,6 +225,7 @@ export class Crowd {
       plot.want[YARD] += 0.64 * OPEN * lively(x, z)
     }
     for (const p of plot.places) plot.want[WAIT] += p.room ?? 3
+    for (const s of plot.seats) plot.want[SIT] += filled(s.of, lively(s.x, s.z))
     // Whole people: what is left over decides by the place, so that quiet streets get one here and there.
     const chance = dice(k)
     plot.want = plot.want.map((n) => Math.floor(n + chance.next()))
@@ -222,7 +242,7 @@ export class Crowd {
     for (let i = u - n; i <= u + n; i++) for (let j = v - n; j <= v + n; j++) if (Math.hypot((i + 0.5) * PLOT - at.x, (j + 0.5) * PLOT - at.z) < REACH + PLOT / 2) this.open_.push(this.plot(i, j))
     for (const p of this.open_) p.here.fill(0)
     for (const w of this.walkers) if (w.x < 9e4) { const p = this.plots.get(key(w.x, w.z, PLOT)); if (p) p.here[sort(w)]++ }
-    for (const p of this.open_) for (const k of [WALK, YARD, WAIT]) this.short += missing(p, k)
+    for (const p of this.open_) for (const k of ALL) this.short += missing(p, k)
     this.counted = true
   }
 
@@ -232,16 +252,26 @@ export class Crowd {
     for (let tries = 0; tries < 14 && this.short > 0.5; tries++) {
       let at_ = rnd.next() * this.short, plot: Plot | null = null, kind = WALK
       for (const p of this.open_) {
-        for (const k of [WALK, YARD, WAIT]) { const n = missing(p, k); if (n > 0 && at_ >= 0) { at_ -= n; if (at_ < 0) { plot = p; kind = k } } }
+        for (const k of ALL) { const n = missing(p, k); if (n > 0 && at_ >= 0) { at_ -= n; if (at_ < 0) { plot = p; kind = k } } }
         if (plot) break
       }
       if (!plot) return false
       const fits = (x: number, z: number, r: number) => Math.hypot(x - at.x, z - at.z) < REACH && may(x, z) && this.open(x, z) && !this.crowded(x, z, r)
-      if (kind === WAIT ? !this.await(w, plot, fits) : kind === YARD ? !this.linger(w, plot, fits) : !this.walk(w, plot, fits)) continue
+      if (kind === SIT ? !this.sit(w, plot, (x, z) => Math.hypot(x - at.x, z - at.z) < REACH && may(x, z)) : kind === WAIT ? !this.await(w, plot, fits) : kind === YARD ? !this.linger(w, plot, fits) : !this.walk(w, plot, fits)) continue
       this.count(this.plots.get(key(w.x, w.z, PLOT)) ?? plot, sort(w), 1)
       return true
     }
     return false
+  }
+  /** On a free seat, rather beside somebody than alone. */
+  private sit(w: Walker, plot: Plot, fits: (x: number, z: number) => boolean) {
+    const { rnd } = this, free = plot.seats.filter((s) => !s.taken && fits(s.x, s.z))
+    if (!free.length || w.mates.length) return false
+    const beside = free.filter((s) => s.with.some((o) => o.taken)), s = rnd.pick(beside.length && rnd.chance(0.75) ? beside : free)
+    this.set(w, s.x, s.z)
+    s.taken = w; w.seat = s
+    w.doing = 'sit'; w.rest = 1; w.look = w.heading = angle(s.look)
+    return true
   }
   /** For the bus, or for somebody who is late. */
   private await(w: Walker, plot: Plot, fits: (x: number, z: number, r: number) => boolean) {
@@ -420,6 +450,7 @@ export class Crowd {
   }
 
   private move(w: Walker, dt: number, clock: number, rider: Rider, cars: { x: number; z: number; heading: number; v: number }[]) {
+    if (w.doing === 'sit') return
     const { ground, walks } = this.paths
     w.since += dt
     let tx = w.x, tz = w.z, pace = w.pace
@@ -575,7 +606,7 @@ export class Crowd {
 
 const missing = (p: Plot, kind: number) => Math.max(p.want[kind] - p.here[kind], 0) * SOONER[kind]
 /** What somebody has come for. */
-const sort = (w: Walker) => (w.doing === 'roam' ? YARD : w.doing !== 'stand' ? WALK : w.waits ? WAIT : YARD)
+const sort = (w: Walker) => (w.doing === 'sit' ? SIT : w.doing === 'roam' ? YARD : w.doing !== 'stand' ? WALK : w.waits ? WAIT : YARD)
 const key = (x: number, z: number, cell: number) => (Math.floor(x / cell) + 2048) * 65536 + Math.floor(z / cell) + 2048
 function push<T>(map: Map<number, T[]>, k: number, v: T) { const l = map.get(k); if (l) l.push(v); else map.set(k, [v]) }
 /** The squares a stretch passes through. */

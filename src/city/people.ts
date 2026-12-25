@@ -13,16 +13,18 @@ import type { Floor } from './floor'
 import { lively, type Lively } from './lively'
 import type { Pole } from './props'
 import type { Roads } from './roads'
+import type { Seat } from './seats'
 import type { Rider } from './traffic'
 
 export interface Head {
-  people: { name: string; man: boolean; paces: number[]; periods: number[]; high: number; first: number; corners: number; lods: [number, number][] }[]
+  people: { name: string; man: boolean; paces: number[]; periods: number[]; high: number; seat: number; first: number; corners: number; lods: [number, number][] }[]
   bones: string[]; walk: number; stay: number; rate: number; pictures: number; corners: number; index: number
 }
 /** What a corner belongs to: clothes and hands, the head, strands of hair, what is carried along, eyes and mouth. */
-export const PIECE = { body: 0, head: 1, hair: 2, pack: 3, scarf: 4, phone: 5, wet: 6 }
-/** A person has three walks, the last one with the telephone, and then waits, talks, listens or types. */
-const WALKS = 3, TYPING = 2, STAYS = { wait: 0, talk: 1, hear: 2, type: 3 }
+export const PIECE = { body: 0, head: 1, hair: 2, pack: 3, scarf: 4, phone: 5, wet: 6, glass: 7 }
+/** A person has three walks, the last one with the telephone; then waits, talks, listens or types; and on a chair sits, chats, leans on the table, drinks or reads. */
+const WALKS = 3, TYPING = 2
+export const STAYS = { wait: 0, talk: 1, hear: 2, type: 3, sit: 4, chat: 5, lean: 6, sip: 7, read: 8 }
 /** Dyes for what is worn above and below; a dye multiplies the photographed cloth. */
 const tints = (list: number[]) => list.map((h) => new THREE.Color(h))
 const TOPS = tints([0xffffff, 0xffffff, 0xffffff, 0xd6d0c6, 0xa9b0ba, 0x8f9680, 0xcbb09a, 0x7d8490, 0xc8d0d8, 0xb87a70, 0xd8c08a, 0x5d626c])
@@ -72,16 +74,18 @@ export class People {
   private readonly rows: Float32Array
   private readonly of: Uint32Array
   private readonly walk: Uint8Array
+  /** What each wears when on foot. */
+  private readonly worn: Float32Array
   /** Pictures of the gestures that have passed since the last one drawn. */
   private readonly passed = shared(0)
   private time = 0
 
-  static async load(city: City, floor: Floor, light: Light, roads: Roads, poles: Pole[], count: number) {
+  static async load(city: City, floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number) {
     const [head, body, image, relief] = await Promise.all([json<Head>('models/people.json'), bytes('models/people.bin.gz'), picture('look/people.webp'), picture('look/people-relief.webp')])
-    return new People(city, floor, light, roads, poles, count, head, body, image, relief)
+    return new People(city, floor, light, roads, poles, seats, count, head, body, image, relief)
   }
 
-  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], count: number, readonly head: Head, body: ArrayBuffer, image: ImageBitmap, relief: ImageBitmap) {
+  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, body: ArrayBuffer, image: ImageBitmap, relief: ImageBitmap) {
     const pack = opened(head, body)
     const given: Record<string, THREE.BufferAttribute> = {
       position: new THREE.BufferAttribute(pack.position, 3), normal: new THREE.BufferAttribute(pack.normal, 4, true), uv: new THREE.BufferAttribute(pack.uv, 2, true),
@@ -104,7 +108,7 @@ export class People {
     this.rows = new Float32Array(count * 16)
     const size = Array.from(this.of, () => r.range(0.94, 1.045)), walk = Array.from(this.of, () => pick(2))
     const much = lively(city.town)
-    this.crowd = new Crowd({ walks: city.town.walks, places: meeting(city, much), crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: ground(city, floor), poles, lively: much }, Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)))
+    this.crowd = new Crowd({ walks: city.town.walks, places: meeting(city, much), crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: ground(city, floor), poles, seats, lively: much }, Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)))
     this.walk = Uint8Array.from(this.crowd.walkers, (w, i) => (w.phone ? TYPING : walk[i]))
     this.of.forEach((k, i) => {
       const w = this.crowd.walkers[i], { name, paces } = head.people[k]
@@ -112,6 +116,7 @@ export class People {
       const wears = (r.chance(0.26) ? 1 : 0) + (r.chance(0.3) && !HOOD.has(name) ? 2 : 0) + (w.phone ? 4 : 0)
       this.rows.set([1e5, 0, 1e5, 0, 0, 0, k, pick(TOPS.length) + pick(LEGS.length) * 16 + wears * 128 + pick(STUFF.length) * 1024 + pick(HAIRS.length) * 8192, 0, 0, size[i], 0, 1e5, 0, 1e5, 0], i * 16)
     })
+    this.worn = Float32Array.from(this.of, (_, i) => this.rows[i * 16 + 7])
     this.herd = this.draw(light, kinds, frames, sheet(image, true), sheet(relief, false))
     this.herd.group.name = 'people'
   }
@@ -154,7 +159,7 @@ export class People {
       const build = vec3(1, 0, 1).mul(fract(more.z.mul(917.3)).mul(0.11).sub(0.045)).add(1).mul(more.z)
       // What somebody does not carry shrinks to nothing.
       const has = (bit: number) => worn.shiftRight(bit).bitAnd(1).equal(1)
-      const there = select(is(PIECE.pack).and(has(7).not()).or(is(PIECE.scarf).and(has(8).not())).or(is(PIECE.phone).and(has(9).not())), 0, 1)
+      const there = select(is(PIECE.pack).and(has(7).not()).or(is(PIECE.scarf).and(has(8).not())).or(is(PIECE.phone).and(has(9).not())).or(is(PIECE.glass).and(has(16).not())), 0, 1)
       const before = max(more.w.sub(this.passed), down(more.w.div(stay)).mul(stay))
       const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })
       m.positionNode = Fn(() => {
@@ -170,6 +175,8 @@ export class People {
         out.assign(select(zone.greaterThan(1.5), dye(TOPS, worn.bitAnd(15)), select(zone.greaterThan(0.5), dye(LEGS, worn.shiftRight(4).bitAnd(7)), out)))
         out.assign(select(is(PIECE.pack), dye(STUFF, worn.shiftRight(10).bitAnd(7)), out))
         out.assign(select(is(PIECE.scarf), dye(STUFF, worn.shiftRight(10).add(3).bitAnd(7)), out))
+        // Beer under its foam, or a white cup.
+        out.assign(select(is(PIECE.glass), select(zone.greaterThan(1.5).or(has(17)), vec3(0.78, 0.74, 0.66), vec3(0.62, 0.3, 0.045)), out))
         return select(is(PIECE.head).or(is(PIECE.hair)), dye(HAIRS, worn.shiftRight(13).bitAnd(7)), out)
       })()
       const about = flat(vec4(tint, float(joints.w)))
@@ -178,11 +185,11 @@ export class People {
       const found = finding(() => {
         const t = texel.toVar(), r = texture(relief, spot).rgb.toVar(), part = about.w.add(0.5).floor().toVar()
         const at = (k: number) => select(part.equal(k), float(1), float(0))
-        const wet = at(PIECE.wet), strand = at(PIECE.hair), phone = at(PIECE.phone).toVar()
+        const wet = at(PIECE.wet), strand = at(PIECE.hair), phone = at(PIECE.phone).toVar(), glass = at(PIECE.glass).toVar()
         const hair = max(strand, at(PIECE.head).mul(t.a)).toVar()
         const skin = max(at(PIECE.body), at(PIECE.head)).mul(float(1).sub(t.a)).toVar()
-        const cloth = saturate(float(1).sub(hair).sub(skin).sub(wet).sub(phone)).toVar()
-        const colour = t.rgb.mul(mix(vec3(1), about.rgb, max(cloth, hair))).mul(mix(1, 0.78, wet)).toVar()
+        const cloth = saturate(float(1).sub(hair).sub(skin).sub(wet).sub(phone).sub(glass)).toVar()
+        const colour = mix(t.rgb.mul(mix(vec3(1), about.rgb, max(cloth, hair))).mul(mix(1, 0.78, wet)), about.rgb, glass).toVar()
 
         // The way up and across the picture on this spot, out of how both change from point to point.
         const eye = normalize(cameraPosition.sub(positionWorld)).toVar(), sun = bake.sun
@@ -213,7 +220,7 @@ export class People {
         // Fibres stand up at the edge of wool and cotton.
         const fuzz = pow(float(1).sub(saturate(dot(shape, eye))), 4).mul(saturate(facing.add(0.35))).mul(0.22).mul(cloth)
         const glow = beam.mul(colour.mul(flesh.add(fuzz)).add(sheen)).add(phone.mul(lit(t.rgb)).mul(0.5))
-        const rough = mix(mix(mix(float(0.92).sub(r.z.mul(0.55)), float(0.60).sub(r.z.mul(0.34)), skin), float(0.52).sub(r.z.mul(0.2)), hair), 0.10, max(wet, phone))
+        const rough = mix(mix(mix(float(0.92).sub(r.z.mul(0.55)), float(0.60).sub(r.z.mul(0.34)), skin), float(0.52).sub(r.z.mul(0.2)), hair), 0.10, max(max(wet, phone), glass.mul(0.9)))
         // Less sky reaches what looks down: under the chin, the arms, the hem of a coat.
         const crease = saturate(normal.y.negate()).mul(-0.38).add(1).mul(mix(1, 0.62, wet))
         // The normal travels in the places of slope and metal; nobody here is made of metal.
@@ -240,7 +247,7 @@ export class People {
   private write() {
     const { rows, floor, head, time } = this
     this.crowd.walkers.forEach((w, i) => {
-      const o = i * 16, p = head.people[this.of[i]], v = this.walk[i], y = floor.at(w.x, w.z), jumped = Math.abs(rows[o] - w.x) + Math.abs(rows[o + 2] - w.z) > 2
+      const o = i * 16, p = head.people[this.of[i]], v = this.walk[i], y = w.seat ? w.seat.high - p.seat * rows[o + 10] : floor.at(w.x, w.z), jumped = Math.abs(rows[o] - w.x) + Math.abs(rows[o + 2] - w.z) > 2
       for (let k = 0; k < 4; k++) rows[o + 12 + k] = rows[o + k]
       rows[o + 8] = rows[o + 4]; rows[o + 9] = rows[o + 5]
       rows[o] = w.x; rows[o + 1] = jumped ? y : rows[o + 1] + (y - rows[o + 1]) * 0.35; rows[o + 2] = w.z; rows[o + 3] = w.heading
@@ -248,7 +255,9 @@ export class People {
       rows[o + 4] = (((w.walked / (p.paces[v] * p.periods[v] * rows[o + 10])) % 1) + v) * head.walk
       rows[o + 5] = w.rest < 0.01 ? 0 : w.rest > 0.99 ? 1 : w.rest
       const { kind, part } = gesture(w, time)
-      rows[o + 11] = (STAYS[w.phone ? 'type' : kind] + Math.min(part, 0.9999)) * head.stay
+      // On a chair nobody carries a pack; whoever drinks holds a glass, one in three a cup.
+      rows[o + 7] = w.seat ? this.worn[i] - (Math.floor(this.worn[i] / 128) % 2) * 128 + (kind === 'sip' ? 65536 + (w.seed < 0.1 ? 131072 : 0) : 0) : this.worn[i]
+      rows[o + 11] = (STAYS[w.phone && !w.seat ? 'type' : kind] + Math.min(part, 0.9999)) * head.stay
       if (jumped) { for (let k = 0; k < 4; k++) rows[o + 12 + k] = rows[o + k]; rows[o + 8] = rows[o + 4]; rows[o + 9] = rows[o + 5] }
     })
     this.herd.data.needsUpdate = true

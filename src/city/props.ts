@@ -15,6 +15,7 @@ import { fronts, type Layout } from './layout'
 import { Faces, models } from './models'
 import { GREEN, ROUND, type Roads } from './roads'
 import { rooftops, roofShapes } from './rooftops'
+import { seatsOf, type Seat } from './seats'
 
 /** Seconds, the same for the lights as for the cars. */
 export const clock = shared(0)
@@ -88,7 +89,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     return { name, shapes: far ? [shapes.get(name)!, far] : [shapes.get(name)!], until: far ? [24, ends[name] ?? 150] : [ends[name] ?? 150], shadow: far ? 1 : 0 }
   })
 
-  const rows: number[] = [], of: number[] = [], poles: Pole[] = []
+  const rows: number[] = [], of: number[] = [], poles: Pole[] = [], seats: Seat[] = []
   const taken = new Map<string, Pole[]>()
   const key = (x: number, z: number) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`
   const claim = (x: number, z: number, r: number) => { const k = key(x, z); if (!taken.has(k)) taken.set(k, []); taken.get(k)!.push({ x, z, r }) }
@@ -107,6 +108,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     rows.push(x, o.y ?? floor.at(x, z), z, turn, o.wide ?? 1, o.size ?? 1, Math.abs(Math.sin(rows.length * 12.9898) * 43758.5453) % 1, o.place ?? 0, t.r, t.g, t.b, 0)
     of.push(kind)
     if (hard && o.y === undefined) poles.push({ x, z, r: hard })
+    if (name === 'table' || name === 'bench' || name === 'shelter') seats.push(...seatsOf(name, x, floor.at(x, z), z, turn))
     return true
   }
   const wall = (x: number, z: number) => city.field.wall(x, z), road = (x: number, z: number) => city.field.road(x, z)
@@ -358,5 +360,5 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     return names.map(() => [m])
   })
   herd.group.name = 'props'
-  return { herd, poles, of: of.map((k) => names[k]), lamps, shining, shine }
+  return { herd, poles, seats, of: of.map((k) => names[k]), lamps, shining, shine }
 }
