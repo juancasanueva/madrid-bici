@@ -15,6 +15,8 @@ import { fronts, type Layout } from './layout'
 import { Faces, models } from './models'
 import { GREEN, ROUND, type Roads } from './roads'
 import { rooftops, roofShapes } from './rooftops'
+import { seatsOf, type Seat } from './seats'
+import { terraces } from './terraces'
 
 /** Seconds, the same for the lights as for the cars. */
 export const clock = shared(0)
@@ -88,7 +90,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     return { name, shapes: far ? [shapes.get(name)!, far] : [shapes.get(name)!], until: far ? [24, ends[name] ?? 150] : [ends[name] ?? 150], shadow: far ? 1 : 0 }
   })
 
-  const rows: number[] = [], of: number[] = [], poles: Pole[] = []
+  const rows: number[] = [], of: number[] = [], poles: Pole[] = [], seats: Seat[] = []
   const taken = new Map<string, Pole[]>()
   const key = (x: number, z: number) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`
   const claim = (x: number, z: number, r: number) => { const k = key(x, z); if (!taken.has(k)) taken.set(k, []); taken.get(k)!.push({ x, z, r }) }
@@ -107,6 +109,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     rows.push(x, o.y ?? floor.at(x, z), z, turn, o.wide ?? 1, o.size ?? 1, Math.abs(Math.sin(rows.length * 12.9898) * 43758.5453) % 1, o.place ?? 0, t.r, t.g, t.b, 0)
     of.push(kind)
     if (hard && o.y === undefined) poles.push({ x, z, r: hard })
+    if (name === 'table' || name === 'bench' || name === 'shelter') seats.push(...seatsOf(name, x, floor.at(x, z), z, turn))
     return true
   }
   const wall = (x: number, z: number) => city.field.wall(x, z), road = (x: number, z: number) => city.field.road(x, z)
@@ -169,17 +172,15 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   for (const [x, z] of town.bollards) put('bollard', x, z, 0, 0.1, { pad: 0.2 })
   for (const [x, z, a] of town.terraces) { const t = dice(x * 3 + z); put('table', x, z, a + t.range(-0.3, 0.3), 0.7, { pad: 0.9, tint: CANVAS[2] }) }
 
-  // From the shop fronts: chemists' crosses, tables of the bars.
+  const seated = terraces(made.shops.filter((s) => s.trade < 2), made.arcades, { wall, road, firm: (x, z) => { floor.at(x, z); return floor.tag !== 4 && floor.tag !== 6 } })
+  for (const t of seated) {
+    const tint = CANVAS[t.colour]
+    if (put('table', t.x, t.z, t.turn, 0.72, { pad: 1.05, tint }) && t.shade) put('shade', t.x + t.nx * 0.2, t.z + t.nz * 0.2, Math.atan2(-t.nx, t.nz), 0, { force: true, tint, size: t.shade, pad: 0.2 })
+  }
+
+  // Chemists' crosses on the shop fronts.
   made.shops.forEach((s, i) => {
-    const r = dice(i + 77), turn = Math.atan2(-s.nx, s.nz)
-    const y = city.land.at(s.x, s.z) + 0.13, tint = CANVAS[Math.floor(Math.abs(Math.sin(Math.round(s.x / 7) * 3.1 + Math.round(s.z / 7) * 7.7)) * 7.99)]
-    if (s.trade === 4 && i % 2 === 0) put('cross', s.x + s.nx * 0.02, s.z + s.nz * 0.02, turn, 0, { y: y + 3.75 })
-    if (s.trade < 2 && r.chance(0.62)) {
-      const px = s.x + s.nx * 4.3, pz = s.z + s.nz * 4.3
-      if (wall(px, pz) > 3.9 && road(px, pz) < -1.7 && put('table', px, pz, turn + r.range(-0.4, 0.4), 0.72, { pad: 1.05, tint })) {
-        if (r.chance(0.6) && wall(px, pz) > 4.0) put('shade', px + s.nx * 0.2, pz + s.nz * 0.2, turn + r.range(-0.1, 0.1), 0, { force: true, tint, size: r.range(0.92, 1.05), pad: 0.2 })
-      }
-    }
+    if (s.trade === 4 && i % 2 === 0) put('cross', s.x + s.nx * 0.02, s.z + s.nz * 0.02, Math.atan2(-s.nx, s.nz), 0, { y: city.land.at(s.x, s.z) + 3.88 })
   })
   // Containers and letterboxes along the kerbs of the side streets.
   let since = 0
@@ -358,5 +359,5 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     return names.map(() => [m])
   })
   herd.group.name = 'props'
-  return { herd, poles, of: of.map((k) => names[k]), lamps, shining, shine }
+  return { herd, poles, seats, of: of.map((k) => names[k]), lamps, shining, shine }
 }

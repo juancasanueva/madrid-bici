@@ -137,7 +137,7 @@ export class Fleet {
       this.lamps.set(name, v.lamps)
       this.cars.push(v)
       this.panes.push(shapes[0].clear)
-      this.kinds.push({ name, shapes: shapes.map((s) => s.solid), until: slim ? [9, 30, 150] : name === 'bus' ? [20, 75, 480] : [13, 48, 420], shadow: 2 })
+      this.kinds.push({ name, shapes: shapes.map((s) => s.solid), until: slim ? [9, 30, 150] : name === 'bus' ? [15, 50, 480] : [11, 34, 420], shadow: 2 })
     }
   }
 

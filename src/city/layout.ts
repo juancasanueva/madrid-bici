@@ -169,6 +169,8 @@ const PLATES = 512
 const HEAD = 2.55
 
 export interface Layout { cells: Float32Array; kinds: Uint32Array; styles: Style[]; shops: { x: number; z: number; nx: number; nz: number; trade: number; wide: number; sign?: number }[]
+  /** The bays of the arcades round the Plaza Mayor, one after the other. */
+  arcades: { x: number; z: number; nx: number; nz: number }[]
   /** How each shop looks; its cells hold its number times 16. */
   signs: Shop[]
   /** Names on the plates at the corners. */
@@ -198,7 +200,7 @@ export function layout(city: City): Layout {
     return found
   }
 
-  const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = [], signs: Shop[] = [], plates: string[] = [], dressed: Dressed[] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
+  const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = [], arcades: Layout['arcades'] = [], signs: Shop[] = [], plates: string[] = [], dressed: Dressed[] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
   const kitOf = (t: Float32Array) => KITS[t[BLOCK.flags] >> 3]?.find((k) => t[BLOCK.high] > k.over)
   const clothed = new Set<number>()
   for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 2 && walls[i + WALL.to] - walls[i + WALL.from] > 5) {
@@ -369,7 +371,7 @@ export function layout(city: City): Layout {
       if (open.has(i) || sold.has(i)) { /* a way through, or a shop */ }
       else if (plain && round && manner !== 'mayor' && living_ && high > 3.3) put(C.grille, i, here, high, Math.min(w - 0.56, 1), Math.min(2.1, high - 1.8), 1.0, 0.24, 0, 0, 0.8)
       else if (plain) put(C.blank, i, here, high, 0.1, 0.1, 0, 0.1, 0, 0, 0.8)
-      else if (manner === 'mayor') put(C.arcade, i, here, high, w - 0.95, Math.min(high - 0.9, 3.7), 0, 2.4, 0, 0, 0.8)
+      else if (manner === 'mayor') { put(C.arcade, i, here, high, w - 0.95, Math.min(high - 0.9, 3.7), 0, 2.4, 0, 0, 0.8); arcades.push({ x: bay[i].x, z: bay[i].z, nx, nz }) }
       else if (i === doorAt) {
         const wide = way === 'none' ? Math.min(1.55, w - 0.8) : Math.min(2.3, w - 0.6), side = w * (i + 0.5) + (wide / 2 + (way === 'none' ? 0.3 : 0.16))
         if (way === 'none') put(C.door, i, here, high, wide, Math.min(high - 0.75, 3.35), 0.05, 0.35, 0, 0, 0.8)
@@ -435,7 +437,7 @@ export function layout(city: City): Layout {
       for (const o of all_) place(o.kind, o.u, o.wide, foot + o.y, o.high, o.openW, o.openH, o.sill, o.depth, o.reach, o.extra)
     }
   }
-  return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops, signs, plates, dressed, clothed, gates: gates.filter((g) => g.top > -1e3) }
+  return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops, arcades, signs, plates, dressed, clothed, gates: gates.filter((g) => g.top > -1e3) }
 }
 
 /** Little domes over the corners of old stone houses, as along the Gran Vía and the Calle de Alcalá: at most one a house, and never two close together. */

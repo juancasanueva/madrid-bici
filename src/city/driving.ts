@@ -8,7 +8,7 @@ import type { Floor } from './floor'
 import { anyCar, paintOf } from './parked'
 import type { Pole } from './props'
 import type { Roads } from './roads'
-import { Traffic, type Car, type Rider } from './traffic'
+import { DWELL, Traffic, type Car, type Rider, type Ways } from './traffic'
 
 const HEAD = [1, 0.9, 0.72], TAIL = [1, 0.06, 0.03], AMBER = [1, 0.36, 0.03]
 
@@ -21,6 +21,15 @@ export function turning({ lane, s, route }: Pick<Car, 'lane' | 's' | 'route'>): 
   return Math.abs(d) < 0.5 ? 0 : Math.sign(d)
 }
 
+/** What drives through the middle of Madrid: more than every fourth is a taxi, every twelfth a bus. */
+export function mix(count: number) {
+  const r = dice(4242)
+  return Array.from({ length: count }, (_, i) => {
+    const p = (i * 0.618034) % 1
+    return p < 0.085 ? 'bus' : p < 0.2 ? 'taxi' : p < 0.29 ? 'taxiev' : p < 0.37 ? 'taxiwagon' : p < 0.46 ? 'van' : anyCar(r)
+  })
+}
+
 export class Driving {
   readonly herd: Herd
   readonly traffic: Traffic
@@ -30,13 +39,9 @@ export class Driving {
   private readonly steer: number[]
   private clock = 0
 
-  constructor(readonly roads: Roads, readonly floor: Floor, readonly fleet: Fleet, count: number) {
-    const r = dice(4242)
-    const kinds = Array.from({ length: count }, (_, i) => {
-      const p = (i * 0.618034) % 1
-      return p < 0.05 ? 'bus' : p < 0.16 ? 'taxi' : p < 0.24 ? 'taxiev' : p < 0.31 ? 'taxiwagon' : p < 0.41 ? 'van' : anyCar(r)
-    })
-    this.traffic = new Traffic(roads, kinds, (k) => SIZE[k].long, 9)
+  constructor(readonly roads: Roads, readonly floor: Floor, readonly fleet: Fleet, count: number, ways: Ways = {}) {
+    const r = dice(4243), kinds = mix(count)
+    this.traffic = new Traffic(roads, kinds, (k) => SIZE[k].long, 9, ways)
     this.rows = new Float32Array(count * 16)
     const tint = new THREE.Color()
     let last = -1
@@ -76,7 +81,8 @@ export class Driving {
       if (jumped) for (let k = 0; k < 4; k++) rows[o + 12 + k] = rows[o + k]
       rows[o + 4] = jumped ? lean : rows[o + 4] + (lean - rows[o + 4]) * 0.3
       if (way > 0.01 && !jumped) this.steer[i] += (Math.atan((turned / way) * c.long * 0.6) - this.steer[i]) * Math.min(1, dt * 6)
-      this.side[i] = turning(c)
+      // A bus at its stop tells that it halts, and then that it wants to go.
+      this.side[i] = c.halted > 0 && c.v < 0.5 ? (c.halted < DWELL * 0.55 ? 1 : -1) : turning(c)
       rows[o + 11] = words(c.kind.startsWith('taxi'), this.blinks(i) ? this.side[i] : 0, this.steer[i])
       rows[o + 5] = c.braking
       rows[o + 6] = -(c.rolled / this.fleet.hubs.get(c.kind)!) % (Math.PI * 2)

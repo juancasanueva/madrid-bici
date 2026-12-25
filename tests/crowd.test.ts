@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { Field, type Town } from '../src/city/data'
 import { Crowd, gesture, STAY, zebras, type Ground, type Walker } from '../src/city/crowd'
+import { lively } from '../src/city/lively'
 import { green, Roads } from '../src/city/roads'
 
 const nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
@@ -53,12 +54,27 @@ describe('Crowd', () => {
     const crowd = people(20)
     crowd.settle({ x: 0, z: 0 })
     const before = new Map(crowd.walkers.map((w) => [w, { x: w.x, z: w.z, s: w.walked }]))
-    run(crowd, 1 / 30, () => {})
+    // Over two pictures, for whoever is far off takes one longer step in two.
+    for (let i = 0; i < 2; i++) crowd.step(1 / 30, i / 30, nobody, { x: 0, z: 0 }, [])
     for (const w of crowd.walkers.filter((o) => before.get(o)!.x < 9e4)) {
       const b = before.get(w)!, d = Math.hypot(w.x - b.x, w.z - b.z)
-      expect(d).toBeLessThan(2.2 / 30)
+      expect(d).toBeLessThan(2 * 2.2 / 30)
       expect(w.walked - b.s).toBeCloseTo(d, 2)
     }
+  })
+  it('keeps the same pace near and far, whichever pictures one moves at', () => {
+    const crowd = people(60)
+    crowd.settle({ x: 0, z: 0 })
+    const pace = (far: boolean) => {
+      const some = crowd.walkers.filter((w) => w.x < 9e4 && !w.lead && w.doing === 'walk' && (Math.hypot(w.x, w.z) > 52) === far)
+      return { some, was: some.map((w) => w.walked) }
+    }
+    const near = pace(false), far = pace(true)
+    for (let i = 0; i < 60; i++) crowd.step(1 / 60, i / 60, nobody, { x: 0, z: 0 }, [])
+    const mean = (g: typeof near) => g.some.reduce((sum, w, i) => sum + (w.walked - g.was[i]) / w.pace, 0) / g.some.length
+    expect(near.some.length).toBeGreaterThan(3)
+    expect(far.some.length).toBeGreaterThan(3)
+    expect(Math.abs(mean(far) - mean(near))).toBeLessThan(0.25)
   })
   it('walks around lamp posts', () => {
     const crowd = new Crowd({ walks, places: [], crossings: [], ground, poles: [{ x: 10, z: 6, r: 0.2 }, { x: -20, z: -6, r: 0.2 }] }, Array.from({ length: 24 }, () => 1.3))
@@ -85,6 +101,75 @@ describe('Crowd', () => {
     const here = crowd.walkers.filter((w) => w.x < 9e4)
     expect(here.length).toBeGreaterThan(20)
     for (const w of here) { expect(Math.hypot(w.x, w.z)).toBeLessThan(136); expect(Math.hypot(w.x, w.z)).toBeGreaterThan(57) }
+  })
+})
+
+describe('a busy street', () => {
+  /** Pavements of eight metres, the line along the houses one and a half from the wall. */
+  const wide: Ground = { wall: (_, z) => 12 - Math.abs(z), road: (_, z) => 4 - Math.abs(z), firm: () => true }
+  const lines: [number, number][][] = [[[-150, 10.5], [150, 10.5]], [[150, -10.5], [-150, -10.5]]]
+  const street = (n: number, more = {}) => new Crowd({ walks: lines, places: [], crossings: [], ground: wide, poles: [], ...more }, Array.from({ length: n }, (_, i) => 1.15 + (i % 7) * 0.05))
+
+  it('is walked on over the whole width of its pavement', () => {
+    const crowd = street(200), at: number[] = []
+    crowd.settle({ x: 0, z: 0 })
+    run(crowd, 20, (w, clock) => { if (clock > 19.9) at.push(Math.abs(w.z)) })
+    const share = (a: number, b: number) => at.filter((d) => d >= a && d < b).length / at.length
+    // From the kerb at 4 to the wall at 12.
+    for (const [a, b] of [[4.4, 7], [7, 9.5], [9.5, 11.6]]) expect(share(a, b), `${a} to ${b}`).toBeGreaterThan(0.15)
+  })
+  it('has people who walk side by side at one pace', () => {
+    const crowd = street(120)
+    crowd.settle({ x: 0, z: 0 })
+    let near = 0, all = 0
+    run(crowd, 25, (w, clock) => {
+      if (!w.lead || clock < 5) return
+      const o = w.lead, fx = Math.sin(o.heading), fz = -Math.cos(o.heading), dx = w.x - o.x, dz = w.z - o.z
+      all++
+      if (Math.hypot(dx, dz) < 1.15 && Math.hypot(dx, dz) > 0.4 && Math.abs(dx * fx + dz * fz) < 0.5) near++
+    })
+    const led = crowd.walkers.filter((w) => w.lead).length
+    expect(led).toBeGreaterThan(10)
+    expect(led).toBeLessThan(45)
+    expect(near / all).toBeGreaterThan(0.8)
+  })
+  it('gets as many people as belong there, and leaves the others at home', () => {
+    const calm = street(400, { lively: () => 0.1 })
+    calm.settle({ x: 0, z: 0 })
+    const here = calm.walkers.filter((w) => w.x < 9e4).length
+    // Two lines of 268 metres with a person every ten.
+    expect(here).toBeGreaterThan(30)
+    expect(here).toBeLessThan(85)
+  })
+  it('draws more people than the quiet street beside it', () => {
+    const crowd = street(200, { lively: (_: number, z: number) => (z > 0 ? 1 : 0.1) })
+    crowd.settle({ x: 0, z: 0 })
+    const busy = () => crowd.walkers.filter((w) => w.x < 9e4 && w.z > 0).length / crowd.walkers.filter((w) => w.x < 9e4).length
+    expect(busy()).toBeGreaterThan(0.8)
+  })
+  it('has no more people at a stop than there is room for', () => {
+    const places = [{ x: -30, z: 6, look: 0, room: 4 }, { x: 40, z: 6, look: 0, room: 2 }], crowd = street(300, { places })
+    crowd.settle({ x: 0, z: 0 })
+    const waiting = places.map((p) => crowd.walkers.filter((w) => w.doing === 'stand' && Math.hypot(w.x - p.x, w.z - p.z) < 3).length)
+    for (const [i, n] of waiting.entries()) { expect(n).toBeGreaterThan(0); expect(n).toBeLessThanOrEqual(places[i].room) }
+  })
+  it('lets nobody appear before the eyes of a rider', () => {
+    const crowd = street(160), rider = { x: 0, z: 0, heading: Math.PI / 2, speed: 9 }
+    crowd.settle(rider)
+    let last = crowd.walkers.map((w) => [w.x, w.z]), came = 0
+    for (let clock = 0; clock < 12; clock += 1 / 30) {
+      rider.x += 9 / 30
+      crowd.step(1 / 30, clock, rider, rider, [])
+      crowd.walkers.forEach((w, i) => {
+        if (w.x > 9e4 || Math.hypot(w.x - last[i][0], w.z - last[i][1]) < 2) return
+        const dx = w.x - rider.x, dz = w.z - rider.z, d = Math.hypot(dx, dz)
+        came++
+        expect(d, 'near by').toBeGreaterThan(30)
+        if (dx / d > 0.5) expect(d, 'ahead').toBeGreaterThan(100)
+      })
+      last = crowd.walkers.map((w) => [w.x, w.z])
+    }
+    expect(came).toBeGreaterThan(20)
   })
 })
 
@@ -145,7 +230,7 @@ describe('people who have met', () => {
     expect(last.kind).not.toBe('wait')
   })
   it('count at once where they are placed anew, for nobody saw them before', () => {
-    const other = new Crowd({ walks, places: [], crossings: [], ground: square, poles: [] }, Array.from({ length: 200 }, () => 1.3))
+    const other = new Crowd({ walks, places: [], crossings: [], ground: square, poles: [] }, Array.from({ length: 500 }, () => 1.3))
     other.settle({ x: 0, z: 0 })
     const seen = new Set<string>()
     for (const w of other.walkers.filter((o) => o.doing === 'stand')) {
@@ -186,6 +271,15 @@ describe('Crowd on the map of Madrid', () => {
     expect(road / all).toBeLessThan(0.01)
     const moved = crowd.walkers.filter((w, i) => w.walked - from[i] > 15).length
     expect(moved).toBeGreaterThan(130)
+  })
+  it('fills the Gran Vía more than the streets behind it, and keeps it so', () => {
+    const much = lively(town), via = { x: 60, z: -212 }
+    const crowd = new Crowd({ walks: town.walks, places: [], crossings, ground: ground_, poles: [], lively: much }, Array.from({ length: 900 }, () => 1.3))
+    crowd.settle(via)
+    const share = () => { const here = crowd.walkers.filter((w) => w.x < 9e4); return here.filter((w) => much(w.x, w.z) > 0.6).length / here.length }
+    expect(share()).toBeGreaterThan(0.6)
+    for (let clock = 0; clock < 90; clock += 1 / 20) crowd.step(1 / 20, clock, nobody, via, [])
+    expect(share()).toBeGreaterThan(0.55)
   })
   it('is there at once after a jump to another street', () => {
     const crowd = new Crowd({ walks: town.walks, places: [], crossings, ground: ground_, poles: [] }, Array.from({ length: 300 }, () => 1.2)), to = { x: -245, z: -245 }

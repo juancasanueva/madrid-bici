@@ -21,6 +21,8 @@ export interface Car extends Rolling {
   seed: number
   /** Metres rolled. */
   rolled: number
+  /** Seconds a bus has stood at the stop it has come to, and the lane of the last one it served. */
+  halted: number; served: Lane | null
 }
 
 const PUSH = 1.7, EASE = 2.3, GAP = 1.9
@@ -28,22 +30,48 @@ const PUSH = 1.7, EASE = 2.3, GAP = 1.9
 const SIGHT = 60
 /** Wide enough for a bus. */
 const BROAD = /trunk|primary|secondary|tertiary/
+/** Cars on a metre of lane, before one asks how busy the street is. */
+const FLOW: Record<string, number> = { trunk: 3, primary: 3, secondary: 2.2, tertiary: 1.3, residential: 0.5, living_street: 0.25, service: 0.03 }
+/** Those who wait for a fare, or have a line to serve, go where the people are. */
+const seeks = (kind: string) => (kind === 'bus' ? 2 : kind.startsWith('taxi') ? 1 : 0)
+/** The lanes around a place, each with the sum of the weights up to it, for cars, taxis and buses. */
+interface Pool { x: number; z: number; far: number; lanes: Lane[]; sums: Float64Array[] }
+
+/** Seconds a bus stands at a stop, more or less. */
+export const DWELL = 12
+export interface Ways { lively?: (x: number, z: number) => number; stops?: [number, number, number, string][] }
 
 export class Traffic {
   readonly cars: Car[]
+  /** Where on their lanes the stops of the buses are, from the first to the last. */
+  readonly halts = new Map<Lane, number[]>()
+  private readonly much = new Map<Lane, number>()
   private readonly rnd
   private readonly open: Lane[]
-  /** The big streets, where most of the traffic is. */
-  private readonly grand: Lane[]
+  private readonly middle: Float32Array
+  private readonly weights: Float32Array[]
+  private pool: Pool | null = null
   private readonly spot = { x: 0, z: 0 }
 
-  constructor(readonly roads: Roads, kinds: string[], long: (kind: string) => number, seed = 1) {
+  constructor(readonly roads: Roads, kinds: string[], long: (kind: string) => number, seed = 1, readonly ways: Ways = {}) {
     this.rnd = dice(seed)
     this.open = roads.lanes.filter((l) => l.long > 9)
-    this.grand = this.open.filter((l) => /trunk|primary|secondary/.test(l.kind))
+    const { lively = () => 0.3, stops = [] } = ways
+    this.middle = new Float32Array(this.open.length * 2)
+    this.weights = [0, 1, 2].map(() => new Float32Array(this.open.length))
+    this.open.forEach((l, i) => {
+      const { x, z } = roads.at(l, l.long / 2, this.spot), much = lively(x, z), flow = l.long * (FLOW[l.kind] ?? 0.5)
+      this.middle[i * 2] = x; this.middle[i * 2 + 1] = z
+      // Cars keep off the lane of the buses where there is another one.
+      this.weights[0][i] = flow * (0.35 + much) * (l.index === 0 && l.count > 1 ? 0.6 : 1)
+      this.weights[1][i] = flow * (0.12 + much * 1.7)
+      this.weights[2][i] = BROAD.test(l.kind) && l.index === 0 ? flow * (0.1 + much * 1.7) : 0
+      this.much.set(l, much)
+    })
+    for (const [x, z] of stops) this.halt(x, z)
     this.cars = kinds.map((kind) => ({
       kind, long: long(kind), s: 0, lane: this.open[0], from: null, route: [], v: 0, braking: 0, x: 1e5, z: 1e5, heading: 0,
-      haste: this.rnd.range(0.82, 1.08), holds: null, still: 0, entered: -1, seed: this.rnd.next(), rolled: 0,
+      haste: this.rnd.range(0.82, 1.08), holds: null, still: 0, entered: -1, seed: this.rnd.next(), rolled: 0, halted: 0, served: null,
     }))
   }
 
@@ -53,7 +81,7 @@ export class Traffic {
     c.lane = lane; c.s = s; c.from = null
     c.route = []
     this.plan(c)
-    c.v = lane.pace * 0.5; c.still = 0
+    c.v = lane.pace * 0.5; c.still = 0; c.halted = 0; c.served = null
     const i = lane.cars.findIndex((o) => o.s < s)
     if (i < 0) lane.cars.push(c); else lane.cars.splice(i, 0, c)
     this.place(c)
@@ -71,11 +99,44 @@ export class Traffic {
     c.holds = null
   }
 
-  /** Somewhere between two distances from a place, with room before and behind. */
+  /** The lane beside a stop: the nearest one next to the kerb that has it on its right. */
+  private halt(x: number, z: number) {
+    let best = 7.5, lane: Lane | null = null, at = 0
+    this.open.forEach((l, i) => {
+      if (l.index > 0 || !BROAD.test(l.kind) || l.long < 26 || Math.hypot(this.middle[i * 2] - x, this.middle[i * 2 + 1] - z) > l.long / 2 + 8) return
+      for (let s = 0; s <= l.long; s += 2) {
+        const p = this.roads.at(l, s, this.spot), d = Math.hypot(p.x - x, p.z - z)
+        if (d >= best) continue
+        const px = p.x, pz = p.z, q = this.roads.at(l, Math.min(s + 1, l.long), this.spot), r = this.roads.at(l, Math.min(s + 1, l.long) - 1, { x: 0, z: 0 }), fx = q.x - r.x, fz = q.z - r.z
+        if (fx * (z - pz) - fz * (x - px) > 0) { best = d; lane = l; at = s }
+      }
+    })
+    if (!lane) return
+    // The whole bus behind the crossing it came over, and before the next one.
+    const l: Lane = lane, s = Math.min(Math.max(at - 2, 9), l.long - 9), list = this.halts.get(l) ?? []
+    if (list.every((o) => Math.abs(o - s) > 16)) this.halts.set(l, [...list, s].sort((p, q) => p - q))
+  }
+
+  private around(x: number, z: number, far: number): Pool {
+    const had = this.pool
+    if (had && had.far === far && Math.hypot(had.x - x, had.z - z) < 12) return had
+    const at: number[] = []
+    this.open.forEach((l, i) => { if (Math.hypot(this.middle[i * 2] - x, this.middle[i * 2 + 1] - z) < far + 12 + l.long / 2) at.push(i) })
+    return (this.pool = {
+      x, z, far, lanes: at.map((i) => this.open[i]),
+      sums: this.weights.map((w) => { let sum = 0; return Float64Array.from(at, (i) => (sum += w[i])) }),
+    })
+  }
+
+  /** Somewhere between two distances from a place, with room before and behind; rather on a busy street. */
   private find(c: Car, x: number, z: number, near: number, far: number): boolean {
+    const { lanes, sums } = this.around(x, z, far), sum = sums[seeks(c.kind)], all = sum[sum.length - 1] ?? 0
+    if (!all) return false
     for (let tries = 0; tries < 40; tries++) {
-      const from = this.grand.length && this.rnd.chance(0.68) ? this.grand : this.open, lane = from[Math.floor(this.rnd.next() * from.length)]
-      if (c.kind === 'bus' ? !BROAD.test(lane.kind) || lane.index > 0 : lane.kind === 'service' && this.rnd.chance(0.8)) continue
+      const pick = this.rnd.next() * all
+      let a = 0, b = sum.length - 1
+      while (a < b) { const m = (a + b) >> 1; if (sum[m] > pick) b = m; else a = m + 1 }
+      const lane = lanes[a]
       const s = this.rnd.range(4, lane.long - 3), p = this.roads.at(lane, s, this.spot), d = Math.hypot(p.x - x, p.z - z)
       if (d < near || d > far || Math.abs(p.x) > W / 2 - 50 || Math.abs(p.z) > H / 2 - 50) continue
       if (lane.cars.some((o) => Math.abs(o.s - s) < c.long / 2 + (o as Car).long / 2 + 5)) continue
@@ -111,7 +172,7 @@ export class Traffic {
   private choose(lane: Lane, c: Car): Lane | null {
     const on = this.roads.onward(lane)
     if (on.length < 2) return on[0] ?? null
-    const weight = on.map((l) => (l.next!.wide / 4) ** 1.6 * (c.kind === 'bus' && !BROAD.test(l.next!.kind) ? 0.01 : 1) * (l.next!.kind === 'service' ? 0.05 : 1))
+    const weight = on.map((l) => (l.next!.wide / 4) ** 1.6 * (c.kind === 'bus' && !BROAD.test(l.next!.kind) ? 0.01 : 1) * (l.next!.kind === 'service' ? 0.05 : 1) * (0.25 + (this.much.get(l.next!) ?? 0.3)) ** seeks(c.kind))
     let pick = this.rnd.next() * weight.reduce((a, b) => a + b, 0)
     for (let i = 0; i < on.length; i++) { pick -= weight[i]; if (pick <= 0) return on[i] }
     return on[0]
@@ -175,6 +236,20 @@ export class Traffic {
         else if (left < 4 + c.v * 0.8) { this.release(c); c.holds = { node, arc: lane.arc }; node.hold.set(lane.arc, (node.hold.get(lane.arc) ?? 0) + 1) }
       }
       if (shut) { follow(Math.max(left, 0) + GAP * 0.6, 0); break }
+    }
+    // A bus halts where people wait for it.
+    if (c.kind === 'bus') {
+      let way = -c.s
+      for (let i = 0; i <= c.route.length && way < SIGHT; i++) {
+        const lane = i ? c.route[i - 1] : c.lane, at = this.halts.get(lane)?.find((s) => way + s > -1.5)
+        if (at !== undefined && c.served !== lane) {
+          follow(Math.max(way + at, 0) + GAP, 0)
+          if (way + at < 1.6 && c.v < 0.4) c.halted += dt
+          if (c.halted > DWELL * (0.7 + c.seed * 0.7)) { c.served = lane; c.halted = 0 }
+          break
+        }
+        way += lane.long
+      }
     }
     // Whoever rides a bicycle or walks in front of the bonnet is a car like any other.
     for (const rider of riders) {
