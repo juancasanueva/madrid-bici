@@ -27,6 +27,8 @@ export class Bake {
   readonly leaves = texture(white())
   /** Where leaves come down. x: right under the crowns, y: within reach of the wind. */
   readonly fall = texture(white(0))
+  /** Pools of light under lamps and before shop windows, see look/glow.ts. */
+  readonly pools = texture(white(0))
   /** Middle and reach of the sharp shadows near the rider. */
   readonly near = uniform(new THREE.Vector4(0, 0, 0, 46))
   readonly land: THREE.DataTexture
@@ -78,7 +80,9 @@ export class Bake {
     const open = a.div(share).toVar()
     const sky = clamp(open.x.add(dot(open.yzw, normal).mul(2)), 0.015, 1)
     const facing = clamp(float(1).sub(dot(normal, normalize(open.yzw.add(vec3(0, 1e-4, 0)))).mul(0.45)), 0.4, 1.5)
-    return { sky, glow: b.rgb.div(share).mul(facing), open }
+    // Lamps and shop windows light the lowest metres of the street.
+    const warm = this.pools.sample(at.xz.div(vec2(W, H)).add(0.5)).r.mul(smoothstep(3.4, 0.3, lift)).mul(normal.y.mul(0.3).add(0.7))
+    return { sky, glow: b.rgb.div(share).mul(facing).add(vec3(0.62, 0.41, 0.21).mul(warm)), open }
   }
 
   async run(renderer: THREE.WebGPURenderer, scene: THREE.Scene, hide: THREE.Object3D[], progress: (share: number) => void) {

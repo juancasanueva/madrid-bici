@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { buildBeyond } from './city/beyond'
-import { loadCity } from './city/data'
+import { H, loadCity, W } from './city/data'
 import { buildFacades } from './city/facade'
 import { Floor } from './city/floor'
 import { buildGround, buildRoofs } from './city/ground'
@@ -27,6 +27,7 @@ import { Bike, type Post as Pole } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
+import { poolSheet, shopPools } from './look/glow'
 import { Leaves } from './city/leaves'
 import { Focus } from './ride/focus'
 import { EYE, Rider } from './ride/rider'
@@ -77,6 +78,7 @@ export async function start() {
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 360))
   bake.leaves.value = leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z))
   bake.fall.value = leafFall(trees.crowns)
+  bake.pools.value = poolSheet(shopPools(facades.made.shops), W, H)
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light)
   scene.add(leaves.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
