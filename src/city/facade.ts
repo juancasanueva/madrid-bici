@@ -16,6 +16,7 @@ import { buildRoofSigns } from './roofsigns'
 import { SHOP, shopRow } from './shops'
 import { CARDS } from './signs'
 import { DEEP, SPRING } from './stonework'
+import { slits } from './walls'
 
 /** How far the small things are drawn. */
 const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0], [C.fins]: [45, 200, 900], [C.coping]: [45, 150, 5000], [C.pane]: [40, 140, 0], [C.board]: [30, 110, 1600], [C.roller]: [40, 160, 0], [C.blade]: [35, 190, 0], [C.lamp]: [30, 90, 0], [C.note]: [30, 85, 0], [C.cable]: [35, 110, 0], [C.canopy]: [35, 260, 0],
@@ -538,7 +539,8 @@ export function buildFacades(city: City, light: Light) {
 }
 
 function plainWalls(city: City, made: Layout) {
-  const { walls, blocks } = city
+  const { blocks } = city, more = slits(city.walls, blocks), walls = new Float32Array(city.walls.length + more.length)
+  walls.set(city.walls); walls.set(more, city.walls.length)
   const bins = new Map<number, number[]>()
   for (let i = 0; i < walls.length; i += WALL.width) {
     const jog = Math.hypot(walls[i + WALL.x1] - walls[i + WALL.x0], walls[i + WALL.z1] - walls[i + WALL.z0]) < 0.36
