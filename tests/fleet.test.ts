@@ -24,8 +24,8 @@ describe('the pack of vehicles', () => {
     expect(v.levels).toHaveLength(3)
     const all = v.levels.map((l) => (l.solid.length + l.clear.length) / 3)
     expect(all[0]).toBeLessThan(56000)
-    expect(all[1]).toBeLessThan(9000)
-    expect(all[2]).toBeLessThan(slim.includes(v.name) ? 3000 : 1000)
+    expect(all[1]).toBeLessThan(v.name === 'bus' ? 19000 : 17000)
+    expect(all[2]).toBeLessThan(v.name === 'bus' ? 6000 : 4000)
     const fine = box(v.levels[0])
     for (const l of v.levels) {
       const b = box(l)
@@ -51,6 +51,48 @@ describe('the pack of vehicles', () => {
     expect(v.hubs[1]).toBeLessThan(0)
     expect(v.hubs[3]).toBeGreaterThan(0)
     expect(v.hubs[0]).toBeGreaterThan(0.2)
+  })
+})
+
+/** What is seen of a vehicle from far away, looked at along x or z: for each square of 2 cm the part and how bright it is, -1 where one sees past it. */
+function seen(l: { pos: Float32Array; feel: Uint8Array; tone: Uint8Array; solid: Uint32Array; clear: Uint32Array }, along: 0 | 2, way: 1 | -1) {
+  const step = 0.02, W = 700, H = 170, near = new Float32Array(W * H).fill(-1e9), part = new Int16Array(W * H).fill(-1), bright = new Uint8Array(W * H), u = 2 - along
+  for (const list of [l.solid, l.clear]) for (let t = 0; t < list.length; t += 3) {
+    const p = [0, 1, 2].map((k) => { const i = list[t + k] * 3; return [l.pos[i + u] / step + W / 2, l.pos[i + 1] / step, l.pos[i + along] * way] })
+    const of = l.feel[list[t] * 4], [a, b, c] = p, area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+    if (Math.abs(area) < 1e-6 || of === PART.shade) continue
+    const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]))), x1 = Math.min(W - 1, Math.floor(Math.max(a[0], b[0], c[0]))), y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]))), y1 = Math.min(H - 1, Math.floor(Math.max(a[1], b[1], c[1])))
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const v = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / area, w = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / area
+      if (v < -1e-4 || w < -1e-4 || v + w > 1.0001) continue
+      const z = a[2] + (b[2] - a[2]) * v + (c[2] - a[2]) * w, i = y * W + x
+      if (z > near[i]) { near[i] = z; part[i] = of; bright[i] = l.tone[list[t] * 4] }
+    }
+  }
+  return { part, W, H }
+}
+
+describe('the coarser copies', () => {
+  const views = [['front', 2, -1], ['back', 2, 1], ['side', 0, 1]] as const
+  it.each(fleet.filter((v) => !slim.includes(v.name)).flatMap((v) => views.map(([from, along, way]) => ({ name: v.name, from, along, way, levels: v.levels, hubs: v.hubs }))))('of $name are whole, seen from the $from', ({ along, way, levels, hubs }) => {
+    const [fine, ...coarse] = levels.map((l) => seen(l, along, way)), { W, H } = fine
+    // Squares amid paint, where a gap or a sliver of something else would be a tear.
+    const amid: number[] = []
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      let all = true
+      for (let b = -2; b <= 2 && all; b++) for (let a = -2; a <= 2 && all; a++) all = fine.part[(y + b) * W + x + a] === PART.paint
+      if (all) amid.push(y * W + x)
+    }
+    expect(amid.length).toBeGreaterThan(400)
+    // The seam of a door is one square wide and may shift a little; a tear is wider.
+    const torn = coarse.map((c) => amid.filter((i) => [0, 1, -1, W, -W].every((d) => c.part[i + d] !== PART.paint)).length / amid.length)
+    expect(torn[0]).toBeLessThan(0.0005)
+    expect(torn[1]).toBeLessThan(0.02)
+    // Nor can one see through them, but for what hangs lower than the hubs.
+    const beneath = Math.round(hubs[0] / 0.02) * W
+    const open = coarse.map((c) => fine.part.reduce((n, p, i) => n + (i > beneath && p >= 0 && c.part[i] < 0 ? 1 : 0), 0) / fine.part.reduce((n, p) => n + (p >= 0 ? 1 : 0), 0))
+    expect(open[0]).toBeLessThan(0.012)
+    expect(open[1]).toBeLessThan(0.07)
   })
 })
 

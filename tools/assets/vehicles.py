@@ -286,6 +286,86 @@ class Car:
             self.tone = np.concatenate([self.tone, np.array(tone, float)[None]])
             self.m.mat, self.m.node = np.append(self.m.mat, -1), np.append(self.m.node, 0)
 
+    def more(self, tri, nor, name, wheel=0):
+        """Many faces more at once, each corner with its own direction."""
+        n = len(tri)
+        part, tone, rough, metal = LOOKS[name] if isinstance(name, str) else name
+        for key, v in dict(pos=np.array(tri, float), nor=np.array(nor, float), uv=np.zeros((n, 3, 2)), tone=np.tile(np.array(tone, float), (n, 1))).items():
+            setattr(self, key, np.concatenate([getattr(self, key), v]))
+        for key, v in dict(part=part, rough=rough, metal=metal, wheel=wheel, gone=False, inside=False, cell=0).items():
+            setattr(self, key, np.concatenate([getattr(self, key), np.full(n, v, getattr(self, key).dtype)]))
+        self.m.mat, self.m.node = np.append(self.m.mat, np.full(n, -1)), np.append(self.m.node, np.zeros(n, int))
+
+    def cap(self, radius, name="rim", bulge=0.006, sides=28):
+        """A plain cap over the middle of every wheel, where makers put their mark."""
+        x = self.pos[..., 0]
+        for number, (y, z) in enumerate(self.hubs):
+            r = np.hypot(self.pos[..., 1] - y, self.pos[..., 2] - z).max(1)
+            for side in (1, -1):
+                near = (self.wheel == number + 1) & ~self.gone & ((x * side) > 0).all(1) & (r < radius * 1.05)
+                if not near.any():
+                    continue
+                edge = (x[near] * side).max()
+                self.gone |= near & ((x * side).max(1) > edge - 0.05)
+                a = np.arange(sides + 1) / sides * 2 * np.pi
+                # Radius, place outwards, and how much each ring looks to the side.
+                rings = [(1.06, -0.03, 1), (1.06, 0, 1), (1.0, 0.003, 0.5), (0.7, 0.003 + bulge * 0.5, 0.12), (0, 0.003 + bulge, 0)]
+                at = [(np.column_stack([np.full(sides + 1, (edge + d) * side), y + np.sin(a) * radius * k, z + np.cos(a) * radius * k]), np.column_stack([np.full(sides + 1, side * (1 - t) + 1e-3 * side), np.sin(a) * t, np.cos(a) * t])) for k, d, t in rings]
+                tri, nor = [], []
+                for (p, u), (q, w) in zip(at, at[1:]):
+                    for k in range(sides):
+                        for t, n in (([p[k], p[k + 1], q[k + 1]], [u[k], u[k + 1], w[k + 1]]), ([p[k], q[k + 1], q[k]], [u[k], w[k + 1], w[k]])):
+                            flat = np.cross(t[1] - t[0], t[2] - t[0])
+                            if np.linalg.norm(flat) > 1e-9:
+                                way = 1 if flat @ (t[0] + t[1] + t[2] - 3 * np.array([(edge - 0.04) * side, y, z])) > 0 else -1
+                                tri.append(t[::way])
+                                nor.append(n[::way])
+                nor = np.array(nor)
+                self.more(tri, nor / np.linalg.norm(nor, axis=2, keepdims=True), name, number + 1)
+                x = self.pos[..., 0]
+                r = np.hypot(self.pos[..., 1] - y, self.pos[..., 2] - z).max(1)
+
+    def patch(self, x, v, axis, way, name="paint", lift=0.0012, n=10, below=0.0):
+        """Smooth skin over a mark: it follows the skin along its border. axis 2 looks at front or rear with v as height, axis 1 from above with v along the vehicle. below: how far under the patch the mark reaches."""
+        other = 3 - axis
+        ray = np.zeros(3)
+        ray[axis] = way
+        c = self.pos
+        f = np.flatnonzero(~self.gone & (self.part != GLASS) & (c[..., 0].max(1) > x[0]) & (c[..., 0].min(1) < x[1]) & (c[..., other].max(1) > v[0]) & (c[..., other].min(1) < v[1]))
+        tri = np.ascontiguousarray(c[f])
+
+        def on(a, b):
+            """How far out the skin is, and which way it looks."""
+            o = np.zeros(3)
+            o[0], o[other], o[axis] = a, b, 0 if axis == 2 else 0.2
+            far, which = struck(o, ray, tri)
+            assert which >= 0, f"nothing to follow at {a:.3f} {b:.3f}"
+            t, p = tri[which], o + ray * far
+            whole = np.cross(t[1] - t[0], t[2] - t[0])
+            w = [np.cross(t[(k + 1) % 3] - p, t[(k + 2) % 3] - p) @ whole for k in range(3)] / (whole @ whole)
+            d = (self.nor[f[which]] * np.array(w)[:, None]).sum(0)
+            return np.append(p, d * np.sign(d[axis] * way))
+        g = np.linspace(0, 1, n + 1)
+        X, V = x[0] + (x[1] - x[0]) * g, v[0] + (v[1] - v[0]) * g
+        low, high = np.array([on(a, V[0]) for a in X]), np.array([on(a, V[-1]) for a in X])
+        left, right = np.array([on(X[0], b) for b in V]), np.array([on(X[-1], b) for b in V])
+        s, t = g[:, None, None], g[None, :, None]
+        grid = low[:, None] * (1 - t) + high[:, None] * t + left[None] * (1 - s) + right[None] * s - (low[0] * (1 - s) * (1 - t) + low[-1] * s * (1 - t) + high[0] * (1 - s) * t + high[-1] * s * t)
+        grid[..., axis] += way * lift
+        nor = grid[..., 3:] / np.linalg.norm(grid[..., 3:], axis=2, keepdims=True)
+        inside = (c[..., 0] > x[0]).all(1) & (c[..., 0] < x[1]).all(1) & (c[..., other] > v[0] - below).all(1) & (c[..., other] < v[1]).all(1)
+        # Only what lies in the skin itself goes, not what is far beneath.
+        self.gone |= inside & ((c[..., axis] * way).max(1) > (grid[..., axis] * way).min() - 0.05)
+        out, dirs = [], []
+        for i in range(n):
+            for k in range(n):
+                for t in (((i, k), (i + 1, k), (i + 1, k + 1)), ((i, k), (i + 1, k + 1), (i, k + 1))):
+                    p = [grid[q][:3] for q in t]
+                    turn = 1 if np.cross(p[1] - p[0], p[2] - p[0])[axis] * way > 0 else -1
+                    out.append(p[::turn])
+                    dirs.append([nor[q] for q in t][::turn])
+        self.more(out, dirs, name)
+
     def plate(self, y, front, wide=0.52, high=0.11, lean=0.0, z=None):
         """A number plate, just before whatever stands furthest out there."""
         way = -1 if front else 1
@@ -311,6 +391,8 @@ def shade_depth(p, depth, ids, S):
         area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
         if abs(area) < 1e-9:
             continue
+        # Of two faces in one place the one that looks here counts.
+        near = 2e-4 if area > 0 else 0.0
         a, b = max(int(np.floor(min(x0, x1, x2))), 0), min(int(np.ceil(max(x0, x1, x2))), S - 1)
         c, d = max(int(np.floor(min(y0, y1, y2))), 0), min(int(np.ceil(max(y0, y1, y2))), S - 1)
         for y in range(c, d + 1):
@@ -321,7 +403,7 @@ def shade_depth(p, depth, ids, S):
                 w2 = 1 - w0 - w1
                 if w0 < -1e-6 or w1 < -1e-6 or w2 < -1e-6:
                     continue
-                z = w0 * z0 + w1 * z1 + w2 * z2
+                z = w0 * z0 + w1 * z1 + w2 * z2 + near
                 if z > depth[y, x]:
                     depth[y, x] = z
                     ids[y, x] = t
@@ -423,8 +505,10 @@ def hatch():
     c.roll(wheels, wheels & c.of(9))
     c.room(c.of(9, 8, 14, 15, 20, 1, 10, 7, 2), 0.74, -1.0, 1.75, 1.36, 0.25)
     # The letter in the grille and the name on the tail gate.
-    c.badge(c.of(0, 23), ((-0.09, 0.45, -2), (0.09, 0.75, -1.7)))
+    p = c.pos
+    c.drop(c.of(0, 1) & (np.abs(p[..., 0]) < 0.075).all(1) & (p[..., 1] > 0.59).all(1) & (p[..., 1] < 0.73).all(1) & (p[..., 2] < -1.862).all(1))
     c.badge(c.of(0, 23), ((-0.7, 0.4, 1.6), (0.7, 1.0, 2)))
+    c.cap(0.04, "gloss")
     c.plate(0.45, True)
     c.plate(0.63, False)
     return c
@@ -451,6 +535,18 @@ def suv():
     c.look(bright & c.box(x=(0, 0.75), y=(0.72, 1.12), z=(1.8, 2.1)), "paint")
     c.look(bright & c.box(x=(0.7, 1.0), y=(0.85, 1.2), z=(-1.3, -0.4)), "gloss")
     c.look(c.of(0) & (c.part == PLAIN) & c.box(x=(0, 0.6), y=(0.6, 0.98), z=(-2.1, -1.8)), "gloss")
+    c.patch((-0.08, 0.08), (1.025, 1.1), 2, 1, n=24, below=0.013)
+    c.patch((0.42, 0.603), (0.755, 0.81), 2, 1)
+    # Bumpers and skid plates are of two plastics; one stray triangle in another tone shows at once.
+    low = c.of(0) & (c.part == PLAIN) & ~c.gone & c.box(x=(0, 0.8), y=(0.2, 0.72))
+    for one in (low & (c.tone.mean(1) < 0.05), low & (c.tone.mean(1) >= 0.05) & (c.tone.mean(1) < 0.4)):
+        c.tone[one] = np.median(c.tone[one], axis=0)
+    # Tyres and brakes were one picture with the rims.
+    mid = c.pos.mean(1)
+    far = np.min([np.hypot(mid[:, 1] - y, mid[:, 2] - z) for y, z in c.hubs], 0)
+    c.look(c.of(2) & (far > 0.262), "rubber")
+    c.look(c.of(2) & (c.tone[:, 0] > 1.25 * c.tone[:, 2]) & (c.tone[:, 0] > 0.1), "steel")
+    c.cap(0.046, "gloss")
     c.plate(0.52, True)
     c.plate(0.78, False)
     return c
@@ -479,6 +575,10 @@ def saloon():
         for k in range(12):
             for (y0, d0), (y1, d1), name in (((-0.007, 0), (0.007, 0.002), "satin"), ((0.007, 0.002), (0.007, 0.04), "gloss")):
                 c.add([[xs[k + 1], y + y0, zs[k + 1] + d0], [xs[k], y + y0, zs[k] + d0], [xs[k], y + y1, zs[k] + d1], [xs[k + 1], y + y1, zs[k + 1] + d1]], [[0, 0]] * 4, name)
+    c.badge(c.of(4), ((-0.06, 0.75, -2.36), (0.06, 0.775, -2.32)))
+    # The engine would look through the slats.
+    c.add([[0.37, 0.48, -2.31], [-0.37, 0.48, -2.31], [-0.37, 0.77, -2.24], [0.37, 0.77, -2.24]], [[0, 0]] * 4, "gap")
+    c.cap(0.03)
     c.plate(0.42, True)
     c.plate(0.793, False)
     c.sash = -0.25
@@ -494,9 +594,11 @@ def electric():
         c.pictured(m, 0.1 if m in (31, 33, 36) else 1, inside=True)
     c.look(c.of(20) & (c.pos.mean(1)[:, 2] < 0), "lens")
     c.drop(c.of(40, 41))
+    c.badge(c.of(4), ((-0.46, 0.78, -0.57), (-0.38, 0.86, -0.52)))
     c.badge(c.of(4), ((-0.06, 0.6, -2.3), (0.06, 0.7, -2.1)))
     c.badge(c.of(4), ((-0.06, 0.85, 2.2), (0.06, 0.97, 2.4)))
     c.roll(c.of(52, 53, 54, 55, 56, 57), c.of(55))
+    c.cap(0.042)
     c.plate(0.42, True)
     c.plate(0.75, False)
     c.sash = -0.3
@@ -510,6 +612,8 @@ def estate():
     o = hatch()
     c.graft(o, o.inside, (0.95, 0.9, 1.08), (0, -0.02, 0.1))
     c.floor(0.8, 0.22, -1.1, 2.1)
+    c.cap(0.062)
+    c.patch((-0.03, 0.06), (0.505, 0.565), 2, 1)
     c.plate(0.4, True)
     c.plate(0.6, False)
     c.sash = -0.25
@@ -523,6 +627,9 @@ def van():
     c.roll(c.of(18, 19, 20), c.of(18))
     c.badge(c.of(5, 7), ((-0.16, 0.8, -2.3), (0.16, 0.98, -2.1)), 0.4)
     c.look(c.of(7), "gloss")
+    # A dark panel where the badge left a hole in the grille.
+    z = c.pos[~c.gone & c.box(x=(0.15, 0.2), y=(0.84, 0.95), z=(-2.3, -1.9))][..., 2].min() + 0.004
+    c.add([[0.15, 0.975, z + 0.012], [0.095, 0.81, z], [-0.095, 0.81, z], [-0.15, 0.975, z + 0.012]], [[0, 0]] * 4, "gloss", normal=(0, 0.07, -1))
     c.badge(c.of(5), ((-0.8, 0.9, 2.1), (0.8, 1.3, 2.2)), 0.12)
     o = hatch()
     c.graft(o, o.inside & (o.pos[..., 2].max(1) < 0.42), (0.95, 1, 1), (0, 0.2, -0.3))
@@ -551,6 +658,9 @@ def scooter():
         f, t = c.pictured(m)
         # The colour of the model gives way to one of many.
         c.look(np.isin(np.arange(len(c.pos)), f[t[:, 2] > 1.7 * t[:, 0]]), "paint") if m == 0 else None
+    # The pattern along its flanks and the name before the feet were part of the picture.
+    c.look(c.of(0) & c.box(x=(0.08, 1), y=(0.385, 0.53), z=(0.21, 0.56)), "paint")
+    c.look(c.of(0) & c.box(x=(0.08, 1), y=(0.31, 0.41), z=(-0.5, -0.38)), "paint")
     c.look(c.of(2), "lens")
     c.look(c.of(2) & (c.pos.mean(1)[:, 2] > 0.4), "red")
     c.look(c.of(3), "glass")
@@ -587,6 +697,11 @@ def bus():
     c.cell[c.of(35)] = 6
     c.drop(c.of(0, 1, 2, 3, 4, 8, 13, 16, 18, 19, 20, 21, 22, 36, 38, 39, 40, 41, 46))
     c.roll(c.of(35, 42), c.of(35))
+    c.cap(0.088, "satin", 0.012)
+    # The ring in the middle of its front.
+    r = np.hypot(c.pos[..., 0] + 0.014, c.pos[..., 1] - 0.887)
+    c.drop(c.of(31, 37) & (r > 0.07).all(1) & (r < 0.135).all(1) & (c.pos[..., 2] < -5.9).all(1))
+    c.patch((-0.12, 0.095), (0.765, 0.81), 2, -1, lift=0.009)
     c.lamps = dict(front=[1.02, 0.86, -6.0], rear=[1.08, 1.05, 6.2])
     c.add([[0.85, 2.68, -5.87], [-0.85, 2.68, -5.87], [-0.85, 2.92, -5.82], [0.85, 2.92, -5.82]], [[0, 1], [1, 1], [1, 0], [0, 0]], (BOARD, (1, 1, 1), 0.4, 0), DISPLAY)
     c.plate(0.55, True)
@@ -605,7 +720,10 @@ def pieces_of(name):
 
 CARS = {"hatch": hatch, "suv": suv, "saloon": saloon, "electric": electric, "estate": estate, "van": van, "bus": bus, "scooter": scooter, "motorbike": motorbike}
 # Triangles of the body, the wheels and the cabin close by, and of everything from some way off.
-BUDGET = {"bus": (22000, 6000, 14000, 7000), "scooter": (13000, 3000, 0, 6000), "motorbike": (15000, 3500, 0, 6000)}
+BUDGET = {"hatch": (26000, 13000, 5500, 14000), "bus": (22000, 6000, 14000, 17000), "van": (30000, 12000, 6000, 15000), "scooter": (13000, 3000, 0, 8000), "motorbike": (15000, 3500, 0, 8000)}
+
+# Triangles of the panels from afar.
+FAR = {"bus": 5000, "scooter": 3200, "motorbike": 3600}
 
 
 # ---- packing
@@ -658,18 +776,19 @@ def joined_soft(pos, nor, extra):
 
 def made(c, name):
     """Three finenesses of a vehicle, each as solid parts and clear ones."""
-    fine, wheel, room, mid = BUDGET.get(name, (22000, 12000, 6000, 5400))
-    c.slim = c.pos[~c.gone][..., 0].max() < 0.6
+    fine, wheel, room, mid = BUDGET.get(name, (22000, 12000, 6000, 12000))
+    c.name, c.slim = name, c.pos[~c.gone][..., 0].max() < 0.6
     near = taken(c, 0, fine, wheel, room)
+    outwards(c)
     v, i, _, _ = taken(c, 1, mid, 0, 0)
     some = [(v, i), skinned(*order(drums(c, 16 if c.slim else 20, True)))]
     if not c.slim:
         # Coarse doors no longer meet: something dark behind keeps daylight out of the gaps.
         c.skin = skin(c)
         q, big, look = c.skin
-        q = q * [0.88, 0.86, 0.94] + [0, 0.05, 0]
-        q[..., 1] = q[..., 1].clip(0.14, c.belt - 0.06)
-        some.append(skinned(q, big, np.zeros(len(q), int), [LOOKS["gap"]] * len(q)))
+        q = q * [0.84, 0.92, 0.92] + [0, 0.02, 0]
+        q[..., 1] = q[..., 1].clip(0.14, None)
+        some.append(fewer(skinned(q, big, np.zeros(len(q), int), [LOOKS["gap"]] * len(q), 200, 20), 500, 0.05))
     return [near, [*together(some), {}, np.zeros(0, np.uint32)], shell(c)]
 
 
@@ -681,21 +800,51 @@ def far_parts(c):
     return part
 
 
+def outwards(c):
+    """The panes of lamps are sheets that look outwards here and inwards there: from afar, where only fronts are drawn, all look both ways."""
+    f = np.flatnonzero(np.isin(c.part, (LENS, RED)) & ~c.gone)
+    for key in ("pos", "nor", "uv"):
+        a = getattr(c, key)
+        setattr(c, key, np.concatenate([a, a[f][:, ::-1] * (-1 if key == "nor" else 1)]))
+    for key in ("part", "tone", "rough", "metal", "wheel", "gone", "inside", "cell"):
+        setattr(c, key, np.concatenate([getattr(c, key), getattr(c, key)[f]]))
+    c.m.mat, c.m.node = np.append(c.m.mat, c.m.mat[f]), np.append(c.m.node, c.m.node[f])
+
+
 def taken(c, lod, *budget):
     part, clear = (far_parts(c), np.zeros(len(c.part), bool)) if lod else (c.part, np.isin(c.part, CLEAR))
     f = np.flatnonzero(~c.gone)
-    seen, light = looked(c.pos[f], c.nor[f], ~clear[f], *((900, 80) if lod == 0 else (700, 50)))
-    keep = (seen >= 3) | clear[f]
+    pos = c.pos
+    if lod:
+        # The panes of lamps are solid from afar and stand a little out, or what lies close behind would come through them.
+        away = c.pos - [0, 0.45 * c.pos[f][..., 1].max(), 0]
+        pos = pos + np.isin(c.part, (LENS, RED))[:, None, None] * away / np.linalg.norm(away, axis=2, keepdims=True) * 0.016
+    # A bus needs larger pictures to show as much; its cabin does not.
+    long = max(1, np.ptp(c.pos[f][..., 2]) / 4.9)
+    seen, light = looked(pos[f], c.nor[f], ~clear[f], int((900 if lod == 0 else 700) * long), 80 if lod == 0 else 50)
+    # Many triangles are smaller than a point of those pictures: what lies close together and looks the same way is seen as one.
+    spot = np.column_stack([(c.pos[f].mean(1) * 40).round(), (c.nor[f].mean(1) * 1.4).round(), c.m.mat[f]]).astype(np.int64)
+    _, spot = np.unique(spot, axis=0, return_inverse=True)
+    spot = spot.reshape(-1)
+    size = np.linalg.norm(np.cross(c.pos[f][:, 1] - c.pos[f][:, 0], c.pos[f][:, 2] - c.pos[f][:, 0]), axis=1) / 2
+    seen = np.where(c.inside[f], seen // int(long ** 2 * 2 if long > 1 else 1), seen)
+    keep = (seen >= 3) | clear[f] | (size < 4e-4) & (np.bincount(spot, seen)[spot] >= 6)
+    pos = pos - (pos - c.pos) * 0.7
     if lod:
         # Small things go altogether.
         for own, lo, hi in c.groups(~c.gone):
-            if np.linalg.norm(hi - lo) < (0.07 if lod == 1 else 0.16):
+            if np.linalg.norm(hi - lo) < (0.004 if lod == 1 else 0.08 if c.slim else 0.16):
                 keep[np.searchsorted(f, own)] = False
         keep &= ~c.inside[f]
+        if lod == 2 and not c.slim:
+            # Seams and the like show their colour from the skin behind.
+            keep &= np.array([LOOKS['gap'][1] != tuple(t) for t in c.tone[f]])
     f, light = f[keep], light[keep]
     light[c.part[f] == PLATE] = 0.8
     # From afar like colours count as one, or their borders would keep every corner.
     extra = np.column_stack([part, (encoded(c.tone.clip(0, 1)) * (5 if lod and c.slim else 255)).round(), (c.rough * 20).round(), (c.metal * 10).round(), c.wheel, c.cell, c.inside, clear])
+    # Errors are told in parts of the whole length: a bus may not stray further than a car.
+    near = min(1, 4.5 / np.ptp(c.pos[f][..., 2]))
     out = [[], []]
     groups = [(~clear & (c.wheel == 0) & ~c.inside, budget[0]), (~clear & (c.wheel > 0), budget[1]), (~clear & (c.wheel == 0) & c.inside, budget[2]), (clear, 3200)]
     for own, want in groups:
@@ -704,17 +853,18 @@ def taken(c, lod, *budget):
         if not len(g) or want < 1:
             continue
         t = np.repeat(g, 3)
-        if lod:
-            first, idx, nor = joined_soft(c.pos[g] if lod == 1 else (c.pos[g] * 120).round() / 120, c.nor[g], extra[g])
+        if lod == 2:
+            fine = 300 if c.slim else 120
+            first, idx, nor = joined_soft((pos[g] * fine).round() / fine, c.nor[g], extra[g])
         else:
-            first, idx = joined(c.pos[g], c.nor[g], extra[g])
+            first, idx = joined(pos[g], c.nor[g], extra[g])
             nor = c.nor[g].reshape(-1, 3)[first]
         t = t[first]
-        v = dict(pos=c.pos[g].reshape(-1, 3)[first].astype(np.float32), nor=nor, uv=c.uv[g].reshape(-1, 2)[first], light=light[own].reshape(-1)[first], tone=c.tone[t], rough=c.rough[t], metal=c.metal[t], part=part[t], wheel=c.wheel[t], cell=c.cell[t], inside=c.inside[t])
+        v = dict(pos=pos[g].reshape(-1, 3)[first].astype(np.float32), nor=nor, uv=c.uv[g].reshape(-1, 2)[first], light=light[own].reshape(-1)[first], tone=c.tone[t], rough=c.rough[t], metal=c.metal[t], part=part[t], wheel=c.wheel[t], cell=c.cell[t], inside=c.inside[t])
         attr = np.column_stack([v["nor"], v["light"]])
-        idx = coarser(v["pos"], idx, attr, (0.1, 0.1, 0.1, 0.05) if lod else (0.35, 0.35, 0.35, 0.2), int(want), 0.03 if lod else 0.01, prune=not lod)
-        if lod and len(idx) // 3 > want * 1.2:
-            idx = coarser(v["pos"], idx, attr, (0, 0, 0, 0), int(want), 0.06 if lod == 1 else 0.4, prune=False)
+        idx = coarser(v["pos"], idx, attr, ((0.35, 0.35, 0.35, 0.2), (0.2, 0.2, 0.2, 0.08), (0.1, 0.1, 0.1, 0.05))[lod], int(want), (0.01, 0.012, 0.03)[lod] * near, prune=lod < 2)
+        if lod == 2 and len(idx) // 3 > want * 1.2:
+            idx = coarser(v["pos"], idx, attr, (0, 0, 0, 0), int(want), 0.4)
         out[int(clear[g[0]])].append((v, idx))
     return [x for side in out for x in together(side)]
 
@@ -770,7 +920,7 @@ def drums(c, sides, spokes):
         a = np.arange(sides + 1) / sides * 2 * np.pi
         for side in (1,) if thin else (1, -1):
             ring = lambda x, k: np.column_stack([np.full(sides + 1, x * side), y + np.sin(a) * r * k, z + np.cos(a) * r * k])
-            deep = 0.02 if thin else 0.05
+            deep = 0.02 if thin else 0.05 if spokes else 0.012
             hoops = [(ring(x0, 0.97), "rubber"), (ring(x1 - 0.03, 1), "rubber"), (ring(x1, 0.92), "rubber"), (ring(x1 - 0.005, 0.7), "spokes"), (ring(x1 - deep, 0.0), None)]
             if not spokes:
                 hoops = [hoops[0], hoops[1], (ring(x1, 0.7), rim), hoops[4]]
@@ -816,7 +966,7 @@ def skinned(q, big, wheel, look, size=300, count=40):
 
 
 def skin(c):
-    """A coarse skin drawn over a vehicle: slices along it with points at the same heights, so that the band of windows stays one band."""
+    """A closed skin drawn over a vehicle by rays from within: a fine grid along its sides, over its roof and before its ends. Each square takes the look of what lies there."""
     part, away = far_parts(c), np.zeros(len(c.pos), bool)
     wanted = ~c.gone & ~c.inside & (c.wheel == 0)
     side = np.percentile(np.abs(c.pos[wanted][..., 0]), 96)
@@ -826,88 +976,124 @@ def skin(c):
         if small and max(-lo[0], hi[0]) > side + 0.02 and min(abs(lo[0]), abs(hi[0])) > side * 0.75 or small and lo[1] > c.pos[wanted][..., 1].max() - 0.25 and hi[0] - lo[0] < 0.12 or np.linalg.norm(hi - lo) < 0.05:
             away[own] = True
     f = np.flatnonzero(wanted & ~away)
-    tri, part = c.pos[f], part[f]
+    tri, part = np.ascontiguousarray(c.pos[f]), part[f]
     lo, hi = tri.reshape(-1, 3).min(0), tri.reshape(-1, 3).max(0)
     pane = tri[(part == GLASS) & (np.abs(c.nor[f].mean(1)[:, 0]) > 0.6)]
     belt, head = np.percentile(pane[..., 1], (6, 94)) if len(pane) else (hi[1] * 0.6, hi[1] * 0.85)
     c.belt = belt
-    rows = 22
-    zs = np.linspace(lo[2], hi[2], rows)
-    zs[0], zs[-1] = lo[2] + 0.1, hi[2] - 0.08
-    foot = max(lo[1], 0.16)
-    levels = np.array([foot, foot + (belt - foot) * 0.42, foot + (belt - foot) * 0.72, belt, (belt + head) / 2, head])
+    foot = max(np.percentile(tri[..., 1], 1), 0.16)
+    zs = np.linspace(lo[2] + 0.22, hi[2] - 0.2, int((hi[2] - lo[2]) / (0.075 if hi[2] < 4 else 0.12)))
+    levels = np.concatenate([np.linspace(foot, belt, 10)[:-1], np.linspace(belt, head, 6), [head + (hi[1] - head) * 0.5]])
+    over = np.array([0.94, 0.8, 0.6, 0.4, 0.2, 0.0])
+    K, U, right, up = len(levels), len(over), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
     box = tri.min(1), tri.max(1)
-    right = np.array([1.0, 0, 0])
-    up = np.array([0, 1.0, 0])
-    n = len(levels)
-    spot = np.zeros((rows, n + 2, 3))
-    cut = lambda axis, v: np.flatnonzero((box[0][:, axis] <= v + 1e-4) & (box[1][:, axis] >= v - 1e-4))
+    among = lambda axis, a, b: np.flatnonzero((box[0][:, axis] <= b + 1e-4) & (box[1][:, axis] >= a - 1e-4))
+    spot = np.zeros((len(zs), K + U, 3))
     for i, z in enumerate(zs):
-        near = tri[cut(2, z)]
-        top = max(struck(np.array([x, 0.1, z]), up, near)[0] + 0.1 for x in (0.01, side * 0.4))
-        top = max(top, belt * 0.7)
-        for k, y in enumerate(levels):
-            y = min(y, top - 0.015)
-            r = max(struck(np.array([0, y - d, z]), right, near)[0] for d in (0, 0.04, 0.09))
-            spot[i, k] = [r if r > side * 0.45 else (spot[i, k - 1, 0] * 0.96 if k and spot[i, k - 1, 0] > 0 else side * 0.85), y, z]
-        for k, x in enumerate((spot[i, n - 1, 0] * 0.62, 0.0)):
-            h = struck(np.array([x + 0.01, 0.1, z]), up, near)[0] + 0.1
-            spot[i, n + k] = [x, h if h > top - 0.2 else top, z]
+        near = tri[among(2, z, z)]
+        high = lambda x: struck(np.array([x, 0.1, z]), up, near)[0] + 0.1
+        top = max(high(0.01), high(side * 0.4), belt * 0.6)
+        ys = np.minimum(levels, top - 0.02)
+        r = np.array([struck(np.array([0, y, z]), right, near)[0] for y in ys])
+        good = np.flatnonzero(r > side * 0.55)
+        # Behind the wheels there is nothing to hit: the skin steps back there.
+        whole = np.interp(np.arange(K), good, r[good]) if len(good) else np.full(K, side * 0.9)
+        r = np.where((r <= side * 0.55) & (ys < belt * 0.75), whole * 0.8, whole)
+        spot[i, :K] = np.column_stack([r, ys, np.full(K, z)])
+        last = ys[-1]
+        for k, u in enumerate(over):
+            x = r[-1] * u
+            h = min(high(x + 0.004), high(x + 0.07)) if u < 0.5 else high(x + 0.004)
+            last = h if h > top - 0.45 and h >= ys[-1] - 0.03 else max(last, ys[-1])
+            spot[i, K + k] = [x, last, z]
     dark = (PLAIN, (0.012, 0.012, 0.012), 0.8, 0)
+    looks = [(int(part[t]), tuple(c.tone[f[t]].round(2)), round(c.rough[f[t]], 1), round(c.metal[f[t]], 1)) for t in range(len(f))]
 
-    def most(rays, way, axis):
-        """What covers most of a quad, seen from outside."""
+    def most(rays, way, own):
+        """What covers most of a square, seen from outside."""
         votes = {}
         for o in rays:
-            t = struck(o, way, tri)[1]
-            w = dark if t < 0 else (part[t], tuple(c.tone[f[t]].round(3)), round(c.rough[f[t]], 2), round(c.metal[f[t]], 2))
+            t = struck(o, way, tri[own])[1]
+            w = dark if t < 0 else looks[own[t]]
             votes[w] = votes.get(w, 0) + 1
         return max(votes, key=votes.get)
     q, look = [], []
-    inner = [(u, v) for u in (0.2, 0.5, 0.8) for v in (0.25, 0.75)]
-    for i in range(rows - 1):
-        for k in range(n + 1):
+
+    def square(a, b, d, e, w):
+        for s in (1, -1):
+            m = np.array([s, 1, 1])
+            q.extend([[a * m, b * m, d * m], [a * m, d * m, e * m]])
+            look.extend([w, w])
+    inner = [(0.5, 0.5), (0.25, 0.3), (0.75, 0.7), (0.3, 0.75), (0.7, 0.25)]
+    for i in range(len(zs) - 1):
+        near = among(2, zs[i], zs[i + 1])
+        for k in range(K + U - 1):
             a, b, d, e = spot[i, k], spot[i, k + 1], spot[i + 1, k + 1], spot[i + 1, k]
-            if abs(a[1] - b[1]) + abs(d[1] - e[1]) < 0.02 and k < n - 1:
+            if np.linalg.norm(np.cross(d - a, b - e)) < 2e-5:
                 continue
             at = [(a * (1 - v) + b * v) * (1 - u) + (e * (1 - v) + d * v) * u for u, v in inner]
             slope = np.cross(d - a, b - e)
-            flat = k >= n - 1 or abs(slope[1]) > abs(slope[0])
-            w = most([np.array([m[0], 0.2, m[2]]) if flat else np.array([0, m[1], m[2]]) for m in at], up if flat else right, 0)
-            for s in (1, -1):
-                m = [s, 1, 1]
-                q += [[a * m, b * m, d * m], [a * m, d * m, e * m]]
-                look += [w, w]
-    for end, way in ((0, -1.0), (rows - 1, 1.0)):
-        for k in range(n + 1):
-            for u, v in ((0, 0.5), (0.5, 1)):
-                a, b = spot[end, k], spot[end, k + 1]
-                if abs(a[1] - b[1]) < 0.01:
+            flat = abs(slope[1]) > abs(slope[0])
+            square(a, b, d, e, most([np.array([m[0], 0.2, m[2]]) if flat else np.array([0, m[1], m[2]]) for m in at], up if flat else right, near))
+    # Before the ends: a grid between both sides whose edge is the last slice, pushed out to what stands there.
+    across = np.concatenate([[1.0], over])
+    for end, way in ((0, -1.0), (len(zs) - 1, 1.0)):
+        ray = np.array([0, 0, way])
+        near = among(2, *((lo[2], zs[0]) if way < 0 else (zs[-1], hi[2])))
+        grid = np.zeros((K, U + 1, 3))
+        for k in range(K):
+            for u, w in enumerate(across):
+                p = spot[end, k] * [w, 1, 1]
+                if k == K - 1 and u:
+                    p = spot[end, K + u - 1].copy()
+                elif u:
+                    far = max(struck(np.array([p[0] + 0.004, p[1] + d, zs[end]]), ray, tri[near])[0] for d in (0, 0.03))
+                    p[2] = zs[end] + way * far if far > 0 else grid[k, u - 1, 2] if u > 1 else zs[end]
+                grid[k, u] = p
+        for k in range(K - 1):
+            for u in range(U):
+                a, b, d, e = grid[k, u], grid[k, u + 1], grid[k + 1, u + 1], grid[k + 1, u]
+                if np.linalg.norm(np.cross(d - a, b - e)) < 2e-5:
                     continue
-                quad = [a * [u, 1, 1], a * [v, 1, 1], b * [v, 1, 1], b * [u, 1, 1]]
-                at = [np.array([(a[0] * (1 - h) + b[0] * h) * (u + (v - u) * g), a[1] * (1 - h) + b[1] * h, 0]) for g, h in inner]
-                w = most(at, np.array([0, 0, way]), 2)
-                for s in (1, -1):
-                    m = [s, 1, 1]
-                    q += [[quad[0] * np.array(m), quad[1] * np.array(m), quad[2] * np.array(m)], [quad[0] * np.array(m), quad[2] * np.array(m), quad[3] * np.array(m)]]
-                    look += [w, w]
+                at = [(a * (1 - v) + b * v) * (1 - h) + (e * (1 - v) + d * v) * h for h, v in inner]
+                slope = np.cross(d - a, b - e)
+                flat = abs(slope[1]) > 1.5 * abs(slope[2])
+                square(a, b, d, e, most([np.array([m[0], 0.2, m[2]]) if flat else np.array([m[0], m[1], zs[end] - way * 0.05]) for m in at], up if flat else ray, near))
     q = np.array(q)
     big = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
     mid = np.zeros((len(q), 3))
-    mid[:, 1], mid[:, 2] = belt * 0.8, q.mean(1)[:, 2].clip(lo[2] + 0.8, hi[2] - 0.8)
+    mid[:, 1], mid[:, 2] = belt * 0.75, q.mean(1)[:, 2].clip(lo[2] + 0.8, hi[2] - 0.8)
     out = (big * (q.mean(1) - mid)).sum(1) < 0
     q[out] = q[out][:, ::-1]
     big[out] *= -1
     return q, big, look
 
 
+def fewer(got, want, error):
+    """The same shape with fewer triangles; borders between looks stay closed."""
+    v, idx = got
+    v["pos"] = v["pos"].astype(np.float32)
+    return v, coarser(v["pos"], idx, np.column_stack([v["nor"], v["light"]]), (0.12, 0.12, 0.12, 0.05), want, error, prune=False)
+
+
 def shell(c):
-    if c.slim:
-        v, i, pv, pi = taken(c, 2, 1500, 0, 0)
-        return [*together([(v, i), skinned(*[x for k, x in enumerate(order(drums(c, 10, False)))])]), {}, np.zeros(0, np.uint32)]
-    q, big, look = c.skin
-    w = drums(c, 10, False)
-    return [*skinned(np.concatenate([q, w[0]]), np.concatenate([big, w[1]]), np.concatenate([np.zeros(len(q), int), w[3]]), look + w[2]), {}, np.zeros(0, np.uint32)]
+    """What is seen from afar: the real panels, much coarser, before a plain skin in the same colours. Where panels no longer meet one sees their colour, not a hole."""
+    v, i, _, _ = taken(c, 2, FAR.get(c.name, 1700), 0, 0)
+    # Directions anew from what is left: those of the fine panels would crumple the coarse ones.
+    t = i.reshape(-1, 3)
+    own = [(int(v["part"][k]), tuple(v["tone"][k]), v["rough"][k], v["metal"][k]) for k in t[:, 0]]
+    p = v["pos"][t].astype(float)
+    # Number plates and lamps set in by hand are too plain to survive that.
+    part = far_parts(c)
+    for k in np.flatnonzero(~c.gone & (c.m.mat == -1) & np.isin(part, (PLATE, TAIL))):
+        p = np.concatenate([p, c.pos[k][None]])
+        own.append((int(part[k]), tuple(c.tone[k]), c.rough[k], c.metal[k]))
+    some = [skinned(p, np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), np.zeros(len(p), int), own, 400, 40), skinned(*order(drums(c, 10, False)))]
+    if not c.slim:
+        q, big, look = c.skin
+        q = (q - [0, c.belt * 0.75, 0]) * [0.93, 0.94, 0.98] + [0, c.belt * 0.75, 0]
+        some.append(fewer(skinned(q, big, np.zeros(len(q), int), look, 200, 20), 450, 0.04))
+    return [*together(some), {}, np.zeros(0, np.uint32)]
 
 
 def order(d):
@@ -1094,11 +1280,16 @@ def pictures():
     # Fine shading and the makers' lettering go, gaps and grilles stay.
     shape = np.where(shape > 0.7, 0.93 + (shape - 0.93) * 0.12, shape * 0.75)
     shape[342:, 224:] = np.where(roof[342:, 224:] > 0.75, 0.93, roof[342:, 224:])
+    for y0, y1 in ((388, 432), (432, 468), (468, 512)):
+        shape[y0:y1, 934:] = np.median(shape[y0:y1, 934:])
     put(np.repeat(shape[..., None], 3, 2), BUS)
     lamps = np.array(Image.fromarray((m.picture(27) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS)).astype(np.float32) / 255
     lamps[60:215, 128:512] = lamps[60:215, 128:512] * (np.mgrid[60:215, 128:512][1] < 240)[..., None]
+    # Words that no part of the bus shows, but which a stray corner might.
+    lamps[176:226, 120:242] = 0.02
     put(lamps, LAMPS)
     rim = np.array(Image.fromarray((m.picture(42) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS)).astype(np.float32) / 255
+    rim[:88, 2:90] = ringed(rim[:88, 2:90], 0, 40)
     put(ringed(ringed(rim, 0, 52), 66, 104), RIMS)
     tyre = np.array(Image.fromarray((m.picture(35) * 255).astype(np.uint8)).resize((448, 448), Image.LANCZOS)).astype(np.float32) / 255
     put(ringed(tyre, 118, 206) * 0.55, TYRES)
