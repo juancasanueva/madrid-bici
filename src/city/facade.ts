@@ -8,10 +8,11 @@ import {
   storage, uint, varying, vec2, vec3, vec4, normalGeometry, positionGeometry, sign, type Node,
 } from '../look/tsl'
 import { BLOCK, H, W, WALL, type City } from './data'
-import { EXTRA, ORDERS } from './great'
+import { EXTRA, ORDERS, roofSigns } from './great'
 import { dice, noise, stones } from './ground'
 import { CELL, FINISH, LAST, layout, NOTE, WAYS, type Layout } from './layout'
 import { C, P, pieces } from './modules'
+import { buildRoofSigns } from './roofsigns'
 import { SHOP, shopRow } from './shops'
 import { CARDS } from './signs'
 import { DEEP, SPRING } from './stonework'
@@ -532,6 +533,7 @@ export function buildFacades(city: City, light: Light) {
     mesh.matrixAutoUpdate = false
     herd.group.add(mesh)
   }
+  herd.group.add(buildRoofSigns(roofSigns(city, made.styles), light, signs))
   return { herd, group: herd.group, made, ready: Promise.all([walls.ready, signs.ready]) }
 }
 

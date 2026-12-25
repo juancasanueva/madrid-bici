@@ -7,6 +7,7 @@ import { dice } from '../core/dice'
 import { BLOCK, type City } from './data'
 import type { Style } from './layout'
 import { C } from './modules'
+import { LINES, LONG, SIGNS_A_TRADE, wordOf } from './signs'
 import { fronts, type Front } from './walls'
 
 export const ORDERS = ['none', 'palace', 'bays', 'office', 'brick', 'deco'] as const
@@ -291,4 +292,33 @@ export function towerItems(t: Tower): { kind: number; y: number; high: number }[
   if (t.drum) { items.push({ kind: C.drum, y, high: 3.5 }); y += 3.6 }
   items.push({ kind: t.end, y, high: t.end === C.dome ? t.r * 2.35 : t.end === C.spire ? t.r * 3.9 : 9.5 })
   return items
+}
+
+/** Letters on an iron frame on a roof. y: the roof under it, wide and size: of the letters, metres, line: in the list of names. */
+export interface RoofSign { x: number; y: number; z: number; turn: number; line: number; wide: number; size: number; colour: number; block: number }
+/** Hotels, banks and insurers put up letters, and the one or other café and cinema. */
+const PAYS = [...[0, 2, 4, 6, 10].map((i) => 7 * SIGNS_A_TRADE + i), ...[0, 1, 6].map((i) => 6 * SIGNS_A_TRADE + i), wordOf(7), wordOf(7), wordOf(11), wordOf(10)]
+const TUBES = [0xff4a32, 0xfff0d8, 0x58c8ff, 0xffb347, 0x6dffb0, 0xff5f8a]
+export function roofSigns(city: Pick<City, 'blocks' | 'walls'>, styles: Style[], all = fronts(city.walls), towers = towersOf(city, styles, all)): RoofSign[] {
+  const out: RoofSign[] = [], used = new Map<number, number>(), best = new Map<number, Front>()
+  for (const f of all) { const b = best.get(f.block); if (!b || wall(f).long > wall(b).long) best.set(f.block, f) }
+  for (const [block, f] of best) {
+    const t = city.blocks.subarray(block * BLOCK.width, (block + 1) * BLOCK.width), order = styles[block].order ?? 'none', W = wall(f), r = dice(t[BLOCK.plot] * 5 + 3)
+    if (order === 'none' || !(t[BLOCK.flags] & 1) || t[BLOCK.flags] & 4 || t[BLOCK.flags] >> 3 || t[BLOCK.floors] < 7 || W.long < 11 || !r.chance(order === 'office' || order === 'deco' ? 0.75 : 0.25)) continue
+    // What turrets leave of the edge of the roof.
+    let a = 1.2, b = W.long - 1.2
+    for (const q of towers) {
+      const u = (q.x - f.x0) * W.ax + (q.z - f.z0) * W.az, off = Math.abs((q.x - f.x0) * W.az - (q.z - f.z0) * W.ax), wide = q.r + 1.1
+      if (off < wide && u > -wide && u < W.long + wide) { if (u < W.long / 2) a = Math.max(a, u + wide); else b = Math.min(b, u - wide) }
+    }
+    const u = (a + b) / 2, x = f.x0 + W.ax * u - W.az * 0.6, z = f.z0 + W.az * u + W.ax * 0.6
+    if (b - a < 6 || out.some((s) => Math.hypot(s.x - x, s.z - z) < 48)) continue
+    // The name that was up least often so far.
+    const line = PAYS.slice().sort((p, q) => (used.get(p) ?? 0) - (used.get(q) ?? 0) || ((p * 37 + t[BLOCK.plot]) % 11) - ((q * 37 + t[BLOCK.plot]) % 11))[0], long = LONG[line]
+    const size = Math.min(2.7, (b - a) / long, 25 / long)
+    if (size < 1.05 || !LINES[line]) continue
+    used.set(line, (used.get(line) ?? 0) + 1)
+    out.push({ x, y: t[BLOCK.foot] + t[BLOCK.high], z, turn: Math.atan2(-W.az, -W.ax), line, wide: long * size, size, colour: TUBES[Math.floor(r.next() * TUBES.length)], block })
+  }
+  return out
 }

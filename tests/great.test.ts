@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { BLOCK, WALL } from '../src/city/data'
-import { compose, EXTRA, ORDERS, planOf, towersOf, type FrontOf, type Order } from '../src/city/great'
+import { compose, EXTRA, ORDERS, planOf, roofSigns, towersOf, type FrontOf, type Order } from '../src/city/great'
 import { CELL, cupolas, HOUSE, layout, KITS } from '../src/city/layout'
 import { C, pieces } from '../src/city/modules'
 import { ONLY } from '../src/city/piece'
+import { LINES } from '../src/city/signs'
 
 const GREAT = ORDERS.filter((o) => o !== 'none') as Exclude<Order, 'none'>[]
 const LOW = 4.6, UP = 3.45
@@ -172,6 +173,20 @@ describe('great houses in a street', () => {
     for (const c of between) expect(Math.floor(c[14] / EXTRA.rust) % 2).toBe(1)
   })
   it('come out the same every time', () => { const again = layout(row); expect(again.cells).toEqual(made.cells); expect(again.kinds).toEqual(made.kinds) })
+})
+
+describe('letters on roofs', () => {
+  const city = town(60, { floors: 10, high: 4.6 + 9 * 3.45, year: 1930 }), made = layout(city), all = roofSigns(city, made.styles)
+  it('there are some, never two close together, all with a name from the list', () => {
+    expect(all.length).toBeGreaterThan(4); expect(all.length).toBeLessThan(40)
+    for (const s of all) expect(LINES[s.line]).toBeDefined()
+    all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(45)))
+  })
+  it('keep clear of the turrets', () => {
+    const towers = towersOf(city, made.styles)
+    for (const s of all) for (const t of towers) for (const e of [-0.5, 0, 0.5]) expect(Math.hypot(s.x + Math.cos(s.turn) * s.wide * e - t.x, s.z + Math.sin(s.turn) * s.wide * e - t.z)).toBeGreaterThan(t.r + 0.5)
+  })
+  it('stand on the roof and are no wider than the house', () => { for (const s of all) { expect(s.y).toBeCloseTo(600 + 4.6 + 9 * 3.45, 1); expect(s.wide).toBeLessThan(28); expect(s.size).toBeGreaterThan(1) } })
 })
 
 describe('glazed bays of old houses', () => {
