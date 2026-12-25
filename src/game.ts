@@ -29,6 +29,7 @@ import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
 import { buildHalos, Glows, shopPools, spread } from './look/glow'
 import { Herd } from './core/herd'
+import { Grass } from './city/grass'
 import { Leaves } from './city/leaves'
 import { Focus } from './ride/focus'
 import { EYE, Rider } from './ride/rider'
@@ -82,9 +83,9 @@ export async function start() {
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 360))
   bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
   const wear = buildWear(city, floor, light)
-  const leaves = new Leaves(trees.crowns, light)
+  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light)
   const halos = buildHalos(props.lamps, light), glows = new Glows(light)
-  scene.add(halos, glows.mesh, leaves.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
+  scene.add(halos, glows.mesh, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -110,7 +111,7 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  await bake.run(renderer, scene, [halos, glows.mesh, leaves.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  await bake.run(renderer, scene, [halos, glows.mesh, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })
   const ease = query.has('scale') ? null : new Ease()
@@ -219,6 +220,7 @@ export async function start() {
       sound.update(dt, { speed: bike.speed, pedalling: input.go > 0, rolled: bike.rolled, rough: rough + bike.jolt, green: Math.min(green, 1), car: driving.heard(bike) })
     }
     if (focus.follow(middle())) fill()
+    grass.follow(middle())
     clock.value += dt
     const rider_ = mode === 'ride' ? bike : nobody
     passer.value.set(rider_.x, 0, rider_.z)
