@@ -67,7 +67,7 @@ describe('Traffic', () => {
   const drive = (roads: Roads, count: number, seconds: number, each: (t: Traffic, clock: number) => void) => {
     const traffic = new Traffic(roads, Array(count).fill('sedan'), long, 5)
     traffic.settle({ x: 0, z: 0, heading: 0, speed: 0 }, 0, 400)
-    for (let clock = 0; clock < seconds; clock += 1 / 30) { traffic.step(1 / 30, clock, nobody, { x: 0, z: 0 }); each(traffic, clock) }
+    for (let clock = 0; clock < seconds; clock += 1 / 30) { traffic.step(1 / 30, clock, [nobody], { x: 0, z: 0 }); each(traffic, clock) }
     return traffic
   }
   it('keeps a distance to the car in front', () => {
@@ -91,7 +91,7 @@ describe('Traffic', () => {
     const roads = new Roads([street([1, 2], [[0, 0], [200, 0]])], [])
     const traffic = new Traffic(roads, ['sedan'], long, 5)
     traffic.put(traffic.cars[0], roads.lanes[0], 10)
-    for (let i = 0; i < 900; i++) traffic.step(1 / 30, i / 30, { x: 120, z: 0, heading: 1.57, speed: 0 }, { x: 0, z: 0 })
+    for (let i = 0; i < 900; i++) traffic.step(1 / 30, i / 30, [{ x: 120, z: 0, heading: 1.57, speed: 0 }], { x: 0, z: 0 })
     expect(traffic.cars[0].x).toBeGreaterThan(100)
     expect(traffic.cars[0].x + 2.2).toBeLessThan(119.5)
   })
@@ -103,7 +103,7 @@ describe('Traffic', () => {
     traffic.settle({ ...at, heading: 0, speed: 0 }, 0, 400)
     let sum = 0, n = 0, crash = 0
     for (let clock = 0; clock < 120; clock += 1 / 30) {
-      traffic.step(1 / 30, clock, nobody, at)
+      traffic.step(1 / 30, clock, [nobody], at)
       if (clock < 30) continue
       for (const c of traffic.cars) { sum += c.v; n++ }
       for (const l of new Set(traffic.cars.map((c) => c.lane))) for (let i = 1; i < l.cars.length; i++) if (l.cars[i - 1].s - l.cars[i].s < 3) crash++

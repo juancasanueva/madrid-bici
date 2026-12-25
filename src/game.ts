@@ -7,6 +7,7 @@ import { buildPaint } from './city/paint'
 import { Driving } from './city/driving'
 import { Fleet } from './city/fleet'
 import { buildParked } from './city/parked'
+import { People } from './city/people'
 import { buildProps, clock } from './city/props'
 import { Roads } from './city/roads'
 import { Streets, type Places } from './city/streets'
@@ -64,8 +65,9 @@ export async function start() {
   const floor = new Floor(city.ground, city.land)
   const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = await buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads)
   const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 220))
+  const people = await People.load(city, floor, light, roads, [...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 360))
   bake.leaves.value = leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z))
-  scene.add(facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group)
+  scene.add(facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -82,6 +84,7 @@ export async function start() {
       const out: Pole[] = []
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = poles.get(`${Math.floor(x / 8) + i},${Math.floor(z / 8) + j}`); if (list) out.push(...list) }
       driving.posts(x, z, out)
+      people.posts(x, z, out)
       return out
     },
   })
@@ -90,7 +93,7 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
   const post = new Post(renderer, scene, camera, Number(query.get('scale') ?? 0.7), query.get('ao') !== '0')
   const size = () => {
@@ -156,11 +159,12 @@ export async function start() {
     for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true })
   }
 
-  const herds = [facades.herd, trees.herd, props.herd, parked.herd, driving.herd]
+  const herds = [facades.herd, trees.herd, props.herd, parked.herd, driving.herd, people.herd]
   const focus = { x: bike.x, z: bike.z }, nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
   const around = () => { if (mode === 'ride') { focus.x = bike.x; focus.z = bike.z } else { focus.x = camera.position.x; focus.z = camera.position.z } }
   around()
   driving.start({ ...focus, heading: 0, speed: 0 })
+  people.start(focus)
   document.getElementById('cover')!.classList.add('gone')
   let frames = 0, before = performance.now(), rough = 0, green = 0
   const demo = query.get('demo')?.split(',').map(Number)
@@ -184,7 +188,9 @@ export async function start() {
     }
     around()
     clock.value += dt
-    driving.step(dt, clock.value, mode === 'ride' ? bike : nobody, focus)
+    const rider_ = mode === 'ride' ? bike : nobody
+    driving.step(dt, clock.value, [rider_, ...people.crossing()], focus)
+    people.step(dt, clock.value, rider_, focus, driving)
     camera.updateMatrixWorld()
     const foot = shadow.follow(camera)
     bake.near.value.set(foot.x, foot.y, foot.z, shadow.reach)
@@ -193,6 +199,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { bike, driving, parked, camera, hud, renderer, controls } })
+  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls } })
   void EYE
 }

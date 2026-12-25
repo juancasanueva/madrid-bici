@@ -102,9 +102,9 @@ export class Roads {
     this.lanes.push({ ...o, pts: short, run, long: run.at(-1)!, light, next: null, feeders: [], cars: [] })
   }
 
-  /** The light a pole belongs to: that of the nearest lane which ends there. */
-  lightAt(x: number, z: number) {
-    let best = 16, light = 0
+  /** The light a pole or a zebra belongs to: that of the nearest lane which ends there. */
+  lightAt(x: number, z: number, none = 0) {
+    let best = 16, light = none
     for (const l of this.lanes) {
       if (l.light < 0) continue
       const n = l.pts.length, d = Math.hypot(l.pts[n - 2] - x, l.pts[n - 1] - z)

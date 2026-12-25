@@ -107,15 +107,15 @@ export class Traffic {
   }
 
   /** focus: the middle of the part of the city that is alive. */
-  step(dt: number, clock: number, rider: Rider, focus: { x: number; z: number }, reach = 420) {
+  step(dt: number, clock: number, riders: Rider[], focus: { x: number; z: number }, reach = 420) {
     for (const c of this.cars) {
       const away = Math.hypot(c.x - focus.x, c.z - focus.z)
       if (away > reach + 30 || (c.still > 45 && away > 160)) { if (!this.find(c, focus.x, focus.z, reach * 0.62, reach)) continue }
-      this.drive(c, dt, clock, rider)
+      this.drive(c, dt, clock, riders)
     }
   }
 
-  private drive(c: Car, dt: number, clock: number, rider: Rider) {
+  private drive(c: Car, dt: number, clock: number, riders: Rider[]) {
     const { roads } = this
     // How fast the way ahead may be taken.
     let want = c.lane.pace * c.haste
@@ -165,14 +165,16 @@ export class Traffic {
       }
       if (shut) { follow(Math.max(left, 0) + GAP * 0.6, 0); break }
     }
-    // Whoever rides a bicycle in front of the bonnet is a car like any other.
-    const dx = rider.x - c.x, dz = rider.z - c.z, near = dx * dx + dz * dz
-    if (near < 2500) {
+    // Whoever rides a bicycle or walks in front of the bonnet is a car like any other.
+    for (const rider of riders) {
+      const dx = rider.x - c.x, dz = rider.z - c.z, near = dx * dx + dz * dz
+      if (near > 2500) continue
       const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), along = dx * fx + dz * fz
-      if (along > -0.5 && along < c.long / 2 + 5 + c.v * 2.6) {
-        const p = this.forward(c, along), side = Math.min(Math.hypot(rider.x - p.x, rider.z - p.z), along < 7 ? Math.abs(dx * fz - dz * fx) : 9)
-        if (side < 1.5) follow(along - c.long / 2 - 0.9, Math.max(rider.speed * Math.cos(rider.heading - c.heading), 0))
-      }
+      if (along < -0.5 || along > c.long / 2 + 5 + c.v * 2.6) continue
+      const p = this.forward(c, along), side = Math.min(Math.hypot(rider.x - p.x, rider.z - p.z), along < 7 ? Math.abs(dx * fz - dz * fx) : 9)
+      // Those who come across will soon be in the way.
+      const across = Math.abs(Math.sin(rider.heading - c.heading)) > 0.7 && rider.speed > 0.3 && Math.sin(rider.heading - c.heading) * (dx * -fz + dz * fx) < 0
+      if (side < (across ? 3.6 : 1.5)) follow(along - c.long / 2 - (across ? 1.6 : 0.9), Math.max(rider.speed * Math.cos(rider.heading - c.heading), 0))
     }
     a = Math.max(a, -7.5)
     c.braking = a < -0.7 || (c.v < 0.3 && a < 0.1) ? 1 : 0

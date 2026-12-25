@@ -33,10 +33,10 @@ export class Driving {
 
   start(at: Rider) { this.traffic.settle(at, 16, 400); this.write(); this.write() }
 
-  step(dt: number, clock: number, rider: Rider, focus: { x: number; z: number }) {
+  step(dt: number, clock: number, riders: Rider[], focus: { x: number; z: number }) {
     // Two short steps are steadier than a long one.
     const n = dt > 0.04 ? 2 : 1
-    for (let i = 0; i < n; i++) this.traffic.step(dt / n, clock, rider, focus)
+    for (let i = 0; i < n; i++) this.traffic.step(dt / n, clock, riders, focus)
     this.write()
   }
 
