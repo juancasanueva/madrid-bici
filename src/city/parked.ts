@@ -84,5 +84,5 @@ export function buildParked(city: City, floor: Floor, fleet: Fleet, poles: Pole[
   })
   const herd = fleet.herd(new Float32Array(rows), of, false)
   herd.group.name = 'parked'
-  return { herd, poles: hard, count: of.length }
+  return { herd, poles: hard, of }
 }
