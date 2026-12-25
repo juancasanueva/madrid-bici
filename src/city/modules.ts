@@ -6,7 +6,9 @@ import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 
 /** What a face is made of. */
-export const P = { wall: 0, trim: 1, frame: 2, glass: 3, iron: 4, louvre: 5, slab: 6, door: 7, awning: 8, shop: 9, sign: 10, dark: 11, base: 12, blind: 13, leaf: 14, pot: 15, vent: 16, zinc: 17 }
+export const P = { wall: 0, trim: 1, frame: 2, glass: 3, iron: 4, louvre: 5, slab: 6, door: 7, awning: 8, shop: 9, sign: 10, dark: 11, base: 12, blind: 13, leaf: 14, pot: 15, vent: 16, zinc: 17, metal: 18, tinted: 19, clear: 20 }
+/** Corners that depend on the cell: a blind's lower edge, or a face only cells with (solid) or without (open) a closed rail have. */
+export const ONLY = { always: 0, blind: 1, solid: 2, open: 3, low: 4 }
 
 /** Along the façade: share of half the opening, share of half the cell, metres. */
 type X = [number, number, number]
@@ -28,13 +30,15 @@ export class Piece {
   private z: number[] = []
   private n: number[] = []
   private i: number[] = []
+  /** One of ONLY, for the faces to come. */
+  only = 0
 
-  point(px: X, py: Y, pz: Z, normal: number[], part: number, blind = 0) {
-    this.x.push(...px); this.y.push(...py); this.z.push(...pz, part + blind * 100); this.n.push(...normal)
+  point(px: X, py: Y, pz: Z, normal: number[], part: number, only = this.only) {
+    this.x.push(...px); this.y.push(...py); this.z.push(...pz, part + only * 100); this.n.push(...normal)
     return this.x.length / 3 - 1
   }
-  quad(a: [X, Y, Z], b: [X, Y, Z], cc: [X, Y, Z], d: [X, Y, Z], normal: number[], part: number, blind = [0, 0, 0, 0]) {
-    const k = [a, b, cc, d].map((p, j) => this.point(p[0], p[1], p[2], normal, part, blind[j]))
+  quad(a: [X, Y, Z], b: [X, Y, Z], cc: [X, Y, Z], d: [X, Y, Z], normal: number[], part: number, only?: number[]) {
+    const k = [a, b, cc, d].map((p, j) => this.point(p[0], p[1], p[2], normal, part, only?.[j]))
     this.i.push(k[0], k[1], k[2], k[0], k[2], k[3])
     return this
   }
@@ -90,7 +94,7 @@ function window(p: Piece, fine: boolean, bars: number[], leaves = 2) {
   }
   for (const b of bars) p.box(L, R, h(b, -0.022), h(b, 0.022), back, z(0.06, -1), P.frame, fine ? 'ftb' : 'f')
   // The blind hangs from the lintel; its lower edge goes by the cell's own number.
-  p.quad([o(-1, 0.02), T, z(0.12, -1)], [o(1, -0.02), T, z(0.12, -1)], [o(1, -0.02), T, z(0.12, -1)], [o(-1, 0.02), T, z(0.12, -1)], [0, 0, 1], P.blind, [1, 1, 0, 0])
+  p.quad([o(-1, 0.02), T, z(0.12, -1)], [o(1, -0.02), T, z(0.12, -1)], [o(1, -0.02), T, z(0.12, -1)], [o(-1, 0.02), T, z(0.12, -1)], [0, 0, 1], P.blind, [ONLY.blind, ONLY.blind, 0, 0])
 }
 
 /** Moulded stone round the opening. */
@@ -164,7 +168,7 @@ const flatWall = () => new Piece().quad([c(-1), f(0), z()], [c(1), f(0), z()], [
 const three = (make: (p: Piece, fine: boolean) => void) => [true, false].map((fine) => { const p = new Piece(); make(p, fine); return p.build() })
 
 /** The order is that of `C` below. */
-export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12, grille: 13, simple: 14, plants: 15, toldo: 16, cool: 17, pipe: 18 }
+export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12, grille: 13, simple: 14, plants: 15, toldo: 16, cool: 17, pipe: 18, loggia: 19, closed: 20, terrace: 21, glassy: 22, ribbon: 23, curtain: 24, panel: 25, attic: 26, fins: 27, coping: 28, lobby: 29, pane: 30 }
 
 export function pieces() {
   const far = flatWall()
@@ -263,6 +267,103 @@ export function pieces() {
     p.box(c(-1, 0.09), c(-1, 0.25), f(1, -0.5), f(1, -0.25), z(), z(0.16), P.zinc, 'flrb')
     if (fine) for (let i = 1; i < 9; i++) p.box(c(-1, 0.105), c(-1, 0.235), f(i / 9, 0), f(i / 9, 0.05), z(), z(0.122), P.zinc, 'flrtb')
   }
+  /** A sliding door of two leaves and a window beside it, at the back of a terrace: from the floor, y0 to y1. */
+  const slider = (p: Piece, fine: boolean, x0: X, x1: X, y1: number, at: (m: number) => Z) => {
+    const mid: X = [(x0[0] + x1[0]) / 2, 0, (x0[2] + x1[2]) / 2], w = 0.05
+    p.quad([x0, h(0, 0.02), at(0.02)], [x1, h(0, 0.02), at(0.02)], [x1, h(0, y1), at(0.02)], [x0, h(0, y1), at(0.02)], [0, 0, 1], P.glass)
+    for (const x of [x0, mid, x1]) p.box([x[0], 0, x[2] - w], [x[0], 0, x[2] + w], h(0, 0.02), h(0, y1), at(0.02), at(x === mid ? 0.09 : 0.07), P.frame, fine ? 'flr' : 'f')
+    p.box(x0, x1, h(0, y1 - w), h(0, y1 + w), at(0.02), at(0.07), P.frame, fine ? 'ftb' : 'f').box(x0, x1, h(0, 0), h(0, 0.09), at(0.02), at(0.07), P.frame, fine ? 'ft' : 'f')
+    p.quad([x0, h(0, y1), at(0.11)], [x1, h(0, y1), at(0.11)], [x1, h(0, y1), at(0.11)], [x0, h(0, y1), at(0.11)], [0, 0, 1], P.blind, [ONLY.low, ONLY.low, 0, 0])
+    p.box(x0, x1, h(0, y1), h(0, y1 + 0.2), at(0), at(0.13), P.frame, fine ? 'fb' : 'f')
+  }
+  /** A rail of plain uprights, or a low wall with a coping: which of them the cell says. */
+  const rail = (p: Piece, fine: boolean, l: X, r: X, at: (m: number) => Z) => {
+    p.only = ONLY.solid
+    p.box(l, r, h(0, -0.04), h(0, 0.92), at(-0.12), at(0), P.wall, 'fk').box(l, r, h(0, 0.92), h(0, 0.98), at(-0.15), at(0.03), P.trim, 'ftbk')
+    p.only = ONLY.open
+    p.box(l, r, h(0, 1.0), h(0, 1.05), at(-0.07), at(-0.02), P.metal, fine ? 'ftbk' : 'f').box(l, r, h(0, 0.08), h(0, 0.11), at(-0.055), at(-0.035), P.metal, fine ? 'ftbk' : 'f')
+    const n = fine ? 26 : 11, g = fine ? 0.008 : 0.013
+    for (let i = 0; i <= n; i++) { const t = i / n, x: X = [l[0] + (r[0] - l[0]) * t, l[1] + (r[1] - l[1]) * t, l[2] + (r[2] - l[2]) * t]; p.box([x[0], x[1], x[2] - g], [x[0], x[1], x[2] + g], h(0, 0.1), h(0, 1), at(-0.053), at(-0.037), P.metal, fine ? 'flr' : 'f') }
+    p.only = 0
+  }
+  const back = (m: number) => z(m, -1), front = (m: number) => z(m), over = (m: number) => z(m, 0, 1)
+  const loggia = (p: Piece, fine: boolean) => {
+    hole(p); p.quad([L, B, back(0)], [R, B, back(0)], [R, T, back(0)], [L, T, back(0)], [0, 0, 1], P.wall)
+    slider(p, fine, o(-1, 0.3), o(1, -0.95), 2.15, back)
+    rail(p, fine, L, R, front)
+    p.box(L, R, h(0, -0.14), h(0, 0), z(), z(0.035), P.trim, 'ftb')
+  }
+  /** The same, glazed in by its owner with sliding panes of white or bronze metal. */
+  const closed = (p: Piece, fine: boolean) => {
+    hole(p)
+    p.box(L, R, h(0, -0.04), h(0, 0.92), z(-0.12), z(), P.wall, 'f').box(L, R, h(0, 0.92), h(0, 0.98), z(-0.15), z(0.03), P.trim, 'ftb').box(L, R, h(0, -0.14), h(0, 0), z(), z(0.035), P.trim, 'ftb')
+    p.quad([L, h(0, 0.98), z(-0.1)], [R, h(0, 0.98), z(-0.1)], [R, T, z(-0.1)], [L, T, z(-0.1)], [0, 0, 1], P.glass)
+    const w = 0.03
+    for (let i = 0; i <= 4; i++) { const x = o(-1 + i / 2); p.box([x[0], 0, i === 0 ? 0 : -w], [x[0], 0, i === 4 ? 0 : w], h(0, 0.98), T, z(-0.1), z(i % 2 ? -0.03 : -0.05), P.frame, fine ? 'flr' : 'f') }
+    for (const [a, b] of [[h(0, 0.98), h(0, 1.04)], [h(1, -0.07), T], [h(1, -0.62), h(1, -0.56)]]) p.box(L, R, a, b, z(-0.1), z(-0.04), P.frame, fine ? 'ftb' : 'f')
+  }
+  const terrace = (p: Piece, fine: boolean) => {
+    hole(p); window(p, fine, [], 3)
+    p.box(c(-1), c(1), h(0, -0.24), h(0, -0.02), z(), over(0), P.trim, 'ftblr')
+    rail(p, fine, c(-1), c(1), over)
+    // A screen between neighbours, and the ends of the rail.
+    for (const s of [-1, 1]) p.box(c(s, s < 0 ? 0 : -0.05), c(s, s < 0 ? 0.05 : 0), h(0, -0.02), h(0, 1.0), z(), over(-0.02), P.trim, 'lrt')
+    p.box(c(-1), c(-1, 0.05), h(0, 1.0), h(0, 1.95), z(), over(-0.12), P.tinted, 'lrft')
+  }
+  /** Low and thin, for people who like to see out: the panes of the rail are a thing of their own, being clear. */
+  const glassy = (p: Piece, fine: boolean) => {
+    hole(p); window(p, fine, [], 2)
+    p.box(o(-1, -0.3), o(1, 0.3), h(0, -0.18), h(0, -0.03), z(), over(0), P.trim, 'ftblr')
+    p.box(o(-1, -0.27), o(1, 0.27), h(0, -0.03), h(0, 0.05), over(-0.07), over(-0.02), P.metal, fine ? 'ftk' : 'f').box(o(-1, -0.28), o(1, 0.28), h(0, 1.02), h(0, 1.06), over(-0.065), over(-0.025), P.metal, 'ftbk')
+  }
+  const pane = (p: Piece) => {
+    p.quad([o(-1, -0.27), h(0, 0.05), over(-0.04)], [o(1, 0.27), h(0, 0.05), over(-0.04)], [o(1, 0.27), h(0, 1.02), over(-0.04)], [o(-1, -0.27), h(0, 1.02), over(-0.04)], [0, 0, 1], P.clear)
+    for (const s of [-1, 1]) p.quad([o(s, s * 0.27), h(0, 0.05), z()], [o(s, s * 0.27), h(0, 0.05), over(-0.04)], [o(s, s * 0.27), h(0, 1.02), over(-0.04)], [o(s, s * 0.27), h(0, 1.02), z()], [s, 0, 0], P.clear)
+  }
+  const ribbon = (p: Piece, fine: boolean) => {
+    p.quad([c(-1), f(0), z()], [c(1), f(0), z()], [c(1), B, z()], [c(-1), B, z()], [0, 0, 1], P.wall).quad([c(-1), T, z()], [c(1), T, z()], [c(1), f(1), z()], [c(-1), f(1), z()], [0, 0, 1], P.wall)
+    p.quad([c(-1), T, back(0)], [c(1), T, back(0)], [c(1), T, z()], [c(-1), T, z()], [0, -1, 0], P.wall).box(c(-1), c(1), h(0, -0.05), B, back(0), z(0.05), P.metal, 'ftb')
+    p.quad([c(-1), B, back(0.02)], [c(1), B, back(0.02)], [c(1), T, back(0.02)], [c(-1), T, back(0.02)], [0, 0, 1], P.glass)
+    p.quad([c(-1), T, back(0.1)], [c(1), T, back(0.1)], [c(1), T, back(0.1)], [c(-1), T, back(0.1)], [0, 0, 1], P.blind, [1, 1, 0, 0])
+    for (const x of [-1, -1 / 3, 1 / 3, 1]) p.box(c(x, x === -1 ? 0 : -0.03), c(x, x === 1 ? 0 : 0.03), B, T, back(0.02), back(0.09), P.frame, fine ? 'flr' : 'f')
+    p.box(c(-1), c(1), B, h(0, 0.06), back(0.02), back(0.08), P.frame, fine ? 'ft' : 'f').box(c(-1), c(1), h(1, -0.05), T, back(0.02), back(0.08), P.frame, fine ? 'fb' : 'f')
+  }
+  const curtain = (p: Piece, fine: boolean) => {
+    // Clear panes at eye height, tinted ones before the floors.
+    p.quad([c(-1), f(0), z()], [c(1), f(0), z()], [c(1), B, z()], [c(-1), B, z()], [0, 0, 1], P.tinted).quad([c(-1), T, z()], [c(1), T, z()], [c(1), f(1), z()], [c(-1), f(1), z()], [0, 0, 1], P.tinted)
+    p.quad([c(-1), B, z()], [c(1), B, z()], [c(1), T, z()], [c(-1), T, z()], [0, 0, 1], P.glass)
+    for (const x of [-1, 0]) p.box(c(x, -0.03), c(x, 0.03), f(0), f(1), z(), z(0.11), P.frame, fine ? 'flr' : 'f')
+    for (const y of [B, T]) p.box(c(-1), c(1), [y[0], y[1], y[2], -0.025], [y[0], y[1], y[2], 0.025], z(), z(0.05), P.frame, fine ? 'ftb' : 'f')
+  }
+  const panel = (p: Piece, fine: boolean) => {
+    hole(p, P.metal); window(p, fine, [], 1)
+    // A sheet-metal box lines the opening and stands out a little.
+    const w = 0.035, d = z(0.07)
+    p.box(o(-1, -w), o(-1, 0.012), h(0, -w), h(1, w), z(), d, P.metal, fine ? 'flr' : 'f').box(o(1, -0.012), o(1, w), h(0, -w), h(1, w), z(), d, P.metal, fine ? 'flr' : 'f').box(L, R, h(1, -0.012), h(1, w), z(), d, P.metal, fine ? 'ftb' : 'f').box(L, R, h(0, -w), h(0, 0.012), z(), d, P.metal, fine ? 'ftb' : 'f')
+    if (fine) for (const y of [0.38, 0.7, 1.0]) p.box(L, R, h(0, y), h(0, y + 0.025), z(-0.02), z(0.005), P.metal, 'ftbk')
+  }
+  const attic = (p: Piece, fine: boolean) => {
+    // The wall steps back; the roof's edge stays where it was, a thin slab over a terrace.
+    p.quad([c(-1), f(0), back(0)], [c(1), f(0), back(0)], [c(1), f(1), back(0)], [c(-1), f(1), back(0)], [0, 0, 1], P.wall)
+    p.quad([c(-1), f(0, 0.04), z()], [c(1), f(0, 0.04), z()], [c(1), f(0, 0.04), back(0)], [c(-1), f(0, 0.04), back(0)], [0, 1, 0], P.trim)
+    p.box(c(-1), c(1), f(1, -0.24), f(1), back(0), z(0.12), P.trim, 'fb')
+    slider(p, fine, L, R, 2.2, back)
+    rail(p, fine, c(-1), c(1), front)
+    p.box(c(-1), c(1), f(0, -0.02), f(0, 0.12), z(-0.1), z(0.02), P.trim, 'ftk')
+    for (const s of [-1, 1]) p.box(c(s, s < 0 ? 0 : -0.09), c(s, s < 0 ? 0.09 : 0), f(0), f(1, -0.24), back(0), z(-0.3), P.wall, 'flr')
+  }
+  const fins = (p: Piece, fine: boolean) => { for (const x of [-1, 0]) p.box(c(x, -0.035), c(x, 0.035), f(0), f(1), z(), over(0), P.metal, fine ? 'flr' : 'flr') }
+  /** The edge of a flat roof: a low upstand under folded metal. */
+  const coping = (p: Piece, fine: boolean) => { p.quad([c(-1), f(0, -0.02), z(0.01)], [c(1), f(0, -0.02), z(0.01)], [c(1), f(0, 0.34), z(0.01)], [c(-1), f(0, 0.34), z(0.01)], [0, 0, 1], P.wall).box(c(-1), c(1), f(0, 0.3), f(0, 0.4), z(-0.25), z(0.06), P.metal, fine ? 'ftbk' : 'ft') }
+  /** The door of a later house: glass between metal, set back, a thin roof over it. */
+  const lobby = (p: Piece, fine: boolean) => {
+    hole(p, P.base)
+    p.quad([L, B, back(0.02)], [R, B, back(0.02)], [R, T, back(0.02)], [L, T, back(0.02)], [0, 0, 1], P.glass)
+    for (const [x, u, w] of [[-1, 0, 0.07], [0.05, -0.05, 0.05], [1, -0.07, 0]] as const) p.box(o(x, u), o(x, w), B, T, back(0.02), back(0.1), P.metal, fine ? 'flr' : 'f')
+    for (const [a, b] of [[h(0), h(0, 0.12)], [h(0, 2.1), h(0, 2.18)], [h(1, -0.06), T]]) p.box(L, R, a, b, back(0.02), back(0.1), P.metal, fine ? 'ftb' : 'f')
+    if (fine) p.box(o(0.05, 0.13), o(0.05, 0.165), h(0, 0.65), h(0, 1.75), back(0.14), back(0.175), P.metal, 'flrtbk').box(o(0.05, 0.13), o(0.05, 0.165), h(0, 0.8), h(0, 0.84), back(0.1), back(0.14), P.metal, 'lrtb').box(o(0.05, 0.13), o(0.05, 0.165), h(0, 1.6), h(0, 1.64), back(0.1), back(0.14), P.metal, 'lrtb')
+    p.box(o(-1, -0.25), o(1, 0.25), h(1, 0.1), h(1, 0.24), z(), z(0.75), P.trim, 'flrtb')
+  }
   // A way through the house: the opening alone, framed in granite.
   const gate = new Piece()
   hole(gate, P.base)
@@ -293,6 +394,8 @@ export function pieces() {
     ['toldo', [...three(toldo), null]],
     ['cool', [...three(cool), null]],
     ['pipe', [...three(pipe), null]],
+    ['loggia', lined(loggia)], ['closed', lined(closed)], ['terrace', lined(terrace)], ['glassy', lined(glassy)], ['ribbon', lined(ribbon)], ['curtain', lined(curtain)], ['panel', lined(panel)], ['attic', lined(attic)],
+    ['fins', [...three(fins), three(fins)[1]]], ['coping', [...three(coping), three(coping)[1]]], ['lobby', lined(lobby)], ['pane', [...three(pane), null]],
   ]
   return list
 }

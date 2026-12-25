@@ -5,12 +5,19 @@ import type { Dressed, Kit } from './kits'
 import { C } from './modules'
 
 export type Manner = 'old' | 'stone' | 'modern' | 'mayor'
-export interface Style { manner: Manner; wall: number; layer: number; trim: number; frame: number; slats: number; bay: number; wide: number; seed: number }
+/** How later houses are built: brick with cut-in terraces, terraces that stand out, clad offices, walls of glass, large panels, white flats with panes for rails. */
+export const WAYS = ['none', 'brick', 'terrace', 'office', 'curtain', 'panel', 'light'] as const
+export type Way = (typeof WAYS)[number]
+export interface Style { manner: Manner; way: Way; wall: number; layer: number; trim: number; frame: number; slats: number; bay: number; wide: number; seed: number }
+/** What a wall is finished with; the shaders know them by these numbers. */
+export const FINISH = { plaster: 4, concrete: 5, brick: 6, stone: 8, slabs: 9, panels: 10, later: 11, mosaic: 12 }
+/** Height of the storeys between the shops and the first floor, metres. */
+const BETWEEN = 2.9
+/** Added to a cell's ends when it belongs to the top storey. */
+export const LAST = 4
 
 const OLD = [0xd8b07a, 0xe2c698, 0xcf9d70, 0xcb917a, 0xe5d6ba, 0xd6a68c, 0xb9735c, 0xcbbaa0, 0xe8decb, 0xb3b9a8, 0xd9c391, 0xdcb58f, 0xe7cfae, 0xc7a98b]
 const STONE = [0xd2c6b0, 0xdad1bf, 0xc9bda8, 0xded7c9, 0xc6b69c, 0xd5c8b4]
-const BRICK = [0x9a6350, 0xa8745a, 0x875a4a, 0x9c6c58]
-const PLAIN = [0xb9b3a9, 0xd6ccb9, 0xc9c2b4, 0xddd6c8]
 const FRAMES = [0xefece2, 0xe6e0d2, 0x2f4a3a, 0x5a3b26, 0x3c3a37, 0xefece2, 0x6b4a30]
 const SLATS = [0x3f5b48, 0x4b6a55, 0x5e4430, 0x8a8f86, 0x74563c, 0xd9d3c4, 0x35503f]
 
@@ -37,22 +44,68 @@ export const KITS: Record<number, Kit[]> = {
   [HOUSE.miguel]: [{ over: 5, bays: ['market'], high: 7, wide: 3.7 }],
 }
 
-export function styleOf(plot: number, year: number, use: number, floors: number, flags: number): Style {
-  const known = KNOWN[flags >> 3], st = guess(plot, year, use, floors, flags)
-  return known ? { ...st, manner: 'stone', layer: 8, bay: 3.3, wide: 1.55, slats: 0x8a8f86, ...known } : st
+export function styleOf(plot: number, year: number, use: number, floors: number, flags: number, go = 0): Style {
+  const known = KNOWN[flags >> 3], st = guess(plot, year, use, floors, flags, go)
+  return known ? { ...st, manner: 'stone', way: 'none', layer: 8, bay: 3.3, wide: 1.55, slats: 0x8a8f86, ...known } : st
 }
-function guess(plot: number, year: number, use: number, floors: number, flags: number): Style {
-  const r = dice(plot + 11)
+/** go: another throw of the dice, for a house that came out like the one next to it. */
+function guess(plot: number, year: number, use: number, floors: number, flags: number, go: number): Style {
+  const r = dice(plot + 11 + go * 100003)
   const seed = r.next()
-  if (flags & 2) return { manner: 'mayor', wall: 0x9b5f4b, layer: 4, trim: 0xb9b2a5, frame: 0xefece2, slats: 0x5b6a5c, bay: 3.3, wide: 1.25, seed }
-  if (year >= 1955 && !(flags & 1 && floors > 6 && r.chance(0.5))) {
-    const brick = r.chance(0.5)
-    return { manner: 'modern', wall: r.pick(brick ? BRICK : PLAIN), layer: brick ? 6 : 5, trim: 0xb7b0a4, frame: r.pick([0x3b3a38, 0xd9d6cd, 0x5a4a3a, 0x8d9092]), slats: r.pick([0xd8d2c3, 0x8c8f88, 0x6b5140, 0xb9b2a4]), bay: r.range(3.1, 3.8), wide: r.range(1.9, 2.5), seed }
-  }
+  if (flags & 2) return { manner: 'mayor', way: 'none', wall: 0x9b5f4b, layer: 4, trim: 0xb9b2a5, frame: 0xefece2, slats: 0x5b6a5c, bay: 3.3, wide: 1.25, seed }
+  if (year >= 1955 && !(flags & 1 && floors > 6 && r.chance(0.5))) return recent(r, seed, year, use !== 0 && floors >= 3)
   if (flags & 1 || (use !== 0 && floors >= 5) || r.chance(0.08)) {
-    return { manner: 'stone', wall: r.pick(STONE), layer: r.chance(0.7) ? 8 : 5, trim: r.pick([0xdcd4c4, 0xcfc6b4, 0xe3ddd0]), frame: r.pick([0x3c3a37, 0xe6e0d2, 0x5a3b26, 0x2d3b35]), slats: r.pick(SLATS), bay: r.range(3.0, 3.7), wide: r.range(1.45, 1.8), seed }
+    return { manner: 'stone', way: 'none', wall: r.pick(STONE), layer: r.chance(0.7) ? 8 : 5, trim: r.pick([0xdcd4c4, 0xcfc6b4, 0xe3ddd0]), frame: r.pick([0x3c3a37, 0xe6e0d2, 0x5a3b26, 0x2d3b35]), slats: r.pick(SLATS), bay: r.range(3.0, 3.7), wide: r.range(1.45, 1.8), seed }
   }
-  return { manner: 'old', wall: r.pick(OLD), layer: r.chance(0.14) ? 6 : 4, trim: r.pick([0xe7dfd0, 0xd9cfbd, 0xcabfae, 0xeee8dc]), frame: r.pick(FRAMES), slats: r.pick(SLATS), bay: r.range(2.55, 3.05), wide: r.range(1.1, 1.3), seed }
+  return { manner: 'old', way: 'none', wall: r.pick(OLD), layer: r.chance(0.14) ? 6 : 4, trim: r.pick([0xe7dfd0, 0xd9cfbd, 0xcabfae, 0xeee8dc]), frame: r.pick(FRAMES), slats: r.pick(SLATS), bay: r.range(2.55, 3.05), wide: r.range(1.1, 1.3), seed }
+}
+const ALUMINIUM = 0xa9acad, WHITE = 0xe4e3de, BRONZE = 0x4a3a2c, BLACK = 0x2b2b2c
+function recent(r: ReturnType<typeof dice>, seed: number, year: number, works: boolean): Style {
+  const way: Way = works
+    ? r.pick(year < 1976 ? ['office', 'office', 'office', 'brick', 'curtain'] as const : year < 1996 ? ['office', 'curtain', 'curtain', 'brick'] as const : ['curtain', 'panel', 'office', 'curtain'] as const)
+    : r.pick(year < 1976 ? ['brick', 'brick', 'brick', 'terrace', 'terrace'] as const : year < 1996 ? ['brick', 'brick', 'terrace', 'panel'] as const : ['panel', 'panel', 'light', 'light', 'brick'] as const)
+  const base = { manner: 'modern' as const, way, seed, slats: r.pick([0xd8d2c3, 0x8c8f88, 0x6b5140, 0xb9b2a4, 0xe2dfd6]) }
+  if (way === 'brick') return { ...base, wall: r.pick([0x9a5a43, 0x84503d, 0xb07a52, 0xb89468, 0x74473a, 0xa86a4c]), layer: r.chance(0.7) ? FINISH.later : FINISH.brick, trim: r.pick([0xc3bcae, 0xd9d3c6, 0x9a948a]), frame: r.pick([ALUMINIUM, WHITE, BRONZE, WHITE]), bay: r.range(3.2, 4.1), wide: r.range(1.7, 2.3) }
+  if (way === 'terrace') return { ...base, wall: r.pick([0xd8d0c0, 0xc4bfb4, 0xb9b8a8, 0xa9b5ae, 0xcbb79a, 0xb98f74]), layer: r.pick([FINISH.concrete, FINISH.mosaic, FINISH.mosaic]), trim: r.pick([0xdedacf, 0xc9c4b8, 0xb1aca1]), frame: r.pick([ALUMINIUM, WHITE, BRONZE]), bay: r.range(3.3, 4.2), wide: r.range(2.0, 2.6) }
+  if (way === 'office') return { ...base, wall: r.pick([0xcfc4ae, 0xb7ab98, 0x8b8781, 0xd8d2c6, 0x9b7f6d]), layer: FINISH.slabs, trim: r.pick([0xbdb6a9, 0x6d6a66, 0xd2ccbf]), frame: r.pick([BLACK, BRONZE, ALUMINIUM]), bay: r.range(2.7, 3.5), wide: 3 }
+  if (way === 'curtain') return { ...base, wall: r.pick([0x3a464b, 0x55483a, 0x2f3b3a, 0x6b7376, 0x35424f]), layer: FINISH.slabs, trim: r.pick([0x8f9294, 0x3b3c3d, 0x6b5c49]), frame: r.pick([BLACK, ALUMINIUM, 0x5d4f3f]), bay: r.range(2.7, 3.3), wide: 3 }
+  if (way === 'panel') return { ...base, wall: r.pick([0xd6d3cb, 0x77736c, 0xb58c6c, 0x4b4a49, 0xc5b18f, 0xa4a8a6]), layer: FINISH.panels, trim: r.pick([0x3a3a3b, 0xb9bab8, 0x6a4f3a]), frame: r.pick([BLACK, BLACK, ALUMINIUM]), bay: r.range(3.0, 3.8), wide: r.range(1.15, 1.6) }
+  return { ...base, wall: r.pick([0xe3ded3, 0xd9d2c4, 0xc9c3b8, 0xdcc9ae]), layer: r.pick([FINISH.plaster, FINISH.slabs]), trim: r.pick([0xe6e3dc, 0x4a4846, 0x8b6b4c]), frame: r.pick([BLACK, BLACK, ALUMINIUM]), bay: r.range(3.3, 4.2), wide: r.range(2.2, 2.9) }
+}
+
+/** The look of every house. Who stands wall to wall never gets the same colour, nor the same way of building in a like tone. */
+function stylesOf(blocks: Float32Array, walls: Float32Array) {
+  const count = blocks.length / BLOCK.width, plot = (b: number) => blocks[b * BLOCK.width + BLOCK.plot]
+  const beside = new Map<number, Set<number>>(), at = new Map<string, number[]>()
+  const meet = (a: number, b: number) => { if (!beside.has(a)) beside.set(a, new Set()); beside.get(a)!.add(b) }
+  for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 0) for (const e of [1, 3]) {
+    const p = plot(walls[i]), x = Math.round(walls[i + e]), z = Math.round(walls[i + e + 1])
+    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const q of at.get(`${x + u},${z + v}`) ?? []) if (q !== p) { meet(p, q); meet(q, p) }
+    const key = `${x},${z}`
+    if (!at.has(key)) at.set(key, [])
+    at.get(key)!.push(p)
+  }
+  const done = new Map<number, Style>(), out: Style[] = []
+  for (let b = 0; b < count; b++) {
+    const t = blocks.subarray(b * BLOCK.width, (b + 1) * BLOCK.width), id = t[BLOCK.plot]
+    let st = styleOf(id, t[BLOCK.year], t[BLOCK.use], t[BLOCK.floors], t[BLOCK.flags])
+    // The parts of one house may differ in height; what the first of them got holds for all.
+    const near = [...(beside.get(id) ?? [])].flatMap((q) => done.get(q) ?? []), first = done.get(id)
+    if (first && first.manner === st.manner) st = { ...first }
+    else for (let go = 1; go < 9 && near.some((o) => o.wall === st.wall || (o.way !== 'none' && o.way === st.way && alike(o.wall, st.wall))); go++) st = styleOf(id, t[BLOCK.year], t[BLOCK.use], t[BLOCK.floors], t[BLOCK.flags], go)
+    if (!first) done.set(id, st)
+    out.push(st)
+  }
+  return out
+}
+const alike = (a: number, b: number) => [16, 8, 0].reduce((d, s) => d + Math.abs(((a >> s) & 255) - ((b >> s) & 255)), 0) < 60
+
+/** Which columns of a later house are terraces: the same on every floor, and the same from both ends. */
+function terraced(way: Way, n: number, r: ReturnType<typeof dice>) {
+  const every = way === 'terrace' ? r.pick([1, 1, 2]) : r.pick([2, 2, 3]), from = r.chance(0.5) ? 0 : 1
+  const out = Array.from({ length: n }, (_, i) => (way === 'brick' || way === 'terrace' || way === 'light') && (Math.min(i, n - 1 - i) + from) % every === 0)
+  if (way === 'brick' && r.chance(0.15)) return out.fill(false)
+  return out
 }
 
 export interface Front { x0: number; z0: number; x1: number; z1: number; block: number }
@@ -98,12 +151,7 @@ export interface Layout { cells: Float32Array; kinds: Uint32Array; styles: Style
 
 export function layout(city: City): Layout {
   const { blocks, walls, land, town } = city
-  const count = blocks.length / BLOCK.width
-  const styles: Style[] = []
-  for (let b = 0; b < count; b++) {
-    const t = blocks.subarray(b * BLOCK.width, (b + 1) * BLOCK.width)
-    styles.push(styleOf(t[BLOCK.plot], t[BLOCK.year], t[BLOCK.use], t[BLOCK.floors], t[BLOCK.flags]))
-  }
+  const styles = stylesOf(blocks, walls)
   const trades = new Map<string, [number, number, number][]>()
   for (const [name, spots] of Object.entries(town.trade)) for (const [x, z] of spots) {
     const key = `${Math.floor(x / 16)},${Math.floor(z / 16)}`
@@ -143,11 +191,12 @@ export function layout(city: City): Layout {
     const w = long / n
     const r = dice(t[BLOCK.plot] * 7 + Math.round(long * 10))
     const plain = w < 1.75
-    const put = (kind: number, i: number, y: number, high: number, openW: number, openH: number, sill: number, depth: number, reach: number, extra: number, sunk = 0) => {
-      const x = front.x0 + ax * w * (i + 0.5), z = front.z0 + az * w * (i + 0.5)
-      cells.push(x, y, z, turn, w, high, openW, openH, sill, depth, reach, r.next(), front.block, kind, extra, sunk)
+    /** u: metres along the front to the middle of the cell. */
+    const place = (kind: number, u: number, wide: number, y: number, high: number, openW: number, openH: number, sill: number, depth: number, reach: number, extra: number, sunk = 0) => {
+      cells.push(front.x0 + ax * u, y, front.z0 + az * u, turn, wide, high, openW, openH, sill, depth, reach, r.next(), front.block, kind, extra, sunk)
       kinds.push(kind)
     }
+    const put = (kind: number, i: number, y: number, high: number, openW: number, openH: number, sill: number, depth: number, reach: number, extra: number, sunk = 0) => place(kind, w * (i + 0.5), w, y, high, openW, openH, sill, depth, reach, extra, sunk)
     // How this house does its storeys.
     const manner = st.manner
     // Where a way leads through the house its ground floor stays open.
@@ -174,32 +223,57 @@ export function layout(city: City): Layout {
     const topKind = floors >= 5 && (st.seed * 7) % 1 < 0.35 ? C.stone : C.french
     const some = dice(t[BLOCK.plot] + 77)
     // What the people of the house have hung out.
-    const flowers = some.chance(manner === 'old' ? 0.45 : manner === 'stone' ? 0.16 : 0.25) ? some.range(0.2, 0.6) : 0
-    const shades = some.chance(manner === 'modern' ? 0.45 : manner === 'old' ? 0.2 : 0.04) ? some.range(0.35, 0.8) : 0, cooled = manner === 'modern' ? 0.13 : manner === 'old' ? 0.035 : 0
+    const way = st.way, living = way === 'none' || way === 'brick' || way === 'terrace' || way === 'light'
+    const flowers = living && some.chance(manner === 'old' ? 0.45 : manner === 'stone' ? 0.16 : 0.4) ? some.range(0.15, 0.6) : 0
+    const shades = living && some.chance(way === 'brick' ? 0.8 : manner === 'modern' ? 0.45 : manner === 'old' ? 0.2 : 0.04) ? some.range(0.35, 0.8) : 0, cooled = way === 'brick' || way === 'terrace' ? 0.16 : manner === 'old' ? 0.035 : 0
     const simple = manner === 'old' && some.chance(0.4)
     const bare: number = simple ? C.simple : C.french
-    const modernBalconies = manner === 'modern' && (st.seed * 5) % 1 < 0.4
+    // Later houses: where their terraces are, whether people have glazed them in, fins before the panes, a top floor that steps back.
+    const cut = terraced(way, n, some), closing = some.range(0.15, 0.5), solid = some.chance(0.45), finned = (way === 'office' && some.chance(0.55)) || (way === 'curtain' && some.chance(0.3))
+    const attic = floors >= 4 && some.chance(way === 'light' || way === 'panel' ? 0.6 : way === 'terrace' ? 0.4 : way === 'brick' ? 0.25 : 0), strewn = some.chance(0.6)
+    let free = 0
     /** Flower pots, a sunblind or a cooler on the cell just made. */
     const hang = (i: number, y: number, up: number) => {
       const o = cells.length - CELL, kind = kinds[kinds.length - 1], [openW, openH, sill, depth, reach] = cells.slice(o + 6, o + 11)
-      const railed = kind === C.french || kind === C.wide || kind === C.simple || kind === C.shutter
+      const cutIn = kind === C.loggia, railed = cutIn || kind === C.french || kind === C.wide || kind === C.simple || kind === C.shutter || kind === C.terrace || kind === C.glassy
       if (railed && some.chance(flowers)) put(C.plants, i, y, up, openW, openH, sill, depth, reach, 0)
-      if (railed && some.chance(shades)) put(C.toldo, i, y, up, openW, openH, sill, depth, reach, 0)
-      // Between this window and the one before it.
-      if (i > 0 && kind !== C.bay && some.chance(cooled)) put(C.cool, i, y, up, openW, openH, sill, depth, 0, 0)
+      if (railed && some.chance(shades)) put(C.toldo, i, y, up, openW, openH, sill, depth, cutIn ? 0.95 : reach, 0)
+      // Between this window and the one before it, where the wall is wide enough.
+      const margin = (w - openW) / 2
+      if (i > 0 && margin > 0.42 && free > 0.42 && kind !== C.bay && some.chance(cooled)) put(C.cool, i, y, up, openW, openH, sill, depth, 0, 0)
+      free = kind === C.terrace ? 0 : margin
+    }
+    /** One storey of one bay of a later house. */
+    const storey = (i: number, s: number, y: number, up: number, ends: number) => {
+      const last = s === floors - 1, set = 0.95
+      if (last && attic) { put(C.attic, i, y, up, Math.min(st.wide + 0.5, w - 0.7), Math.min(2.25, up - 0.55), 0.06, 1.5, 0, ends + (solid ? 8 : 0)); return }
+      if (way === 'curtain') put(C.curtain, i, y, up, w, up - 0.75, 0.35, 0.06, 0, ends)
+      else if (way === 'office') put(C.ribbon, i, y, up, w, Math.min(1.75, up - 1.25), set, 0.22, 0, ends)
+      else if (way === 'panel') {
+        // The windows of one floor stand off from those of the next.
+        const part = Math.max(st.wide + 0.5, w * 0.55), rest = w - part, left = strewn ? (s + 8 + Math.floor(st.seed * 9)) % 2 === 0 : i < n / 2
+        place(C.panel, w * i + (left ? part / 2 : rest + part / 2), part, y, up, st.wide, up - 0.75, 0.35, 0.3, 0, ends)
+        place(C.blank, w * i + (left ? part + rest / 2 : rest / 2), rest, y, up, 0.1, 0.1, 0, 0.1, 0, ends)
+        return
+      } else if (cut[i] && way === 'brick') put(some.chance(closing) ? C.closed : C.loggia, i, y, up, w - 0.4, up - 0.42, 0.06, 1.3, 0, ends + (solid ? 8 : 0))
+      else if (cut[i] && way === 'terrace') put(C.terrace, i, y, up, Math.min(st.wide, w - 0.8), Math.min(2.25, up - 0.55), 0.08, 0.2, 1.15, ends + (solid ? 8 : 0))
+      else if (cut[i]) put(C.glassy, i, y, up, Math.min(st.wide, w - 0.8), Math.min(2.4, up - 0.5), 0.06, 0.26, s % 2 && strewn ? 0.12 : 0.9, ends)
+      else if (way === 'light') put(C.panel, i, y, up, Math.min(1.5, w - 0.8), up - 0.7, 0.25, 0.26, 0, ends)
+      else put(C.modern, i, y, up, Math.min(st.wide, w - 0.8), 1.4, set, 0.16, 0, ends)
+      if (kinds[kinds.length - 1] === C.glassy) { hang(i, y, up); put(C.pane, i, y, up, Math.min(st.wide, w - 0.8), Math.min(2.4, up - 0.5), 0.06, 0.26, s % 2 && strewn ? 0.12 : 0.9, 0) } else hang(i, y, up)
     }
     for (let i = 0; i < n; i++) {
       const x = front.x0 + ax * w * (i + 0.5), z = front.z0 + az * w * (i + 0.5)
       const here = land.at(x + nx * 0.6, z + nz * 0.6) + KERB
-      // The ground floor takes up the slope of the street.
-      const high = foot + low - here
+      // The ground floor takes up the slope of the street; where that leaves too much bare wall there are windows between.
+      const whole = foot + low - here, rows = plain || manner === 'mayor' || open.has(i) ? 0 : Math.max(0, Math.min(3, Math.floor((whole - 3.9) / BETWEEN))), high = whole - rows * BETWEEN
       const doorAt = Math.floor(n / 2)
       // Cells at the ends of the house carry its corner stones.
-      const ends = (i === 0 ? 1 : 0) + (i === n - 1 ? 2 : 0)
+      const ends_ = (i === 0 ? 1 : 0) + (i === n - 1 ? 2 : 0)
       if (open.has(i)) { /* a way through */ }
       else if (plain) put(C.blank, i, here, high, 0.1, 0.1, 0, 0.1, 0, 0, 0.8)
       else if (manner === 'mayor') put(C.arcade, i, here, high, w - 0.95, Math.min(high - 0.9, 3.7), 0, 2.4, 0, 0, 0.8)
-      else if (i === doorAt && (long > 6 || n < 3) && !(n < 3 && r.chance(0.5))) put(C.door, i, here, high, Math.min(1.55, w - 0.8), Math.min(high - 0.75, 3.35), 0.05, 0.35, 0, 0, 0.8)
+      else if (i === doorAt && (long > 6 || n < 3) && !(n < 3 && r.chance(0.5))) { if (way === 'none') put(C.door, i, here, high, Math.min(1.55, w - 0.8), Math.min(high - 0.75, 3.35), 0.05, 0.35, 0, 0, 0.8); else put(C.lobby, i, here, high, Math.min(2.3, w - 0.6), Math.min(high - 0.9, 2.75), 0.04, 0.75, 0, 0, 0.8) }
       else {
         const trade = civic ? -1 : tradeNear(x, z)
         if (civic ? false : trade >= 0 ? r.chance(0.93) : r.chance(manner === 'stone' ? 0.55 : 0.3)) {
@@ -208,23 +282,27 @@ export function layout(city: City): Layout {
           // Two bays look into one room: its middle lies between them.
           put(C.shop, i, here, high, w - (manner === 'old' ? 0.75 : 0.55), Math.min(high - 1.15, 3.2), 0.12, 0.28, i % 2 ? w / 2 : -w / 2, sign + room * 128, 0.8)
           shops.push({ x, z, nx, nz, trade: kind, wide: w })
-        } else put(manner === 'modern' ? C.stone : C.grille, i, here, high, Math.min(st.wide, w - 0.8), Math.min(2.1, high - 1.8), 1.0, 0.24, 0, ends, 0.8)
+        } else put(C.grille, i, here, high, Math.min(st.wide, w - 0.8), Math.min(2.1, high - 1.8), 1.0, 0.24, 0, ends_, 0.8)
       }
-      put(C.belt, i, foot + low - 0.02, 0.4, 1, 1, 0, 0, 0, 0)
+      for (let k = 1; k <= rows; k++) {
+        const y = foot + low - k * BETWEEN
+        if (manner === 'modern') storey(i, -k, y, BETWEEN, ends_)
+        else put(C.stone, i, y, BETWEEN, Math.min(st.wide, w - 0.8) * 0.9, 1.45, 0.75, 0.24, 0, ends_)
+      }
+      if (living) put(C.belt, i, foot + low - 0.02, 0.4, 1, 1, 0, 0, 0, 0)
       for (let s = 1; s < floors; s++) {
         const y = foot + low + (s - 1) * up
         const last = s === floors - 1
         if (plain) { put(C.blank, i, y, up, 0.1, 0.1, 0, 0.1, 0, 0); continue }
-        const wide = Math.min(st.wide, w - 0.85)
+        const wide = Math.min(st.wide, w - 0.85), ends = ends_ + (last ? LAST : 0)
         if (manner === 'modern') {
-          if (modernBalconies && i % 2 === 0) put(C.wide, i, y, up, wide, Math.min(2.15, up - 0.6), 0.1, 0.2, 0.95, ends)
-          else put(C.modern, i, y, up, Math.min(st.wide, w - 0.7), 1.45, 0.95, 0.16, 0, ends)
-          hang(i, y, up)
+          storey(i, s, y, up, ends)
+          if (finned) put(C.fins, i, y, up, w, up, 0, 0, 0.32, 0)
+          continue
         } else if (manner === 'stone') {
           const long_ = s === 1 || (floors > 6 && s === floors - 2)
           if (long_) put(C.wide, i, y, up, wide, up - 0.95, 0.1, 0.3, 0.7, ends)
           else put(C.stone, i, y, up, last ? wide * 0.8 : wide, last ? up - 1.55 : up - 1.25, 0.6, 0.28, 0, ends)
-          hang(i, y, up)
         } else if (manner === 'mayor') put(s === 1 ? C.wide : C.french, i, y, up, wide, up - 1.05, 0.1, 0.26, 0.5, 0)
         else {
           const tall = last ? up - 1.35 : up - 1.0
@@ -239,7 +317,7 @@ export function layout(city: City): Layout {
         piped.add(front.block)
         put(C.pipe, i, here, foot + t[BLOCK.high] - here, 1, 1, 0, 0, 0, 0)
       }
-      if (floors > 1 || long > 3) put(C.crown, i, foot + t[BLOCK.high], 1, 1, 1, 0, 0, 0, 0)
+      if (floors > 1 || long > 3) put(way === 'none' ? C.crown : C.coping, i, foot + t[BLOCK.high], 1, 1, 1, 0, 0, 0, 0)
     }
   }
   return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops, dressed, clothed, gates: gates.filter((g) => g.top > -1e3) }
