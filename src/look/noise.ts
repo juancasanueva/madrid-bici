@@ -5,8 +5,8 @@ import { floor, fract, texture, time, vec2, type Node } from './tsl'
 
 const CHANCES = 256
 /** Chance in a picture: far cheaper to look up than to work out at every point. */
+const data = (() => { const r = chance(7); return Uint8Array.from({ length: CHANCES * CHANCES }, () => r.next() * 255.99) })()
 const chances = (() => {
-  const r = chance(7), data = Uint8Array.from({ length: CHANCES * CHANCES }, () => r.next() * 255.99)
   const t = new THREE.DataTexture(data, CHANCES, CHANCES, THREE.RedFormat, THREE.UnsignedByteType)
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.minFilter = t.magFilter = THREE.LinearFilter
@@ -18,6 +18,12 @@ export const noise = (p: Node): Node => {
   // The corners of a square lie side by side in the picture: the sampler blends them, and the curve makes it smooth.
   const i = floor(p), f = fract(p)
   return texture(chances, i.add(f.mul(f).mul(f.mul(-2).add(3))).add(0.5).div(CHANCES)).level(0).r
+}
+/** The same worked out here instead of on the graphics card. */
+export const noiseAt = (x: number, y: number) => {
+  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g)
+  const at = (a: number, b: number) => data[(b & (CHANCES - 1)) * CHANCES + (a & (CHANCES - 1))] / 255
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
 }
 /** How still water leans: ripples of four sizes that cross, each turned against the last so that no grid shows. Flat far off, where they would only flicker. */
 export const ripples = (at: Node, away: Node): Node => {

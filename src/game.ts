@@ -30,6 +30,7 @@ import { Flight } from './ride/flight'
 import { buildHalos, Glows, shopPools, spread } from './look/glow'
 import { Herd } from './core/herd'
 import { Grass } from './city/grass'
+import { Spray } from './city/spray'
 import { Leaves } from './city/leaves'
 import { Focus } from './ride/focus'
 import { EYE, Rider } from './ride/rider'
@@ -83,9 +84,9 @@ export async function start() {
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 360))
   bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
   const wear = buildWear(city, floor, light)
-  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light)
+  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z))
   const halos = buildHalos(props.lamps, light), glows = new Glows(light)
-  scene.add(halos, glows.mesh, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
+  scene.add(halos, glows.mesh, spray.mesh, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -111,7 +112,7 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  await bake.run(renderer, scene, [halos, glows.mesh, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  await bake.run(renderer, scene, [halos, glows.mesh, spray.mesh, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })
   const ease = query.has('scale') ? null : new Ease()
@@ -232,6 +233,7 @@ export async function start() {
     Herd.look(camera.position, camera.position.y - city.land.at(camera.position.x, camera.position.z), city.town.gates)
     for (const herd of herds) herd.update(renderer, camera, look.sun, foot, shadow.reach, 1)
     leaves.update(renderer, dt, clock.value, middle(), mode === 'ride' ? bike : null, driving.traffic.cars)
+    spray.update(dt, mode === 'ride' ? bike : null, driving.traffic.cars, camera.position)
     glows.begin(camera.position)
     driving.shine(glows)
     props.shine(glows)
@@ -240,6 +242,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { STEPS,  bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
+  Object.assign(window as any, { game: { STEPS, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
   void EYE
 }
