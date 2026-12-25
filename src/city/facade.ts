@@ -545,12 +545,22 @@ export function buildFacades(city: City, light: Light) {
   return { herd, group: herd.group, made, ready: Promise.all([walls.ready, signs.ready]) }
 }
 
+/**
+ * The quads that make up a wall without windows, metres over its foot: bottom, top and whether it is of the stone of the base.
+ * They reach a little into the ground and under the roof, but never over each other, or they would flicker.
+ */
+export function strips(from: number, to: number, high: number): [number, number, boolean][] {
+  const bottom = from - (from === 0 ? 3 : 0.4), top = to + 0.35
+  if (high <= 0) return [[bottom, top, false]]
+  return to - high > 0.1 ? [[bottom, high, true], [high, top, false]] : [[bottom, top, true]]
+}
+
 function plainWalls(city: City, made: Layout) {
   const { blocks } = city, more = slits(city.walls, blocks), walls = new Float32Array(city.walls.length + more.length)
   walls.set(city.walls); walls.set(more, city.walls.length)
   /** How high the stone base of a great house reaches, metres over its foot. */
   const stone = (b: number) => { const t = blocks.subarray(b * BLOCK.width, (b + 1) * BLOCK.width), { order } = made.styles[b]; return order === 'none' ? 0 : t[BLOCK.low] + planOf(order, t[BLOCK.floors] - 1).base * t[BLOCK.up] }
-  /** By place: a wall, from where to where, and whether it is the base of a great house. */
+  /** By place: a wall and its piece. */
   const bins = new Map<number, [number, number, number, boolean][]>()
   for (let i = 0; i < walls.length; i += WALL.width) {
     const jog = Math.hypot(walls[i + WALL.x1] - walls[i + WALL.x0], walls[i + WALL.z1] - walls[i + WALL.z0]) < 0.36
@@ -558,8 +568,7 @@ function plainWalls(city: City, made: Layout) {
     const key = Math.floor((walls[i + 1] + W / 2) / 300) + Math.ceil(W / 300 + 1) * Math.floor((walls[i + 2] + H / 2) / 300)
     if (!bins.has(key)) bins.set(key, [])
     const [b, , , , , from, to] = walls.subarray(i, i + 7), high = from < 0.5 && (jog || i >= city.walls.length) ? Math.min(stone(b), to) : 0
-    if (high > 0) bins.get(key)!.push([i, from, high - 0.35, true])
-    if (to - high > 0.1) bins.get(key)!.push([i, high || from, to, false])
+    for (const piece of strips(from, to, high)) bins.get(key)!.push([i, ...piece])
   }
   return [...bins.values()].map((list) => {
     const n = list.length
@@ -568,7 +577,7 @@ function plainWalls(city: City, made: Layout) {
       const [b, x0, z0, x1, z1] = walls.subarray(i, i + 5)
       const foot = blocks[b * BLOCK.width + BLOCK.foot]
       const long = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / long, nz = -(x1 - x0) / long
-      const y0 = foot + from - (from === 0 ? 3 : 0.4), y1 = foot + to + 0.35, high = y1 - y0
+      const y0 = foot + from, y1 = foot + to, high = y1 - y0
       // Seen from outside the wall's end is on the left.
       pos.set([x1, y0, z1, x0, y0, z0, x0, y1, z0, x1, y1, z1], k * 12)
       for (let v = 0; v < 4; v++) nor.set([nx, 0, nz], k * 12 + v * 3)

@@ -1,3 +1,4 @@
+import { strips } from '../src/city/facade'
 import { describe, expect, it } from 'vitest'
 import { BLOCK, WALL } from '../src/city/data'
 import { slits } from '../src/city/walls'
@@ -30,4 +31,13 @@ describe('slits between the parts of a house', () => {
   it('are left where hardly any wall of one house stands above the pavement of the other', () => {
     expect(found([[2, 0, 0, 10, 0, 0, 20, 0], [0, 10.8, 0, 20, 0, 0, 0.6, 0]])).toEqual([])
   })
+})
+
+it('puts the stone base of a great house under the wall above it, not over it', () => {
+  // A jog from the ground to 24 metres on a base of 9: one ends where the other begins.
+  expect(strips(0, 24, 9)).toEqual([[-3, 9, true], [9, 24.35, false]])
+  // All of it base, and no base at all.
+  expect(strips(0, 9, 9)).toEqual([[-3, 9.35, true]])
+  expect(strips(0, 24, 0)).toEqual([[-3, 24.35, false]])
+  expect(strips(12, 24, 0)).toEqual([[11.6, 24.35, false]])
 })
