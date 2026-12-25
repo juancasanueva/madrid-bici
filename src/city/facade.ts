@@ -10,7 +10,7 @@ import { BLOCK, H, W, WALL, type City } from './data'
 import { dice, noise, stones } from './ground'
 import { CELL, HOMES, layout, type Layout } from './layout'
 import { C, P, pieces } from './modules'
-import { signSheet } from './signs'
+import { SIGN, signSheet } from './signs'
 
 /** How far the small things are drawn. */
 const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0] }
@@ -18,21 +18,22 @@ const linear = (hex: number) => new THREE.Color().setHex(hex)
 /** Paint as it is in the open: a little deeper in colour than on the card. */
 const warmed = (hex: number, share: number) => { const c = linear(hex), m = (c.r + c.g + c.b) / 3; return c.setRGB(m + (c.r - m) * 1.18, m + (c.g - m) * 1.18, m + (c.b - m) * 1.18).multiplyScalar(share) }
 
-/** What the shaders know about each house: wall, trim, paint and slat colours. */
-function styleTable(made: Layout) {
-  const data = new Float32Array(made.styles.length * 16)
+/** What the shaders know about each house: wall, trim, paint and slat colours; and after them how long the letters of each sign are. */
+function styleTable(made: Layout, letters: Float32Array) {
+  const data = new Float32Array(made.styles.length * 16 + letters.length * 4)
+  letters.forEach((long, i) => { data[made.styles.length * 16 + i * 4] = long })
   made.styles.forEach((st, i) => {
     const wall = warmed(st.wall, 0.7), trim = warmed(st.trim, 0.7), frame = linear(st.frame), slats = linear(st.slats)
     data.set([wall.r, wall.g, wall.b, st.layer, trim.r, trim.g, trim.b, st.manner === 'modern' ? 1 : 0, frame.r, frame.g, frame.b, st.seed, slats.r, slats.g, slats.b, st.manner === 'stone' ? 1 : 0], i * 16)
   })
-  return storage(new THREE.StorageBufferAttribute(data, 4), 'vec4', made.styles.length * 4).toReadOnly()
+  return storage(new THREE.StorageBufferAttribute(data, 4), 'vec4', data.length / 4).toReadOnly()
 }
 
 export function buildFacades(city: City, light: Light) {
   const made = layout(city)
-  const table = styleTable(made)
+  const { map: signs, letters } = signSheet()
+  const table = styleTable(made, letters)
   const look = light.look
-  const signs = signSheet()
 
   /** Wall of a house: plaster, brick or dressed stone, with the marks of rain. */
   const wall = (style: { wall: Node; seed: Node }, at: Node, up: Node, blur: Node) => {
@@ -250,9 +251,10 @@ export function buildFacades(city: City, light: Light) {
         colour.assign(wood.mul(noise(at.mul(vec2(26, 1.4))).mul(0.5).add(0.7))); rough.assign(0.38)
       }).ElseIf(is(P.sign), () => {
         const id = sign_
-        const size = vec2(cell.z.add(0.24), 0.58)
-        const q = vec2(middle.x.div(size.y.mul(8)).add(0.5), middle.y.sub(cell.w).sub(0.04).div(size.y)).toVar()
-        const ink = texture(signs, vec2(mod(id, 4).add(clamp(q.x, 0.002, 0.998)).div(4), floor(id.div(4)).add(float(1).sub(clamp(q.y, 0.03, 0.97))).div(32))).level(clamp(blur.mul(110).log2(), 0, 5))
+        // Long names shrink until they fit the board, with a little room at both ends.
+        const share = min(1, cell.z.add(0.04).div(max(table.element(uint(id.add(0.5)).add(made.styles.length * 4)).x, 0.1))).toVar()
+        const q = vec2(middle.x.div(SIGN.wide), middle.y.sub(cell.w).sub(0.04).div(SIGN.tall).sub(0.5)).div(share).add(0.5).toVar()
+        const ink = texture(signs, vec2(mod(id, 4).add(clamp(q.x, 0.002, 0.998)).div(4), floor(id.div(4)).add(float(1).sub(clamp(q.y, 0.03, 0.97))).div(32))).level(clamp(blur.mul(110).div(share).log2(), 0, 5))
         colour.assign(ink.rgb.mul(0.92)); rough.assign(0.45)
         glow.assign(ink.rgb.mul(ink.rgb).mul(vec3(1, 0.86, 0.66)).mul(mix(0.12, 0.6, step(0.55, fract(taste.mul(29))))))
       }).ElseIf(is(P.shop), () => {
