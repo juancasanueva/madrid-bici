@@ -72,6 +72,32 @@ describe('how a great house is put together', () => {
     }
   })
   it('comes out the same every time', () => { for (const f of many.slice(0, 60)) expect(compose(f)).toEqual(compose(f)) })
+  it('has a slim window in every face of a round corner, but none in a short step of the wall', () => {
+    for (const order of GREAT) for (const long of [1.05, 1.3, 1.6]) {
+      const windows = (f: FrontOf) => compose(f).filter((i) => FILLS.has(i.kind) && i.kind !== C.blank)
+      expect(windows(front(order, 7, long, { round: true })).length, order).toBeGreaterThanOrEqual(5)
+      for (const w of windows(front(order, 7, long, { round: true }))) { expect(w.openW).toBeGreaterThan(0.45); expect(w.openW).toBeLessThan(long - 0.45); expect(w.openH).toBeGreaterThan(w.openW) }
+      expect(windows(front(order, 7, long))).toEqual([])
+    }
+  })
+  it('keeps the wall whole behind the foot of a turret that hides the corner above', () => {
+    for (const order of GREAT) {
+      const f = front(order, 9, 3, { start: { cover: 99, mitre: 1, free: false } }), from = planOf(order, 8).base
+      const row = compose(f).filter((i) => FILLS.has(i.kind) && Math.abs(i.y - (LOW + (from - 1) * UP)) < 0.01)
+      expect(row.map((i) => i.kind)).toEqual([C.blank])
+    }
+  })
+  it('gives a part that rises alone over the roof a plain moulding, for a cornice would stop in the air', () => {
+    for (const order of GREAT) {
+      const deep = (raised: boolean) => compose(front(order, 9, 4, { raised })).filter((i) => i.kind === C.cornice || i.kind === C.eaves || i.kind === C.balus).length
+      expect(deep(true), order).toBe(0)
+      if (order !== 'deco') expect(deep(false), order).toBeGreaterThan(0)
+    }
+  })
+  it('sets no urns or points before the letters on its roof', () => {
+    for (const f of many) expect(compose({ ...f, lettered: true }).filter((i) => i.kind === C.urn || i.kind === C.pinnacle)).toEqual([])
+    expect(many.some((f) => compose(f).some((i) => i.kind === C.pinnacle))).toBe(true)
+  })
   it('turns runs round the corner only where there is one', () => {
     const all = compose(front('palace', 8, 20, { start: { cover: 0, mitre: 1, free: false }, end: { cover: 0, mitre: 0, free: true } })).filter((i) => i.kind === C.cornice).sort((a, b) => a.u - b.u)
     expect(all[0].sill).toBe(1); expect(all[0].depth).toBe(0)
@@ -171,6 +197,18 @@ describe('great houses in a street', () => {
     const steep = { ...town(20), land: { at: () => 597 } }, between = cellsOf(layout(steep), C.stone).filter((c) => c[1] < 600 + 4.6 - 0.1)
     expect(between.length).toBeGreaterThan(20)
     for (const c of between) expect(Math.floor(c[14] / EXTRA.rust) % 2).toBe(1)
+  })
+  it('have windows all the way round a corner that is drawn as many short faces', () => {
+    // A tower of twelve faces, a metre and a half each, as at the mouth of the Gran Vía.
+    const one = town(1), n = 12, r = 0.75 / Math.sin(Math.PI / n), at = (k: number) => [r * Math.cos((2 * Math.PI * k) / n), r * Math.sin((2 * Math.PI * k) / n)]
+    for (const more of [{}, { year: 1890, flags: 0, floors: 5, high: 4.6 + 4 * 3.45 }]) {
+      const t = town(1, more), walls = new Float32Array(n * WALL.width)
+      for (let k = 0; k < n; k++) walls.set([0, ...at(k), ...at(k + 1), 0, t.blocks[BLOCK.high], 0], k * WALL.width)
+      const laid = layout({ ...one, blocks: t.blocks, walls }), windows = cellsOf(laid, C.stone).filter((c) => c[1] > 600 + 4)
+      expect(windows.length).toBeGreaterThanOrEqual(n * 3)
+      expect(new Set(windows.map((c) => c[3].toFixed(2))).size).toBe(n)
+      expect(cellsOf(laid, C.grille).length).toBe(n)
+    }
   })
   it('come out the same every time', () => { const again = layout(row); expect(again.cells).toEqual(made.cells); expect(again.kinds).toEqual(made.kinds) })
 })

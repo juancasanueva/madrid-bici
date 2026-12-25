@@ -1,7 +1,7 @@
 /** Works out, from the records of each house, what its street front looks like: bays, storeys, balconies, shops. */
 import { dice } from '../core/dice'
 import { BLOCK, KERB, WALL, type City } from './data'
-import { compose, EXTRA, LOOKS, orderOf, towerItems, towersOf, type End, type Order } from './great'
+import { compose, EXTRA, LOOKS, orderOf, roofSigns, towerItems, towersOf, type End, type Order } from './great'
 import { GREAT, mitre, type Dressed, type Kit } from './kits'
 import { C } from './modules'
 import { BLADE, designShop, FRONT, HOMES, KIND, ROOMS, type Shop } from './shops'
@@ -136,7 +136,7 @@ function corners(all: Front[]) {
 }
 
 /** Finds the front that goes on where another one ends, of the same house and as high, and how what stands out turns from one to the other. */
-function joins(all: Front[], blocks: Float32Array) {
+function joins(all: Front[], blocks: Float32Array, lower = false) {
   const at = new Map<string, number[]>(), key = (x: number, z: number) => `${Math.round(x)},${Math.round(z)}`
   const add = (x: number, z: number, i: number) => { const k = key(x, z); if (!at.has(k)) at.set(k, []); at.get(k)!.push(i) }
   all.forEach((f, i) => { add(f.x0, f.z0, i); add(f.x1, f.z1, i) })
@@ -145,7 +145,9 @@ function joins(all: Front[], blocks: Float32Array) {
     const f = all[i], x = end === 'start' ? f.x0 : f.x1, z = end === 'start' ? f.z0 : f.z1
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of at.get(key(x + a, z + b)) ?? []) {
       const o = all[j], near = end === 'start' ? Math.hypot(o.x1 - x, o.z1 - z) : Math.hypot(o.x0 - x, o.z0 - z)
-      if (j === i || near > 0.3 || of(f, 'plot') !== of(o, 'plot') || Math.abs(of(f, 'foot') + of(f, 'high') - of(o, 'foot') - of(o, 'high')) > 0.05 || of(f, 'floors') !== of(o, 'floors')) continue
+      if (j === i || near > 0.3 || of(f, 'plot') !== of(o, 'plot')) continue
+      if (lower) { if (of(f, 'foot') + of(f, 'high') - of(o, 'foot') - of(o, 'high') > 1) return 1; continue }
+      if (Math.abs(of(f, 'foot') + of(f, 'high') - of(o, 'foot') - of(o, 'high')) > 0.05 || of(f, 'floors') !== of(o, 'floors')) continue
       return end === 'start' ? mitre(o, f) : mitre(f, o)
     }
     return undefined
@@ -220,7 +222,9 @@ export function layout(city: City): Layout {
     for (const c of w.covers) hidden.set(`${c.front},${c.at}`, c.long)
     for (const i of towerItems(w)) { cells.push(w.x, i.y, w.z, w.turn, w.r * 2, i.high, 1.1, 1.95, 0.72, 0, w.r, dice(Math.round(w.x * 31 + w.z * 17 + i.y * 7)).next(), w.block, i.kind, 0, 0); kinds.push(i.kind) }
   }
-  const joined = joins(all, blocks)
+  const joined = joins(all, blocks), over = joins(all, blocks, true), lettered = new Set(roofSigns(city, styles, all, towers).map((s) => s.block))
+  /** Whether a short face belongs to a round corner: the wall turns gently at one of its ends. */
+  const gentle = (turn?: number) => turn !== undefined && Math.abs(turn) > 0.02 && Math.abs(turn) < 0.33
   /** Houses that have their rain pipe. */
   const piped = new Set<number>()
   for (const [index, front] of all.entries()) {
@@ -237,7 +241,7 @@ export function layout(city: City): Layout {
     const n = long < 1.7 ? 1 : Math.max(1, Math.round(long / st.bay))
     const w = long / n
     const r = dice(t[BLOCK.plot] * 7 + Math.round(long * 10))
-    const plain = w < 1.75, great = st.order !== 'none'
+    const plain = w < 1.75, great = st.order !== 'none', round = plain && w >= 1 && (gentle(joined(index, 'start')) || gentle(joined(index, 'end')))
     /** u: metres along the front to the middle of the cell. */
     const place = (kind: number, u: number, wide: number, y: number, high: number, openW: number, openH: number, sill: number, depth: number, reach: number, extra: number, sunk = 0) => {
       cells.push(front.x0 + ax * u, y, front.z0 + az * u, turn, wide, high, openW, openH, sill, depth, reach, r.next(), front.block, kind, extra, sunk)
@@ -363,6 +367,7 @@ export function layout(city: City): Layout {
       // Cells at the ends of the house carry its corner stones.
       const ends_ = (i === 0 ? 1 : 0) + (i === n - 1 ? 2 : 0)
       if (open.has(i) || sold.has(i)) { /* a way through, or a shop */ }
+      else if (plain && round && manner !== 'mayor' && living_ && high > 3.3) put(C.grille, i, here, high, Math.min(w - 0.56, 1), Math.min(2.1, high - 1.8), 1.0, 0.24, 0, 0, 0.8)
       else if (plain) put(C.blank, i, here, high, 0.1, 0.1, 0, 0.1, 0, 0, 0.8)
       else if (manner === 'mayor') put(C.arcade, i, here, high, w - 0.95, Math.min(high - 0.9, 3.7), 0, 2.4, 0, 0, 0.8)
       else if (i === doorAt) {
@@ -387,6 +392,8 @@ export function layout(city: City): Layout {
       for (let s = 1; s < floors && !great; s++) {
         const y = foot + low + (s - 1) * up
         const last = s === floors - 1
+        if (plain && round && (way === 'curtain' || way === 'office')) { storey(i, s, y, up, 0); continue }
+        if (plain && round && manner !== 'mayor') { put(manner === 'modern' ? C.modern : C.stone, i, y, up, Math.min(w - 0.54, 1), manner === 'modern' ? 1.4 : up - 1.4, manner === 'modern' ? 0.95 : 0.6, manner === 'modern' ? 0.16 : 0.26, 0, 0); continue }
         if (plain) { put(C.blank, i, y, up, 0.1, 0.1, 0, 0.1, 0, 0); continue }
         const wide = Math.min(st.wide, w - 0.85), ends = ends_ + (last ? LAST : 0)
         if (manner === 'modern') {
@@ -423,7 +430,8 @@ export function layout(city: City): Layout {
     }
     if (great) {
       const end = (at: 'start' | 'end'): End => { const m = joined(index, at); return { cover: hidden.get(`${index},${at}`) ?? 0, mitre: m ?? 0, free: m === undefined } }
-      const all_ = compose({ order: st.order, grand: (t[BLOCK.flags] & 1) === 1, seed: st.seed, id: t[BLOCK.plot], floors, low, up, high: t[BLOCK.high], long, bay: st.bay, wide: st.wide, start: end('start'), end: end('end'), flat: !(t[BLOCK.flags] & 4) })
+      const all_ = compose({ order: st.order, grand: (t[BLOCK.flags] & 1) === 1, seed: st.seed, id: t[BLOCK.plot], floors, low, up, high: t[BLOCK.high], long, bay: st.bay, wide: st.wide, start: end('start'), end: end('end'), flat: !(t[BLOCK.flags] & 4),
+        round, lettered: lettered.has(front.block), raised: long < 5 && joined(index, 'start') === undefined && joined(index, 'end') === undefined && (over(index, 'start') ?? over(index, 'end')) !== undefined })
       for (const o of all_) place(o.kind, o.u, o.wide, foot + o.y, o.high, o.openW, o.openH, o.sill, o.depth, o.reach, o.extra)
     }
   }

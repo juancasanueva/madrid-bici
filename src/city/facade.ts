@@ -9,7 +9,7 @@ import {
   storage, uint, varying, vec2, vec3, vec4, normalGeometry, positionGeometry, sign, type Node,
 } from '../look/tsl'
 import { BLOCK, H, W, WALL, type City } from './data'
-import { EXTRA, ORDERS, roofSigns } from './great'
+import { EXTRA, ORDERS, planOf, roofSigns } from './great'
 import { dice, noise, stones } from './ground'
 import { CELL, FINISH, LAST, layout, NOTE, WAYS, type Layout } from './layout'
 import { C, P, pieces } from './modules'
@@ -499,7 +499,7 @@ export function buildFacades(city: City, light: Light) {
   const metre = attribute('metre', 'vec4')
   const styleAt = (k: number) => flat(table.element(uint(attribute('block', 'float')).mul(4).add(k)))
   void block
-  const sw = styleAt(0), sf = styleAt(2)
+  const sw = styleAt(0), trim = styleAt(1), sf = styleAt(2), based = flat(step(0.05, fract(attribute('block', 'float'))))
   const g = finding(() => {
     const at = vec2(metre.x, positionWorld.y)
     const w = wall(look, walls, { wall: sw, seed: sf.w } as Dress, at, float(3), fwidth(metre.y))
@@ -525,6 +525,8 @@ export function buildFacades(city: City, light: Light) {
     const frame = mix(vec3(0.5, 0.49, 0.46), vec3(0.13, 0.08, 0.05), step(0.6, fract(sf.w.mul(5.3))))
     const shade = smoothstep(2.4, 2.05, up).mul(0.5).add(0.5)
     const window = mix(mix(frame, glass, pane), slats, blind).mul(shade)
+    // What closes a slit in the base of a great house is of the stone of that base.
+    w.colour.assign(mix(w.colour, trim.rgb.mul(0.8), based))
     const colour = mix(mix(w.colour.mul(0.95), w.colour.mul(1.12).add(0.03), max(sill, edge.mul(0.8))), window, hole)
     const inside = hole.mul(pane).mul(float(1).sub(blind)).toVar()
     // In the evening somebody is at home behind some of them.
@@ -546,19 +548,24 @@ export function buildFacades(city: City, light: Light) {
 function plainWalls(city: City, made: Layout) {
   const { blocks } = city, more = slits(city.walls, blocks), walls = new Float32Array(city.walls.length + more.length)
   walls.set(city.walls); walls.set(more, city.walls.length)
-  const bins = new Map<number, number[]>()
+  /** How high the stone base of a great house reaches, metres over its foot. */
+  const stone = (b: number) => { const t = blocks.subarray(b * BLOCK.width, (b + 1) * BLOCK.width), { order } = made.styles[b]; return order === 'none' ? 0 : t[BLOCK.low] + planOf(order, t[BLOCK.floors] - 1).base * t[BLOCK.up] }
+  /** By place: a wall, from where to where, and whether it is the base of a great house. */
+  const bins = new Map<number, [number, number, number, boolean][]>()
   for (let i = 0; i < walls.length; i += WALL.width) {
     const jog = Math.hypot(walls[i + WALL.x1] - walls[i + WALL.x0], walls[i + WALL.z1] - walls[i + WALL.z0]) < 0.36
     if ((walls[i + WALL.kind] === 0 && !jog) || made.clothed.has(i)) continue
     const key = Math.floor((walls[i + 1] + W / 2) / 300) + Math.ceil(W / 300 + 1) * Math.floor((walls[i + 2] + H / 2) / 300)
     if (!bins.has(key)) bins.set(key, [])
-    bins.get(key)!.push(i)
+    const [b, , , , , from, to] = walls.subarray(i, i + 7), high = from < 0.5 && (jog || i >= city.walls.length) ? Math.min(stone(b), to) : 0
+    if (high > 0) bins.get(key)!.push([i, from, high - 0.35, true])
+    if (to - high > 0.1) bins.get(key)!.push([i, high || from, to, false])
   }
   return [...bins.values()].map((list) => {
     const n = list.length
     const pos = new Float32Array(n * 12), nor = new Float32Array(n * 12), met = new Float32Array(n * 16), blk = new Float32Array(n * 4), idx = new Uint32Array(n * 6)
-    list.forEach((i, k) => {
-      const [b, x0, z0, x1, z1, from, to] = walls.subarray(i, i + 7)
+    list.forEach(([i, from, to, based], k) => {
+      const [b, x0, z0, x1, z1] = walls.subarray(i, i + 5)
       const foot = blocks[b * BLOCK.width + BLOCK.foot]
       const long = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / long, nz = -(x1 - x0) / long
       const y0 = foot + from - (from === 0 ? 3 : 0.4), y1 = foot + to + 0.35, high = y1 - y0
@@ -566,7 +573,7 @@ function plainWalls(city: City, made: Layout) {
       pos.set([x1, y0, z1, x0, y0, z0, x0, y1, z0, x1, y1, z1], k * 12)
       for (let v = 0; v < 4; v++) nor.set([nx, 0, nz], k * 12 + v * 3)
       met.set([0, 0, long, high, long, 0, long, high, long, high, long, high, 0, high, long, high], k * 16)
-      blk.fill(b, k * 4, k * 4 + 4)
+      blk.fill(b + (based ? 0.1 : 0), k * 4, k * 4 + 4)
       idx.set([0, 1, 2, 0, 2, 3].map((v) => v + k * 4), k * 6)
     })
     const g = new THREE.BufferGeometry()

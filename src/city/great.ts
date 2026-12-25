@@ -48,8 +48,9 @@ export const turretFrom = (order: Order, storeys: number) => Math.max(planOf(ord
 
 /** cover: how much wall a turret hides there. mitre: how far what stands out runs on per metre, to meet its like round the corner. free: the row of the house ends. */
 export interface End { cover: number; mitre: number; free: boolean }
-/** Heights from the foot of the house, lengths from the front's first end, metres. grand: it stands on one of the great streets. flat: a roof one can walk on. */
-export interface FrontOf { order: Order; grand: boolean; seed: number; id: number; floors: number; low: number; up: number; high: number; long: number; bay: number; wide: number; start: End; end: End; flat: boolean }
+/** Heights from the foot of the house, lengths from the front's first end, metres. grand: it stands on one of the great streets. flat: a roof one can walk on.
+ * round: one of the short faces of a round corner. raised: a narrow part that rises over the rest of its house. lettered: letters stand on its roof. */
+export interface FrontOf { round?: boolean; raised?: boolean; lettered?: boolean; order: Order; grand: boolean; seed: number; id: number; floors: number; low: number; up: number; high: number; long: number; bay: number; wide: number; start: End; end: End; flat: boolean }
 /** A cell of the front; u: metres along it to the middle of the cell. In what runs along the front sill and depth are its mitres. */
 export interface Item { kind: number; u: number; wide: number; y: number; high: number; openW: number; openH: number; sill: number; depth: number; reach: number; extra: number }
 
@@ -73,6 +74,7 @@ export function compose(f: FrontOf): Item[] {
       if (openW < 0.5 || openH < 0.7) add(C.blank, u, wide, y, up, 0.1, 0.1, 0, 0.1, 0, extra)
       else add(kind, u, wide, y, up, openW, openH, sill, depth, reach, extra)
     }
+    if (f.round && wide >= 1 && wide < 1.75) { fits(Math.min(usual, wide - 0.54, 1), t - 1.12 - raise, 0.52 + raise, 0.28); if (items[items.length - 1].kind !== C.blank) items[items.length - 1].kind = C.stone; return items[items.length - 1] }
     if (wide < 1.7) kind = C.blank
     else if (wide < 2.6 && kind !== C.french && kind !== C.oriel) kind = C.stone
     if (kind === C.noble) fits(Math.min(usual, wide - 1.05), t - 1.32, 0.12, 0.3)
@@ -91,15 +93,17 @@ export function compose(f: FrontOf): Item[] {
   /** A whole storey; `pick` says what stands in each bay. */
   const storey = (s: number, pick: (i: number, n: number) => [number, Parameters<typeof cell>[4]?], extra = 0) => {
     const g = grid(s)
-    if (!g.n) { add(C.blank, long / 2, long, Y(s), up, 0.1, 0.1, 0, 0.1, 0, extra); return }
+    // The foot of a turret hangs before the storey under it, where that is the corner itself.
+    if (!g.n || (s === from - 1 && f.start.cover >= long)) { add(C.blank, long / 2, long, Y(s), up, 0.1, 0.1, 0, 0.1, 0, extra); return }
     if (g.a > 0.001) add(C.blank, g.a / 2, g.a, Y(s), up, 0.1, 0.1, 0, 0.1, 0, extra)
     if (g.b > 0.001) add(C.blank, long - g.b / 2, g.b, Y(s), up, 0.1, 0.1, 0, 0.1, 0, extra)
     for (let i = 0; i < g.n; i++) { const [kind, more = {}] = pick(i, g.n); cell(kind, s, g.a + g.w * (i + 0.5), g.w, { ...more, extra: extra + (more.extra ?? 0) + (s === storeys - 1 ? 4 : 0) }) }
   }
   /** What runs along the whole front, round its corners and into its turrets. */
-  const along = (kind: number, y: number, size = 3.2, a = y > Y(from) - 0.6 ? f.start.cover : 0, b = y > Y(from) - 0.6 ? f.end.cover : 0, joins = true) => {
+  const along = (kind_: number, y: number, size = 3.2, a = y > Y(from) - 0.6 ? f.start.cover : 0, b = y > Y(from) - 0.6 ? f.end.cover : 0, joins = true) => {
     const x0 = a > 0 ? a - 0.35 : 0, x1 = long - (b > 0 ? b - 0.35 : 0), m = Math.max(1, Math.round((x1 - x0) / size)), v = (x1 - x0) / m
     if (v < 0.05) return
+    const kind = f.raised && (kind_ === C.cornice || kind_ === C.eaves) ? C.string : kind_
     for (let i = 0; i < m; i++) add(kind, x0 + v * (i + 0.5), v, y, kind === C.mansard ? 5 : 1, Math.min(1.1, v * 0.4), 1.35, i === 0 && !a && joins ? f.start.mitre : 0, i === m - 1 && !b && joins ? f.end.mitre : 0, 0, (i === 0 && (f.start.free || a > 0 || !joins)) || (i === m - 1 && (f.end.free || b > 0 || !joins)) ? EXTRA.closed : 0)
   }
   /** Pillars between the bays, u by u. At the ends of the front they stand just inside it. */
@@ -116,7 +120,7 @@ export function compose(f: FrontOf): Item[] {
   const middle = n % 2 ? [mid] : [mid - 0.5, mid + 0.5], isMiddle = (i: number) => middle.includes(i)
   /** The edge of a flat roof: balusters, with urns or points of stone on some of their posts, or a roof of slate behind them. */
   const parapet = (y: number, crown: 'urns' | 'points' | 'slate' | 'none') => {
-    if (!f.flat) return
+    if (!f.flat || f.raised) return
     along(C.balus, y, 2.9)
     if (crown === 'slate') {
       const a = f.start.cover ? f.start.cover + 0.6 : f.start.free ? 0.3 : 5.4, b = f.end.cover ? f.end.cover + 0.6 : f.end.free ? 0.3 : 5.4
@@ -124,7 +128,7 @@ export function compose(f: FrontOf): Item[] {
       crown = 'urns'
     }
     const kind = crown === 'urns' ? C.urn : crown === 'points' ? C.pinnacle : -1
-    if (kind < 0 || long < 5) return
+    if (kind < 0 || f.lettered || long < 5) return
     const posts = items.filter((i) => i.kind === C.balus && Math.abs(i.y - y) < 0.01), every = posts.length > 8 ? 3 : 2
     posts.forEach((q, i) => { if (i % every === 0 || i === posts.length - 1) add(kind, i === posts.length - 1 && i % every ? q.u + q.wide / 2 - 0.4 : q.u - q.wide / 2 + (i ? 0 : 0.4), 0.7, y + 1.0, 1) })
   }
