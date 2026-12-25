@@ -16,6 +16,7 @@ from shapely.geometry import box
 from shapely.ops import unary_union
 
 import build
+import fetch
 from area import CX, CY, FAR, H, OUT, RAW, RIM, W, X0, X1, Y0, Y1
 from crowns import crowns
 
@@ -52,6 +53,13 @@ def pictures():
     return near, far
 
 
+def gaps():
+    """What could not be downloaded stays black or empty in the ring, so it is said aloud."""
+    missing = [name for name, *_ in fetch.jobs() if name.startswith(("rim_", "far")) and not (RAW / name).exists()]
+    if missing:
+        build.say("MISSING", *missing)
+
+
 def blank(image, wide, deep, hole):
     """Fills what other pictures cover with one colour, so that it costs nothing to load."""
     sx, sy = image.width / wide, image.height / deep
@@ -62,6 +70,7 @@ def blank(image, wide, deep, hole):
 
 
 def main():
+    gaps()
     near, far = pictures()
     fine, land = build.Ground(build.terrain()), far_land()
 
