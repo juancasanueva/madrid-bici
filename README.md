@@ -1,6 +1,6 @@
 # Ride a bike through Madrid
 
-A bicycle ride through the centre of Madrid in the browser. You fly in past the Almudena and the Royal Palace, land on a bike on the Gran Vía and ride wherever you like, from the Royal Palace to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights and people who wait at the zebras.
+A bicycle ride through the centre of Madrid in the browser. You fly in past the Almudena and the Royal Palace, land on a bike on the Gran Vía and ride wherever you like, from the Royal Palace to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights, buses that halt at their stops, crowds where Madrid is busy and people talking over a drink at the café tables.
 
 ![Riding down the Gran Vía towards the Metrópolis building at dusk](docs/gran-via.webp)
 
@@ -8,8 +8,9 @@ A bicycle ride through the centre of Madrid in the browser. You fly in past the 
 | --- | --- |
 | ![Sunset over the Casa de Campo from the railing of the Royal Palace](docs/palace.webp) | ![The Gran Vía and the Telefónica tower in the evening](docs/telefonica.webp) |
 | ![Great houses of the 1920s on the Gran Vía](docs/houses.webp) | ![Riding down the Calle de la Cava Baja after a shower](docs/cava-baja.webp) |
-| ![The Metrópolis building against the sun, pigeons on the wet pavement](docs/metropolis.webp) | ![The Plaza Mayor with its towers and arcades](docs/plaza-mayor.webp) |
-| ![The Palacio de Cibeles behind a zebra crossing](docs/cibeles.webp) | ![Shops on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
+| ![People at a café table and out for a walk on the Gran Vía](docs/terrace.webp) | ![The Gran Vía in the afternoon, a bus coming up the street](docs/afternoon.webp) |
+| ![The Metrópolis building at dusk, a table outside a restaurant and pigeons around a bench](docs/metropolis.webp) | ![The Plaza Mayor in the afternoon with its terraces and arcades](docs/plaza-mayor.webp) |
+| ![The Palacio de Cibeles behind a zebra crossing](docs/cibeles.webp) | ![The crowd on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
 
 These are pictures of the running game.
 
@@ -96,10 +97,10 @@ Put these behind the address, and join them with `&`:
 | `on=Gran_Vía` | Starts on that street |
 | `at=x,z,degrees` | Starts at that spot |
 | `view=x,y,z,tx,ty,tz` | Holds the camera still |
-| `cars=0`, `people=0` | Empties the streets |
+| `cars=0`, `people=0` | Empties the streets; the usual numbers are 260 and 1000 |
 | `scale=1` | Fixed resolution, no automatic steps |
 
-`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window). Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
+`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window); `node tools/passes.mjs` with the same query tells what the graphics card spends its time on, pass by pass. Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
 
 `node tools/assets/posters.mjs` prints the street posters from photographs taken in the game.
 
