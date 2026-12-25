@@ -164,7 +164,7 @@ export class Ears {
       if (v < 0.4) continue
       const gone = (this.feet.get(p) ?? this.dice.next()) + (v * dt) / STEP
       this.feet.set(p, gone % 1)
-      if (gone >= 1) out.push({ what: 'step', x: p.x, z: p.z, loud: this.dice.range(0.35, 0.6), near: 1.3, far: 9, rate: this.dice.range(0.92, 1.08) })
+      if (gone >= 1) out.push({ what: 'step', x: p.x, z: p.z, loud: this.dice.range(0.14, 0.3), near: 1.3, far: 9, rate: this.dice.range(0.92, 1.08) })
     }
   }
 

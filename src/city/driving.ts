@@ -7,7 +7,7 @@ import { SIZE, words, type Fleet } from './fleet'
 import type { Floor } from './floor'
 import { anyCar, paintOf } from './parked'
 import type { Pole } from './props'
-import type { Roads } from './roads'
+import { green, type Roads } from './roads'
 import { DWELL, Traffic, type Car, type Rider, type Ways } from './traffic'
 
 const HEAD = [1, 0.9, 0.72], TAIL = [1, 0.06, 0.03], AMBER = [1, 0.36, 0.03]
@@ -119,13 +119,6 @@ export class Driving {
     }
   }
 
-  /** The nearest engine, for the ear. */
-  heard(at: Rider) {
-    let best = 40, found: { near: number; side: number; speed: number } | null = null
-    for (const c of this.traffic.cars) {
-      const dx = c.x - at.x, dz = c.z - at.z, d = Math.hypot(dx, dz)
-      if (d < best) { best = d; found = { near: d, side: (Math.cos(at.heading) * dx + Math.sin(at.heading) * dz) / Math.max(d, 1), speed: c.v } }
-    }
-    return found
-  }
+  /** Whether that car has a red light before it. */
+  red(c: Car, clock: number) { return c.lane.light >= 0 && !green(c.lane.light, clock) }
 }
