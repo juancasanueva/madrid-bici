@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import type { Herd } from '../core/herd'
-import type { Glows } from '../look/glow'
+import type { Beams, Glows } from '../look/glow'
 import { SIZE, words, type Fleet } from './fleet'
 import type { Floor } from './floor'
 import { anyCar, paintOf } from './parked'
@@ -87,17 +87,18 @@ export class Driving {
   /** Indicators go on and off three times in two seconds, each car in its own time. */
   private blinks(i: number) { return this.side[i] !== 0 && (this.clock * 1.5 + this.traffic.cars[i].seed) % 1 < 0.5 }
 
-  /** Head lamps, tail lamps and brake lights that shine towards the eye. */
-  shine(glows: Glows) {
+  /** Head lamps, tail lamps and brake lights that shine towards the eye, and in the evening on the road. */
+  shine(glows: Glows, beams: Beams, evening: boolean) {
     this.traffic.cars.forEach((c, i) => {
       const o = i * 16, y = this.rows[o + 1], fx = Math.sin(c.heading), fz = -Math.cos(c.heading), { front, rear } = this.fleet.lamps.get(c.kind)!, pitch = Math.sin(this.rows[o + 4])
+      if (evening) beams.add(c.x - fx * front[2], c.z - fz * front[2], fx, fz, 13, 6.5, 1)
       for (const side of front[0] ? [1, -1] : [1]) {
         if (this.side[i] === side && this.blinks(i)) {
           glows.add(c.x - fx * front[2] - fz * front[0] * 1.12 * side, y + front[1] - front[2] * pitch, c.z - fz * front[2] + fx * front[0] * 1.12 * side, 0.3, fx, fz, AMBER, 0.7)
           glows.add(c.x - fx * rear[2] - fz * rear[0] * 1.12 * side, y + rear[1] - rear[2] * pitch, c.z - fz * rear[2] + fx * rear[0] * 1.12 * side, 0.3, -fx, -fz, AMBER, 0.7)
         }
-        glows.add(c.x - fx * front[2] - fz * front[0] * side, y + front[1] - front[2] * pitch, c.z - fz * front[2] + fx * front[0] * side, 0.55, fx, fz, HEAD, 0.8)
-        glows.add(c.x - fx * rear[2] - fz * rear[0] * side, y + rear[1] - rear[2] * pitch, c.z - fz * rear[2] + fx * rear[0] * side, 0.42, -fx, -fz, TAIL, 0.12 + 0.9 * c.braking)
+        glows.add(c.x - fx * front[2] - fz * front[0] * side, y + front[1] - front[2] * pitch, c.z - fz * front[2] + fx * front[0] * side, evening ? 0.8 : 0.55, fx, fz, HEAD, evening ? 1.15 : 0.8)
+        glows.add(c.x - fx * rear[2] - fz * rear[0] * side, y + rear[1] - rear[2] * pitch, c.z - fz * rear[2] + fx * rear[0] * side, evening ? 0.6 : 0.42, -fx, -fz, TAIL, (evening ? 0.5 : 0.12) + 0.9 * c.braking)
       }
     })
   }

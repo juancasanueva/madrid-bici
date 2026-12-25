@@ -1,6 +1,7 @@
 /** Light that lamps and shop windows give: warm pools on the ground, and the soft bloom of a lamp seen in the haze. */
 import * as THREE from 'three/webgpu'
-import { cameraPosition, cameraViewMatrix, exp, instancedBufferAttribute, mix, mrt, normalize, positionGeometry, uv, varying, vec2, vec3, vec4, type Node } from './tsl'
+import { evening } from '../light/hour'
+import { cameraPosition, cameraViewMatrix, exp, float, instancedBufferAttribute, max, mix, mrt, normalize, positionGeometry, smoothstep, uv, varying, vec2, vec3, vec4, type Node } from './tsl'
 import type { Light } from './lit'
 
 /** A place that is lit from close by: r is how far the light reaches, power 1 a bright shop window. */
@@ -48,7 +49,7 @@ function haloes(spot: THREE.InstancedBufferAttribute, tone: THREE.InstancedBuffe
   // A little towards the eye, or the lamp itself would cut it.
   const eye = normalize(cameraPosition.sub(at.xyz))
   m.positionNode = at.xyz.add(eye.mul(at.w.mul(0.3).min(0.35))).add(axis('x').mul(positionGeometry.x).add(axis('y').mul(positionGeometry.y)).mul(at.w.mul(2)))
-  m.colorNode = vec4(varying(own.mul(mix(1, sunny, light.bake.sunlit(at.xyz, 1)))).mul(halo()), 1)
+  m.colorNode = vec4(varying(own.mul(mix(1, sunny, light.bake.sunlit(at.xyz, 1))).mul(evening.mul(0.7).add(1))).mul(halo()), 1)
   // It adds light only: motion added to that of what is behind would leave its edges ragged.
   m.mrtNode = mrt({ velocity: vec2(0) })
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m)
@@ -90,6 +91,60 @@ export class Glows {
     for (let i = this.n; i < this.mesh.count; i++) this.spot.setXYZW(i, 0, -1e4, 0, 0)
     this.mesh.count = Math.max(this.n, 1)
     this.spot.needsUpdate = this.tone.needsUpdate = true
+  }
+  get count() { return this.n }
+}
+
+/** What head lamps throw on the road before them: long patches of light that lie on the street, gathered anew for every picture. */
+export class Beams {
+  readonly mesh: THREE.Mesh
+  private readonly from: THREE.InstancedBufferAttribute
+  private readonly size: THREE.InstancedBufferAttribute
+  private n = 0
+  private readonly eye = new THREE.Vector3()
+
+  constructor({ bake }: Pick<Light, 'bake'>, readonly room = 48) {
+    this.from = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4)
+    this.size = new THREE.InstancedBufferAttribute(new Float32Array(room * 3), 3)
+    this.from.setUsage(THREE.DynamicDrawUsage)
+    this.size.setUsage(THREE.DynamicDrawUsage)
+    // Enough corners to follow the rise and fall of a street.
+    const shape = new THREE.PlaneGeometry(1, 1, 4, 8), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    // Multiplies what lies there: asphalt, leaves and paint stand out as under any other lamp, instead of a sheet of light over them.
+    m.blending = THREE.CustomBlending
+    m.blendSrc = THREE.DstColorFactor
+    m.blendDst = THREE.OneFactor
+    m.blendSrcAlpha = THREE.ZeroFactor
+    m.blendDstAlpha = THREE.OneFactor
+    const from = instancedBufferAttribute(this.from), size = instancedBufferAttribute(this.size), side = positionGeometry.x, on = positionGeometry.y.add(0.5)
+    const at = from.xy.add(from.zw.mul(on.mul(size.x))).add(vec2(from.w.negate(), from.z).mul(side.mul(size.y).mul(on.mul(0.7).add(0.3))))
+    // Nearer to the eye than the street by a hair, or its bumps would show through.
+    const flat = vec3(at.x, bake.ground(at).add(0.035), at.y)
+    m.positionNode = flat.add(normalize(cameraPosition.sub(flat)).mul(0.06))
+    const p = varying(vec3(side.mul(2), on, size.z))
+    // Two lamps side by side whose cones melt into one, bright close by and thinning out.
+    const cone = exp(p.x.mul(p.x).mul(-3.4)).mul(smoothstep(1, 0.7, p.x.abs())), way = smoothstep(0, 0.22, p.y).mul(float(1).sub(p.y)).div(p.y.mul(p.y).mul(6).add(0.6))
+    const place = varying(flat), around = bake.around(place.add(vec3(0, 1.8, 0)), vec3(0, 1, 0)), there = bake.skyColour.mul(around.sky).add(around.glow)
+    m.colorNode = vec4(vec3(1, 0.93, 0.8).mul(cone.mul(way).mul(p.z)).div(max(there, 0.05)), 1)
+    m.mrtNode = mrt({ velocity: vec2(0) })
+    this.mesh = new THREE.Mesh(shape, m)
+    this.mesh.count = 1
+    this.mesh.frustumCulled = false
+    this.mesh.matrixAutoUpdate = false
+    this.mesh.name = 'beams'
+  }
+  begin(eye: THREE.Vector3) { this.eye.copy(eye); this.n = 0 }
+  /** wx, wz: where the lamp points; long, wide: metres. */
+  add(x: number, z: number, wx: number, wz: number, long: number, wide: number, power: number) {
+    const d = Math.hypot(this.eye.x - x, this.eye.z - z), k = power * Math.min(1, (90 - d) / 25)
+    if (k <= 0.01 || this.n >= this.room) return
+    this.from.setXYZW(this.n, x, z, wx, wz)
+    this.size.setXYZ(this.n++, long, wide, k)
+  }
+  end() {
+    if (!this.n) this.size.setXYZ(0, 0, 0, 0)
+    this.mesh.count = Math.max(this.n, 1)
+    this.from.needsUpdate = this.size.needsUpdate = true
   }
   get count() { return this.n }
 }

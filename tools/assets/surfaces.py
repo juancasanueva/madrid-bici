@@ -1,6 +1,6 @@
 """Fetches CC0 surfaces and the sky, and packs them into the pictures the game loads (public/look).
 
-  uv run --with numpy,pillow,opencv-python-headless,scipy tools/assets/surfaces.py [sky]
+  uv run --with numpy,pillow,opencv-python-headless,scipy tools/assets/surfaces.py [sky] [dusk]
 """
 import gzip
 import io
@@ -26,6 +26,7 @@ LAYERS = ["Asphalt031", "Asphalt015", "PavingStones115A", "PavingStones128", "Pa
 # Layers put together from many cut-out pictures: how much of a spot is covered stands where other layers keep the roughness.
 CUT = ("fallen", "covers")
 SKY = "table_mountain_2_puresky"
+DUSK = "belfast_sunset_puresky"
 # Where the sun shall stand, degrees: late on an autumn afternoon.
 SUN = 23
 
@@ -144,12 +145,35 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def sky():
-    path = get(f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/{SKY}_8k.hdr", RAW / f"{SKY}_8k.hdr")
+def photographed(name):
+    """A sky as light, and where in it the sun stands or has gone down."""
+    path = get(f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/{name}_8k.hdr", RAW / f"{name}_8k.hdr")
     hdr = cv2.cvtColor(cv2.imread(str(path), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGR2RGB)
-    h, w = hdr.shape[:2]
     light = hdr @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     v, u = np.unravel_index(cv2.GaussianBlur(light, (0, 0), 6).argmax(), light.shape)
+    return hdr, v, u
+
+
+def keep(top, h, ground, name, small_name):
+    """The picture one sees, and a small one of all around for what mirrors it."""
+    rows = len(top)
+    print(name, "mean", top[: h // 2].mean((0, 1)), "brightest", top.max())
+    # More steps for the dark blue than for the clouds; decoded in Look.skyAt.
+    coded = (top / (top + 1)) ** (1 / 1.6)
+    noise = np.random.default_rng(1).random(coded.shape) - 0.5
+    Image.fromarray((coded * 255 + 0.5 + noise).clip(0, 255).astype(np.uint8)).save(OUT / name, quality=97, method=4, use_sharp_yuv=True)
+    whole = np.concatenate([top, np.repeat(top[-1:], h - rows, 0)])
+    small = cv2.resize(whole, (512, 256), interpolation=cv2.INTER_AREA)
+    warm = np.array(ground, np.float32) * small[:128].mean()
+    fade = np.clip((np.arange(256) - 126) / 8, 0, 1)[:, None, None]
+    small = small * (1 - fade) + warm * fade
+    rgba = np.concatenate([small, np.ones((256, 512, 1))], -1).astype(np.float16)
+    (OUT / small_name).write_bytes(gzip.compress(rgba.tobytes(), 9, mtime=0))
+
+
+def sky():
+    hdr, v, u = photographed(SKY)
+    h, w = hdr.shape[:2]
     print("sun of the picture", 90 - 180 * (v + 0.5) / h, "the game's", SUN)
     # The photographed sun stands too low for the streets: its disc is taken out, its glow stays as haze over the
     # horizon, and the game puts its own sun where the shadows say.
@@ -165,27 +189,48 @@ def sky():
     grey = top.mean(-1, keepdims=True)
     blue = (grey + (top - grey) * 1.22).clip(0) * np.array([0.86, 1.0, 1.2])
     top = (blue * (1 - white) + top * np.array([1.12, 1.04, 0.97]) * white).astype(np.float32) * 1.25
-    sun = dict(u=float((u + 0.5) / w), elevation=SUN)
-    print("mean", top[: h // 2].mean((0, 1)), "brightest", top.max())
-    # More steps for the dark blue than for the clouds; decoded in Look.skyAt.
-    coded = (top / (top + 1)) ** (1 / 1.6)
-    noise = np.random.default_rng(1).random(coded.shape) - 0.5
-    Image.fromarray((coded * 255 + 0.5 + noise).clip(0, 255).astype(np.uint8)).save(OUT / "sky.webp", quality=97, method=4, use_sharp_yuv=True)
-    whole = np.concatenate([top, np.repeat(top[-1:], h - rows, 0)])
-    small = cv2.resize(whole, (512, 256), interpolation=cv2.INTER_AREA)
-    warm = np.array([0.30, 0.27, 0.235], np.float32) * small[:128].mean()
-    fade = np.clip((np.arange(256) - 126) / 8, 0, 1)[:, None, None]
-    small = small * (1 - fade) + warm * fade
-    rgba = np.concatenate([small, np.ones((256, 512, 1))], -1).astype(np.float16)
-    (OUT / "light.bin.gz").write_bytes(gzip.compress(rgba.tobytes(), 9, mtime=0))
-    return sun | dict(rows=rows, height=h)
+    keep(top, h, [0.30, 0.27, 0.235], "sky.webp", "light.bin.gz")
+    return dict(u=float((u + 0.5) / w), elevation=SUN, rows=rows, height=h)
+
+
+def dusk():
+    """The same half an hour after the sun has gone: deep blue overhead, embers where it went down, clouds between."""
+    hdr, v, u = photographed(DUSK)
+    h, w = hdr.shape[:2]
+    rows = h // 2 + 64
+    top = hdr[:rows].copy()
+    high, wide = np.mgrid[:rows, :w].astype(np.float32)
+    up = (90 - 180 * (high + 0.5) / h).clip(0)
+    side = np.abs((wide - u + w / 2) % w - w / 2) * 360 / w
+    # Broad light and the drawing of the clouds are kept apart: the first is made anew, the second stays.
+    bright = top @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    # All around without a seam.
+    round_ = np.concatenate([bright[:, -600:], bright, bright[:, :600]], 1)
+    broad = np.exp(cv2.GaussianBlur(np.log(round_ + 1e-3), (0, 0), 170))[:, 600:-600]
+    drawing = (bright / broad).clip(0.35, 2.6)[..., None]
+    hue = top / np.maximum(top.max(-1, keepdims=True), 1e-3)
+    ember = np.exp(-((side / 62) ** 2))
+    deep = np.array([0.085, 0.14, 0.27], np.float32)
+    pale = np.array([0.31, 0.34, 0.47], np.float32)
+    rose = np.array([0.86, 0.38, 0.29], np.float32)
+    gold = np.array([3.4, 1.22, 0.30], np.float32)
+    veil = np.exp(-up / 15)[..., None]
+    base = deep * (1 - veil) + pale * veil
+    base = base + (rose * np.exp(-((up - 9) / 9) ** 2)[..., None] * (0.25 + 0.75 * ember[..., None])) * 0.75
+    base = base + gold * (np.exp(-up / 4.2) * ember)[..., None]
+    # Clouds high up catch the last red, those over the horizon stand dark before it.
+    lift = drawing ** (1.15 + 0.35 * ((up - 6) / 16).clip(0, 1))[..., None]
+    top = (base * lift * (hue / hue.mean(-1, keepdims=True)) ** 0.8).astype(np.float32).clip(0, 6)
+    keep(top, h, [0.34, 0.27, 0.22], "sky-evening.webp", "light-evening.bin.gz")
+    return dict(u=float((u + 0.5) / w), rows=rows, height=h)
 
 
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    if "sky" in sys.argv:
-        look = json.loads((OUT / "look.json").read_text()) | dict(sky=sky())
+    skies = {name: work for name, work in dict(sky=sky, dusk=dusk).items() if name in sys.argv}
+    if skies:
+        look = json.loads((OUT / "look.json").read_text()) | {name: work() for name, work in skies.items()}
         sys.exit((OUT / "look.json").write_text(json.dumps(look)) and 0)
     with ThreadPoolExecutor(4) as pool:
         made = list(pool.map(layer, LAYERS))
@@ -193,6 +238,6 @@ if __name__ == "__main__":
         # Two side by side: a picture of this kind may not be higher than 16383 points.
         sheet = np.concatenate([np.concatenate([made[i][k], made[i + 1][k]], 1) for i in range(0, len(made), 2)])
         Image.fromarray(sheet).save(OUT / f"{name}.webp", quality=quality, method=4)
-    look = dict(size=SIZE, layers=LAYERS, cut=[LAYERS.index(n) for n in CUT], mean=[[round(float(c / 255), 4) for c in m[2]] for m in made], sky=sky())
+    look = dict(size=SIZE, layers=LAYERS, cut=[LAYERS.index(n) for n in CUT], mean=[[round(float(c / 255), 4) for c in m[2]] for m in made], sky=sky(), dusk=dusk())
     (OUT / "look.json").write_text(json.dumps(look))
     print({p.name: p.stat().st_size // 1024 for p in OUT.iterdir()})

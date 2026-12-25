@@ -1,5 +1,6 @@
 /** three's shading language without its types, which cannot follow computed nodes. */
 import * as TSL from 'three/tsl'
+import { TextureNode, type Texture } from 'three/webgpu'
 
 const t = TSL as any
 export const {
@@ -15,6 +16,9 @@ export const {
 export type Node = any
 /** A number that is the same for everything drawn. A plain `uniform` is kept and sent again for each thing by itself. */
 export const shared = (value: any): Node => t.uniform(value).setGroup(t.renderGroup)
+/** A picture that others, with more or fewer channels, may take the place of. Shaders are written once, for the picture that hangs there first: this one is always read with four channels. */
+class Exchangeable extends (TextureNode as any) { generateNodeType() { return 'vec4' } }
+export const exchangeable = (picture: Texture): Node => t.nodeObject(new (Exchangeable as any)(picture))
 /** Handed from the corners of a triangle to its inside without blending. */
 export const flat = (node: Node): Node => t.varying(node).setInterpolation('flat', 'either')
 

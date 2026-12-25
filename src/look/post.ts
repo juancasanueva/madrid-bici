@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
+import { dark, evening } from '../light/hour'
 import { fine, type Step } from './ease'
 import type { Light } from './lit'
 import { mirrors } from './mirrors'
@@ -29,7 +30,6 @@ const size = new THREE.Vector2()
 export class Post {
   readonly pipeline: any
   readonly speed = uniform(0)
-  readonly dark = uniform(0)
   /** Strength of the shafts of light in the haze. */
   readonly haze = uniform(1)
   private readonly scene: any
@@ -96,6 +96,9 @@ export class Post {
     this.mirrored.value = step.mirrors ? 1 : 0
     this.hollows.value = step.hollows ? 1 : 0
   }
+
+  /** Lets the eye get used to another light at once. */
+  blink() { this.frames = 0 }
 
   /** To be told when the window has another size. */
   fit() {
@@ -184,12 +187,12 @@ export class Post {
       shown.assign(mix(shown.mul(12.92), pow(max(shown, 0.0031308), vec3(1 / 2.4)).mul(1.055).sub(0.055), step(0.0031308, shown)))
       const grain = fract(sin(dot(screenUV.add(fract(time)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5)
       shown.addAssign(grain.mul(0.013))
-      return vec4(clamp(shown.mul(float(1).sub(this.dark)), 0, 1), 1)
+      return vec4(clamp(shown.mul(float(1).sub(dark)), 0, 1), 1)
     })()
     return { lit, net, hollow, wet }
   }
 
-  /** Haze lit by the sun: along each line of sight, how much of the air stands in the sun. */
+  /** Haze lit by the sun, or by the lamps: along each line of sight, how much light the air gets. */
   private beams(depth: Node): Node {
     const { bake } = this.light
     return Fn(() => {
@@ -204,12 +207,15 @@ export class Post {
       const reach = min(long, 130).toVar()
       const STEPS = 12
       const jitter = fract(interleavedGradientNoise(screenCoordinate.xy).add(this.tick.mul(0.61803399)))
-      const sum = float(0).toVar(), last = float(0).toVar()
+      const sum = float(0).toVar(), last = float(0).toVar(), lamps = vec3(0).toVar()
       Loop(STEPS, ({ i }: any) => {
         const share = float(i).add(jitter).div(STEPS)
         const t = reach.mul(pow(share, 1.5)).toVar()
         const p = this.eye.add(way.mul(t)).toVar()
         const high = p.y.sub(bake.ground(p.xz)).toVar()
+        If(evening.greaterThan(0.5), () => {
+          lamps.addAssign(bake.misty(p.xz, max(high, 0)).mul(t.sub(last)).mul(smoothstep(-0.5, 0.5, high)))
+        })
         const spot = this.turnSun.mul(vec4(p, 1)).xyz
         const inside = max(abs(spot.x.sub(0.5)), abs(spot.y.sub(0.5))).lessThan(0.49)
         const near = this.sharp.sample(vec2(spot.x, float(1).sub(spot.y))).compare(spot.z).r
@@ -223,7 +229,7 @@ export class Post {
       // Mostly forward: strong towards the sun, faint away from it.
       const c = dot(way, bake.sun)
       const phase = float(0.055).add(float(0.115).div(pow(float(1.36).sub(c.mul(1.2)), 1.5)))
-      return vec4(vec3(1.0, 0.8, 0.55).mul(sum.mul(phase).mul(0.0014).mul(this.haze)), 1)
+      return vec4(vec3(1.0, 0.8, 0.55).mul(sum.mul(phase).mul(0.0014)).add(lamps.mul(0.0022)).mul(this.haze), 1)
     })()
   }
 

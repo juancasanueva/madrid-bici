@@ -18,17 +18,21 @@ import { buildTrees, leafFall, leafShade } from './city/trees'
 import { json, picture } from './core/load'
 import { SunShadow } from './light/shadow'
 import { Bake, marksOf, SUN } from './light/bake'
+import { Day } from './light/day'
+import { hourOf } from './light/hour'
+import { Lamplight, shopLamps } from './light/lamps'
 import { Light } from './look/lit'
 import { Ease, STEPS, listen } from './look/ease'
 import { Post } from './look/post'
 import { Look } from './look/surfaces'
-import { normalize, normalWorldGeometry } from './look/tsl'
+import { normalize, normalWorldGeometry, smoothstep } from './look/tsl'
 import { Bike, type Post as Pole } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
-import { buildHalos, Glows, shopPools, spread } from './look/glow'
+import { Beams, buildHalos, Glows, shopPools, spread } from './look/glow'
 import { Herd } from './core/herd'
+import { bundlesFirst } from './core/order'
 import { Grass } from './city/grass'
 import { Jets } from './city/jets'
 import { Spray } from './city/spray'
@@ -45,11 +49,12 @@ const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
 
 export async function start() {
   const query = new URLSearchParams(location.search)
-  const line = document.getElementById('line')!, beat = listen()
+  const hour = hourOf(query.get('hour')), line = document.getElementById('line')!, beat = listen()
   if (!navigator.gpu) throw new Error('This browser has no WebGPU yet. Try a current Chrome, Edge or Safari.')
   const canvas = document.getElementById('view') as HTMLCanvasElement
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   await renderer.init()
+  bundlesFirst(renderer)
   // The picture is developed in look/post.ts.
   renderer.toneMapping = THREE.NoToneMapping
   renderer.shadowMap.enabled = true
@@ -57,7 +62,7 @@ export async function start() {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 6000)
 
-  const [city, look, places, airImage] = await Promise.all([loadCity(), new Look().load(), json<Places>('city/places.json'), picture('city/sky.webp')])
+  const [city, look, places, airImage] = await Promise.all([loadCity(), new Look().load(hour), json<Places>('city/places.json'), picture('city/sky.webp')])
   const air = new THREE.Texture(airImage as any)
   air.colorSpace = THREE.SRGBColorSpace
   air.flipY = false
@@ -73,7 +78,9 @@ export async function start() {
   sun.position.copy(look.sun).multiplyScalar(300)
   scene.add(sun, sun.target)
   const shadow = new SunShadow(sun, look.sun)
-  ;(scene as any).backgroundNode = look.heaven(normalize(normalWorldGeometry), bake.sun, bake.sunColour)
+  const way = normalize(normalWorldGeometry)
+  // Under the horizon it is dark, or the sky would shine through the finest cracks between kerb and pavement.
+  ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))
 
   scene.add(buildGround(city, light), buildRoofs(city, light, air))
   const floor = new Floor(city.ground, city.land)
@@ -86,9 +93,9 @@ export async function start() {
   bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
-  const halos = buildHalos(props.lamps, light), glows = new Glows(light)
+  const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
-  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, paint, wear, landmarks.group, beyond)
+  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, paint, wear, landmarks.group, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -115,7 +122,9 @@ export async function start() {
   rider.bicycle.visible = false
 
   await facades.ready
-  await bake.run(renderer, scene, [halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
+  const day = new Day(hour, bake, look, sun), lamps = new Lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], W, H, (x, z) => city.field.wall(x, z))
+  await day.begin(renderer, lamps, (s) => (line.textContent = `${s < 0.2 ? 'lighting the lamps' : 'getting the light right'} ${Math.round(s * 100)}%`))
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })
@@ -148,13 +157,17 @@ export async function start() {
   addEventListener('pointerdown', wake)
   addEventListener('keydown', wake)
   hud.onSound = () => hud.sound(sound.toggle())
+  day.onHour = (now) => { hud.hour(now); post.blink() }
+  hud.onHour = () => void day.turn()
+  hud.hour(hour)
   controls.on((a) => {
     if (a === 'bell') sound.bell()
     if (a === 'sound') hud.sound(sound.toggle())
     if (a === 'reset') land(bike.x, bike.z)
+    if (a === 'hour') void day.turn()
   })
 
-  // ?view= holds the camera still, ?fly=0.4 the flight at that share of its way, ?on=street[,part] rides from there, ?ride skips the flight.
+  // ?hour=afternoon begins before sunset. ?view= holds the camera still, ?fly=0.4 the flight at that share of its way, ?on=street[,part] rides from there, ?ride skips the flight.
   let mode: 'still' | 'fly' | 'ride' = 'fly'
   bike.place(START.x, START.z, START.heading)
   if (query.has('at')) { const [x, z, h] = query.get('at')!.split(',').map(Number); bike.place(x, z, (h * Math.PI) / 180) }
@@ -248,13 +261,20 @@ export async function start() {
     spray.update(dt, mode === 'ride' ? bike : null, driving.traffic.cars, camera.position)
     jets.update(camera.position)
     glows.begin(camera.position)
-    driving.shine(glows)
+    beams.begin(camera.position)
+    const lit = day.hour === 'evening'
+    // The bicycle's own lamp looks a little down on the road.
+    const wx = Math.sin(bike.heading), wz = -Math.cos(bike.heading)
+    bake.torch.value.set(bike.x + wx * 0.85, bike.z + wz * 0.85, 0.85, lit && mode === 'ride' ? 12 : 0)
+    bake.aim.value.set(wx, -0.1, wz).normalize()
+    driving.shine(glows, beams, lit)
     props.shine(glows)
     glows.end()
+    beams.end()
     post.render()
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { STEPS, ease, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
+  Object.assign(window as any, { game: { day, STEPS, ease, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
   void EYE
 }

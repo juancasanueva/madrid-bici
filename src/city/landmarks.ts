@@ -1,10 +1,12 @@
 /** What everybody knows Madrid by: gates, fountains, riders of bronze, and the tops of the great houses. */
 import * as THREE from 'three/webgpu'
+import { evening } from '../light/hour'
+import type { Lamp } from '../light/lamps'
 import { settled, SHADOW_LAYER } from '../core/herd'
 import type { Skyline } from '../core/skyline'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
-import { abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, positionWorld, select, smoothstep, step, uniform, varying, vec2, vec3 } from '../look/tsl'
+import { abs, attribute, cameraPosition, cos, exp, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, pow, positionWorld, saturate, select, smoothstep, step, uniform, varying, vec2, vec3 } from '../look/tsl'
 import { BLOCK, KERB, type City } from './data'
 import { noise, ripples } from './ground'
 import { fountains, without } from './jets'
@@ -65,7 +67,8 @@ export const KINGS: [number, number, number][] = [
   ...[[-887.3, 22.5], [-879.9, 23.2], [-859.7, 25.1], [-855.2, 25.5], [-837.9, 27.1], [-832.7, 27.4], [-818.1, 29.1], [-807.8, 29.9], [-799.3, 30.6]].map(([x, z]) => [x, z, NORTH] as [number, number, number]),
   [-965, -205.9, SOUTH], [-991.9, -208.3, SOUTH], [-993.4, -189.5, NORTH], [-966.8, -186.6, EAST],
 ]
-/** The railing before the Plaza de la Armería. */
+/** The railing before the Plaza de la Armería, and how high the lanterns on its pillars hang. */
+const LANTERN = 6
 const RAILS: [number, number, number, number][] = [[-957.5, 162.3, -1065.5, 153.2]]
 /** What stands on the ground: from x to x, half the depth, 1 for round. The gate is open between its piers. */
 const FEET: Record<string, [number, number, number, number][]> = {
@@ -206,11 +209,17 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     const folds = u.mul(70).sin().mul(0.12).add(0.88), slats = smoothstep(0.1, 0.3, fract(v.mul(34))).mul(0.25).add(0.75)
     const cloth = mix(vec3(0.03, 0.032, 0.036), vec3(0.4, 0.38, 0.33).mul(folds), drawn), inside = mix(cloth, vec3(0.44, 0.42, 0.37).mul(slats), blind)
     colour.assign(mix(colour, inside, pane))
-    const lamp = step(0.88, fract(own.mul(57.9))).mul(mix(0.35, 1, max(drawn, blind))).mul(mix(1, 0.55, v)).mul(pane)
+    const lamp = step(mix(0.88, 0.62, evening), fract(own.mul(57.9))).mul(mix(0.35, 1, max(drawn, blind))).mul(mix(1, 0.55, v)).mul(pane)
     const wave = ripples(at.xz, cameraPosition.sub(at).length()).mul(water)
     const relief = look.rough(S.concrete, flat_.div(1.9)).xy.mul(solid).mul(0.35)
     const worn = vec2(smoothstep(0.485, 0.5, edge.x).mul(e.x.sign()).mul(0.5), smoothstep(0.47, 0.5, edge.y).mul(e.y.sign()).mul(0.5)).mul(stone).mul(upright).mul(sharp)
-    return { colour, rough: mix(feel.x, 0.07, pane), slope: wave.add(relief).add(worn), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
+    // After sunset lamps at the foot of the walls shine up: strongest near them, in cones that run into each other, and never on what looks to the sky.
+    const over = max(at.y.sub(light.bake.ground(at.xz)), 0).toVar(), cones = mix(1, cos(flat_.x.mul(1.05)).mul(0.5).add(0.5).pow(2).mul(1.5).add(0.2), exp(over.mul(-0.11)).mul(upright))
+    // Joints and worn blocks stand out in light that comes from below.
+    const under = saturate(float(0.5).sub(n.y.mul(0.95)).sub(relief.y.add(worn.y).mul(0.9)))
+    const strong = exp(over.mul(-0.12)).mul(0.85).add(exp(over.mul(-0.03)).mul(0.34)).add(0.06)
+    const flood = mix(vec3(1, 0.62, 0.29), vec3(1, 0.76, 0.48), smoothstep(3, 30, over)).mul(evening).mul(under).mul(strong).mul(cones).mul(pow(saturate(float(1).sub(shut)), 1.6)).mul(float(1).sub(water))
+    return { colour, rough: mix(feel.x, 0.07, pane), slope: wave.add(relief).add(worn), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).add(colour.mul(flood)), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
   })
   // The air inside a house has no light, and a deep doorway lies inside: such places take theirs from the street before the front.
   // Which way the front looks, where it stands along that way, and how deep it goes.
@@ -259,9 +268,12 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
   const laid = lay(fronts, shapes), bare = laid.bare, small: Piece[] = []
   // A model before a wall is open where its doors are: no bay behind it.
   const pieces = laid.pieces.filter((p) => !SPOTS.some((s) => s.clear && Math.hypot(s.x - p.x, s.z - p.z) < s.clear))
+  /** The lanterns on the pillars of the railings, one at the far end of every piece. */
+  const lanterns: { x: number; y: number; z: number; r: number; tone: [number, number, number] }[] = []
   for (const [x0, z0, x1, z1] of RAILS) {
     const long = Math.hypot(x1 - x0, z1 - z0), n = Math.round(long / 5)
     for (let i = 0; i < n; i++) { const x = x0 + ((x1 - x0) * (i + 0.5)) / n, z = z0 + ((z1 - z0) * (i + 0.5)) / n; small.push(stand(shapes.get('rail')!, x, city.land.at(x, z) + KERB, z, Math.atan2(-(z1 - z0), -(x1 - x0)))) }
+    for (let i = 1; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n; lanterns.push({ x, y: city.land.at(x, z) + KERB + LANTERN, z, r: 0.75, tone: [0.62, 0.4, 0.17] }) }
     for (let i = 0; i <= long; i += 0.8) poles.push({ x: x0 + ((x1 - x0) * i) / long, z: z0 + ((z1 - z0) * i) / long, r: 0.45 })
   }
   for (const c of cupolas(city, made.styles)) small.push(stand(shapes.get(c.kind ? 'corner_b' : 'corner_a')!, c.x, c.y, c.z, c.turn, c.size))
@@ -282,5 +294,6 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
   works.matrixAutoUpdate = false
   group.add(works)
   group.name = 'landmarks'
-  return { group, poles, parts, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
+  const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
+  return { group, poles, parts, lanterns, shining, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
 }

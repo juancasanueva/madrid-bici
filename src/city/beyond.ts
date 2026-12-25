@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { floats, json, picture, words } from '../core/load'
 import { SUN } from '../light/bake'
 import type { Light } from '../look/lit'
-import { HORIZON } from '../look/surfaces'
+import { evening, horizon } from '../light/hour'
 import { attribute, dot, float, Fn, floor, fract, fwidth, instancedBufferAttribute, max, mix, normalize, positionGeometry, positionWorld, saturate, smoothstep, step, texture, varying, vec2, vec3, vec4, sin, type Node } from '../look/tsl'
 import { H, W } from './data'
 
@@ -37,7 +37,7 @@ export async function buildBeyond(light: Light) {
   const near = photo(nearImage), far = photo(farImage)
   const { bake } = light
   const lit = (albedo: Node, normal: Node, sky: Node, shade: Node = float(1)) =>
-    albedo.mul(bake.sunColour.mul(SUN).mul(saturate(dot(normal, bake.sun))).mul(shade).add(bake.skyColour.mul(sky)).add(vec3(0.34, 0.29, 0.23).mul(float(1).sub(sky.mul(0.6)))))
+    albedo.mul(bake.sunColour.mul(SUN).mul(saturate(dot(normal, bake.sun))).mul(shade).add(bake.skyColour.mul(sky)).add(mix(vec3(0.34, 0.29, 0.23), vec3(0.05, 0.036, 0.022), evening).mul(float(1).sub(sky.mul(0.6)))))
   const finish = (colour: Node) => vec4(light.air(colour, positionWorld), 1)
   const group = new THREE.Group()
   group.name = 'beyond'
@@ -70,9 +70,12 @@ export async function buildBeyond(light: Light) {
       const at = positionWorld.xz
       const inner = texture(near, at.div(vec2(rim.wide, rim.deep)).add(0.5)).rgb, outer = texture(far, at.div(rim.far * 2).add(0.5)).rgb
       const rest = max(at.x.abs().sub(rim.wide / 2), at.y.abs().sub(rim.deep / 2))
-      const colour = lit(lift(mix(inner, outer, smoothstep(-24, -4, rest))), normalize(varying(attribute('normal', 'vec3'))), float(0.8))
+      const colour = lit(lift(mix(inner, outer, smoothstep(-24, -4, rest))), normalize(varying(attribute('normal', 'vec3'))), float(0.8)).toVar()
+      // Street lamps, a dot here and there between the houses.
+      const spot = at.div(26), dot_ = fract(sin(dot(floor(spot), vec2(12.99, 78.23))).mul(43758.5)), off = fract(spot).sub(0.5).sub(vec2(dot_, fract(dot_.mul(17.1))).sub(0.5).mul(0.7)).length().mul(26), wide = max(fwidth(at.x), fwidth(at.y)).mul(0.7).add(1.4)
+      colour.addAssign(vec3(1, 0.62, 0.3).mul(smoothstep(wide, 0, off)).mul(float(2).div(wide.mul(wide))).mul(step(0.45, dot_)).mul(evening))
       const edge = smoothstep(rim.far * 0.62, rim.far * 0.98, at.length())
-      return vec4(mix(light.air(colour, positionWorld), HORIZON, edge), 1)
+      return vec4(mix(light.air(colour, positionWorld), horizon, edge), 1)
     })()
     add(g, m)
   }
@@ -131,7 +134,7 @@ export async function buildBeyond(light: Light) {
       const own = fract(sin(dot(vec2(floor(u), floor(v)), vec2(12.99, 78.23)).add(spot.w.mul(37))).mul(43758.5)), other = fract(own.mul(17.3))
       const down = step(0.55, own).mul(smoothstep(float(0.7).sub(other.mul(0.6)).sub(soft.y), float(0.7).sub(other.mul(0.6)).add(soft.y), cell.y))
       const blind = lit(mix(vec3(0.55, 0.52, 0.46), vec3(0.16, 0.24, 0.18), step(0.8, fract(spot.w.mul(13.7)))), normal, mix(0.2, 0.4, deep), float(0.8))
-      const glass = mix(vec3(0.05, 0.065, 0.085), vec3(0.3, 0.38, 0.5), other.mul(other).mul(0.8)).add(vec3(0.75, 0.48, 0.2).mul(step(0.93, own)))
+      const glass = mix(vec3(0.05, 0.065, 0.085), vec3(0.3, 0.38, 0.5), other.mul(other).mul(0.8)).mul(mix(1, 0.14, evening)).add(vec3(0.75, 0.48, 0.2).mul(step(mix(0.93, 0.66, evening), own)))
       return finish(mix(colour, mix(glass, blind, down), window.mul(0.9)))
     })()
     add(g, m)

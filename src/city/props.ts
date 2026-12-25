@@ -4,6 +4,7 @@ import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
 import { picture } from '../core/load'
 import type { Glows } from '../look/glow'
+import type { Lamp } from '../light/lamps'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
 import { abs, attribute, clamp, cos, finding, flat, float, floor as down, Fn, fract, If, max, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, shared, sin, smoothstep, step, texture, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
@@ -39,6 +40,10 @@ export function bulbs(shape: THREE.BufferGeometry, part = PART.milk) {
 }
 
 export interface Pole { x: number; z: number; r: number }
+/** What else gives light: metres before the thing, height over the street, light below it, colour, reach. */
+const GLEAMS: Record<string, [number, number, number, [number, number, number], number]> = {
+  cross: [0.7, 3.6, 0.2, [0.12, 1, 0.38], 9], mupi: [0, 1.6, 0.3, [0.92, 0.97, 1], 7], shelter: [0.4, 2.2, 0.42, [0.92, 0.97, 1], 8], kiosk: [1.4, 2.1, 0.5, [1, 0.88, 0.7], 8], booth: [1.1, 2, 0.4, [1, 0.88, 0.7], 6], metro: [0, 2.2, 0.35, [1, 0.94, 0.84], 8],
+}
 const SIGNAL = [[1, 0.08, 0.04], [1, 0.5, 0.06], [0.08, 1, 0.45]]
 const CANVAS = [0x7a2a24, 0x2f4a3a, 0xc9bfa8, 0x23405e, 0x8a7a56, 0x3a3a3c, 0xb5532f, 0xd8d0bc].map((h) => new THREE.Color(h))
 
@@ -274,13 +279,21 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
 
   for (const { name, x, y, z, turn, size } of rooftops(city)) put(name, x, z, turn, 0, { y, size })
 
-  // Street lamps burn already, it is late in the day; traffic lights change, so theirs are gathered for every picture.
+  // Street lamps burn already late in the day; traffic lights change, so theirs are gathered for every picture.
   const lamps: { x: number; y: number; z: number; r: number; tone: [number, number, number] }[] = []
   const at = new Map(names.map((n) => [n, bulbs(shapes.get(n)!)])), red = bulbs(shapes.get('signal')!, PART.redlight), lime = bulbs(shapes.get('signal')!, PART.greenoff), amber = bulbs(shapes.get('signal')!, PART.amber)
+  const shining: Lamp[] = []
   const signals: { x: number; y: number; z: number; wx: number; wz: number; place: number; lamp: number }[] = []
   of.forEach((kind, i) => {
     const [x, y, z, turn] = rows.slice(i * 12, i * 12 + 4), c = Math.cos(turn), s = Math.sin(turn)
-    if (names[kind].startsWith('lamp')) for (const b of at.get(names[kind])!) lamps.push({ x: x + b.x * c - b.z * s, y: y + b.y, z: z + b.x * s + b.z * c, r: names[kind] === 'lampsteel' ? 1.3 : 0.85, tone: [0.62, 0.4, 0.17] })
+    if (names[kind].startsWith('lamp')) for (const b of at.get(names[kind])!) {
+      const l = { x: x + b.x * c - b.z * s, y: y + b.y, z: z + b.x * s + b.z * c }, high = Math.max(l.y - city.land.at(l.x, l.z), 2.5), steel = names[kind] === 'lampsteel'
+      lamps.push({ ...l, r: steel ? 1.3 : 0.85, tone: [0.62, 0.4, 0.17] })
+      // All lamps of a post together light the street below as much as one would.
+      shining.push({ x: l.x, z: l.z, high, power: (steel ? 0.8 : 0.72) / at.get(names[kind])!.length, tone: steel ? [1, 0.79, 0.52] : [1, 0.69, 0.38], reach: Math.min(7 + high * 2.6, 30) })
+    }
+    const [forth, high, power, tone, reach] = GLEAMS[names[kind]] ?? []
+    if (power) shining.push({ x: x - s * forth!, z: z + c * forth!, high: high!, power, tone: tone!, reach: reach! })
     // Those for cars only, they hang on the side of the post.
     if (names[kind] === 'signal') [red, amber, lime].forEach((list, lamp) => { for (const b of list) if (b.x < 0.2) signals.push({ x: x + b.x * c - b.z * s, y: y + b.y, z: z + b.x * s + b.z * c, wx: -s, wz: c, place: rows[i * 12 + 7], lamp }) })
   })
@@ -331,13 +344,13 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
       const go = step(t, GREEN), slow = step(GREEN, t).mul(step(t, GREEN + 0.05)), stop = step(GREEN + 0.05, t)
       const walk = step(GREEN + 0.08, t).mul(step(t, 0.94))
       const red = mix(stop, float(1).sub(walk), foot), amber = slow.mul(float(1).sub(foot)), lime = mix(go, walk, foot)
-      const shone = vec3(1, 0.05, 0.02).mul(red).mul(step(feel.w, 2.5)).add(vec3(1, 0.42, 0.03).mul(amber).mul(step(2.5, feel.w).mul(step(feel.w, 3.5)))).add(vec3(0.04, 1, 0.42).mul(lime).mul(step(3.5, feel.w)))
+      const shone = vec3(1, 0.012, 0.008).mul(red).mul(step(feel.w, 2.5)).add(vec3(1, 0.3, 0.01).mul(amber).mul(step(2.5, feel.w).mul(step(feel.w, 3.5)))).add(vec3(0.02, 0.9, 0.3).mul(lime).mul(step(3.5, feel.w)))
       const dull = select(feel.w.lessThan(2.5), vec3(0.09, 0.008, 0.006), select(feel.w.lessThan(3.5), vec3(0.1, 0.05, 0.006), vec3(0.006, 0.06, 0.03)))
       colour.assign(mix(colour, dull, lamp))
       const milk = step(4.5, feel.w).mul(step(feel.w, 5.5)), ad = step(5.5, feel.w)
       const sheet = poster(prints, local, way, seed).mul(ad)
       colour.assign(mix(mix(colour, vec3(0.62, 0.55, 0.42), milk), sheet, ad))
-      const glow = mix(tone.mul(feel.z), shone.mul(6), lamp).add(vec3(1, 0.62, 0.27).mul(milk).mul(2.6)).add(sheet.mul(0.55))
+      const glow = mix(tone.mul(feel.z), shone.mul(1.25), lamp).add(vec3(1, 0.62, 0.27).mul(milk).mul(2.6)).add(sheet.mul(0.55))
       return { colour, rough: feel.x.add(relief.z.sub(0.5).mul(0.25)), metal: feel.y, glow }
     })
     light.dress(m, { albedo: f.colour, rough: f.rough, metal: f.metal, face, glow: f.glow })
@@ -345,5 +358,5 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     return names.map(() => [m])
   })
   herd.group.name = 'props'
-  return { herd, poles, of: of.map((k) => names[k]), lamps, shine }
+  return { herd, poles, of: of.map((k) => names[k]), lamps, shining, shine }
 }

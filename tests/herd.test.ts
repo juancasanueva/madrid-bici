@@ -23,6 +23,10 @@ describe('what a herd hands to the renderer', () => {
   const [still] = herd.group.children.filter((c: any) => c.isBundleGroup)
   it('is recorded once where it is solid, with its shadows', () => expect(still.children.map((c) => c.name)).toEqual(['post-0', 'post-1', 'post-2']))
   it('stays out of the record where one sees through it, which has to be drawn after all that is solid', () => expect(herd.group.children.filter((c) => c !== still).map((c) => c.name)).toEqual(['pane-3']))
+  it('is never of size nothing, which the graphics card refuses', () => {
+    const none = new Herd([{ name: 'post', shapes: [box], until: [50] }], new Float32Array(0), new Uint32Array(0), 1, (read) => read(0), () => [[solid]])
+    expect(none.data.count).toBeGreaterThan(0)
+  })
   it('lists all of it', () => expect(herd.meshes).toHaveLength(4))
   it('asks nothing of a single thing between two pictures', () => {
     const watch = (solid as any).setupObserver({ material: solid, object: {}, renderer: { overrideNodes: {} }, context: {} })
