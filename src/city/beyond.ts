@@ -4,7 +4,7 @@ import { floats, json, picture, words } from '../core/load'
 import { SUN } from '../light/bake'
 import type { Light } from '../look/lit'
 import { HORIZON } from '../look/surfaces'
-import { attribute, dot, float, Fn, floor, fract, fwidth, instancedBufferAttribute, max, mix, normalize, positionGeometry, positionWorld, saturate, smoothstep, step, texture, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
+import { attribute, dot, float, Fn, floor, fract, fwidth, instancedBufferAttribute, max, mix, normalize, positionGeometry, positionWorld, saturate, smoothstep, step, texture, varying, vec2, vec3, vec4, sin, type Node } from '../look/tsl'
 import { H, W } from './data'
 
 interface Rim { xs: number[]; zs: number[]; wide: number; deep: number; far: number }
@@ -120,8 +120,19 @@ export async function buildBeyond(light: Light) {
       const window = mix(inX.mul(inY), 0.24, blur).mul(step(1.3, spot.z)).mul(step(0, spot.y))
       const normal = normalize(varying(attribute('normal', 'vec3')))
       const deep = smoothstep(-2, 16, spot.y)
-      const colour = lit(wall, normal, mix(0.22, 0.5, deep), mix(0.35, 1, smoothstep(0, 9, spot.y)))
-      return finish(mix(colour, vec3(0.09, 0.12, 0.16), window.mul(0.82)))
+      // Floors told apart by a ledge with its shade; weather runs down from the eaves; shops on the ground.
+      const near_ = float(1).sub(blur), ledge = smoothstep(0.9, 0.93, cell.y).sub(smoothstep(0.97, 1, cell.y)).mul(near_).mul(step(0.35, fract(spot.w.mul(5.3))))
+      const under = smoothstep(0.8, 0.9, cell.y).sub(smoothstep(0.9, 0.905, cell.y)).mul(near_)
+      const stain = fract(sin(floor(u.mul(3)).mul(12.7).add(spot.w.mul(91))).mul(4375.5)).mul(0.16)
+      const shop = smoothstep(3.3, 3.1, spot.y).mul(step(0.4, fract(spot.w.mul(9.1))))
+      const surface = mix(wall.mul(float(1).add(ledge.mul(0.3)).sub(under.mul(0.3)).sub(stain)), vec3(0.09, 0.08, 0.075), shop.mul(0.75))
+      const colour = lit(surface, normal, mix(0.22, 0.5, deep), mix(0.35, 1, smoothstep(0, 9, spot.y)))
+      // No two windows alike: a blind half down, a curtain, a light, or the sky in the pane.
+      const own = fract(sin(dot(vec2(floor(u), floor(v)), vec2(12.99, 78.23)).add(spot.w.mul(37))).mul(43758.5)), other = fract(own.mul(17.3))
+      const down = step(0.55, own).mul(smoothstep(float(0.7).sub(other.mul(0.6)).sub(soft.y), float(0.7).sub(other.mul(0.6)).add(soft.y), cell.y))
+      const blind = lit(mix(vec3(0.55, 0.52, 0.46), vec3(0.16, 0.24, 0.18), step(0.8, fract(spot.w.mul(13.7)))), normal, mix(0.2, 0.4, deep), float(0.8))
+      const glass = mix(vec3(0.05, 0.065, 0.085), vec3(0.3, 0.38, 0.5), other.mul(other).mul(0.8)).add(vec3(0.75, 0.48, 0.2).mul(step(0.93, own)))
+      return finish(mix(colour, mix(glass, blind, down), window.mul(0.9)))
     })()
     add(g, m)
   }

@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { SUN, type Bake } from '../light/bake'
 import { DAY, HORIZON, type Look } from './surfaces'
 import {
-  Fn, If, shared, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, mrt, velocity, type Node,
+  Fn, If, Loop, shared, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, mrt, velocity, type Node,
 } from './tsl'
 
 export interface Skin {
@@ -65,15 +65,27 @@ export class Light {
     If(hit.greaterThan(0.5), () => {
       // Halving the last step puts the wall in its place.
       const lo = last.toVar(), hi = p.sub(from).length().toVar()
-      for (let i = 0; i < 7; i++) { const m = lo.add(hi).mul(0.5), q = from.add(r.mul(m)); const inside = q.y.lessThan(bake.top(q.xz)); hi.assign(inside.select(m, hi)); lo.assign(inside.select(lo, m)) }
+      Loop(7, () => {
+        const m = lo.add(hi).mul(0.5).toVar(), q = from.add(r.mul(m)).toVar()
+        If(q.y.lessThan(bake.roof(q.xz)), () => { hi.assign(m) }).Else(() => { lo.assign(m) })
+      })
+      // What only a corner of the coarse picture of the roofs stood for is sky.
+      const end = from.add(r.mul(hi)).toVar()
+      If(end.y.greaterThan(bake.roof(end.xz)), () => { hit.assign(0) })
       p.assign(from.add(r.mul(lo)))
+    })
+    If(hit.greaterThan(0.5), () => {
       const wall = normalize(vec3(r.x.negate(), 0.12, r.z.negate())), lit = bake.sunlit(p, 1).mul(saturate(dot(wall, bake.sun).mul(1.2)))
       const up = p.y.sub(bake.ground(p.xz)), house = fract(sin(dot(floor(p.xz.div(17)), vec2(12.99, 78.2))).mul(4375.5))
       const tone = mix(vec3(0.5, 0.4, 0.3), vec3(0.62, 0.55, 0.45), house)
       // Along fixed lines of the map: measured across the ray it would flicker, the numbers being hundreds of metres.
       const along = dot(p.xz, vec2(0.78, 0.62))
       const hole = smoothstep(0.3, 0.24, abs(fract(along.div(2.9)).sub(0.5))).mul(smoothstep(0.42, 0.36, abs(fract(up.div(3.4)).sub(0.5)))).mul(smoothstep(0.5, 1.5, up))
-      const face = tone.mul(float(1).sub(hole.mul(0.72))).mul(smoothstep(0, 1.2, up).mul(0.5).add(0.5))
+      // Panes give back some sky, or a blind is down; a line of shade under every floor.
+      const own = fract(sin(dot(floor(vec2(along.div(2.9), up.div(3.4))), vec2(41.3, 28.1))).mul(2673.7))
+      const pane = mix(vec3(0.075, 0.095, 0.125), vec3(0.5, 0.47, 0.42), smoothstep(0.68, 0.7, own).mul(smoothstep(0.3, 0.34, fract(up.div(3.4)))))
+      const band = smoothstep(0.05, 0.02, abs(fract(up.div(3.4)).sub(0.03)))
+      const face = mix(tone.mul(float(1).sub(band.mul(0.35))), pane, hole).mul(smoothstep(0, 1.2, up).mul(0.5).add(0.5))
       colour.assign(face.mul(bake.sunColour.mul(lit.mul(SUN)).add(bake.skyColour.mul(0.34)).add(glow.mul(0.8))))
     }).Else(() => {
       colour.assign(this.look.skyAt(vec3(r.x, abs(r.y).max(0.02), r.z)))

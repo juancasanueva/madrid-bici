@@ -112,6 +112,7 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
+  await facades.ready
   await bake.run(renderer, scene, [halos, glows.mesh, spray.mesh, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })

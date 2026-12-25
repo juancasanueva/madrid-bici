@@ -315,9 +315,8 @@ export function layout(city: City): Layout {
       const list = bay.slice(a, b), found = list.map(({ x, z }) => tradeNear(x, z)).find((t) => t >= 0) ?? -1
       if (!(found >= 0 ? r.chance(0.94) : r.chance(manner === 'stone' ? 0.55 : 0.3))) { a = b - 1; continue }
       const ceiling = foot + low - bay[a].rows * BETWEEN, ground = Math.max(...list.map((o) => o.here)), wide = (b - a) * w
-      // Where the street has no awnings of its own already, some shops let one out; over those there the board hangs higher.
-      const shaded = list.some(({ x, z }) => Math.abs(Math.sin(Math.round(x / 9) * 12.9 + Math.round(z / 9) * 78.2)) < 0.34)
-      const high = Math.min(r.range(0.46, 0.76), Math.max(ceiling - ground - 0.6 - 2.5, 0.4)), foot_ = Math.min(ceiling - 0.6 - high, ground + (shaded ? 3.42 : r.range(2.85, 3.3)))
+      // Some shops let an awning out.
+      const high = Math.min(r.range(0.46, 0.76), Math.max(ceiling - ground - 0.6 - 2.5, 0.4)), foot_ = Math.min(ceiling - 0.6 - high, ground + r.range(2.85, 3.3))
       if (foot_ - ground < 2.35) { a = b - 1; continue }
       const shop = designShop(r, found >= 0 ? found : 8, wide - 0.24, high, way), k = signs.push(shop) - 1, middle = w * (a + b) / 2, classic = shop.front === FRONT.wood || shop.front === FRONT.tiles ? 8 : 0
       const entry = a + (b - a === 3 ? 1 : r.chance(0.5) ? 0 : b - a - 1), pier = shop.front === FRONT.metal ? 0.34 : 0.56
@@ -332,7 +331,7 @@ export function layout(city: City): Layout {
       }
       place(C.board, middle, wide, foot_, high, wide - 0.24, high, 0, shop.kind === KIND.box ? 0.2 : 0.08, 0, k * 16 + classic)
       if (shop.trade === 6) { const i = entry === a ? b - 1 : a; if (i !== entry) note(w * (i + 0.5), bay[i].here + 0.72, 1.0, 1.0, CARDS.cash, 0.02) }
-      if (!shaded && foot_ - ground > 2.8 && shop.trade !== 6 && shop.trade !== 4 && r.chance(shop.trade < 2 ? 0.4 : 0.22)) place(C.canopy, middle, wide, foot_, 1, wide - 0.4, 1, 0, 0, r.range(0.75, 1.05), k * 16)
+      if (foot_ - ground > 2.8 && shop.trade !== 6 && shop.trade !== 4 && r.chance(shop.trade < 2 ? 0.4 : 0.22)) place(C.canopy, middle, wide, foot_, 1, wide - 0.4, 1, 0, 0, r.range(0.75, 1.05), k * 16)
       if (shop.blade !== BLADE.none) {
         // Between two bays, where no window above gets in its way; tall ones climb past the floors, if no balcony runs through there.
         const u = w * (r.chance(0.5) ? a : b), inside = Math.min(Math.max(u, 0.15), long - 0.15), runs = manner === 'stone' || way === 'terrace' || (manner === 'old' && (st.seed > 0.45 || n >= 3))

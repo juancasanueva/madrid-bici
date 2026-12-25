@@ -58,6 +58,12 @@ export class Bake {
   spread(xz: Node): Node { return xz.div(vec2(W, H)).add(0.5) }
   /** Roofs and streets as seen from above. */
   top(xz: Node): Node { return textureLoad(this.height.texture, ivec2(clamp(xz.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))).r }
+  /** The same without steps: roofs slope evenly from one point of the picture to the next. */
+  roof(xz: Node): Node {
+    const p = xz.add(vec2(W / 2, H / 2)).mul(RES).sub(0.5).toVar(), i = floor(p).toVar(), f = p.sub(i).toVar()
+    const at = (x: number, y: number) => textureLoad(this.height.texture, ivec2(clamp(i.add(vec2(x, y)), vec2(0), vec2(W * RES - 1, H * RES - 1)))).r
+    return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y)
+  }
   /** 0 in the shadow of a house, 1 in the sun. */
   sunlit(at: Node, soft: Node | number = 0.35): Node {
     const high = texture(this.shade.texture, at.xz.div(vec2(W, H)).add(0.5)).r

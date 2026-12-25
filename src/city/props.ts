@@ -1,4 +1,4 @@
-/** Everything that stands in the streets: lamps, lights, benches, bins, stops, stairs to the metro, terraces, awnings. */
+/** Everything that stands in the streets: lamps, lights, benches, bins, stops, stairs to the metro, terraces. */
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
@@ -42,12 +42,6 @@ export interface Pole { x: number; z: number; r: number }
 const SIGNAL = [[1, 0.08, 0.04], [1, 0.5, 0.06], [0.08, 1, 0.45]]
 const CANVAS = [0x7a2a24, 0x2f4a3a, 0xc9bfa8, 0x23405e, 0x8a7a56, 0x3a3a3c, 0xb5532f, 0xd8d0bc].map((h) => new THREE.Color(h))
 
-function awning() {
-  const f = new Faces(), c = [1, 1, 1], feel = [0.86, 0, 0, 1], iron = [0.02, 0.02, 0.02]
-  f.quad([-0.5, 0.5, 0], [-0.5, 0, 1.05], [0.5, 0, 1.05], [0.5, 0.5, 0], c, feel, true)
-  f.quad([-0.5, -0.2, 1.06], [0.5, -0.2, 1.06], [0.5, 0, 1.05], [-0.5, 0, 1.05], c, feel, true)
-  return f.box(-0.5, 0.48, 0, 0.5, 0.58, 0.1, iron, [0.5, 0, 0, 0]).box(-0.5, -0.02, 1.03, 0.5, 0.01, 1.06, iron, [0.5, 0, 0, 0]).build()
-}
 /** The lit green cross of a chemist's, square to the wall. */
 function cross() {
   const f = new Faces(), dark = [0.02, 0.03, 0.025], lit = [0.02, 0.62, 0.2], a = [0.5, 0, 0, 0], b = [0.4, 0, 2.2, 0]
@@ -81,9 +75,8 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   prints.needsUpdate = true
   for (const [name, shape] of await models('models/clutter.glb', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
   for (const [name, shape] of roofShapes()) shapes.set(name, shape)
-  shapes.set('awning', awning())
   shapes.set('cross', cross())
-  const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, awning: 260, dock: 170, cross: 260, kiosk: 340, booth: 260, mupi: 300, pot: 130, jar: 90, planter: 150, kick: 120, meter: 110, menu: 90, pigeon: 48, chimney: 420, stack: 420, hut: 700, aerial: 190, cooler: 200, skylight: 320 }
+  const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, dock: 170, cross: 260, kiosk: 340, booth: 260, mupi: 300, pot: 130, jar: 90, planter: 150, kick: 120, meter: 110, menu: 90, pigeon: 48, chimney: 420, stack: 420, hut: 700, aerial: 190, cooler: 200, skylight: 320 }
   const names = [...shapes.keys()].filter((n) => !n.endsWith('__far') && n !== 'tub')
   const kinds: Kind[] = names.map((name) => {
     const far = shapes.get(`${name}__far`)
@@ -171,12 +164,11 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   for (const [x, z] of town.bollards) put('bollard', x, z, 0, 0.1, { pad: 0.2 })
   for (const [x, z, a] of town.terraces) { const t = dice(x * 3 + z); put('table', x, z, a + t.range(-0.3, 0.3), 0.7, { pad: 0.9, tint: CANVAS[2] }) }
 
-  // From the shop fronts: awnings, chemists' crosses, tables of the bars.
+  // From the shop fronts: chemists' crosses, tables of the bars.
   made.shops.forEach((s, i) => {
     const r = dice(i + 77), turn = Math.atan2(-s.nx, s.nz)
     const y = city.land.at(s.x, s.z) + 0.13, tint = CANVAS[Math.floor(Math.abs(Math.sin(Math.round(s.x / 7) * 3.1 + Math.round(s.z / 7) * 7.7)) * 7.99)]
     if (s.trade === 4 && i % 2 === 0) put('cross', s.x + s.nx * 0.02, s.z + s.nz * 0.02, turn, 0, { y: y + 3.75 })
-    else if (Math.abs(Math.sin(Math.round(s.x / 9) * 12.9 + Math.round(s.z / 9) * 78.2)) < 0.34 && wall(s.x + s.nx * 1.6, s.z + s.nz * 1.6) > 1.2) put('awning', s.x + s.nx * 0.05, s.z + s.nz * 0.05, turn, 0, { y: y + 2.72, wide: s.wide - 0.35, tint })
     if (s.trade < 2 && r.chance(0.62)) {
       const px = s.x + s.nx * 4.3, pz = s.z + s.nz * 4.3
       if (wall(px, pz) > 3.9 && road(px, pz) < -1.7 && put('table', px, pz, turn + r.range(-0.4, 0.4), 0.72, { pad: 1.05, tint })) {
