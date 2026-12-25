@@ -97,9 +97,10 @@ export class Herd {
    */
   constructor(readonly kinds: Kind[], records: Float32Array, kindOf: Uint32Array, readonly stride: number, sphere: (read: (k: number) => Node) => Node, paint: (view: View) => THREE.Material[][]) {
     const count = kindOf.length
-    this.data = new THREE.StorageBufferAttribute(records, 4)
+    // The graphics card takes no empty list.
+    this.data = new THREE.StorageBufferAttribute(count ? records : new Float32Array(stride * 4), 4)
     const levels = Math.max(...kinds.map((k) => k.shapes.length)) + 1
-    const of = new THREE.StorageBufferAttribute(kindOf, 1)
+    const of = new THREE.StorageBufferAttribute(count ? kindOf : new Uint32Array(1), 1)
     const held = new Array(kinds.length).fill(0)
     for (const k of kindOf) held[k]++
     // Room for every thing of a kind in each of its lists.
