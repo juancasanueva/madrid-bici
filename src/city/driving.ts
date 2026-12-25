@@ -1,0 +1,80 @@
+/** Brings the traffic onto the picture: where every car is now, where it was, its wheels and its brake lights. */
+import * as THREE from 'three/webgpu'
+import { dice } from '../core/dice'
+import type { Herd } from '../core/herd'
+import { SIZE, type Fleet } from './fleet'
+import type { Floor } from './floor'
+import { anyCar, paintOf } from './parked'
+import type { Pole } from './props'
+import type { Roads } from './roads'
+import { Traffic, type Rider } from './traffic'
+
+export class Driving {
+  readonly herd: Herd
+  readonly traffic: Traffic
+  private readonly rows: Float32Array
+
+  constructor(readonly roads: Roads, readonly floor: Floor, readonly fleet: Fleet, count: number) {
+    const r = dice(4242)
+    const kinds = Array.from({ length: count }, (_, i) => {
+      const p = (i * 0.618034) % 1
+      return p < 0.05 ? 'bus' : p < 0.19 ? 'taxi' : p < 0.29 ? 'taxiwagon' : p < 0.34 ? 'taxivan' : p < 0.44 ? 'van' : anyCar(r)
+    })
+    this.traffic = new Traffic(roads, kinds, (k) => SIZE[k].long, 9)
+    this.rows = new Float32Array(count * 16)
+    const tint = new THREE.Color()
+    this.traffic.cars.forEach((c, i) => {
+      paintOf(c.kind, r, tint)
+      this.rows.set([1e5, 0, 1e5, 0, 0, 0, 0, c.seed, tint.r, tint.g, tint.b, c.kind.startsWith('taxi') ? 1 : 0, 1e5, 0, 1e5, 0], i * 16)
+    })
+    this.herd = fleet.herd(this.rows, kinds, true)
+    this.herd.group.name = 'driving'
+  }
+
+  start(at: Rider) { this.traffic.settle(at, 16, 400); this.write(); this.write() }
+
+  step(dt: number, clock: number, rider: Rider, focus: { x: number; z: number }) {
+    // Two short steps are steadier than a long one.
+    const n = dt > 0.04 ? 2 : 1
+    for (let i = 0; i < n; i++) this.traffic.step(dt / n, clock, rider, focus)
+    this.write()
+  }
+
+  private write() {
+    const { rows, floor } = this
+    this.traffic.cars.forEach((c, i) => {
+      const o = i * 16, fx = Math.sin(c.heading), fz = -Math.cos(c.heading), axle = c.long * 0.3
+      const a = floor.at(c.x + fx * axle, c.z + fz * axle), b = floor.at(c.x - fx * axle, c.z - fz * axle), y = (a + b) / 2
+      const jumped = Math.abs(rows[o] - c.x) + Math.abs(rows[o + 2] - c.z) > 6
+      // Springs take the edge off kerbs and joints.
+      const high = jumped ? y : rows[o + 1] + (y - rows[o + 1]) * 0.3, lean = Math.atan2(a - b, axle * 2)
+      for (let k = 0; k < 4; k++) rows[o + 12 + k] = rows[o + k]
+      rows[o] = c.x; rows[o + 1] = high; rows[o + 2] = c.z; rows[o + 3] = c.heading
+      if (jumped) for (let k = 0; k < 4; k++) rows[o + 12 + k] = rows[o + k]
+      rows[o + 4] = jumped ? lean : rows[o + 4] + (lean - rows[o + 4]) * 0.3
+      rows[o + 5] = c.braking
+      rows[o + 6] = -(c.rolled / this.fleet.hubs.get(c.kind)!) % (Math.PI * 2)
+    })
+    this.herd.data.needsUpdate = true
+  }
+
+  /** What a bicycle can run into near a place. */
+  posts(x: number, z: number, out: Pole[]) {
+    for (const c of this.traffic.cars) {
+      const dx = c.x - x, dz = c.z - z
+      if (dx * dx + dz * dz > 100) continue
+      const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), n = c.kind === 'bus' ? 7 : 4, r = SIZE[c.kind].wide / 2 - 0.05
+      for (let i = 0; i < n; i++) { const d = ((i + 0.5) / n - 0.5) * (c.long - r * 0.6); out.push({ x: c.x + fx * d, z: c.z + fz * d, r }) }
+    }
+  }
+
+  /** The nearest engine, for the ear. */
+  heard(at: Rider) {
+    let best = 40, found: { near: number; side: number; speed: number } | null = null
+    for (const c of this.traffic.cars) {
+      const dx = c.x - at.x, dz = c.z - at.z, d = Math.hypot(dx, dz)
+      if (d < best) { best = d; found = { near: d, side: (Math.cos(at.heading) * dx + Math.sin(at.heading) * dz) / Math.max(d, 1), speed: c.v } }
+    }
+    return found
+  }
+}

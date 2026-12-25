@@ -22,6 +22,8 @@ for (const [name, query] of jobs) {
   const need = Number(process.env.FRAMES ?? 30)
   try {
     await page.waitForFunction((n) => window.frames > n || window.failed, need, { timeout: Number(process.env.WAIT ?? 40000), polling: 100 })
+    // EVAL runs in the page first, with the game at hand as `game`.
+    if (process.env.EVAL) { await page.evaluate(process.env.EVAL); await page.waitForTimeout(700) }
     const a = await page.evaluate(() => [window.frames, performance.now()])
     await page.waitForTimeout(1200)
     const b = await page.evaluate(() => [window.frames, performance.now()])

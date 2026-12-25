@@ -4,7 +4,11 @@ import { buildFacades } from './city/facade'
 import { Floor } from './city/floor'
 import { buildGround, buildRoofs } from './city/ground'
 import { buildPaint } from './city/paint'
-import { buildProps } from './city/props'
+import { Driving } from './city/driving'
+import { Fleet } from './city/fleet'
+import { buildParked } from './city/parked'
+import { buildProps, clock } from './city/props'
+import { Roads } from './city/roads'
 import { Streets, type Places } from './city/streets'
 import { buildTrees, leafShade } from './city/trees'
 import { json, picture } from './core/load'
@@ -58,9 +62,10 @@ export async function start() {
 
   scene.add(buildGround(city, light), buildRoofs(city, light, air))
   const floor = new Floor(city.ground, city.land)
-  const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = await buildTrees(city, floor, light), props = await buildProps(city, floor, light, facades.made)
+  const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = await buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads)
+  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 220))
   bake.leaves.value = leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z))
-  scene.add(facades.group, paint, trees.herd.group, props.herd.group)
+  scene.add(facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -70,12 +75,13 @@ export async function start() {
     poles.get(key)!.push({ x, z, r })
   }
   for (const [x, z] of city.town.trees) stand(x, z, 0.24)
-  for (const p of props.poles) stand(p.x, p.z, p.r)
+  for (const p of [...props.poles, ...parked.poles]) stand(p.x, p.z, p.r)
   const bike = new Bike({
     floor: (x, z) => floor.at(x, z), wall: (x, z) => city.field.wall(x, z), road: (x, z) => city.field.road(x, z),
     posts: (x, z) => {
       const out: Pole[] = []
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = poles.get(`${Math.floor(x / 8) + i},${Math.floor(z / 8) + j}`); if (list) out.push(...list) }
+      driving.posts(x, z, out)
       return out
     },
   })
@@ -84,7 +90,7 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
   const post = new Post(renderer, scene, camera, Number(query.get('scale') ?? 0.7), query.get('ao') !== '0')
   const size = () => {
@@ -150,7 +156,11 @@ export async function start() {
     for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true })
   }
 
-  const herds = [facades.herd, trees.herd, props.herd]
+  const herds = [facades.herd, trees.herd, props.herd, parked.herd, driving.herd]
+  const focus = { x: bike.x, z: bike.z }, nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
+  const around = () => { if (mode === 'ride') { focus.x = bike.x; focus.z = bike.z } else { focus.x = camera.position.x; focus.z = camera.position.z } }
+  around()
+  driving.start({ ...focus, heading: 0, speed: 0 })
   document.getElementById('cover')!.classList.add('gone')
   let frames = 0, before = performance.now(), rough = 0, green = 0
   const demo = query.get('demo')?.split(',').map(Number)
@@ -170,8 +180,11 @@ export async function start() {
       hud.update(dt, bike.x, bike.z, bike.heading, bike.speed)
       post.speed.value = Math.max(0, Math.abs(bike.speed) - 5) / 9
       if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35; green = trees.crowns.reduce((n, t) => n + (Math.abs(t.x - bike.x) < 25 && Math.abs(t.z - bike.z) < 25 ? 1 : 0), 0) / 14 }
-      sound.update(dt, { speed: bike.speed, pedalling: input.go > 0, rolled: bike.rolled, rough: rough + bike.jolt, green: Math.min(green, 1), car: null })
+      sound.update(dt, { speed: bike.speed, pedalling: input.go > 0, rolled: bike.rolled, rough: rough + bike.jolt, green: Math.min(green, 1), car: driving.heard(bike) })
     }
+    around()
+    clock.value += dt
+    driving.step(dt, clock.value, mode === 'ride' ? bike : nobody, focus)
     camera.updateMatrixWorld()
     const foot = shadow.follow(camera)
     bake.near.value.set(foot.x, foot.y, foot.z, shadow.reach)
@@ -180,6 +193,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { bike, camera, hud, renderer, controls } })
+  Object.assign(window as any, { game: { bike, driving, parked, camera, hud, renderer, controls } })
   void EYE
 }

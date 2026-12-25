@@ -158,6 +158,7 @@ class Map:
                     yield p, tags
 
 
+BAY = 2.05
 DRIVE = {"trunk": 3.2, "primary": 3.2, "secondary": 3.1, "tertiary": 3.0, "residential": 3.2, "living_street": 3.4,
          "service": 3.0, "tertiary_link": 3.2, "secondary_link": 3.2, "primary_link": 3.2, "trunk_link": 3.2, "unclassified": 3.1}
 
@@ -186,7 +187,7 @@ def roads(streets):
         parking += 2 * (tags.get("parking:both") in ("lane", "street_side") or tags.get("parking:lane:both") in ("parallel", "diagonal"))
         parking = min(parking, 2)
         flush = kind == "living_street" or tags.get("surface") in ("sett", "paving_stones", "unhewn_cobblestone") and kind in ("residential", "service", "living_street")
-        wide = lanes * DRIVE[kind] + 0.7 + parking * 2.05
+        wide = lanes * DRIVE[kind] + 0.7 + parking * BAY
         if tags.get("width"):
             wide = max(3.0, number(tags["width"], wide))
         line = [n for n in way["nodes"] if n in streets.at]
@@ -196,6 +197,19 @@ def roads(streets):
                         flush=flush, width=wide, surface=tags.get("surface", ""), speed=number(tags.get("maxspeed"), 30),
                         shared=tags.get("cycleway") == "shared_lane" or any(tags.get(f"cycleway:{s}") == "shared_lane" for s in ("left", "right", "both"))))
     return out
+
+
+def bays(ways, streets, solid):
+    """Residents park wherever the houses leave room for it, which the street map hardly ever says."""
+    shapely.prepare(solid)
+    for w in ways:
+        curve = LineString([streets.at[n] for n in w["nodes"]])
+        if w["kind"] != "residential" or w["flush"] or w["parking"] or w["lanes"] > 1 or not w["oneway"] or curve.length < 28:
+            continue
+        spots = shapely.points([curve.interpolate(at).coords[0] for at in np.arange(5, curve.length - 4, 3)])
+        free = 2 * np.percentile(shapely.distance(spots, solid), 15) - w["width"]
+        w["parking"] = 2 if free > 2 * BAY + 3.0 else 1 if free > BAY + 2.4 else 0
+        w["width"] += w["parking"] * BAY
 
 
 # ---------------------------------------------------------------- meshes
@@ -434,6 +448,8 @@ def main():
     say('blocks written')
     solid = unary_union([b[2] for b in blocks] + [g for g, l in zip(gone, skip) if l.get("solid", True)]).buffer(0)
     line = lambda w: LineString([streets.at[n] for n in w["nodes"]])
+    bays(ways, streets, solid)
+    say("bays", sum(1 for w in ways if w["parking"]))
     carriage = unary_union([line(w).buffer(w["width"] / 2, cap_style=2 if len(w["nodes"]) > 1 else 1, join_style=1) for w in ways if not w["flush"]]
                            + [Point(streets.at[n]).buffer(w["width"] / 2 - .2) for w in ways if not w["flush"] for n in (w["nodes"][0], w["nodes"][-1])])
     for relation in streets.areas(lambda t: t.get("area:highway") in ("primary", "secondary", "tertiary", "residential")):
@@ -553,7 +569,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
             if len(pts) > 1 and any(inside(*p) for p in pts):
                 lines.append(dict(n=names.index(tags["name"]), k="walk", l=0, o=0, w=6, f=1, p=0, v=0, b=0, i=[], c=[[r2(x), r2(z)] for x, z in pts]))
 
-    # Paint: [kind, x, z, angle, length, width]; 0 line, 1 zebra bar, 2 arrow, 3 bicycle with 30.
+    # Paint: [kind, x, z, angle, length, width]; 0 line, 1 zebra bar, 2 arrow, 3 bicycle with 30, 4 green line of the residents.
     paint = []
     widest = defaultdict(float)
     for w in ways:
@@ -563,7 +579,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
     near_circle = shapely.STRtree(circles)
     room = carriage.buffer(-0.15)
     shapely.prepare(room)
-    def dash(curve, on, off, wide):
+    def dash(curve, on, off, wide, kind=0):
         for piece in getattr(curve, "geoms", [curve]):
             at = 0.0
             while at < piece.length:
@@ -572,7 +588,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
                     a, b = np.array(piece.interpolate(at).coords[0]), np.array(piece.interpolate(end).coords[0])
                     m = (a + b) / 2
                     if inside(*m) and room.contains(Point(m)):
-                        paint.append([0, *m, math.atan2(b[1] - a[1], b[0] - a[0]), math.dist(a, b), wide])
+                        paint.append([kind, *m, math.atan2(b[1] - a[1], b[0] - a[0]), math.dist(a, b), wide])
                 at = end + off
     crossings = set()
     for i, _, tags in streets.points(lambda t: str(t.get("highway", "")).startswith("crossing")):
@@ -586,6 +602,10 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
         zebra = [streets.at[n] for n in w["nodes"] if n in crossings]
         cut = unary_union([circles[k] for k in near_circle.query(curve.buffer(12))])
         gap = unary_union([cut] + [Point(p).buffer(4.2) for p in zebra])
+        for side in (1, -1)[:w["parking"]]:
+            edge = curve.offset_curve(side * (w["width"] / 2 - BAY)).difference(gap)
+            if not edge.is_empty:
+                dash(edge, 1.2, 1.2, 0.11, 4)
         for k in range(1, lanes):
             offset = (k - lanes / 2) * wide
             try:
@@ -620,7 +640,10 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
                     if room.contains(Point(m)) and inside(*m) and not cut.contains(Point(m)):
                         paint.append([3 if k == lanes - 1 else 2, *m, math.atan2(d[1], d[0]), 3.4, 1.6])
         elif w["speed"] <= 30 and w["oneway"] and curve.length > 40:
-            a, b = np.array(curve.interpolate(12).coords[0]), np.array(curve.interpolate(13).coords[0])
+            at = next((d for d in range(12, int(curve.length) - 8, 4) if all(curve.interpolate(d).distance(Point(p)) > 5.5 for p in zebra)), None)
+            if at is None:
+                continue
+            a, b = np.array(curve.interpolate(at).coords[0]), np.array(curve.interpolate(at + 1).coords[0])
             paint.append([3, *a, math.atan2(*(b - a)[::-1]), 3.4, 1.6])
     seen = {}
     for p in paint:

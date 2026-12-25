@@ -2,17 +2,17 @@
 import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-/** feel: roughness, metal, glow, and 1 where the colour of the single thing comes in. */
-export type Tint = (material: string) => boolean
+/** feel: roughness, metal, glow, and 1 where the colour of the single thing comes in, 2 to 4 for the lamps of a traffic light. */
+export type Tint = (material: string) => number
 
-export async function models(path: string, tinted: Tint = () => false) {
+export async function models(path: string, tinted: Tint = () => 0) {
   const file = await new GLTFLoader().loadAsync(path)
   const out = new Map<string, THREE.BufferGeometry>()
   for (const node of file.scene.children) out.set(node.name, merged(node, tinted))
   return out
 }
 
-export function merged(node: THREE.Object3D, tinted: Tint = () => false) {
+export function merged(node: THREE.Object3D, tinted: Tint = () => 0) {
   const pos: number[] = [], nor: number[] = [], tone: number[] = [], feel: number[] = [], idx: number[] = []
   node.updateMatrixWorld(true)
   const p = new THREE.Vector3(), turn = new THREE.Matrix3()
@@ -28,7 +28,7 @@ export function merged(node: THREE.Object3D, tinted: Tint = () => false) {
       p.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(turn).normalize()
       nor.push(p.x, p.y, p.z)
       tone.push(m.color.r, m.color.g, m.color.b)
-      feel.push(m.roughness, m.metalness, glow, tinted(m.name) ? 1 : 0)
+      feel.push(m.roughness, m.metalness, glow, tinted(m.name))
     }
     for (let i = 0; i < g.index!.count; i++) idx.push(first + g.index!.getX(i))
   })

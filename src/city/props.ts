@@ -4,12 +4,16 @@ import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
-import { attribute, cos, finding, flat, float, floor as down, Fn, fract, mix, normalGeometry, normalize, positionGeometry, positionPrevious, sin, step, varying, vec3, vec4, type Node } from '../look/tsl'
+import { attribute, cos, finding, flat, float, floor as down, Fn, fract, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, sin, step, uniform, varying, vec3, vec4, type Node } from '../look/tsl'
 import type { City } from './data'
 import type { Floor } from './floor'
 import { noise } from './ground'
 import { fronts, type Layout } from './layout'
 import { Faces, models } from './models'
+import { GREEN, ROUND, type Roads } from './roads'
+
+/** Seconds, the same for the lights as for the cars. */
+export const clock = uniform(0)
 
 export interface Pole { x: number; z: number; r: number }
 const CANVAS = [0x7a2a24, 0x2f4a3a, 0xc9bfa8, 0x23405e, 0x8a7a56, 0x3a3a3c, 0xb5532f, 0xd8d0bc].map((h) => new THREE.Color(h))
@@ -34,8 +38,8 @@ function cross() {
 
 const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Independencia|Cánovas|España|Colón|la Lealtad)|Calle Mayor|Calle del Arenal|Plaza de (Oriente|Isabel II)|Plaza Mayor)/
 
-export async function buildProps(city: City, floor: Floor, light: Light, made: Layout) {
-  const shapes = await models('./models/street.glb', (m) => m === 'canvas' || m === 'ad')
+export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
+  const shapes = await models('./models/street.glb', (m) => (m === 'canvas' || m === 'ad' ? 1 : ['redlight', 'amber', 'greenoff'].indexOf(m) + 1 ? ['redlight', 'amber', 'greenoff'].indexOf(m) + 2 : 0))
   shapes.set('awning', awning())
   shapes.set('cross', cross())
   const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, awning: 260, dock: 170, cross: 260 }
@@ -56,12 +60,12 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   for (const [x, z] of city.town.trees) claim(x, z, 0.75)
   const white = new THREE.Color(1, 1, 1)
   /** turn as in the façades: x' = x cos - z sin. hard: how thick it is for a bicycle, 0 for not at all. */
-  const put = (name: string, x: number, z: number, turn: number, hard: number, o: { y?: number; wide?: number; size?: number; tint?: THREE.Color; pad?: number; force?: boolean } = {}) => {
+  const put = (name: string, x: number, z: number, turn: number, hard: number, o: { y?: number; wide?: number; size?: number; tint?: THREE.Color; pad?: number; force?: boolean; place?: number } = {}) => {
     const kind = names.indexOf(name), pad = o.pad ?? Math.max(hard, 0.3)
     if (!o.force && o.y === undefined && !free(x, z, pad)) return false
     if (o.y === undefined) claim(x, z, pad)
     const t = o.tint ?? white
-    rows.push(x, o.y ?? floor.at(x, z), z, turn, o.wide ?? 1, o.size ?? 1, Math.abs(Math.sin(rows.length * 12.9898) * 43758.5453) % 1, 0, t.r, t.g, t.b, 0)
+    rows.push(x, o.y ?? floor.at(x, z), z, turn, o.wide ?? 1, o.size ?? 1, Math.abs(Math.sin(rows.length * 12.9898) * 43758.5453) % 1, o.place ?? 0, t.r, t.g, t.b, 0)
     of.push(kind)
     if (hard && o.y === undefined) poles.push({ x, z, r: hard })
     return true
@@ -86,7 +90,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     const px = x - Math.sin(a) * u - Math.cos(a) * 0.3, pz = z + Math.cos(a) * u - Math.sin(a) * 0.3
     if (road(px, pz) < -0.4 && wall(px, pz) > 1.2) put('dock', px, pz, facing(a) + Math.PI, 0.35, { pad: 0.34 })
   }
-  for (const [x, z, a] of town.signals) put('signal', x, z, facing(a - Math.PI / 2), 0.1)
+  for (const [x, z, a] of town.signals) put('signal', x, z, facing(a - Math.PI / 2), 0.1, { place: roads.lightAt(x, z) })
 
   // Lamps: those of the records, then more where a street has none.
   const avenue = new Set<number>()
@@ -180,7 +184,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     return vec4(a.x, a.y.add(2.4), a.z, 5.6)
   }, (view) => {
     const read = reader(view)
-    const place = read(0), size = read(1), tint = flat(read(2))
+    const place = read(0), size = flat(read(1)), tint = flat(read(2))
     const c = cos(place.w), s = sin(place.w)
     const turned = (d: Node) => vec3(d.x.mul(c).sub(d.z.mul(s)), d.y, d.x.mul(s).add(d.z.mul(c)))
     const m = new THREE.MeshStandardNodeMaterial()
@@ -192,7 +196,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     const face = normalize(varying(turned(normalGeometry))), local = varying(positionGeometry.mul(vec3(size.x, 1, 1)))
     const tone = varying(attribute('tone', 'vec3')), feel = varying(attribute('feel', 'vec4')), seed = flat(size.z)
     const f = finding(() => {
-      const own = step(0.5, feel.w)
+      const own = step(0.5, feel.w).mul(step(feel.w, 1.5))
       const stripes = mix(vec3(0.82, 0.78, 0.7), tint.rgb, step(0.5, fract(local.x.mul(2.2))))
       const cloth = mix(tint.rgb, stripes, step(0.55, fract(seed.mul(7.7))))
       const colour = mix(tone, cloth, own).toVar()
@@ -201,7 +205,15 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
       // Dust and rain at the foot.
       colour.assign(mix(colour, vec3(0.16, 0.14, 0.12), float(1).sub(step(0.35, local.y)).mul(0.25).mul(wear)))
       const relief = light.look.rough(S.concrete, local.xy.add(local.zz).mul(1.7))
-      return { colour, rough: feel.x.add(relief.z.sub(0.5).mul(0.25)), metal: feel.y, glow: tone.mul(feel.z) }
+      // The lamps of the lights follow the clock the cars follow; those for people on foot are lit the other way round.
+      const lamp = step(1.5, feel.w), t = fract(clock.div(ROUND).sub(size.w)), foot = step(0.2, local.x)
+      const go = step(t, GREEN), slow = step(GREEN, t).mul(step(t, GREEN + 0.05)), stop = step(GREEN + 0.05, t)
+      const walk = step(GREEN + 0.08, t).mul(step(t, 0.94))
+      const red = mix(stop, float(1).sub(walk), foot), amber = slow.mul(float(1).sub(foot)), lime = mix(go, walk, foot)
+      const shone = vec3(1, 0.05, 0.02).mul(red).mul(step(feel.w, 2.5)).add(vec3(1, 0.42, 0.03).mul(amber).mul(step(2.5, feel.w).mul(step(feel.w, 3.5)))).add(vec3(0.04, 1, 0.42).mul(lime).mul(step(3.5, feel.w)))
+      const dull = select(feel.w.lessThan(2.5), vec3(0.09, 0.008, 0.006), select(feel.w.lessThan(3.5), vec3(0.1, 0.05, 0.006), vec3(0.006, 0.06, 0.03)))
+      colour.assign(mix(colour, dull, lamp))
+      return { colour, rough: feel.x.add(relief.z.sub(0.5).mul(0.25)), metal: feel.y, glow: mix(tone.mul(feel.z), shone.mul(4.5), lamp) }
     })
     light.dress(m, { albedo: f.colour, rough: f.rough, metal: f.metal, face, glow: f.glow })
     void down

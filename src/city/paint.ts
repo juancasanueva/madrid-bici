@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
-import { attribute, finding, float, mix, normalWorldGeometry, positionWorld, smoothstep, vec3 } from '../look/tsl'
+import { attribute, finding, float, mix, normalWorldGeometry, positionWorld, smoothstep, step, vec3 } from '../look/tsl'
 import type { City } from './data'
 import type { Floor } from './floor'
 import { noise } from './ground'
@@ -27,6 +27,7 @@ const SHAPES: Shape[] = [
   [...ring(-0.2, -0.27, 0.2, 0.045, 0.62), ...ring(-0.2, 0.27, 0.2, 0.045, 0.62), ...bar(-0.2, -0.27, 0.0, -0.12, 0.04), ...bar(-0.2, -0.27, -0.2, 0.02, 0.04), ...bar(-0.2, 0.02, 0.02, 0.17, 0.04),
     ...bar(0.0, -0.12, 0.02, 0.17, 0.04), ...bar(-0.2, 0.02, 0.05, -0.14, 0.04), ...bar(0.05, -0.2, 0.05, -0.07, 0.04), ...bar(-0.2, 0.27, 0.1, 0.15, 0.04), ...bar(0.1, 0.15, 0.1, 0.27, 0.04),
     ...bar(0.24, 0, 0.34, -0.2, 0.05), ...bar(0.24, 0, 0.34, 0.2, 0.05), ...bar(0.36, 0, 0.46, -0.2, 0.05), ...bar(0.36, 0, 0.46, 0.2, 0.05)],
+  [[[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]],
 ]
 
 export function buildPaint(city: City, floor: Floor, light: Light) {
@@ -37,14 +38,14 @@ export function buildPaint(city: City, floor: Floor, light: Light) {
     const c = Math.cos(p[i + 3]), s = Math.sin(p[i + 3])
     const wear = Math.sin(i * 12.9898) * 43758.5453 % 1
     // Long lines are cut up so that they follow the street.
-    const parts = kind < 2 ? Math.max(1, Math.ceil(long / 1.8)) : 1
+    const parts = kind < 2 || kind === 4 ? Math.max(1, Math.ceil(long / 1.8)) : 1
     for (const quad of SHAPES[kind]) for (let k = 0; k < parts; k++) {
       const first = pos.length / 3
       for (const [u, v] of quad) {
         const along = (((u + 0.5 + k) / parts) - 0.5) * long, across = v * wide
         const px = x + c * along - s * across, pz = z + s * along + c * across
         pos.push(px, floor.at(px, pz) + 0.012, pz)
-        own.push(Math.abs(wear))
+        own.push(kind === 4 ? -Math.abs(wear) - 0.001 : Math.abs(wear))
       }
       // Faces look up.
       idx.push(first, first + 2, first + 1, first, first + 3, first + 2)
@@ -58,13 +59,13 @@ export function buildPaint(city: City, floor: Floor, light: Light) {
   const look = light.look
   const f = finding(() => {
     const at = positionWorld.xz
-    const own_ = attribute('own', 'float')
+    const mark = attribute('own', 'float'), own_ = mark.abs()
     const tar = look.tint(S.asphalt, at.div(2.6)).r
     const patches = noise(at.mul(1.9)).mul(0.5).add(noise(at.mul(7.3)).mul(0.3))
     // Paint stays longest in the hollows of the asphalt.
     const left = smoothstep(0.24, 0.52, patches.add(float(0.62).sub(own_.mul(0.34))).sub(tar.mul(0.55)))
     const road = look.grain(S.asphalt, at.div(2.6)).mul(vec3(0.13, 0.127, 0.122))
-    return { colour: mix(road, vec3(0.56, 0.55, 0.52).mul(noise(at.mul(0.6)).mul(0.2).add(0.8)), left.mul(0.92)), rough: float(0.72) }
+    return { colour: mix(road, mix(vec3(0.05, 0.26, 0.1), vec3(0.56, 0.55, 0.52), step(0, mark)).mul(noise(at.mul(0.6)).mul(0.2).add(0.8)), left.mul(0.92)), rough: float(0.72) }
   })
   const material = light.dress(new THREE.MeshStandardNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), { albedo: f.colour, rough: f.rough, face: normalWorldGeometry })
   const mesh = new THREE.Mesh(g, material)
