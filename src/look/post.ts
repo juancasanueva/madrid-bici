@@ -41,7 +41,7 @@ export class Post {
   private readonly turnSun = uniform(new THREE.Matrix4())
   private readonly tick = uniform(0)
   /** How the picture is developed: exposure, share of the local exposure, fullness of colour, blur by motion. */
-  readonly grade = uniform(new THREE.Vector4(1, 0.34, 1.06, 0.9))
+  readonly grade = uniform(new THREE.Vector4(1, 0.34, 1.06, 0.65))
   private readonly pace = uniform(1)
   private readonly gain = new THREE.StorageBufferAttribute(new Float32Array([1]), 1)
   private readonly sharp: any
