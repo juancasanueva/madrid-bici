@@ -47,8 +47,8 @@ export async function start() {
   const canvas = document.getElementById('view') as HTMLCanvasElement
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   await renderer.init()
-  renderer.toneMapping = THREE.AgXToneMapping
-  renderer.toneMappingExposure = 0.95
+  // The picture is developed in look/post.ts.
+  renderer.toneMapping = THREE.NoToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   const scene = new THREE.Scene()
@@ -70,7 +70,7 @@ export async function start() {
   sun.position.copy(look.sun).multiplyScalar(300)
   scene.add(sun, sun.target)
   const shadow = new SunShadow(sun, look.sun)
-  ;(scene as any).backgroundNode = look.skyAt(normalize(normalWorldGeometry))
+  ;(scene as any).backgroundNode = look.heaven(normalize(normalWorldGeometry), bake.sun, bake.sunColour)
 
   scene.add(buildGround(city, light), buildRoofs(city, light, air))
   const floor = new Floor(city.ground, city.land)

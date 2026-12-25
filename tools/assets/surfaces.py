@@ -25,9 +25,9 @@ LAYERS = ["Asphalt031", "Asphalt015", "PavingStones115A", "PavingStones128", "Pa
           "Bricks085", "Granite002A", "Travertine009", "Grass004", "Ground054", "Bark014", "Asphalt022", "Bark009", "fallen", "covers"]
 # Layers put together from many cut-out pictures: how much of a spot is covered stands where other layers keep the roughness.
 CUT = ("fallen", "covers")
-SKY = "sunflowers_puresky"
+SKY = "table_mountain_2_puresky"
 # Where the sun shall stand, degrees: late on an autumn afternoon.
-SUN = 30
+SUN = 23
 
 
 def get(url, path):
@@ -145,33 +145,34 @@ def smooth(a, b, x):
 
 
 def sky():
-    path = get(f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/{SKY}_4k.hdr", RAW / f"{SKY}.hdr")
+    path = get(f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/{SKY}_8k.hdr", RAW / f"{SKY}_8k.hdr")
     hdr = cv2.cvtColor(cv2.imread(str(path), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGR2RGB)
     h, w = hdr.shape[:2]
     light = hdr @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-    v, u = np.unravel_index(cv2.GaussianBlur(light, (0, 0), 3).argmax(), light.shape)
-    found = 90 - 180 * (v + 0.5) / h
-    # The sun is brought down: what lies below it moves closer together, what lies above spreads out.
-    rows = h // 2 + 32
-    high = 90 - 180 * (np.arange(rows) + 0.5) / h
-    fine = np.linspace(-10, 100, 2201)
-    bent = np.interp(fine, [-10, 0, SUN, 90, 100], [-10 * found / SUN, 0, found, 90, 90 + 10 * (90 - found) / (90 - SUN)])
-    bent = np.convolve(np.pad(bent, 160, mode="edge"), np.hanning(321) / np.hanning(321).sum(), "valid")
-    bent += (found - np.interp(SUN, fine, bent)) * np.exp(-(((fine - SUN) / 25) ** 2))
-    source = np.maximum(np.interp(high, fine, bent), 0.3)
-    y = np.repeat(((90 - source) / 180 * h - 0.5).astype(np.float32)[:, None], w, 1)
-    x = np.repeat(np.arange(w, dtype=np.float32)[None], rows, 0)
-    top = cv2.remap(np.minimum(hdr, 40), x, y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
-    sun = dict(u=(u + 0.5) / w, elevation=SUN)
-    # The blue of Castile, clouds warmed by the low sun.
-    white = smooth(0.5, 0.95, top[..., 0] / np.maximum(top[..., 2], 1e-3))[..., None]
-    top = top * (np.array([1.0, 1.16, 1.72]) * (1 - white) + np.array([1.2, 1.06, 0.95]) * white).astype(np.float32)
-    print("sun", sun, "was at", found, "mean", top[: h // 2].mean((0, 1)))
-    coded = (np.minimum(top, 12) / 12) ** (1 / 2.4)
+    v, u = np.unravel_index(cv2.GaussianBlur(light, (0, 0), 6).argmax(), light.shape)
+    print("sun of the picture", 90 - 180 * (v + 0.5) / h, "the game's", SUN)
+    # The photographed sun stands too low for the streets: its disc is taken out, its glow stays as haze over the
+    # horizon, and the game puts its own sun where the shadows say.
+    rows = h // 2 + 64
+    top = hdr[:rows].copy()
+    high, wide = np.mgrid[:rows, :w].astype(np.float32)
+    off = np.hypot(high - v, (wide - u) * np.cos(np.radians(90 - 180 * v / h)))
+    limit = 1.5 + 2.6 * np.exp(-((off / 260) ** 2))
+    bright = top.max(-1)
+    top *= (np.minimum(bright, limit + (bright - limit).clip(0) * 0.0) / np.maximum(bright, 1e-4))[..., None]
+    # Deep blue after the rain, clouds warmed by the low sun.
+    white = smooth(0.62, 1.02, top[..., 0] / np.maximum(top[..., 2], 1e-3))[..., None]
+    grey = top.mean(-1, keepdims=True)
+    blue = (grey + (top - grey) * 1.22).clip(0) * np.array([0.86, 1.0, 1.2])
+    top = (blue * (1 - white) + top * np.array([1.12, 1.04, 0.97]) * white).astype(np.float32) * 1.25
+    sun = dict(u=float((u + 0.5) / w), elevation=SUN)
+    print("mean", top[: h // 2].mean((0, 1)), "brightest", top.max())
+    # More steps for the dark blue than for the clouds; decoded in Look.skyAt.
+    coded = (top / (top + 1)) ** (1 / 1.6)
     noise = np.random.default_rng(1).random(coded.shape) - 0.5
-    Image.fromarray((coded * 255 + 0.5 + noise * 0.6).clip(0, 255).astype(np.uint8)).save(OUT / "sky.webp", quality=88, method=6)
+    Image.fromarray((coded * 255 + 0.5 + noise).clip(0, 255).astype(np.uint8)).save(OUT / "sky.webp", quality=97, method=4, use_sharp_yuv=True)
     whole = np.concatenate([top, np.repeat(top[-1:], h - rows, 0)])
-    small = cv2.resize(np.minimum(whole, 14), (512, 256), interpolation=cv2.INTER_AREA)
+    small = cv2.resize(whole, (512, 256), interpolation=cv2.INTER_AREA)
     warm = np.array([0.30, 0.27, 0.235], np.float32) * small[:128].mean()
     fade = np.clip((np.arange(256) - 126) / 8, 0, 1)[:, None, None]
     small = small * (1 - fade) + warm * fade

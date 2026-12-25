@@ -1,7 +1,7 @@
 /** The one way everything in the city takes its light: sun with shadows, sky by openness, light from sunny walls. */
 import * as THREE from 'three/webgpu'
 import { SUN, type Bake } from '../light/bake'
-import { HORIZON, type Look } from './surfaces'
+import { DAY, HORIZON, type Look } from './surfaces'
 import {
   Fn, If, shared, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, type Node,
 } from './tsl'
@@ -39,7 +39,7 @@ export class Light {
     const r = reflect(eye, normal).toVar()
     const open = around.open
     const seen = clamp(open.x.add(dot(open.yzw, r).mul(3)), 0, 1)
-    const sky = pmremTexture(this.look.light, this.look.turn(r), rough).rgb.mul(1.7)
+    const sky = pmremTexture(this.look.light, this.look.turn(r), rough).rgb.mul(DAY)
     const s = smoothstep(0.22, 0.62, seen).mul(smoothstep(-0.12, 0.06, r.y).mul(0.9).add(0.1))
     const shown = mix(around.glow.mul(1.15), sky, s).toVar()
     // Glass is sharp enough to show the houses opposite against the sky, and the sun itself.

@@ -1,13 +1,15 @@
 /** Photographed surfaces in layers of one texture, and the sky. */
 import * as THREE from 'three/webgpu'
 import { bytes, json, picture } from '../core/load'
-import { Fn, float, texture, vec2, vec3, cos, sin, atan, clamp, cross, normalize, sqrt, max, mix, pow, smoothstep, type Node } from './tsl'
+import { Fn, float, texture, vec2, vec3, cos, sin, atan, clamp, cross, dot, normalize, saturate, sqrt, max, mix, pow, smoothstep, type Node } from './tsl'
 
 /** Layer numbers; the order is that of tools/assets/surfaces.py. */
 export const S = { asphalt: 0, smooth: 1, sett: 2, slab: 3, plaster: 4, concrete: 5, brick: 6, granite: 7, limestone: 8, grass: 9, sand: 10, bark: 11, cracked: 12, plane: 13, fallen: 14, covers: 15 }
 
 /** Where the air is thickest: the colour far things fade to. */
-export const HORIZON = vec3(0.8, 0.88, 1.04)
+export const HORIZON = vec3(0.86, 0.9, 1.0)
+/** From the brightness of the photographed sky to that of the city's light. */
+export const DAY = 2.3
 
 /** The layers of a picture that holds them in rows, one after the other. */
 async function layers(path: string, size: number, deep = size) {
@@ -89,11 +91,17 @@ export class Look {
     const d = this.turn(way)
     const u = atan(d.z, d.x).div(2 * Math.PI).add(0.5)
     const v = float(0.5).sub(d.y.clamp(-1, 1).asin().div(Math.PI)).div(this.rows)
-    const raw = pow(texture(this.sky, vec2(u, clamp(v, 0.001, 0.995))).level(0).rgb, vec3(2.4)).mul(12 * 1.5)
-    // Blue stays deep where no cloud is.
-    const c = raw.mul(mix(vec3(0.8, 0.98, 1.22), vec3(1), smoothstep(0.5, 0.95, raw.r.div(max(raw.b, 1e-3)))))
-    const low = smoothstep(0.17, 0.0, d.y)
-    return mix(c, HORIZON, low.mul(low).mul(0.72))
+    // Kept as c / (c + 1) with more steps for the dark, see tools/assets/surfaces.py.
+    const kept = pow(texture(this.sky, vec2(u, clamp(v, 0.001, 0.995))).level(0).rgb, vec3(1.6)).toVar()
+    const c = kept.div(max(float(1).sub(kept), 0.02)).mul(DAY)
+    const low = smoothstep(0.15, 0.0, d.y)
+    return mix(c, HORIZON, low.mul(low).mul(0.6))
+  }
+  /** The sky with its sun, as one sees it: a small disc in a wide glow. */
+  heaven(way: Node, sun: Node, colour: Node): Node {
+    const c = saturate(dot(way, sun)).toVar()
+    const halo = pow(c, 900).mul(5).add(pow(c, 90).mul(0.85)).add(pow(c, 9).mul(0.32))
+    return this.skyAt(way).add(colour.mul(halo.add(smoothstep(0.99985, 0.99995, c).mul(60))))
   }
 
   /** Colour of a layer, its average taken out: multiply by the colour wanted. */

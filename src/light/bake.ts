@@ -122,7 +122,7 @@ export class Bake {
     shadow.fragmentNode = Fn(() => {
       const here = screenCoordinate.xy.toVar()
       const best = float(-100).toVar()
-      Loop({ start: int(1), end: int(210), type: 'int', condition: '<' }, ({ i }: any) => {
+      Loop({ start: int(1), end: int(270), type: 'int', condition: '<' }, ({ i }: any) => {
         // Finer near by; far enough for a tower under a low sun.
         const t = float(i).mul(0.5).add(float(i).mul(float(i)).mul(0.0021)).add(0.3)
         const q = ivec2(here.add(way.mul(t).mul(RES)))
