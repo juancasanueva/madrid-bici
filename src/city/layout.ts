@@ -1,7 +1,7 @@
 /** Works out, from the records of each house, what its street front looks like: bays, storeys, balconies, shops. */
 import { dice } from '../core/dice'
 import { BLOCK, KERB, WALL, type City } from './data'
-import type { Dressed, Kit } from './kits'
+import { GREAT, type Dressed, type Kit } from './kits'
 import { C } from './modules'
 
 export type Manner = 'old' | 'stone' | 'modern' | 'mayor'
@@ -35,6 +35,7 @@ export const KITS: Record<number, Kit[]> = {
   [HOUSE.teatro]: [{ over: 25, bays: ['teatro_b'], high: 29, wide: 5 }, { over: 15, bays: ['teatro_a'], high: 20, wide: 5 }, ARCADE],
   [HOUSE.prado]: [{ over: 9, bays: ['prado_bay'], high: 16.5, wide: 5.4, ground: true }],
   [HOUSE.miguel]: [{ over: 5, bays: ['market'], high: 7, wide: 3.7 }],
+  ...GREAT,
 }
 
 export function styleOf(plot: number, year: number, use: number, floors: number, flags: number): Style {
@@ -124,7 +125,7 @@ export function layout(city: City): Layout {
   const clothed = new Set<number>()
   for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 2 && walls[i + WALL.to] - walls[i + WALL.from] > 5) {
     const [b, x0, z0, x1, z1] = walls.subarray(i, i + 5), t = blocks.subarray(b * BLOCK.width, (b + 1) * BLOCK.width), kit = kitOf(t)
-    if (kit) { clothed.add(i); dressed.push({ x0, z0, x1, z1, foot: t[BLOCK.foot], top: t[BLOCK.foot] + t[BLOCK.high], kit }) }
+    if (kit) { clothed.add(i); dressed.push({ x0, z0, x1, z1, foot: t[BLOCK.foot], top: t[BLOCK.foot] + t[BLOCK.high], from: walls[i + WALL.from], kit }) }
   }
   /** Houses that have their rain pipe. */
   const piped = new Set<number>()
