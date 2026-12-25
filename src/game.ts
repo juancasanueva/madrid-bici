@@ -19,7 +19,7 @@ import { json, picture } from './core/load'
 import { SunShadow } from './light/shadow'
 import { Bake, marksOf, SUN } from './light/bake'
 import { Light } from './look/lit'
-import { Ease, STEPS } from './look/ease'
+import { Ease, STEPS, listen } from './look/ease'
 import { Post } from './look/post'
 import { Look } from './look/surfaces'
 import { normalize, normalWorldGeometry } from './look/tsl'
@@ -45,7 +45,7 @@ const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
 
 export async function start() {
   const query = new URLSearchParams(location.search)
-  const line = document.getElementById('line')!
+  const line = document.getElementById('line')!, beat = listen()
   if (!navigator.gpu) throw new Error('This browser has no WebGPU yet. Try a current Chrome, Edge or Safari.')
   const canvas = document.getElementById('view') as HTMLCanvasElement
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
@@ -119,7 +119,7 @@ export async function start() {
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })
-  const ease = query.has('scale') ? null : new Ease()
+  const ease = query.has('scale') ? null : new Ease(beat())
   let most = STEPS[0].ratio
   const size = () => {
     const ratio = Math.min(devicePixelRatio, most)
@@ -249,6 +249,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { STEPS, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
+  Object.assign(window as any, { game: { STEPS, ease, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
   void EYE
 }

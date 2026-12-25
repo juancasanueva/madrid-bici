@@ -24,9 +24,27 @@ export const STEPS: Step[] = [
 ]
 /** How finely a window of so many points is drawn. */
 export const fine = (step: Step, wide: number, high: number) => Math.min(step.scale, Math.sqrt((step.points * 1e6) / (wide * high)))
+/** The pace of a display unless known better, and the slowest there is; seconds between two pictures. */
+const USUAL = 1 / 60, SLOWEST = 1 / 23
 const SLOW = 1 / 40, WATCH = 2.5, REST = 1.5
 /** The most seconds one picture counts for. */
 const HALT = 0.5
+
+/** Seconds between two pictures of the display, from the times, in milliseconds, at which the page was asked for one. */
+export function pace(times: number[]) {
+  const waits = times.slice(1).map((t, i) => (t - times[i]) / 1000).sort((a, b) => a - b)
+  // The page is busy while it loads and misses many; a few of the shortest waits may be hiccups.
+  const one = waits[Math.floor(waits.length / 10)]
+  return waits.length < 20 || one > SLOWEST ? USUAL : one
+}
+/** Notes the pace of the display from now on; the answer stops it and tells. */
+export function listen() {
+  const times: number[] = []
+  let on = true
+  const note = (now: number) => { times.push(now); if (on) requestAnimationFrame(note) }
+  requestAnimationFrame(note)
+  return () => { on = false; return pace(times) }
+}
 
 export class Ease {
   private at = 0
@@ -34,6 +52,9 @@ export class Ease {
   private count = 0
   private late = 0
   private rest = 3
+  private readonly slow: number
+  /** A display that shows few pictures a second is not a slow machine. */
+  constructor(pace = USUAL) { this.slow = Math.max(SLOW, pace * 1.25) }
   /** Told the time since the last picture; answers with the next step to take, if any. */
   feel(dt: number): number | null {
     // Most pictures have to be late: a hidden window or a hitch is a single one and says nothing about the machine.
@@ -41,7 +62,7 @@ export class Ease {
     if ((this.rest -= took) > 0 || this.at === STEPS.length - 1) return null
     this.sum += took
     this.count++
-    if (dt > SLOW) this.late++
+    if (dt > this.slow) this.late++
     if (this.sum < WATCH) return null
     const slow = this.late * 2 > this.count
     this.sum = this.count = this.late = 0

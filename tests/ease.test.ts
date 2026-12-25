@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Ease, STEPS, fine } from '../src/look/ease'
+import { Ease, STEPS, fine, pace } from '../src/look/ease'
 
 /** Runs so many seconds at a frame rate and tells the steps taken. */
 const run = (ease: Ease, seconds: number, rate: number) => { const taken: number[] = []; for (let t = 0; t < seconds; t += 1 / rate) { const s = ease.feel(1 / rate); if (s !== null) taken.push(s) } return taken }
@@ -52,6 +52,16 @@ describe('easing the picture', () => {
     const ease = new Ease()
     for (let i = 0; i < 20; i++) { expect(run(ease, 1.2, 60)).toEqual([]); expect(ease.feel(0.4)).toBe(null) }
   })
+  it('leaves a display alone that shows only 36 or 30 pictures a second, however steady they come', () => {
+    expect(run(new Ease(1 / 36), 60, 36)).toEqual([])
+    expect(run(new Ease(1 / 30), 60, 30)).toEqual([])
+  })
+  it('still helps where such a display has to wait for its pictures', () => {
+    expect(run(new Ease(1 / 36), 60, 18)).toEqual(STEPS.slice(1).map((_, i) => i + 1))
+  })
+  it('asks no more of a machine because its display is quick', () => {
+    expect(run(new Ease(1 / 144), 60, 60)).toEqual([])
+  })
 
   it('draws small windows as they are and large ones within what a card can do', () => {
     expect(fine(STEPS[0], 1280, 720)).toBe(1)
@@ -61,4 +71,19 @@ describe('easing the picture', () => {
     expect(3440 * 1440 * scale * scale).toBeCloseTo(STEPS[0].points * 1e6, 0)
     expect(fine(STEPS[2], 1280, 720)).toBe(STEPS[2].scale)
   })
+})
+
+describe('the pace of the display', () => {
+  /** The times of its pictures: every so many beats of it one comes. */
+  const times = (rate: number, beats: number[]) => { let t = 1000; return beats.map((b) => (t += (1000 / rate) * b)) }
+  it('is told by the shortest waits, for loading keeps the page busy most of the time', () => {
+    const beats = Array.from({ length: 60 }, (_, i) => (i % 5 === 0 ? 1 : 2 + (i % 7)))
+    expect(pace(times(60, beats))).toBeCloseTo(1 / 60, 4)
+    expect(pace(times(36, beats))).toBeCloseTo(1 / 36, 4)
+  })
+  it('does not fall for two pictures that came at once', () => {
+    expect(pace(times(60, [...Array(40).fill(1), 0.02, 1.98]))).toBeCloseTo(1 / 60, 4)
+  })
+  it('is taken for the usual one where too little was seen', () => expect(pace(times(20, [1, 1, 1]))).toBeCloseTo(1 / 60, 4))
+  it('is never taken for slower than any display is', () => expect(pace(times(5, Array(40).fill(1)))).toBeCloseTo(1 / 60, 4))
 })
