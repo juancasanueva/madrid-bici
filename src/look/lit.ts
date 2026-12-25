@@ -1,7 +1,8 @@
 /** The one way everything in the city takes its light: sun with shadows, sky by openness, light from sunny walls. */
 import * as THREE from 'three/webgpu'
 import { SUN, type Bake } from '../light/bake'
-import { DAY, HORIZON, type Look } from './surfaces'
+import { ember, horizon, level } from '../light/hour'
+import type { Look } from './surfaces'
 import {
   Fn, If, Loop, shared, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, mrt, velocity, type Node,
 } from './tsl'
@@ -41,7 +42,7 @@ export class Light {
     const r = reflect(eye, normal).toVar()
     const open = around.open
     const seen = clamp(open.x.add(dot(open.yzw, r).mul(3)), 0, 1)
-    const sky = pmremTexture(this.look.light, this.look.turn(r), rough).rgb.mul(DAY)
+    const sky = pmremTexture(this.look.light, this.look.turn(r), rough).rgb.mul(level)
     const s = smoothstep(0.22, 0.62, seen).mul(smoothstep(-0.12, 0.06, r.y).mul(0.9).add(0.1))
     const shown = mix(around.glow.mul(1.15), sky, s).toVar()
     // Glass is sharp enough to show the houses opposite against the sky, and the sun itself.
@@ -103,7 +104,7 @@ export class Light {
     const far = way.length()
     const thick = float(1).sub(exp(far.mul(-0.00011).mul(exp(max(at.y.add(cameraPosition.y).mul(0.5), 0).mul(-0.004)))))
     const warm = pow(saturate(dot(way.div(far), this.bake.sun)), 6).mul(0.3)
-    return mix(colour, mix(HORIZON, vec3(1.7, 1.42, 1.08), warm), thick)
+    return mix(colour, mix(horizon, ember, warm), thick)
   }
 
   dress<M extends THREE.MeshStandardNodeMaterial>(material: M, skin: Skin): M {

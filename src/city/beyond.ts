@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { floats, json, picture, words } from '../core/load'
 import { SUN } from '../light/bake'
 import type { Light } from '../look/lit'
-import { HORIZON } from '../look/surfaces'
+import { evening, horizon } from '../light/hour'
 import { attribute, dot, float, Fn, floor, fract, fwidth, instancedBufferAttribute, max, mix, normalize, positionGeometry, positionWorld, saturate, smoothstep, step, texture, varying, vec2, vec3, vec4, sin, type Node } from '../look/tsl'
 import { H, W } from './data'
 
@@ -72,7 +72,7 @@ export async function buildBeyond(light: Light) {
       const rest = max(at.x.abs().sub(rim.wide / 2), at.y.abs().sub(rim.deep / 2))
       const colour = lit(lift(mix(inner, outer, smoothstep(-24, -4, rest))), normalize(varying(attribute('normal', 'vec3'))), float(0.8))
       const edge = smoothstep(rim.far * 0.62, rim.far * 0.98, at.length())
-      return vec4(mix(light.air(colour, positionWorld), HORIZON, edge), 1)
+      return vec4(mix(light.air(colour, positionWorld), horizon, edge), 1)
     })()
     add(g, m)
   }

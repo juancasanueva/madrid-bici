@@ -1,15 +1,11 @@
 /** Photographed surfaces in layers of one texture, and the sky. */
 import * as THREE from 'three/webgpu'
 import { bytes, json, picture } from '../core/load'
-import { Fn, float, texture, vec2, vec3, cos, sin, atan, clamp, cross, dot, normalize, saturate, sqrt, max, mix, pow, smoothstep, type Node } from './tsl'
+import { horizon, level, mist, type Hour } from '../light/hour'
+import { Fn, float, texture, vec2, vec3, cos, sin, atan, clamp, cross, dot, normalize, saturate, shared, sqrt, max, mix, pow, smoothstep, type Node } from './tsl'
 
 /** Layer numbers; the order is that of tools/assets/surfaces.py. */
 export const S = { asphalt: 0, smooth: 1, sett: 2, slab: 3, plaster: 4, concrete: 5, brick: 6, granite: 7, limestone: 8, grass: 9, sand: 10, bark: 11, cracked: 12, plane: 13, fallen: 14, covers: 15 }
-
-/** Where the air is thickest: the colour far things fade to. */
-export const HORIZON = vec3(0.86, 0.9, 1.0)
-/** From the brightness of the photographed sky to that of the city's light. */
-export const DAY = 2.3
 
 /** The layers of a picture that holds them in rows, one after the other. */
 async function layers(path: string, size: number, deep = size) {
@@ -37,6 +33,9 @@ function stack({ data, size, deep, count }: { data: Uint8Array; size: number; de
   return t
 }
 
+/** A direction from its bearing and its height, both in degrees. */
+const toward = (bearing: number, high: number) => { const b = (bearing * Math.PI) / 180, h = (high * Math.PI) / 180; return new THREE.Vector3(Math.sin(b) * Math.cos(h), Math.sin(h), -Math.cos(b) * Math.cos(h)) }
+
 export class Look {
   colour!: THREE.DataArrayTexture
   relief!: THREE.DataArrayTexture
@@ -46,13 +45,18 @@ export class Look {
   rooms!: THREE.DataArrayTexture
   mean!: number[][]
   sun = new THREE.Vector3()
-  private spin = 0
+  /** Where it went down: west, the way the Gran Vía runs from Callao. */
+  readonly dusk = toward(278, 1)
+  /** From the world's directions to those of the photographed sky: cosine and sine. */
+  private readonly spun = shared(new THREE.Vector2(1, 0))
   private rows = 0.5
+  private info: any
+  private readonly skies: Partial<Record<Hour, Promise<{ sky: ImageBitmap; light: Uint16Array }>>> = {}
 
-  async load() {
-    const info = await json<any>('look/look.json')
-    const [colour, relief, light, sky, rooms] = await Promise.all([
-      layers('look/surface-colour.webp', info.size), layers('look/surface-relief.webp', info.size), bytes('look/light.bin.gz'), picture('look/sky.webp'), layers('look/rooms.webp', 1024, 512),
+  async load(hour: Hour) {
+    const info = (this.info = await json<any>('look/look.json'))
+    const [colour, relief, first, rooms] = await Promise.all([
+      layers('look/surface-colour.webp', info.size), layers('look/surface-relief.webp', info.size), this.fetch(hour), layers('look/rooms.webp', 1024, 512),
     ])
     // Cut-out layers bring what they cover along with their relief; the colour is where it is asked for.
     const each = info.size * info.size
@@ -62,12 +66,12 @@ export class Look {
     this.rooms = stack(rooms, true)
     this.rooms.wrapS = this.rooms.wrapT = THREE.ClampToEdgeWrapping
     this.mean = info.mean.map((m: number[]) => m.map((c) => Math.pow(c, 2.2)))
-    this.light = new THREE.DataTexture(new Uint16Array(light), 512, 256, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping)
+    this.light = new THREE.DataTexture(first.light as Uint16Array<ArrayBuffer>, 512, 256, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping)
     this.light.minFilter = this.light.magFilter = THREE.LinearFilter
     // Rows run from the zenith down in the file.
     this.light.flipY = false
     this.light.needsUpdate = true
-    const t = new THREE.Texture(sky as any)
+    const t = new THREE.Texture(first.sky as any)
     t.wrapS = THREE.RepeatWrapping
     t.minFilter = THREE.LinearFilter
     t.generateMipmaps = false
@@ -76,15 +80,36 @@ export class Look {
     this.sky = t
     this.rows = info.sky.rows / info.sky.height
     // South-west, as on an afternoon; the height is that of the photographed sun.
-    const elevation = (info.sky.elevation * Math.PI) / 180, bearing = (233 * Math.PI) / 180
-    this.sun.set(Math.sin(bearing) * Math.cos(elevation), Math.sin(elevation), -Math.cos(bearing) * Math.cos(elevation))
-    this.spin = Math.atan2(this.sun.z, this.sun.x) - (info.sky.u - 0.5) * 2 * Math.PI
+    this.sun.copy(toward(233, info.sky.elevation))
+    this.spin(hour)
     return this
+  }
+
+  private fetch(hour: Hour) {
+    const name = hour === 'evening' ? '-evening' : ''
+    return (this.skies[hour] ??= Promise.all([picture(`look/sky${name}.webp`), bytes(`look/light${name}.bin.gz`)]).then(([sky, light]) => ({ sky: sky as ImageBitmap, light: new Uint16Array(light) })))
+  }
+  /** Gets the other sky ready; `dawn` puts it up. */
+  async prepare(hour: Hour) { await this.fetch(hour) }
+  /** Puts up the sky of another hour in the place of the one that hangs there. */
+  async dawn(hour: Hour) {
+    const { sky, light } = await this.fetch(hour)
+    this.sky.image = sky as any
+    this.sky.needsUpdate = true
+    ;(this.light.image as any).data = light
+    this.light.needsUpdate = true
+    this.light.needsPMREMUpdate = true
+    this.spin(hour)
+  }
+  /** Turns the picture so that its brightest part stands where the sun does, or where it went down. */
+  private spin(hour: Hour) {
+    const { info } = this, [to, u] = hour === 'evening' ? [this.dusk, info.dusk.u] : [this.sun, info.sky.u], a = Math.atan2(to.z, to.x) - (u - 0.5) * 2 * Math.PI
+    this.spun.value.set(Math.cos(-a), Math.sin(-a))
   }
 
   /** From the world's directions to those of the photographed sky. */
   turn(d: Node): Node {
-    const c = Math.cos(-this.spin), s = Math.sin(-this.spin)
+    const { x: c, y: s } = this.spun
     return vec3(d.x.mul(c).sub(d.z.mul(s)), d.y, d.x.mul(s).add(d.z.mul(c)))
   }
   skyAt(way: Node): Node {
@@ -93,9 +118,9 @@ export class Look {
     const v = float(0.5).sub(d.y.clamp(-1, 1).asin().div(Math.PI)).div(this.rows)
     // Kept as c / (c + 1) with more steps for the dark, see tools/assets/surfaces.py.
     const kept = pow(texture(this.sky, vec2(u, clamp(v, 0.001, 0.995))).level(0).rgb, vec3(1.6)).toVar()
-    const c = kept.div(max(float(1).sub(kept), 0.02)).mul(DAY)
+    const c = kept.div(max(float(1).sub(kept), 0.02)).mul(level)
     const low = smoothstep(0.15, 0.0, d.y)
-    return mix(c, HORIZON, low.mul(low).mul(0.6))
+    return mix(c, horizon, low.mul(low).mul(mist))
   }
   /** The sky with its sun, as one sees it: a small disc in a wide glow. */
   heaven(way: Node, sun: Node, colour: Node): Node {

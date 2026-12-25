@@ -1,7 +1,7 @@
 /** Keys, mouse, thumbs and gamepads, brought down to what a rider does. */
 import type { Input } from './bike'
 
-export type Action = 'bell' | 'map' | 'sound' | 'view' | 'reset'
+export type Action = 'bell' | 'map' | 'sound' | 'view' | 'reset' | 'hour'
 
 export class Controls {
   /** Where the rider looks, away from straight ahead. */
@@ -21,7 +21,7 @@ export class Controls {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (/^(Arrow|Space)/.test(e.code)) e.preventDefault()
       if (!e.repeat) {
-        const a = ({ Space: 'bell', KeyB: 'bell', KeyM: 'map', KeyN: 'sound', KeyC: 'view', KeyR: 'reset' } as Record<string, Action>)[e.code]
+        const a = ({ Space: 'bell', KeyB: 'bell', KeyM: 'map', KeyN: 'sound', KeyC: 'view', KeyR: 'reset', KeyT: 'hour' } as Record<string, Action>)[e.code]
         if (a) this.tell(a)
       }
       this.down.add(e.code)

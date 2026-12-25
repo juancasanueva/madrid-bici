@@ -18,6 +18,9 @@ import { buildTrees, leafFall, leafShade } from './city/trees'
 import { json, picture } from './core/load'
 import { SunShadow } from './light/shadow'
 import { Bake, marksOf, SUN } from './light/bake'
+import { Day } from './light/day'
+import { hourOf } from './light/hour'
+import { Lamplight, shopLamps } from './light/lamps'
 import { Light } from './look/lit'
 import { Ease, STEPS, listen } from './look/ease'
 import { Post } from './look/post'
@@ -45,7 +48,7 @@ const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
 
 export async function start() {
   const query = new URLSearchParams(location.search)
-  const line = document.getElementById('line')!, beat = listen()
+  const hour = hourOf(query.get('hour')), line = document.getElementById('line')!, beat = listen()
   if (!navigator.gpu) throw new Error('This browser has no WebGPU yet. Try a current Chrome, Edge or Safari.')
   const canvas = document.getElementById('view') as HTMLCanvasElement
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
@@ -57,7 +60,7 @@ export async function start() {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 6000)
 
-  const [city, look, places, airImage] = await Promise.all([loadCity(), new Look().load(), json<Places>('city/places.json'), picture('city/sky.webp')])
+  const [city, look, places, airImage] = await Promise.all([loadCity(), new Look().load(hour), json<Places>('city/places.json'), picture('city/sky.webp')])
   const air = new THREE.Texture(airImage as any)
   air.colorSpace = THREE.SRGBColorSpace
   air.flipY = false
@@ -115,7 +118,9 @@ export async function start() {
   rider.bicycle.visible = false
 
   await facades.ready
-  await bake.run(renderer, scene, [halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  bake.survey(renderer, scene, [halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
+  const day = new Day(hour, renderer, bake, look, sun, new Lamplight([...props.shining, ...shopLamps(facades.made.shops, facades.made.signs)], W, H, (x, z) => city.field.wall(x, z)))
+  await day.begin((s) => (line.textContent = `${hour === 'evening' ? 'lighting the lamps' : 'getting the light right'} ${Math.round(s * 100)}%`))
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })
@@ -148,13 +153,17 @@ export async function start() {
   addEventListener('pointerdown', wake)
   addEventListener('keydown', wake)
   hud.onSound = () => hud.sound(sound.toggle())
+  day.onHour = (now) => { hud.hour(now); post.blink() }
+  hud.onHour = () => void day.turn()
+  hud.hour(hour)
   controls.on((a) => {
     if (a === 'bell') sound.bell()
     if (a === 'sound') hud.sound(sound.toggle())
     if (a === 'reset') land(bike.x, bike.z)
+    if (a === 'hour') void day.turn()
   })
 
-  // ?view= holds the camera still, ?fly=0.4 the flight at that share of its way, ?on=street[,part] rides from there, ?ride skips the flight.
+  // ?hour=afternoon begins before sunset. ?view= holds the camera still, ?fly=0.4 the flight at that share of its way, ?on=street[,part] rides from there, ?ride skips the flight.
   let mode: 'still' | 'fly' | 'ride' = 'fly'
   bike.place(START.x, START.z, START.heading)
   if (query.has('at')) { const [x, z, h] = query.get('at')!.split(',').map(Number); bike.place(x, z, (h * Math.PI) / 180) }
@@ -255,6 +264,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { STEPS, ease, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
+  Object.assign(window as any, { game: { day, STEPS, ease, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
   void EYE
 }

@@ -159,7 +159,7 @@ const PLATES = 512
 /** Signs hang at least this high over the pavement. */
 const HEAD = 2.55
 
-export interface Layout { cells: Float32Array; kinds: Uint32Array; styles: Style[]; shops: { x: number; z: number; nx: number; nz: number; trade: number; wide: number }[]
+export interface Layout { cells: Float32Array; kinds: Uint32Array; styles: Style[]; shops: { x: number; z: number; nx: number; nz: number; trade: number; wide: number; sign?: number }[]
   /** How each shop looks; its cells hold its number times 16. */
   signs: Shop[]
   /** Names on the plates at the corners. */
@@ -328,7 +328,7 @@ export function layout(city: City): Layout {
         put(i === entry ? C.entry : C.shop, i, here, whole, w - pier, tall, 0.04, i === entry ? 1.05 : 0.24, u - middle, extra, 0.8)
         if (shop.down > 0) { const drop = shop.down === 1 ? tall : tall * shop.down; put(C.roller, i, here, whole, w - pier, drop, 0.04 + tall - drop, 0.12, 0, extra) }
         if (shop.lamps) put(C.lamp, i, foot_ + high, 0.3, 1, 1, 0, 0, 0, extra)
-        shops.push({ x, z, nx, nz, trade: shop.trade, wide: w })
+        shops.push({ x, z, nx, nz, trade: shop.trade, wide: w, sign: k })
       }
       place(C.board, middle, wide, foot_, high, wide - 0.24, high, 0, shop.kind === KIND.box ? 0.2 : 0.08, 0, k * 16 + classic)
       if (shop.trade === 6) { const i = entry === a ? b - 1 : a; if (i !== entry) note(w * (i + 0.5), bay[i].here + 0.72, 1.0, 1.0, CARDS.cash, 0.02) }

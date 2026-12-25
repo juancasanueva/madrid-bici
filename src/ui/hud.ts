@@ -3,6 +3,7 @@ import type { Controls } from '../ride/controls'
 import type { City } from '../city/data'
 import { inside, Streets, type Places, type Sight } from '../city/streets'
 import { H, W } from '../city/data'
+import { other, type Hour } from '../light/hour'
 import { Round, sheet } from './map'
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, into: HTMLElement, text = '') => {
@@ -19,6 +20,7 @@ export class Hud {
   /** Asked for from the large map. */
   onGoTo: (x: number, z: number) => void = () => {}
   onSound: () => void = () => {}
+  onHour: () => void = () => {}
   private readonly map: HTMLCanvasElement
   private readonly round: Round
   private readonly street: HTMLElement
@@ -31,6 +33,7 @@ export class Hud {
   private readonly pins = new Map<string, HTMLElement>()
   private readonly count: HTMLElement
   private readonly soundButton: HTMLButtonElement
+  private readonly hourButton: HTMLButtonElement
   private until = 0
   private slow = 0
   private last = { x: 0, z: 0, heading: 0 }
@@ -55,6 +58,8 @@ export class Hud {
     const tools = make('div', 'tools', this.root)
     this.soundButton = make('button', 'tool', tools, 'Sound on')
     this.soundButton.onclick = () => this.onSound()
+    this.hourButton = make('button', 'tool', tools)
+    this.hourButton.onclick = () => this.onHour()
     this.count = make('button', 'tool', tools)
     this.count.onclick = () => this.toggle()
 
@@ -129,9 +134,11 @@ export class Hud {
   show(on: boolean) { this.root.classList.toggle('riding', on) }
   sound(on: boolean) { this.soundButton.textContent = on ? 'Sound on' : 'Sound off' }
 
+  hour(now: Hour) { this.hourButton.textContent = now === 'evening' ? 'Evening' : 'Afternoon'; this.hourButton.title = `Change to the ${other(now)}` }
+
   help(touch: boolean) {
     this.hint.replaceChildren()
-    const lines = touch ? [['Left thumb', 'ride and steer'], ['Pull down', 'brake'], ['Right side', 'look around']] : [['W', 'pedal'], ['A D', 'steer'], ['S', 'brake'], ['Shift', 'sprint'], ['Space', 'bell'], ['M', 'map'], ['Mouse', 'look']]
+    const lines = touch ? [['Left thumb', 'ride and steer'], ['Pull down', 'brake'], ['Right side', 'look around']] : [['W', 'pedal'], ['A D', 'steer'], ['S', 'brake'], ['Shift', 'sprint'], ['Space', 'bell'], ['M', 'map'], ['T', 'time of day'], ['Mouse', 'look']]
     for (const [key, what] of lines) { const l = make('span', '', this.hint); make('kbd', '', l, key); l.append(` ${what}`) }
     this.hint.classList.add('on')
     setTimeout(() => this.hint.classList.remove('on'), 11000)
