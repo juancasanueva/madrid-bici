@@ -4,8 +4,8 @@ cd "$(dirname "$0")/.."
 view() { case $1 in
   callao) echo "view=-545,1.6,-97,-300,8,-80";; granvia) echo "view=-120,1.6,-62,60,8,20";; sol) echo "view=-470,1.6,285,-300,10,265";;
   cibeles) echo "view=420,1.6,38,520,6,14";; metropolis) echo "view=215,1.6,52,120,16,82";; alcala) echo "view=790,1.6,-20,880,8,-52";;
-  mayor) echo "view=-690,1.6,470,-730,8,390";; old) echo "on=Calle_de_la_Cava_Baja,3";; mayor2) echo "on=Calle_Mayor";; malasana) echo "on=Calle_de_Fuencarral";; prado) echo "view=440,1.6,250,415,5,420";;
-  sky) echo "view=-560,150,330,-250,10,-60";; high) echo "view=700,260,420,100,0,20";; *) echo "$1";; esac; }
+  mayor) echo "view=-690,1.6,470,-730,8,390";; old) echo "on=Calle_de_la_Cava_Baja,3&demo=0";; mayor2) echo "on=Calle_Mayor";; malasana) echo "on=Calle_de_Fuencarral";; prado) echo "view=440,1.6,250,415,5,420";;
+  start) echo "ride=1";; ride) echo "ride=1&demo=1,0,1";; lean) echo "on=Gran_Vía&demo=1,0.6";; fly) echo "";; sky) echo "view=-560,150,330,-250,10,-60";; high) echo "view=700,260,420,100,0,20";; *) echo "$1";; esac; }
 a=""; set -- ${@:-callao sol sky old}
 i=0; for n in "$@"; do i=$((i+1)); if [ $((i%2)) = 1 ]; then A="$A $n $(view $n)${Q:+&$Q}"; else B="$B $n $(view $n)${Q:+&$Q}"; fi; done
 node tools/shot.mjs $A & [ -n "$B" ] && node tools/shot.mjs $B; wait
