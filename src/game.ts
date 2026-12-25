@@ -25,7 +25,7 @@ import { Light } from './look/lit'
 import { Ease, STEPS, listen } from './look/ease'
 import { Post } from './look/post'
 import { Look } from './look/surfaces'
-import { normalize, normalWorldGeometry } from './look/tsl'
+import { normalize, normalWorldGeometry, smoothstep } from './look/tsl'
 import { Bike, type Post as Pole } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
@@ -78,7 +78,9 @@ export async function start() {
   sun.position.copy(look.sun).multiplyScalar(300)
   scene.add(sun, sun.target)
   const shadow = new SunShadow(sun, look.sun)
-  ;(scene as any).backgroundNode = look.heaven(normalize(normalWorldGeometry), bake.sun, bake.sunColour)
+  const way = normalize(normalWorldGeometry)
+  // Under the horizon it is dark, or the sky would shine through the finest cracks between kerb and pavement.
+  ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.3, -0.12, way.y).mul(0.97).add(0.03))
 
   scene.add(buildGround(city, light), buildRoofs(city, light, air))
   const floor = new Floor(city.ground, city.land)
