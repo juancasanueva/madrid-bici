@@ -218,6 +218,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls, scene, post, light } })
+  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls, scene, post, light, city } })
   void EYE
 }

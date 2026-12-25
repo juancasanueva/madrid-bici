@@ -216,7 +216,7 @@ export function buildGround(city: City, light: Light) {
       crease.assign(mix(1, 0.75, step(8.5, tag)))
     }).ElseIf(is(4), () => {
       const g = look.tint(S.grass, at.div(1.6)).mul(0.62).add(look.tint(S.grass, askew.div(3.7)).mul(0.5))
-      colour.assign(g.mul(mix(vec3(0.7, 0.8, 0.4), vec3(1.05, 0.95, 0.56), big)).mul(mid.mul(0.5).add(0.62)))
+      colour.assign(g.mul(mix(vec3(0.74, 0.72, 0.46), vec3(1.08, 0.92, 0.6), big)).mul(mid.mul(0.5).add(0.62)))
       slope.assign(look.rough(S.grass, at.div(1.6)).xy.mul(0.9))
       rough.assign(0.95)
     }).ElseIf(is(5), () => {
