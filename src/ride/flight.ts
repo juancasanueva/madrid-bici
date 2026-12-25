@@ -1,4 +1,4 @@
-/** The way in: over the roofs from the Retiro side, down the Calle de Alcalá and on to the saddle. */
+/** The way in: over the Puerta de Alcalá, down its street past Cibeles and on to the saddle. */
 import * as THREE from 'three/webgpu'
 
 export class Flight {
@@ -12,9 +12,11 @@ export class Flight {
     const back = p(0, 0, 1).applyQuaternion(turn)
     back.y = 0
     back.normalize()
-    this.path = new THREE.CatmullRomCurve3([p(1230, 330, 420), p(960, 215, 210), p(700, 120, 60), p(470, 62, 40), end.clone().addScaledVector(back, 75).add(p(0, 17, 0)), end.clone().addScaledVector(back, 16).add(p(0, 2.2, 0)), end], false, 'centripetal')
-    this.eyes = new THREE.CatmullRomCurve3([p(300, 0, 60), p(200, 0, 60), p(120, 12, 80), p(60, 14, 78), end.clone().addScaledVector(back, -60).add(p(0, 6, 0))], false, 'centripetal')
+    this.path = new THREE.CatmullRomCurve3([p(1165, 232, -205), p(960, 118, -112), p(790, 62, -46), p(630, 44, -26), p(490, 34, 2), end.clone().addScaledVector(back, 72).add(p(0, 17, 0)), end.clone().addScaledVector(back, 16).add(p(0, 2.2, 0)), end], false, 'centripetal')
+    this.eyes = new THREE.CatmullRomCurve3([p(640, 30, 30), p(585, 44, 52), p(480, 22, 30), p(300, 16, 50), p(144, 30, 73), end.clone().addScaledVector(back, -60).add(p(0, 6, 0))], false, 'centripetal')
   }
+  /** Puts the camera where it is after a share of the whole way. */
+  at(t: number, camera: THREE.PerspectiveCamera) { this.t = t; this.step(0, camera) }
   /** Moves the camera; true once the saddle is reached. */
   step(dt: number, camera: THREE.PerspectiveCamera) {
     this.t = Math.min(1, this.t + dt / this.seconds)

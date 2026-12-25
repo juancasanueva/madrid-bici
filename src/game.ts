@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { buildBeyond } from './city/beyond'
 import { loadCity } from './city/data'
 import { buildFacades } from './city/facade'
 import { Floor } from './city/floor'
@@ -7,6 +8,7 @@ import { buildPaint } from './city/paint'
 import { Driving } from './city/driving'
 import { Fleet } from './city/fleet'
 import { buildParked } from './city/parked'
+import { buildLandmarks } from './city/landmarks'
 import { People } from './city/people'
 import { buildProps, clock } from './city/props'
 import { Roads } from './city/roads'
@@ -65,9 +67,11 @@ export async function start() {
   const floor = new Floor(city.ground, city.land)
   const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = await buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads)
   const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 220))
-  const people = await People.load(city, floor, light, roads, [...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 360))
+  const beyond = await buildBeyond(light)
+  const landmarks = await buildLandmarks(city, light, facades.made)
+  const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], Number(query.get('people') ?? 360))
   bake.leaves.value = leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z))
-  scene.add(facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group)
+  scene.add(facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -77,7 +81,7 @@ export async function start() {
     poles.get(key)!.push({ x, z, r })
   }
   for (const [x, z] of city.town.trees) stand(x, z, 0.24)
-  for (const p of [...props.poles, ...parked.poles]) stand(p.x, p.z, p.r)
+  for (const p of [...props.poles, ...parked.poles, ...landmarks.poles]) stand(p.x, p.z, p.r)
   const bike = new Bike({
     floor: (x, z) => floor.at(x, z), wall: (x, z) => city.field.wall(x, z), road: (x, z) => city.field.road(x, z),
     posts: (x, z) => {
@@ -93,7 +97,7 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
   const post = new Post(renderer, scene, camera, Number(query.get('scale') ?? 0.7), query.get('ao') !== '0')
   const size = () => {
@@ -125,7 +129,7 @@ export async function start() {
     if (a === 'reset') land(bike.x, bike.z)
   })
 
-  // ?view= holds the camera still, ?on=street[,part] rides from there, ?ride skips the flight.
+  // ?view= holds the camera still, ?fly=0.4 the flight at that share of its way, ?on=street[,part] rides from there, ?ride skips the flight.
   let mode: 'still' | 'fly' | 'ride' = 'fly'
   bike.place(START.x, START.z, START.heading)
   if (query.has('at')) { const [x, z, h] = query.get('at')!.split(',').map(Number); bike.place(x, z, (h * Math.PI) / 180) }
@@ -156,6 +160,7 @@ export async function start() {
     rider.update(1, bike, controls, 0)
     flight = new Flight(camera.position.clone(), camera.quaternion.clone())
     flight.step(0, camera)
+    if (query.has('fly')) { flight.at(Number(query.get('fly')), camera); flight = null; mode = 'still' }
     for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true })
   }
 
