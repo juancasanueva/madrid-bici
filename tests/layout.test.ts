@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BLOCK, WALL } from '../src/city/data'
 import { CELL, layout, LAST, ROOMS, SIGNS_A_TRADE, WAYS } from '../src/city/layout'
-import { C } from '../src/city/modules'
+import { C, pieces } from '../src/city/modules'
 
 /** A row of houses along the x axis, 14 m wide each, looking north. */
 function town(count: number, year: number, trade: Record<string, number[][]> = {}, use = 0) {
@@ -183,5 +183,15 @@ describe('walls', () => {
     const made = layout({ blocks, walls, land: { at: () => 600 }, town: { trade: {}, gates: [], streets: [], names: [] } } as any)
     const strip = cells(made, C.blank).filter((c) => Math.abs(c[WIDE] - 0.2) < 1e-3)
     expect(strip.reduce((sum, c) => sum + c[5], 0)).toBeCloseTo(18, 0)
+  })
+})
+
+describe('an awning over a shop', () => {
+  it('rolls out from under the board and hides no name', () => {
+    for (const shape of pieces().find(([name]) => name === 'canopy')![1]) if (shape) {
+      // Heights: a share of the opening, metres from the foot of the wall, whether the sill counts, metres on top.
+      const high = shape.getAttribute('high')
+      for (let i = 0; i < high.count; i++) { expect(high.getX(i)).toBe(0); expect(high.getW(i)).toBeLessThan(0) }
+    }
   })
 })

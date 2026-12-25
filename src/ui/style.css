@@ -24,8 +24,10 @@ button:focus-visible { outline: 2px solid #f6c65b; outline-offset: 3px; }
 .card em { font-style: normal; margin-left: 9px; color: #f6c65b; font-weight: 650; }
 .card p { margin: 4px 0 0; font-size: 14.5px; color: #dfe4e8; }
 
-.hint { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; padding: 11px 18px; border-radius: 12px; background: #14181cc4; opacity: 0; transition: opacity .8s; max-width: calc(100vw - 60px); }
+.hint { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; padding: 11px 18px; border-radius: 12px; background: #14181cc4; opacity: 0; transition: opacity .8s, top .5s; width: max-content; max-width: calc(100vw - 60px); box-sizing: border-box; }
 .hint.on { opacity: 1; }
+/* What is told of a sight comes first. */
+.card.on ~ .hint { top: max(9%, 156px); }
 kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; background: #ffffff24; }
 
 .tools { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); display: flex; flex-direction: row-reverse; gap: 8px; }
@@ -64,8 +66,12 @@ kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; bac
   .names { max-width: 42vw; }
   .pace b { font-size: 36px; }
   .pin span { display: none; }
+  /* Below the two buttons. */
+  .card { top: 62px; }
+  .card.on ~ .hint { top: max(9%, 196px); }
 }
 @media (max-height: 520px) {
   .hint { top: 64px; }
+  .card.on ~ .hint { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }

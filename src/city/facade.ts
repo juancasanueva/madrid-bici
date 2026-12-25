@@ -314,16 +314,16 @@ export function buildFacades(city: City, light: Light) {
           slope.assign(vec2(0, rib.sub(0.5).mul(-0.9).mul(seen))); rough.assign(0.48)
         }], [[P.wire], () => { colour.assign(vec3(0.02)); rough.assign(0.6) }], [[P.bulb], () => { colour.assign(vec3(0.6)); glow.assign(vec3(3.2, 2.5, 1.6)) }],
         [[P.shop], () => {
-          // Behind the glass a photographed room, one for each shop; in the arcades of the square the walk under them.
-          const cave = select(kinds(C.arcade), 1, 0), way = normalize(eye), old = step(7.5, mod(cell3.z, 16)).mul(isShop), porch = select(kinds(C.entry), 1, 0).mul(step(0.5, sunk))
+          // Behind the glass a photographed room, one for each shop.
+          const way = normalize(eye), old = step(7.5, mod(cell3.z, 16)).mul(isShop), porch = select(kinds(C.entry), 1, 0).mul(step(0.5, sunk))
           // A pane that stands back looks into the same room from the same place.
-          const q = middle.sub(way.xy.div(way.z.abs().max(0.1)).mul(max(sunk.sub(0.24), 0)).mul(float(1).sub(cave)))
-          const room = seenRoom(look, mix(stall.room, 19, cave), vec2(q.x.sub(cell2.z), q.y), way, 4.3, cell.w.add(0.45), 8.4, blur)
+          const q = middle.sub(way.xy.div(way.z.abs().max(0.1)).mul(max(sunk.sub(0.24), 0)))
+          const room = seenRoom(look, stall.room, vec2(q.x.sub(cell2.z), q.y), way, 4.3, cell.w.add(0.45), 8.4, blur)
           colour.assign(vec3(0.012))
-          glow.assign(room.mul(vec3(1.12, 0.96, 0.78)).mul(mix(0.45, 0.85, fract(taste.mul(31.7)))).mul(mix(1, 0.16, cave)))
+          glow.assign(room.mul(vec3(1.12, 0.96, 0.78)).mul(mix(0.45, 0.85, fract(taste.mul(31.7)))))
           // Banks work under rows of lamps.
           If(floor(stall.line.div(12)).equal(6).and(isShop.greaterThan(0.5)), () => { glow.assign(office(vec2(q.x.sub(cell2.z), q.y), float(0.6), eye, float(2.9), float(1)).glow.mul(1.15)) })
-          rough.assign(mix(0.05, 0.9, cave)); slope.assign(vec2(sin(at.y.mul(1.3).add(own.mul(40))), sin(at.x.mul(1.1).add(own.mul(20)))).mul(0.003))
+          rough.assign(0.05); slope.assign(vec2(sin(at.y.mul(1.3).add(own.mul(40))), sin(at.x.mul(1.1).add(own.mul(20)))).mul(0.003))
           // What is stuck to the inside of the pane: hours by the door, prices in a row, a bill or two; the name in white.
           const food = step(stall.line, 23.5), left = half.negate(), pick = fract(own.mul(77.7)), sill = mix(0.2, 0.72, old), n = float(0).toVar(), on = vec2(9).toVar(), size = float(0.2).toVar()
           If(porch.greaterThan(0.5), () => { n.assign(select(middle.y.lessThan(1.32), CARDS.pay, select(pick.greaterThan(0.6), CARDS.open, CARDS.hours))); size.assign(select(middle.y.lessThan(1.32), 0.12, 0.2)); on.assign(middle.sub(vec2(left.add(0.36), select(middle.y.lessThan(1.32), 1.2, 1.5)))) })
@@ -334,6 +334,19 @@ export function buildFacades(city: City, light: Light) {
           If(bill.greaterThan(0.5), () => { colour.assign(signs.card(n, vec2(on.x, on.y.negate()).div(size).add(0.5), blur.div(size)).mul(0.62)); glow.mulAssign(0); rough.assign(0.06) })
           const small = min(0.13, half.mul(1.5).div(stall.long)), name = smoothstep(max(blur, 0.0015).mul(0.6), max(blur, 0.0015).mul(-0.6), signs.away(stall.line, middle.sub(vec2(select(kinds(C.entry), 0.58, 0), 1.62)), small, blur)).mul(step(0.5, fract(stall.seed.mul(5.9)))).mul(select(kinds(C.shop), step(0.5, mod(cell3.z, 2)), step(2.5, mod(cell3.z, 4)))).mul(isShop).mul(float(1).sub(porch))
           colour.assign(mix(colour, vec3(0.72, 0.7, 0.66), name)); glow.mulAssign(float(1).sub(name))
+          // Under the arcades of the square: plaster, a front of painted wood with a door in its middle, a lantern before it.
+          If(kinds(C.arcade), () => {
+            const front = half.sub(0.12), x = abs(middle.x), y = middle.y, door = x.lessThan(front.mul(0.3)), top_ = float(2.42)
+            const field = select(door, x, abs(x.sub(front.mul(0.65)))), wide = select(door, front.mul(0.3), front.mul(0.35)).sub(0.06), sill_ = select(door, 0.32, 0.74)
+            const glass = step(field, wide).mul(step(0.018, select(door, x, field))).mul(step(sill_, y)).mul(step(y, top_)).mul(step(0.02, abs(y.sub(2.02)))).toVar()
+            const wood = step(x, front).mul(step(y, 2.78)), panel = smoothstep(0.012, 0.004, abs(max(field.sub(wide.sub(0.07)), abs(y.sub(sill_.mul(0.5))).sub(sill_.mul(0.5).sub(0.1))))).mul(step(y, sill_))
+            const paint = select(pick.lessThan(0.3), vec3(0.03, 0.075, 0.05), select(pick.lessThan(0.6), vec3(0.14, 0.03, 0.022), select(pick.lessThan(0.8), vec3(0.1, 0.055, 0.03), vec3(0.035, 0.05, 0.085))))
+            const lantern = middle.sub(vec2(0, 3.0)).length(), lamp = float(0.5).div(lantern.mul(lantern).mul(1.6).add(0.55)).mul(vec3(1, 0.74, 0.44))
+            const inside = seenRoom(look, floor(fract(own.mul(61.3)).mul(3.99)), vec2(middle.x, y), way, 3.2, 3.2, 6, blur)
+            colour.assign(mix(mix(vec3(0.5, 0.44, 0.33).mul(noise(at.mul(1.7)).mul(0.25).add(0.8)), paint.mul(float(1).sub(panel.mul(0.55))), wood), vec3(0.012), glass))
+            rough.assign(mix(mix(0.9, 0.45, wood), 0.06, glass)); slope.mulAssign(glass)
+            glow.assign(mix(colour.mul(lamp), inside.mul(vec3(1.05, 0.86, 0.62)).mul(0.5), glass))
+          })
         }]] as Part[] : []),
         [[P.leaf], () => {
           const v = dice(floor(at.mul(17)).add(own.mul(70))), bloom = step(0.78, v).mul(step(0.35, own))

@@ -287,7 +287,7 @@ export const clad = (look: Look, walls: Walls, signs: Signs, front: Node, paint:
 /** Light of a sign against the sun of an autumn day. */
 const LAMP = 1.6
 /** Height of the letters over their board, by KIND. */
-const PROUD = [0, 0.035, 0.075, 0.06, 0, 0, 0, 0.022, 0.05]
+const PROUD = [0, 0.035, 0.075, 0.06, 0, 0, 0, 0.022, 0.032]
 export interface Board { line: Node; kind: Node; size: Node; front: Node; paint: Node; board: Node; ink: Node; seed: Node }
 /**
  * A board with its letters standing out from it: the look goes back towards the eye as far as the letters are high, then
@@ -361,7 +361,8 @@ export const lettered = (look: Look, walls: Walls, signs: Signs, s: Board, q: No
       colour.assign(mix(colour, mix(face, side, flank), cover)); rough.assign(mix(rough, select(brass, 0.26, select(lamps, 0.24, 0.36)), cover)); metal.assign(cover.mul(select(brass, 1, 0)))
       slope.assign(mix(mix(slope, way.mul(smoothstep(-0.006, 0, d)).mul(0.5).mul(saturate(float(0.004).div(soft))), cover), way.mul(0.93), flank))
     })
-    glow.assign(select(lamps, mix(s.ink.mul(max(flatly, 0).div(-0.03).exp()).mul(0.16), s.ink.mul(1.25).mul(float(1).sub(flank)), cover), select(behind, warm.mul(max(flatly, 0).div(-0.055).exp()).mul(float(1).sub(cover)).mul(0.85).mul(colour.add(0.25)), vec3(0))).mul(LAMP))
+    // Lamps behind the letters shine on the board and on the foot of their sides.
+    glow.assign(select(lamps, mix(s.ink.mul(max(flatly, 0).div(-0.03).exp()).mul(0.16), s.ink.mul(1.25).mul(float(1).sub(flank)), cover), select(behind, warm.mul(mix(max(flatly, 0).div(-0.055).exp().mul(float(1).sub(cover)).mul(0.85).mul(colour.add(0.25)), z.div(-0.012).exp().mul(0.3), flank)), vec3(0))).mul(LAMP))
   })
   return { colour, rough, slope, metal, glow, cast, crease }
 }

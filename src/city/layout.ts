@@ -332,7 +332,7 @@ export function layout(city: City): Layout {
       }
       place(C.board, middle, wide, foot_, high, wide - 0.24, high, 0, shop.kind === KIND.box ? 0.2 : 0.08, 0, k * 16 + classic)
       if (shop.trade === 6) { const i = entry === a ? b - 1 : a; if (i !== entry) note(w * (i + 0.5), bay[i].here + 0.72, 1.0, 1.0, CARDS.cash, 0.02) }
-      if (foot_ - ground > 2.8 && shop.trade !== 6 && shop.trade !== 4 && r.chance(shop.trade < 2 ? 0.4 : 0.22)) place(C.canopy, middle, wide, foot_, 1, wide - 0.4, 1, 0, 0, r.range(0.75, 1.05), k * 16)
+      if (foot_ - ground > 2.85 && shop.trade !== 6 && shop.trade !== 4 && r.chance(shop.trade < 2 ? 0.4 : 0.22)) place(C.canopy, middle, wide, foot_, 1, wide - 0.4, 1, 0, 0, r.range(0.75, 1.05), k * 16)
       if (shop.blade !== BLADE.none) {
         // Between two bays, where no window above gets in its way; tall ones climb past the floors, if no balcony runs through there.
         const u = w * (r.chance(0.5) ? a : b), inside = Math.min(Math.max(u, 0.15), long - 0.15), runs = manner === 'stone' || way === 'terrace' || (manner === 'old' && (st.seed > 0.45 || n >= 3))

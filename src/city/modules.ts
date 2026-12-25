@@ -279,16 +279,17 @@ export function pieces() {
   }
   /** Cloth let out over the pavement, its hem cut in waves. */
   const canopy = (p: Piece, fine: boolean) => {
-    const low = h(0, -0.42), out = z(0, 0, 1), waves = fine ? 22 : 1
-    p.quad([L, low, out], [R, low, out], [R, h(0, 0.02), z(0.1)], [L, h(0, 0.02), z(0.1)], [0, 0.85, 0.5], P.canvas).quad([R, h(0, -0.425), out], [L, h(0, -0.425), out], [L, h(0, 0.015), z(0.1)], [R, h(0, 0.015), z(0.1)], [0, -0.85, -0.5], P.canvas)
+    // It rolls out from under the board: nothing of it may stand before the name of the shop.
+    const low = h(0, -0.52), out = z(0, 0, 1), waves = fine ? 22 : 1
+    p.quad([L, low, out], [R, low, out], [R, h(0, -0.12), z(0.1)], [L, h(0, -0.12), z(0.1)], [0, 0.85, 0.5], P.canvas).quad([R, h(0, -0.525), out], [L, h(0, -0.525), out], [L, h(0, -0.125), z(0.1)], [R, h(0, -0.125), z(0.1)], [0, -0.85, -0.5], P.canvas)
     for (let i = 0; i < waves; i++) for (const s of [0, 1, 2, 3]) {
-      const t = (k: number) => o(-1 + (2 * (i + k / 4)) / waves), y = (k: number) => h(0, -0.57 - (fine ? Math.sin((k / 4) * Math.PI) * 0.06 : 0.03))
+      const t = (k: number) => o(-1 + (2 * (i + k / 4)) / waves), y = (k: number) => h(0, -0.66 - (fine ? Math.sin((k / 4) * Math.PI) * 0.06 : 0.03))
       if (waves === 1 && s) continue
       const e = waves === 1 ? 4 : s + 1
       p.quad([t(s), y(s), out], [t(e), y(e), out], [t(e), low, out], [t(s), low, out], [0, 0, 1], P.canvas).quad([t(e), y(e), out], [t(s), y(s), out], [t(s), low, out], [t(e), low, out], [0, 0, -1], P.canvas)
     }
-    if (fine) for (const s of [-1, 1]) p.quad([o(s, 0), low, out], [o(s, 0), h(0, -0.46), out], [o(s, 0), h(0, -0.1), z(0.05)], [o(s, 0), h(0, -0.06), z(0.05)], [s, 0, 0], P.iron)
-    p.box(L, R, h(0, 0), h(0, 0.12), z(0.05), z(0.17), P.canvas, 'flrtb')
+    if (fine) for (const s of [-1, 1]) p.quad([o(s, 0), low, out], [o(s, 0), h(0, -0.56), out], [o(s, 0), h(0, -0.24), z(0.05)], [o(s, 0), h(0, -0.2), z(0.05)], [s, 0, 0], P.iron)
+    p.box(L, R, h(0, -0.14), h(0, -0.02), z(0.05), z(0.17), P.canvas, 'flrtb')
   }
   const door = (p: Piece, fine: boolean) => {
     hole(p, P.trim)
@@ -303,8 +304,8 @@ export function pieces() {
     }
   }
   const arcade = (p: Piece, fine: boolean) => {
-    // Granite pillars and flat lintels, a deep walk behind.
-    hole(p, P.dark)
+    // Granite pillars and flat lintels, a deep walk behind; the fronts of its shops are painted on its wall (see facade.ts).
+    hole(p, P.base)
     p.quad([L, B, z(0, -1)], [R, B, z(0, -1)], [R, T, z(0, -1)], [L, T, z(0, -1)], [0, 0, 1], P.shop)
     for (const s of [-1, 1]) p.box(s < 0 ? c(-1) : o(1, -0.02), s < 0 ? o(-1, 0.02) : c(1), f(0), h(1), z(), z(0.06), P.base, 'flr')
     p.box(c(-1), c(1), h(1, 0), h(1, 0.3), z(), z(0.12), P.trim, 'ftb')

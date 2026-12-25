@@ -14,7 +14,7 @@ export const KIND = { painted: 0, raised: 1, lit: 2, halo: 3, box: 4, glass: 5, 
 /** Signs that hang out over the pavement: none, a disc, a square box, a tall one with a word on it. */
 export const BLADE = { none: 0, disc: 1, square: 2, tall: 3 }
 /** Which pictures of tools/assets/rooms.py go with each trade; those from HOMES on are for the floors above. */
-export const ROOMS = [[0, 1, 2, 3], [0, 4, 6, 7], [8, 9, 10, 11], [12, 13, 14], [15], [5, 6, 2], [17], [18, 19], [9, 10, 11, 14, 16]]
+export const ROOMS = [[0, 1, 2, 3], [0, 4, 6, 5], [8, 9, 10, 11], [12, 13, 14], [15], [5, 6, 2], [17], [18, 19], [9, 10, 11, 14, 16]]
 export const HOMES = 20
 const BANK = 6, HOTEL = 7, CHEMIST = 4
 
