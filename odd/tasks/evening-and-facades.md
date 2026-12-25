@@ -21,11 +21,16 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript. Test runner: `npm test
 - S5 (rules that hold throughout) Only openly licensed data and assets, credited in `credits.html`; nothing copied from the reference site; artifacts in English; conventional commits without attribution lines.
 
 ## Tasks
-- [ ] T1 (S2.6) One switch for the hour that every material can read. Route: inline.
+- [x] T1 (S2.6) One switch for the hour that every material can read. Route: inline. Commit 16685d1.
 - [ ] T2 (S1, S3, S4) Houses above the shops. Route: delegated in its own worktree (writer reason: parallel unit, several files, disjoint from T3 but for lit windows).
-- [ ] T3 (S2, S3, S4) Evening light. Route: inline.
+- [x] T3 (S2, S3, S4) Evening light. Route: inline. Commits 1f0baaa, 2f65faf, 6fb0b55, 9f2f402, a09da52, 03b3704. Frame rates are settled in T4, with nothing else on the graphics card.
 - [ ] T4 (all) Bring together, frame rate, independent look, final pictures. Route: inline.
 
 ## Log
 - L1 (2026-12-25, user, verbatim): "what else could we do to make it more realistic?", answered with five proposals; then "yes, start with the façades and the evening light".
 - L2 (2026-12-25) How the light works today: `light/bake.ts` works out house shadows (`shade`), open sky (`sight`) and light from sunny walls (`bounce`) once on loading for one sun; `marks.a` holds weak pools under lamps. A material may use sixteen textures and some use them all, so the evening needs no new one: in the evening `shade` has no meaning, and its place can hold the light of the lamps.
+- L3 (2026-12-25) How the evening is made: `light/lamps.ts` works out the light of all lamps on the map (colour, height, way) into one picture that takes the place of `shade`; `light/bake.ts` runs the light in the air once for both hours; `light/day.ts` changes the hour behind closed eyes in 1.35 to 1.5 s, no picture late (1920x1080, three changes).
+- L4 (2026-12-25) Started at an hour and turned to it looked different, for two reasons, both fixed with tests seen failing first (`tests/settled.test.ts`): things marked `settled` kept the texture of the other hour (`unsettle()` now tells them), and three.js writes a shader for the channels of the texture that hangs in place first, so a start in the afternoon read the lamps with one channel (`exchangeable()` is always read with four). Compared by eye at 1600x900 in all four ways.
+- L5 (2026-12-25) Found on the way: `cars=0` and `people=0`, promised in the README, gave a black picture, also in the published version. Fixed in `core/herd.ts`, test seen failing first.
+- L6 (2026-12-25) Review assessment (native, base 0118b12): risk medium, not due (`under_budget`), 871 lines.
+- L7 (2026-12-25) The graphics card has 4 GB: several games at once crash pages or mix up their pictures. One at a time while others draw.
