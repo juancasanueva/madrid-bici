@@ -370,6 +370,8 @@ export function buildFacades(city: City, light: Light) {
   const plain = light.dress(new THREE.MeshStandardNodeMaterial(), { albedo: g.colour, rough: g.rough, normal: bend(normalize((THREE as any).TSL.normalWorldGeometry), g.slope) })
   for (const geometry of others) {
     const mesh = new THREE.Mesh(geometry, plain)
+    // Without this they stand in full sun wherever they are: a bright slit between two houses, white gables in dark streets.
+    mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
     herd.group.add(mesh)
   }
