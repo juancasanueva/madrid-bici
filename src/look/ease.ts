@@ -49,24 +49,36 @@ export function listen() {
 export class Ease {
   private at = 0
   private sum = 0
-  private count = 0
-  private late = 0
+  private waits: number[] = []
   private rest = 3
-  private readonly slow: number
   /** A display that shows few pictures a second is not a slow machine. */
-  constructor(pace = USUAL) { this.slow = Math.max(SLOW, pace * 1.25) }
+  constructor(private pace = USUAL) {}
+  /** The longest a picture may take. */
+  private get slow() { return Math.max(SLOW, this.pace * 1.25) }
+
+  /** The window may have been moved to another display. */
+  private look(waits: number[]) {
+    const quick = waits[Math.floor(waits.length / 10)]
+    if (quick < this.pace * 0.9) this.pace = quick
+    // Late pictures of a slow machine come at two, three or four beats of the display, now so and now so. Those of a slower display come evenly, at a beat of its own.
+    const late = waits.filter((t) => t > this.slow), middle = late[late.length >> 1], beats = middle / this.pace
+    const even = late[Math.floor(late.length * 0.75)] - late[Math.floor(late.length * 0.25)] < middle * 0.15
+    if (even && middle < SLOWEST && Math.abs(beats - Math.round(beats)) > 0.15) this.pace = middle
+  }
+
   /** Told the time since the last picture; answers with the next step to take, if any. */
   feel(dt: number): number | null {
     // Most pictures have to be late: a hidden window or a hitch is a single one and says nothing about the machine.
     const took = Math.min(dt, HALT)
     if ((this.rest -= took) > 0 || this.at === STEPS.length - 1) return null
     this.sum += took
-    this.count++
-    if (dt > this.slow) this.late++
+    this.waits.push(dt)
     if (this.sum < WATCH) return null
-    const slow = this.late * 2 > this.count
-    this.sum = this.count = this.late = 0
-    if (!slow) return null
+    const waits = this.waits.sort((a, b) => a - b)
+    this.sum = 0
+    this.waits = []
+    this.look(waits)
+    if (waits.filter((t) => t > this.slow).length * 2 <= waits.length) return null
     this.rest = REST
     return ++this.at
   }

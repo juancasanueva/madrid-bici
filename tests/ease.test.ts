@@ -59,6 +59,19 @@ describe('easing the picture', () => {
   it('still helps where such a display has to wait for its pictures', () => {
     expect(run(new Ease(1 / 36), 60, 18)).toEqual(STEPS.slice(1).map((_, i) => i + 1))
   })
+  it('notices that its window was moved to such a display while riding, and back', () => {
+    const ease = new Ease(1 / 60)
+    expect(run(ease, 13.1, 60)).toEqual([])
+    expect(run(ease, 60, 36)).toEqual([])
+    expect(run(ease, 20, 60)).toEqual([])
+    // Every second picture missed: on the quicker display that is a slow machine again.
+    expect(run(ease, 5.5, 30)).toEqual([1])
+  })
+  it('does not take a machine for a display whose pictures come unevenly', () => {
+    const ease = new Ease(1 / 60), taken: number[] = []
+    for (let i = 0; i < 400; i++) { const s = ease.feel([2, 2, 1, 3, 2][i % 5] / 60); if (s !== null) taken.push(s) }
+    expect(taken.length).toBeGreaterThan(1)
+  })
   it('asks no more of a machine because its display is quick', () => {
     expect(run(new Ease(1 / 144), 60, 60)).toEqual([])
   })
