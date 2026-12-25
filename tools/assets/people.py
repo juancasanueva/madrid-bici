@@ -47,6 +47,14 @@ CELL, WIDE, HIGH = 682, 4096, 5968
 
 # ---- out of the files
 
+def done(target, **found):
+    """A file has its name only once it is whole. Then gone at once: the reader falls over its own feet when it tidies up."""
+    part = Path(target).with_suffix(".part.npz")
+    np.savez(part, **found)
+    os.replace(part, target)
+    os._exit(0)
+
+
 def read(source, target):
     """One file a process: the reader does not stand a second one."""
     import ufbx
@@ -65,8 +73,7 @@ def read(source, target):
             now = s.evaluate(anim, first + k / 30)
             every = list(now.nodes)
             out.append([m34(every[i].node_to_world) for i in ids])
-        np.savez(target, names=np.array(names), m=np.array(out, np.float32))
-        return
+        done(target, names=np.array(names), m=np.array(out, np.float32))
     m = meshes[0]
     skin = m.skin_deformers[0]
     place = np.array(m34(list(m.instances)[0].geometry_to_world))
@@ -81,9 +88,9 @@ def read(source, target):
             weight[np.asarray(c.vertices), k] = np.array(list(c.weights))
     faces = [(f.index_begin, f.num_indices) for f in m.faces]
     assert all(n == 3 for _, n in faces)
-    np.savez(target, pos=pos, nor=nor, uv=uv, vi=np.asarray(m.vertex_indices), ni=np.asarray(m.vertex_normal.indices), ui=np.asarray(m.vertex_uv.indices), first=np.array([f[0] for f in faces]),
-             mat=np.asarray(m.face_material), mats=np.array([x.name for x in m.materials]), bones=np.array(bones), weight=weight, names=np.array(names), rest=np.array([m34(nodes[i].node_to_world) for i in ids]),
-             parent=np.array([nodes[i].parent.name[6:] for i in ids]))
+    done(target, pos=pos, nor=nor, uv=uv, vi=np.asarray(m.vertex_indices), ni=np.asarray(m.vertex_normal.indices), ui=np.asarray(m.vertex_uv.indices), first=np.array([f[0] for f in faces]),
+         mat=np.asarray(m.face_material), mats=np.array([x.name for x in m.materials]), bones=np.array(bones), weight=weight, names=np.array(names), rest=np.array([m34(nodes[i].node_to_world) for i in ids]),
+         parent=np.array([nodes[i].parent.name[6:] for i in ids]))
 
 
 def clips_of(n, who):
@@ -98,13 +105,16 @@ def reading():
         list(pool.map(fetched, jobs))
 
 
-def fetched(job):
+def fetched(job, tries=6):
     """The reader falls over now and then, for no fault of the file."""
-    for _ in range(6):
-        if job[1].exists():
+    source, target = job
+    if target.exists() and target.stat().st_mtime >= source.stat().st_mtime:
+        return
+    for _ in range(tries):
+        child = subprocess.run([sys.executable, "-I", __file__, "one", str(source), str(target)], stderr=subprocess.PIPE, text=True, errors="replace")
+        if child.returncode == 0:
             return
-        subprocess.run([sys.executable, "-I", __file__, "one", str(job[0]), str(job[1])], stderr=subprocess.DEVNULL)
-    assert job[1].exists(), job
+    raise RuntimeError(f"{source} could not be read in {tries} tries; the last one ended with {child.returncode}:\n{child.stderr[-2000:]}")
 
 
 # ---- moving
@@ -871,9 +881,6 @@ if __name__ == "__main__":
     what = sys.argv[1:]
     if what[:1] == ["one"]:
         read(*what[1:])
-        # Gone at once: the reader falls over its own feet when it tidies up.
-        sys.stdout.flush()
-        os._exit(0)
     if not what or "read" in what:
         reading()
     if not what or "pack" in what:
