@@ -36,6 +36,7 @@ On a phone the left thumb rides and steers, the right side looks around.
 | --- | --- |
 | `src/city` | Façades, ground, trees, street furniture, landmarks, traffic, people, rain on the streets, fountains and the city beyond the edge |
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
+| `src/core/skyline.ts` | Knows the roofs, so that great buildings behind other houses are not drawn |
 | `src/light` | The sun stands still, so house shadows and open sky are worked out once on loading; one sharp shadow map follows the rider |
 | `src/look` | Materials, the one way everything takes its light, mirrors on wet ground, and the final picture |
 | `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
@@ -72,7 +73,7 @@ Put these behind the address, and join them with `&`:
 | `cars=0`, `people=0` | Empties the streets |
 | `scale=1` | Fixed resolution, no automatic steps |
 
-`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window). Measure with no other browser drawing: they share the graphics card.
+`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window). Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
 
 `node tools/assets/posters.mjs` prints the street posters from photographs taken in the game.
 
