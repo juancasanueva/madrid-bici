@@ -253,6 +253,11 @@ class Mesh:
         points = np.concatenate(self.points)
         extra = np.concatenate(self.extra).astype(np.float32)
         tris = np.concatenate(self.tris).astype(np.uint32)
+        # Faces that lie look up.
+        a, b, c = points[tris[:, 0]], points[tris[:, 1]], points[tris[:, 2]]
+        n = np.cross(b - a, c - a)
+        under = n[:, 1] < -1e-6 * np.abs(n).max(1).clip(1e-9)
+        tris[under] = tris[under][:, ::-1]
         # A square of the city at a time, so that the renderer can leave out what is behind.
         middle = points[tris].mean(1)
         tile = np.floor((middle[:, 0] + HALF_W) / 300).clip(0, 7) + 8 * np.floor((middle[:, 2] + HALF_H) / 300).clip(0, 4)
@@ -487,6 +492,7 @@ def main():
         say(name, sum(len(t) for t in floor.tris) - before)
     # The upright face of the kerb.
     for p in polygons(carriage):
+        p = shapely.geometry.polygon.orient(p)
         for r in [p.exterior, *p.interiors]:
             pts = np.array(shapely.segmentize(r, 9).coords)
             y = ground.at(pts[:, 0], pts[:, 1])
