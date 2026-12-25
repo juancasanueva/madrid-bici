@@ -42,7 +42,7 @@ export async function start() {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   await renderer.init()
   renderer.toneMapping = THREE.AgXToneMapping
-  renderer.toneMappingExposure = 0.78
+  renderer.toneMappingExposure = 0.95
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   const scene = new THREE.Scene()
@@ -102,7 +102,7 @@ export async function start() {
 
   await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
-  const post = new Post(renderer, scene, camera, Number(query.get('scale') ?? STEPS[0].scale), query.get('ao') !== '0')
+  const post = new Post(renderer, scene, camera, bake, sun, { ...STEPS[0], scale: Number(query.get('scale') ?? STEPS[0].scale), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0' })
   const ease = query.has('scale') ? null : new Ease()
   let most = STEPS[0].ratio
   const size = () => {
@@ -199,7 +199,7 @@ export async function start() {
       post.speed.value = Math.max(0, Math.abs(bike.speed) - 5) / 9
       if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35; green = trees.crowns.reduce((n, t) => n + (Math.abs(t.x - bike.x) < 25 && Math.abs(t.z - bike.z) < 25 ? 1 : 0), 0) / 14 }
       const step = ease?.feel((now - last) / 1000) ?? null
-      if (step !== null) { most = STEPS[step].ratio; post.resolution(STEPS[step].scale); size() }
+      if (step !== null) { most = STEPS[step].ratio; post.build(STEPS[step]); size() }
       sound.update(dt, { speed: bike.speed, pedalling: input.go > 0, rolled: bike.rolled, rough: rough + bike.jolt, green: Math.min(green, 1), car: driving.heard(bike) })
     }
     if (focus.follow(middle())) fill()
@@ -215,6 +215,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls } })
+  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls, scene, post, light } })
   void EYE
 }

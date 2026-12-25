@@ -4,6 +4,23 @@ import { Ease, STEPS } from '../src/look/ease'
 /** Runs so many seconds at a frame rate and tells the steps taken. */
 const run = (ease: Ease, seconds: number, rate: number) => { const taken: number[] = []; for (let t = 0; t < seconds; t += 1 / rate) { const s = ease.feel(1 / rate); if (s !== null) taken.push(s) } return taken }
 
+describe('the steps', () => {
+  it('drop the light effects before the picture gets coarse', () => {
+    const first = STEPS.findIndex((s) => !s.shafts)
+    expect(STEPS[0].shafts && STEPS[0].hollows).toBe(true)
+    expect(first).toBe(1)
+    expect(STEPS[first].scale).toBeGreaterThan(0.65)
+  })
+  it('never bring anything back', () => {
+    for (let i = 1; i < STEPS.length; i++) {
+      const a = STEPS[i - 1], b = STEPS[i]
+      expect(b.scale).toBeLessThan(a.scale)
+      expect(b.ratio).toBeLessThanOrEqual(a.ratio)
+      expect(Number(b.shafts) + Number(b.hollows)).toBeLessThanOrEqual(Number(a.shafts) + Number(a.hollows))
+    }
+  })
+})
+
 describe('easing the picture', () => {
   it('leaves a fast machine alone', () => {
     expect(run(new Ease(), 60, 60)).toEqual([])

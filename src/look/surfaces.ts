@@ -7,7 +7,7 @@ import { Fn, float, texture, vec2, vec3, cos, sin, atan, clamp, cross, normalize
 export const S = { asphalt: 0, smooth: 1, sett: 2, slab: 3, plaster: 4, concrete: 5, brick: 6, granite: 7, limestone: 8, grass: 9, sand: 10, bark: 11 }
 
 /** Where the air is thickest: the colour far things fade to. */
-export const HORIZON = vec3(0.74, 0.92, 1.22)
+export const HORIZON = vec3(0.8, 0.88, 1.04)
 
 async function layers(path: string, colour: boolean) {
   const image = await picture(path)
@@ -77,12 +77,11 @@ export class Look {
     const d = this.turn(way)
     const u = atan(d.z, d.x).div(2 * Math.PI).add(0.5)
     const v = float(0.5).sub(d.y.clamp(-1, 1).asin().div(Math.PI)).div(this.rows)
-    const c = pow(texture(this.sky, vec2(u, clamp(v, 0.001, 0.995))).level(0).rgb, vec3(2.4)).mul(12).toVar()
-    // The deep blue of Castile; clouds stay white.
-    const white = smoothstep(0.55, 1.1, c.r.div(max(c.b, 1e-3)))
-    const blue = mix(vec3(0.86, 1.0, 1.42), vec3(1.5, 1.46, 1.4), white)
-    const low = smoothstep(0.24, 0.0, d.y)
-    return mix(c.mul(blue).mul(1.55), HORIZON, low.mul(low).mul(0.85))
+    const raw = pow(texture(this.sky, vec2(u, clamp(v, 0.001, 0.995))).level(0).rgb, vec3(2.4)).mul(12 * 1.5)
+    // Blue stays deep where no cloud is.
+    const c = raw.mul(mix(vec3(0.8, 0.98, 1.22), vec3(1), smoothstep(0.5, 0.95, raw.r.div(max(raw.b, 1e-3)))))
+    const low = smoothstep(0.17, 0.0, d.y)
+    return mix(c, HORIZON, low.mul(low).mul(0.72))
   }
 
   /** Colour of a layer, its average taken out: multiply by the colour wanted. */
