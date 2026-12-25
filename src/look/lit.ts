@@ -22,6 +22,8 @@ export interface Skin {
   shine?: Node | number
   /** Has panes that show what stands opposite: costs two textures of the sixteen a material may use. */
   glass?: boolean
+  /** A clear layer on top, smooth as a mirror: car paint, varnish, glazed tiles. 0 to 1. */
+  coat?: Node | number
   at?: Node
 }
 
@@ -106,8 +108,13 @@ export class Light {
       const facing = saturate(dot(normal, normalize(cameraPosition.sub(at))))
       const f0 = mix(vec3(shine), skin.albedo, metal)
       const edge = f0.add(max(vec3(float(1).sub(rough)), f0).sub(f0).mul(pow(float(1).sub(facing), 5)))
-      const gloss = this.mirror(at, normal, rough, around, skin.glass).mul(edge).mul(mix(1, 0.45, rough.mul(float(1).sub(metal)))).mul(crease)
-      return diffuse.add(gloss).add(skin.glow ?? vec3(0))
+      const coated = skin.coat !== undefined
+      const gloss = this.mirror(at, normal, rough, around, skin.glass && !coated).mul(edge).mul(mix(1, 0.45, rough.mul(float(1).sub(metal)))).mul(crease)
+      const own = diffuse.add(gloss)
+      if (!coated) return own.add(skin.glow ?? vec3(0))
+      // The clear layer lies on the shape itself, whatever is rough beneath it, and takes its share of the light first.
+      const clear = float(skin.coat).mul(pow(float(1).sub(saturate(dot(normalize(face), normalize(cameraPosition.sub(at))))), 5).mul(0.95).add(0.05)).toVar()
+      return own.mul(float(1).sub(clear)).add(this.mirror(at, normalize(face), float(0.04), around, skin.glass).mul(clear).mul(crease)).add(skin.glow ?? vec3(0))
     })()
     const light = this
     m.outputNode = Fn(() => {

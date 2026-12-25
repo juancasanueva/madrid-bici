@@ -15,6 +15,13 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
   - S6.4 (user, while the work ran): "Also, you couls add leaves falling, etc.. to make it more moody". Taken as: Madrid in autumn, late afternoon; golden and russet crowns, leaves drifting down and lying along the kerbs, stirred up by the bicycle and by cars, warm low light, a little haze. (The season and the hour are an assumption.)
   - S6.5 (user, while the work ran): "add also lighting effects, etc". Taken as: shafts of low sun, glow towards the sun, bloom, dappled and moving shade under trees, glints on glass, warm light thrown back into the shade, lit shop windows and rooms, street lamps, car and traffic lights that glow.
   - Assumption: it stays playable on the user's machine (integrated Radeon 860M): about 60 fps at 1280x720 with one browser, not under 45 at 1920x1080.
+- S7 (2026-12-25, third request): "make everything more realistic, the modern façades and shop signs, the lightings, textures, reflections, effects, 3d models, etc. It has to look like GTA6, AAA quality."
+  - S7.1 "the lightings", "effects": a sharp, deep sky; clear contrast between sun and shade; walls that throw their colour on each other; no flat, washed-out sunny walls.
+  - S7.2 "reflections": streets still wet after a shower, puddles that mirror houses, people and lights; car paint and shop windows that mirror their surroundings.
+  - S7.3 "the modern façades and shop signs": blocks from the sixties to today with real depth and materials; shop fronts and signs with letters that stand out and light up.
+  - S7.4 "3d models": cars and people that hold up close by; the Palacio de Cibeles, the Edificio España, the Torre de Madrid and their like as they are.
+  - S7.5 "textures": ground, bark, walls sharp and varied from the saddle.
+  - Assumption: the comparison names a direction, not a measure: a browser on an integrated Radeon 860M. It stays smooth: about 60 pictures a second at 1920x1080 on the user's machine, drawn coarser and brought up where needed. A little over 10 MB more to load is fine.
 - A1 (assumption): only openly licensed data and assets, credited in the game; nothing copied from the reference site. Shop names are invented, no real trade marks.
 
 ## Tasks
@@ -29,6 +36,11 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - [x] T9 (S6.2, S6.4, S6.5) Autumn mood, light and its effects, ground, trees, facades, glass. Route: delegated in its own worktree (parallel unit, disjoint files: src/look, src/light, ground, paint, facade, modules, layout, signs, trees).
 - [x] T10 (S6.3) Commits: a7af895, 74a43ef. Area 600 m further west and 300 m further south; Palacio Real and the other sights. Route: inline (tools/city, city data, landmarks, start, flight).
 - [x] T11 (S6) Bring all together; vehicles and street clutter; frame rate; final pictures. Route: inline. Commits: 966cadb (vehicles, lamps), fb6861e (street furniture), de06145 (roofs), 4e6cd75 (frame rate, sharpness), 2de400a (posters, bright walls), 1d9c3b2 (water), caeb6df (shop names).
+- [ ] T12 (S7.1, S7.2, S7.5) Light, sky, wet streets with reflections, ground, trees, effects. Route: inline (src/look, src/light, ground, paint, litter, trees, leaves, post).
+- [ ] T13 (S7.3) Modern façades, shop fronts, signs. Route: delegated in its own worktree (parallel unit: facade, modules, layout, signs, rooftops).
+- [ ] T14 (S7.4) Cars and people. Route: delegated in its own worktree (parallel unit: fleet, parked, driving, people, crowd, their models and pictures).
+- [ ] T15 (S7.4) Great buildings. Route: delegated in its own worktree (parallel unit: landmarks, kits, tools/blender, marks.py, build.py, city data).
+- [ ] T16 (S7) Bring together, frame rate, final pictures. Route: inline.
 
 ## Log
 - L1 (2026-12-25, user request, verbatim): "I want to implement the same this as https://bikenyc.netlify.app/ but for Madrid. Start with Madrid center. It has to be photorealistic, like NY. Use the same tech as https://bikenyc.netlify.app/ I think its threejs and WebGL or WebGPU. Have a look. If you need to do 3d models, use blender MCP"
@@ -61,3 +73,5 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - L28 (2026-12-25) Native review of 74a43ef (user consent: granted; lens reliability): approved and acknowledged, four non-blocking findings. Three were about `tools/shot.mjs`, where a failed view stopped all later ones (reproduced, exit 1); fixed in c067472: a view that fails on the shared page is tried again on its own. The fourth, an old comment on `START`, had been corrected before. The side worktree is removed.
 - L29 (2026-12-25, user, verbatim): "the map does not show"
 - L30 (2026-12-25) Not the game but how its window was opened: Chromium 159 with Vulkan under Wayland leaves 2D canvases empty, also on a bare test page (maps, shop signs and the bike's number missing). With `--ozone-platform=x11` all are there; 55 pictures a second at 1920x1080 on the 60 Hz screen, 36 on the one set to 36 Hz. The command is in the README. The headless test browser never showed it.
+- L31 (2026-12-25, user, verbatim): "make everything more realistic, the modern façades and shop signs, the lightings, textures, reflections, effects, 3d models, etc. It has to look like GTA6, AAA quality."
+- L32 (2026-12-25) What gives the picture away, from eight views at 1600x900: the sky is soft and shows blocks (4096 points around); sunny walls flat and beige; cars look like clay, the ground mirrors nothing; modern blocks are bare grids, signs flat boards; cars of the eighties, waxy people; the Palacio de Cibeles and the Edificio España crude; a bright slit between two houses on the Gran Vía.
