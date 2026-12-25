@@ -34,10 +34,10 @@ On a phone the left thumb rides and steers, the right side looks around.
 
 | Where | What |
 | --- | --- |
-| `src/city` | Façades, ground, trees, street furniture, landmarks, traffic, people and the city beyond the edge |
+| `src/city` | Façades, ground, trees, street furniture, landmarks, traffic, people, rain on the streets, fountains and the city beyond the edge |
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
 | `src/light` | The sun stands still, so house shadows and open sky are worked out once on loading; one sharp shadow map follows the rider |
-| `src/look` | Materials, the one way everything takes its light, and the final picture |
+| `src/look` | Materials, the one way everything takes its light, mirrors on wet ground, and the final picture |
 | `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
 | `src/ui` | Map, street names, speed and sights |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
