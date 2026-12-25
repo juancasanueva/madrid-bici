@@ -89,7 +89,7 @@ export async function start() {
   bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
-  const halos = buildHalos(props.lamps, light), glows = new Glows(light), beams = new Beams(light)
+  const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
   scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, paint, wear, landmarks.group, beyond)
 
@@ -119,7 +119,7 @@ export async function start() {
 
   await facades.ready
   bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
-  const day = new Day(hour, bake, look, sun), lamps = new Lamplight([...props.shining, ...shopLamps(facades.made.shops, facades.made.signs)], W, H, (x, z) => city.field.wall(x, z))
+  const day = new Day(hour, bake, look, sun), lamps = new Lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], W, H, (x, z) => city.field.wall(x, z))
   await day.begin(renderer, lamps, (s) => (line.textContent = `${s < 0.2 ? 'lighting the lamps' : 'getting the light right'} ${Math.round(s * 100)}%`))
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 

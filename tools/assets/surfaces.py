@@ -219,7 +219,7 @@ def dusk():
     base = base + (rose * np.exp(-((up - 9) / 9) ** 2)[..., None] * (0.25 + 0.75 * ember[..., None])) * 0.75
     base = base + gold * (np.exp(-up / 4.2) * ember)[..., None]
     # Clouds high up catch the last red, those over the horizon stand dark before it.
-    lift = drawing ** np.where(up < 14, 1.15, 1.5)[..., None]
+    lift = drawing ** (1.15 + 0.35 * ((up - 6) / 16).clip(0, 1))[..., None]
     top = (base * lift * (hue / hue.mean(-1, keepdims=True)) ** 0.8).astype(np.float32).clip(0, 6)
     keep(top, h, [0.34, 0.27, 0.22], "sky-evening.webp", "light-evening.bin.gz")
     return dict(u=float((u + 0.5) / w), rows=rows, height=h)
