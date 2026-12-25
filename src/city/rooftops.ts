@@ -71,7 +71,9 @@ export function rooftops(city: City): OnRoof[] {
     if (flags >> 3 || high < 5.5) continue
     const sizes = list.map(area), whole = sizes.reduce((s, a) => s + a, 0)
     if (whole < 28) continue
-    const r = dice(b * 7 + 13), tiled = (flags & 4) > 0, stood: { x: number; z: number; r: number }[] = []
+    const r = dice(b * 7 + 13), tiled = (flags & 4) > 0,
+      // Behind the balustrades of great houses there may be a steep roof or a sign.
+      edge = flags & 1 && !tiled ? 4.8 : 0, stood: { x: number; z: number; r: number }[] = []
     const place = (name: string, need: number) => {
       for (let go = 0; go < 5; go++) {
         let p = r.next() * whole, k = 0
@@ -80,7 +82,7 @@ export function rooftops(city: City): OnRoof[] {
         let u = r.next(), v = r.next()
         if (u + v > 1) { u = 1 - u; v = 1 - v }
         const a = idx[i] * 3, c = idx[i + 1] * 3, d = idx[i + 2] * 3, x = pos[a] + (pos[c] - pos[a]) * u + (pos[d] - pos[a]) * v, z = pos[a + 2] + (pos[c + 2] - pos[a + 2]) * u + (pos[d + 2] - pos[a + 2]) * v
-        const co = Math.cos(turn[b]) * need, si = Math.sin(turn[b]) * need
+        const co = Math.cos(turn[b]) * Math.max(need, edge), si = Math.sin(turn[b]) * Math.max(need, edge)
         if (stood.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + need) || [[co, si], [-co, -si], [-si, co], [si, -co]].some(([h, w]) => roofAt(list, x + h, z + w) === null)) continue
         stood.push({ x, z, r: need })
         out.push({ name, x, y: roofAt(list, x, z)!, z, turn: turn[b] + (r.chance(0.5) ? 0 : Math.PI) + (name === 'aerial' ? r.range(-1.5, 1.5) : r.chance(0.3) ? Math.PI / 2 : 0), size: r.range(0.88, 1.15) })

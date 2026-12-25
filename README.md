@@ -54,6 +54,7 @@ npm run build    # static files in dist/, ready for any web host
 | Where | What |
 | --- | --- |
 | `src/city` | Façades, ground, trees, street furniture, landmarks, traffic, people, rain on the streets, fountains and the city beyond the edge |
+| `src/city/great.ts`, `stonework.ts` | Great houses of 1900 to 1950: how a front is put together from base, middle, top and corner turret, and the pieces of stone, iron and glass it is made of |
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
 | `src/core/skyline.ts` | Knows the roofs, so that great buildings behind other houses are not drawn |
 | `src/light` | The sun stands still, so house shadows and open sky are worked out once on loading; one sharp shadow map follows the rider |
@@ -77,7 +78,7 @@ uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/build.p
 uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/rim.py      # what lies around it
 ```
 
-`tools/city/area.py` holds the borders of the area. Moving them is the first step towards more of Madrid; buildings with a known style are listed in `src/city/layout.ts`, landmarks in `src/city/landmarks.ts`. Great houses can be dressed with bays from Blender (`KITS` in `layout.ts`): the walls stay those of the cadastre, the bays are fitted to them.
+`tools/city/area.py` holds the borders of the area. Moving them is the first step towards more of Madrid; buildings with a known style are listed in `src/city/layout.ts`, landmarks in `src/city/landmarks.ts`. Great houses can be dressed with bays from Blender (`KITS` in `layout.ts`): the walls stay those of the cadastre, the bays are fitted to them. All other great houses of 1900 to 1950 are put together in code: `src/city/great.ts` throws a kind for each by its year (`TIMES`), if it can another than the house next door has.
 
 ## Look at it without riding
 

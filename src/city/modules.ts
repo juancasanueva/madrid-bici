@@ -1,12 +1,17 @@
-/** The pieces the fronts of houses and shops are made of. */
+/** The pieces the fronts of ordinary houses and shops are made of. Those of the great houses are in stonework.ts. */
 import type * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import { B, balcony, c, f, flatWall, h, hole, L, o, ONLY, P, Piece, R, shutters, surround, T, three, window, z, type X, type Y, type Z } from './piece'
+import { stonework } from './stonework'
 
 export { P }
 
 /** The order is that of `C` below. */
-export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12, grille: 13, simple: 14, plants: 15, toldo: 16, cool: 17, pipe: 18, loggia: 19, closed: 20, terrace: 21, glassy: 22, ribbon: 23, curtain: 24, panel: 25, attic: 26, fins: 27, coping: 28, lobby: 29, pane: 30, entry: 31, board: 32, roller: 33, blade: 34, lamp: 35, note: 36, cable: 37, canopy: 38 }
+export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12, grille: 13, simple: 14, plants: 15, toldo: 16, cool: 17, pipe: 18, loggia: 19, closed: 20, terrace: 21, glassy: 22, ribbon: 23, curtain: 24, panel: 25, attic: 26, fins: 27, coping: 28, lobby: 29, pane: 30, entry: 31, board: 32, roller: 33, blade: 34, lamp: 35, note: 36, cable: 37, canopy: 38,
+  // The great houses, see stonework.ts and great.ts.
+  noble: 39, arched: 40, triple: 41, gallery: 42, band: 43, deck: 44, oriel: 45, orielfoot: 46, orielcap: 47, pilaster: 48, pier: 49, column: 50, cornice: 51, string: 52, eaves: 53, balus: 54, tribune: 55, mansard: 56, garland: 57, shield: 58, urn: 59, pinnacle: 60,
+  // Turrets: the shaders know them by coming last.
+  tfoot: 61, tstone: 62, tglass: 63, tband: 64, tring: 65, drum: 66, dome: 67, spire: 68, tflat: 69 }
 
 export function pieces() {
   const far = flatWall()
@@ -19,6 +24,8 @@ export function pieces() {
     p.quad([c(-1), f(0, -0.36), z(0.05)], [c(1), f(0, -0.36), z(0.05)], [c(1), f(0, -0.16), z(0.05)], [c(-1), f(0, -0.16), z(0.05)], [0, 0, 1], P.trim)
     if (fine) for (let i = 0; i < 6; i++) p.box(c(-1 + (i + 0.3) / 3), c(-1 + (i + 0.7) / 3), f(0, -0.36), f(0, -0.16), z(), z(0.46), P.trim, 'flrb')
   }
+  // From the air there are thousands of them.
+  const eavesFar = new Piece().box(c(-1), c(1), f(0, -0.16), f(0, 0.14), z(), z(0.65), P.trim, 'ftb').quad([c(-1), f(0, -0.62), z(0.1)], [c(1), f(0, -0.62), z(0.1)], [c(1), f(0, -0.16), z(0.1)], [c(-1), f(0, -0.16), z(0.1)], [0, 0, 1], P.trim).build()
   const belt = (p: Piece, fine: boolean) => {
     p.box(c(-1), c(1), f(0, -0.12), f(0, 0.1), z(), z(0.11), P.trim, 'ftb')
     if (fine) p.box(c(-1), c(1), f(0, 0.1), f(0, 0.17), z(), z(0.17), P.trim, 'ftb')
@@ -316,7 +323,7 @@ export function pieces() {
     ['door', lined(door)],
     ['arcade', lined(arcade)],
     ['bay', lined(bay)],
-    ['crown', [...three(crown), three(crown)[1]]],
+    ['crown', [...three(crown), eavesFar]],
     ['belt', [...three(belt), null]],
     ['gate', [through, through, through]],
     ['grille', lined((p, q) => {
@@ -332,6 +339,7 @@ export function pieces() {
     ['loggia', lined(loggia)], ['closed', lined(closed)], ['terrace', lined(terrace)], ['glassy', lined(glassy)], ['ribbon', lined(ribbon)], ['curtain', lined(curtain)], ['panel', lined(panel)], ['attic', lined(attic)],
     ['fins', [...three(fins), three(fins)[1]]], ['coping', [...three(coping), three(coping)[1]]], ['lobby', lined(lobby)], ['pane', [...three(pane), null]],
     ['entry', lined(entry)], ['board', [...three(board), three(board)[1]]], ['roller', [...three(roller), null]], ['blade', [...three(blade), null]], ['lamp', [...three(lamp), null]], ['note', [...three(note), null]], ['cable', [...three(cable), null]], ['canopy', [...three(canopy), null]],
+    ...stonework(),
   ]
   return list
 }
