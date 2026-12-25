@@ -12,6 +12,7 @@ import { noise } from './ground'
 import { fronts, type Layout } from './layout'
 import { Faces, models } from './models'
 import { GREEN, ROUND, type Roads } from './roads'
+import { rooftops, roofShapes } from './rooftops'
 
 /** Seconds, the same for the lights as for the cars. */
 export const clock = uniform(0)
@@ -77,9 +78,10 @@ const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Indep
 export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
   const shapes = await models('models/street.glb', (m) => PART[m] ?? 0)
   for (const [name, shape] of await models('models/clutter.glb', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
+  for (const [name, shape] of roofShapes()) shapes.set(name, shape)
   shapes.set('awning', awning())
   shapes.set('cross', cross())
-  const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, awning: 260, dock: 170, cross: 260, kiosk: 340, booth: 260, mupi: 300, pot: 130, jar: 90, planter: 150, kick: 120, meter: 110, menu: 90, pigeon: 48 }
+  const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, awning: 260, dock: 170, cross: 260, kiosk: 340, booth: 260, mupi: 300, pot: 130, jar: 90, planter: 150, kick: 120, meter: 110, menu: 90, pigeon: 48, chimney: 420, stack: 420, hut: 700, aerial: 190, cooler: 200, skylight: 320 }
   const names = [...shapes.keys()].filter((n) => !n.endsWith('__far') && n !== 'tub')
   const kinds: Kind[] = names.map((name) => {
     const far = shapes.get(`${name}__far`)
@@ -275,6 +277,8 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     put('lampwall', x + nx * 0.03, z + nz * 0.03, Math.atan2(-nx, nz), 0, { y: city.land.at(x + nx, z + nz) + 4.25 })
     mark(x, z)
   }
+
+  for (const { name, x, y, z, turn, size } of rooftops(city)) put(name, x, z, turn, 0, { y, size })
 
   // Street lamps burn already, it is late in the day; traffic lights change, so theirs are gathered for every picture.
   const lamps: { x: number; y: number; z: number; r: number; tone: [number, number, number] }[] = []

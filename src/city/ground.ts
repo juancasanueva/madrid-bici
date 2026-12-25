@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { H, W, type City, type Mesh } from './data'
+import { BLOCK, H, W, type City, type Mesh } from './data'
+import { layOf } from './rooftops'
 import { dice as chance } from '../core/dice'
 import type { Light } from '../look/lit'
-import { S } from '../look/surfaces'
+import { bend, S } from '../look/surfaces'
 import {
-  Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, time, saturate, length, type Node, normalLocal, flat, finding, cameraPosition, clamp, cos, dFdx, dFdy, mod,
+  Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, time, saturate, length, type Node, normalLocal, flat, finding, cameraPosition, clamp, cos, dFdx, dFdy, mod, varying,
 } from '../look/tsl'
 
 const CHANCES = 256
@@ -261,16 +262,41 @@ export function buildGround(city: City, light: Light) {
   return group
 }
 
+/** Rows of curved tiles, or gravel and felt; the colours come from the picture taken from the air. */
 export function buildRoofs(city: City, light: Light, air: THREE.Texture) {
-  const at = positionWorld.xz
-  const photo = texture(air, at.div(vec2(W, H)).add(0.5)).rgb
-  const near = positionWorld.sub((THREE as any).TSL.cameraPosition).length()
-  const grain = mix(light.look.grain(S.concrete, at.div(2.3)), vec3(1), saturate(near.div(220)))
-  // The picture was taken with sun and shade in it: lift the shade a little.
-  const bright = dot(photo, vec3(0.3, 0.59, 0.11))
-  const flat = photo.mul(mix(1.7, 0.95, smoothstep(0.02, 0.3, bright)))
-  const material = light.dress(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), { albedo: flat.mul(grain), rough: 0.9 })
-  const group = squares(city.roof, true, material)
+  const { blocks } = city, turn = layOf(city)
+  const lay = varying(attribute('lay', 'vec3')), at = positionWorld.xz, tiled = lay.z
+  const near = positionWorld.sub(cameraPosition).length(), close = smoothstep(260, 60, near)
+  // Close by the picture is too coarse: only its colours are kept.
+  const photo = texture(air, at.div(vec2(W, H)).add(0.5)), sharp = photo.rgb, soft = photo.level(3.2).rgb
+  const seen = mix(sharp, soft, close.mul(0.85))
+  const f = finding(() => {
+    // The picture was taken with sun and shade in it: lift the shade a little.
+    const bright = dot(seen, vec3(0.3, 0.59, 0.11))
+    const base = seen.mul(mix(1.7, 0.95, smoothstep(0.02, 0.3, bright))).toVar()
+    // Tiles run down the slope, along or across the house.
+    const n = normalWorldGeometry, along = dot(at, lay.xy), across = dot(at, vec2(lay.y.negate(), lay.x))
+    const turned = step(abs(dot(n.xz, vec2(lay.y.negate(), lay.x))), abs(dot(n.xz, lay.xy)))
+    const s = mix(along, across, turned).div(0.23), t = mix(across, along, turned).div(0.36)
+    const show = saturate(float(1.1).sub(fwidth(s).mul(1.5))).mul(tiled), wave = fract(s).sub(0.5).mul(2)
+    const own = dice(vec2(floor(s), floor(t))), lap = smoothstep(0.0, 0.16, fract(t))
+    const tile = mix(vec3(0.62, 0.56, 0.52), vec3(1.22, 1.08, 1), own).mul(mix(0.42, 1.12, smoothstep(1, 0.55, abs(wave)))).mul(lap.mul(0.4).add(0.65))
+    const moss = smoothstep(0.62, 0.85, noise(at.mul(0.55)).mul(0.7).add(noise(at.mul(3.1)).mul(0.3)))
+    // Felt lies in strips of a metre; rain leaves rings.
+    const grain = light.look.grain(S.concrete, at.div(1.7)), strip = smoothstep(0.03, 0.012, abs(fract(along).sub(0.5)))
+    const stain = smoothstep(0.35, 0.75, noise(at.mul(0.33))).mul(0.3).add(0.8)
+    const plain = grain.mul(stain).mul(float(1).sub(strip.mul(0.25).mul(step(0.5, dice(floor(at.div(40)))))))
+    const detail = mix(mix(vec3(1), plain, close), mix(vec3(1), tile, show), tiled)
+    base.mulAssign(detail)
+    base.assign(mix(base, vec3(0.12, 0.11, 0.06), moss.mul(tiled).mul(0.45)))
+    return { colour: base, rough: float(0.88), slope: vec2(wave.mul(show).mul(-0.55).mul(smoothstep(1, 0.8, abs(wave))), 0) }
+  })
+  const material = light.dress(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), { albedo: f.colour, rough: f.rough, normal: bend(normalize(normalWorldGeometry), f.slope) })
+  const group = squares(city.roof, true, material, (g) => {
+    const { tag } = city.roof, a = new Float32Array(tag.length * 3)
+    for (let i = 0; i < tag.length; i++) { a[i * 3] = Math.cos(turn[tag[i]]); a[i * 3 + 1] = Math.sin(turn[tag[i]]); a[i * 3 + 2] = (blocks[tag[i] * BLOCK.width + BLOCK.flags] & 4) / 4 }
+    g.setAttribute('lay', new THREE.BufferAttribute(a, 3))
+  })
   group.name = 'roofs'
   return group
 }
