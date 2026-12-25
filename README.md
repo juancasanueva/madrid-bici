@@ -1,6 +1,6 @@
 # Ride a bike through Madrid
 
-A bicycle ride through the centre of Madrid in the browser. You fly in past the Almudena and the Royal Palace, land on a bike on the Gran Vía and ride wherever you like, from the Royal Palace to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights, buses that halt at their stops, crowds where Madrid is busy and people talking over a drink at the café tables.
+A bicycle ride through the centre of Madrid in the browser. You fly in past the Almudena and the Royal Palace, land on a bike on the Gran Vía and ride wherever you like, from the Royal Palace to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights, buses that halt at their stops, crowds where Madrid is busy and people talking over a drink at the café tables. With the sound on you hear them all from where they are: the voices, recorded in Madrid, the buses and their doors, glasses on the terraces, church bells and birds.
 
 ![Riding down the Gran Vía towards the Metrópolis building at dusk](docs/gran-via.webp)
 
@@ -31,6 +31,7 @@ npm run dev      # then open http://localhost:5199
 | Sprint, bell | Shift, Space |
 | Map, and jump to any street | M |
 | Evening or afternoon | T |
+| Sound on or off | N |
 | Look around | Mouse |
 
 On a phone the left thumb rides and steers, the right side looks around. Phones and Safari have not been tried yet.
@@ -66,9 +67,10 @@ npm run build    # static files in dist/, ready for any web host
 | `src/light` | It is afternoon or evening, and neither the sun nor the lamps move: house shadows, open sky and the light of every street lamp are worked out once on loading; one sharp shadow map follows the rider |
 | `src/look` | Materials, the one way everything takes its light, mirrors on wet ground, and the final picture |
 | `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
+| `src/ride/ears.ts`, `sound.ts` | What can be heard at a place, how loud and from which side, worked out from the people, cars and tables around; and the mixer that plays it. The recordings are fetched once the city is on the screen |
 | `src/ui` | Map, street names, speed and sights |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
-| `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, the rider's gloves and bicycle |
+| `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks |
 | `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file, and `tools/assets/mend.py`, run after it, puts right a few faces the export gets wrong. `clutter.py` makes the kiosks, plants and other small things |
 
@@ -100,9 +102,9 @@ Put these behind the address, and join them with `&`:
 | `cars=0`, `people=0` | Empties the streets; the usual numbers are 260 and 1000 |
 | `scale=1` | Fixed resolution, no automatic steps |
 
-`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window); `node tools/passes.mjs` with the same query tells what the graphics card spends its time on, pass by pass. Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
+`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window); `node tools/passes.mjs` with the same query tells what the graphics card spends its time on, pass by pass. `node tools/listen.mjs ride "on=Gran_Vía&demo=0.4" 12` records what the ride sounds like to `shots/ride.webm` and prints how loud each part is. Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
 
-`node tools/assets/posters.mjs` prints the street posters from photographs taken in the game.
+`node tools/assets/posters.mjs` prints the street posters from photographs taken in the game. `uv run --with numpy python tools/assets/sound.py` fetches the recordings and cuts them into loops and single sounds; it needs ffmpeg.
 
 ## Licence
 
