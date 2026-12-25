@@ -3,6 +3,8 @@ import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { turning } from '../src/city/driving'
 import { PART, unpack, words } from '../src/city/fleet'
+import { alike, anyCar, paintOf } from '../src/city/parked'
+import { dice } from '../src/core/dice'
 
 const packed = gunzipSync(readFileSync('public/models/fleet.bin.gz'))
 const fleet = unpack(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength) as ArrayBuffer)
@@ -49,6 +51,26 @@ describe('the pack of vehicles', () => {
     expect(v.hubs[1]).toBeLessThan(0)
     expect(v.hubs[3]).toBeGreaterThan(0)
     expect(v.hubs[0]).toBeGreaterThan(0.2)
+  })
+})
+
+describe('the paint of the cars in a row', () => {
+  const r = dice(5), row: number[] = [], bikes: number[] = []
+  for (let i = 0; i < 6000; i++) { row.push(paintOf(anyCar(r), r, row[i - 1])); bikes.push(paintOf(r.chance(0.68) ? 'scooter' : 'motorbike', r, bikes[i - 1])) }
+  it('never puts two alike side by side', () => {
+    expect(alike(0xeeeeec, 0xe8e8e4)).toBe(true)
+    expect(alike(0xeeeeec, 0xbdc4cc)).toBe(true)
+    expect(alike(0xeeeeec, 0x0e0f11)).toBe(false)
+    for (const all of [row, bikes]) expect(all.filter((c, i) => i && alike(c, all[i - 1]))).toHaveLength(0)
+  })
+  it('is a third white, a third grey, and then black, blue and red', () => {
+    const share = (test: (r: number, g: number, b: number) => boolean) => row.filter((c) => test(c >> 16, (c >> 8) & 255, c & 255)).length / row.length
+    const spread = (r: number, g: number, b: number) => Math.max(r, g, b) - Math.min(r, g, b)
+    const white = share((r) => r > 215), grey = share((r, g, b) => r >= 55 && r <= 215 && spread(r, g, b) < 26), black = share((r, g, b) => Math.max(r, g, b) < 60)
+    const blue = share((r, g, b) => b > 70 && b - r > 40), red = share((r, g, b) => r - b > 60)
+    expect(white).toBeGreaterThan(0.29); expect(white).toBeLessThan(0.38)
+    expect(grey).toBeGreaterThan(0.29); expect(grey).toBeLessThan(0.38)
+    expect(black).toBeGreaterThan(blue); expect(blue).toBeGreaterThan(red); expect(red).toBeGreaterThan(0.03)
   })
 })
 
