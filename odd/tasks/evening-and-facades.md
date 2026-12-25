@@ -22,7 +22,7 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript. Test runner: `npm test
 
 ## Tasks
 - [x] T1 (S2.6) One switch for the hour that every material can read. Route: inline. Commit 16685d1.
-- [ ] T2 (S1, S3, S4) Houses above the shops. Route: delegated in its own worktree (writer reason: parallel unit, several files, disjoint from T3 but for lit windows).
+- [x] T2 (S1, S3, S4) Houses above the shops. Route: delegated in its own worktree (writer reason: parallel unit, several files, disjoint from T3 but for lit windows). Commits 93480a3, 33473f9, 5b4fbb8, 176bcfd, 4bc360e, 70526d7, 851037a, merged with 27156cc.
 - [x] T3 (S2, S3, S4) Evening light. Route: inline. Commits 1f0baaa, 2f65faf, 6fb0b55, 9f2f402, a09da52, 03b3704. Frame rates are settled in T4, with nothing else on the graphics card.
 - [ ] T4 (all) Bring together, frame rate, independent look, final pictures. Route: inline.
 
@@ -34,3 +34,6 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript. Test runner: `npm test
 - L5 (2026-12-25) Found on the way: `cars=0` and `people=0`, promised in the README, gave a black picture, also in the published version. Fixed in `core/herd.ts`, test seen failing first.
 - L6 (2026-12-25) Review assessment (native, base 0118b12): risk medium, not due (`under_budget`), 871 lines.
 - L7 (2026-12-25) The graphics card has 4 GB: several games at once crash pages or mix up their pictures. One at a time while others draw.
+- L8 (2026-12-25) Seen after the merge: halos never showed before a house, a tree or a car, and head lamps looked dead. three.js executes recorded bundles only when the pass ends, so everything seen through was painted over by the herds behind it, in the published version too (fountain jets as well). `core/order.ts` draws the bundles first (a6f2c5f, `tests/order.test.ts`). The bright sky showed through hairline cracks between kerb and pavement: it is dark under the horizon now (3b8a6ff). Head lamps multiply the light on the road (2b151a0).
+- L9 (2026-12-25) Frame rates at 1920x1080 on a sprint, one game at a time, other programs busy (load 9 to 14), pictures a second over nine seconds, new against the published version: Calle Mayor evening 41 39 43 43 43 40 44 42 42, afternoon 43 43 42 45 42 42 44 45 43, published 42 40 41 44 35 41 43 42 40; Gran Vía evening 48 53 53 52 50 50 52 60 60, published 59 56 53 35 53 38 31 29 33; Paseo del Prado evening 55 53 51 48 52 58 58 59 56, published 53 52 48 47 51 52 56 54 53. No slower than before; the absolute figures of S3 need a quiet machine.
+- L10 (2026-12-25) Afternoon, flight, fountain and eight usual places looked at after the merge: as they should be. 320 tests, types clean.
