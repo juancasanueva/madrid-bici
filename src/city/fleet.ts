@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { bytes, picture } from '../core/load'
 import { Herd, reader, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
-import { abs, attribute, cameraPosition, clamp, cos, dot, finding, flat, float, floor as down, Fn, fract, frontFacing, If, instanceIndex, max, min, mix, mod, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, storage, texture, uniform, vec2, varying, vec3, vec4, type Node } from '../look/tsl'
+import { abs, attribute, cameraPosition, clamp, cos, dot, finding, flat, float, floor as down, Fn, fract, frontFacing, If, instanceIndex, max, min, mix, mod, mrt, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, storage, texture, uniform, vec2, varying, vec3, vec4, velocity, type Node } from '../look/tsl'
 import { noise } from './ground'
 
 /** What a part is, besides its colour; the same numbers as in tools/assets/vehicles.py. */
@@ -290,11 +290,14 @@ export class Fleet {
     const { state, part: partOf, flags, face: out } = this.placed(m, view), { bake } = this.light
     const local = varying(positionGeometry), at = varying(attribute('uv', 'vec2')), one = flat(vec4(partOf, state.w, state.y, flags))
     const is = (p: number) => step(abs(one.x.sub(p)), 0.5)
+    const d = abs(at.sub(0.5)).mul(2).pow(vec2(5, 9)), edge = saturate(float(1).sub(d.x.add(d.y))), dark = edge.mul(edge).mul(0.86)
+    // The darkness takes from the water on the ground only as much as it covers; panes take all of it.
+    const over = mix(1, dark, is(PART.shade))
+    ;(m as any).mrtNode = mrt({ velocity: vec4(velocity.xy.mul(over), 0, over) })
     ;(m as any).colorNode = Fn(() => {
       const result = vec4(0).toVar()
       If(is(PART.shade).greaterThan(0.5), () => {
-        const d = abs(at.sub(0.5)).mul(2).pow(vec2(5, 9)), edge = saturate(float(1).sub(d.x.add(d.y)))
-        result.assign(vec4(0, 0, 0, edge.mul(edge).mul(0.86)))
+        result.assign(vec4(0, 0, 0, dark))
       }).Else(() => {
         const eye = normalize(cameraPosition.sub(positionWorld)).toVar(), n = normalize(out).toVar()
         n.assign(select(dot(n, eye).lessThan(0), n.negate(), n))
