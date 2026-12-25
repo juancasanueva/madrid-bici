@@ -12,6 +12,7 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
   - S6.1 "better bike model (the the NY one)": what one sees from the saddle reaches the level of the reference: large hands in worked gloves with bare forearms, a thick bar with clamps, levers and cables, a moulded display, something in front of the bar. Own design, nothing copied.
   - S6.2 "more details, more photorealism": light in sun and shade, worn ground (cracks, tar, stains, covers, leaves), trees with trunks, branches and crowns over the street, facades with colour and depth, glass that reflects.
   - S6.3 "more buildings,( like palario real, etc)": the Palacio Real can be ridden to and is recognisable, and with it the Almudena, the Teatro Real and the Plaza de Oriente, the Templo de Debod, the Prado, and the great houses that are still plain.
+  - S6.4 (user, while the work ran): "Also, you couls add leaves falling, etc.. to make it more moody". Taken as: Madrid in autumn, late afternoon; golden and russet crowns, leaves drifting down and lying along the kerbs, stirred up by the bicycle and by cars, warm low light, a little haze. (The season and the hour are an assumption.)
   - Assumption: it stays playable on the user's machine (integrated Radeon 860M): about 60 fps at 1280x720 with one browser, not under 45 at 1920x1080.
 - A1 (assumption): only openly licensed data and assets, credited in the game; nothing copied from the reference site. Shop names are invented, no real trade marks.
 
@@ -24,7 +25,7 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - [x] T6 (S1,A1) Credits page, README, automatic quality steps, cover, city to the horizon, final visual pass. Route: inline. Commits: b8eb4a3, 70bd431, ac79539, cd5e4cc.
 - [x] T7 (S1,S3) Fixes after the review: streets filled at once after a jump, slowest machines, start without scenery, zebras. Route: inline. Commits: 3b9666e, 204ef9b, e20d7b7, 9c13732, 646c7c7.
 - [ ] T8 (S6.1) Bike, hands and forearms. Route: delegated in its own worktree (parallel unit, disjoint files: src/ride/cockpit.ts, src/ride/rider.ts, cockpit models).
-- [ ] T9 (S6.2) Light, ground, trees, facades, glass. Route: delegated in its own worktree (parallel unit, disjoint files: src/look, src/light, ground, paint, facade, modules, layout, signs, trees).
+- [ ] T9 (S6.2, S6.4) Autumn mood, light, ground, trees, facades, glass. Route: delegated in its own worktree (parallel unit, disjoint files: src/look, src/light, ground, paint, facade, modules, layout, signs, trees).
 - [ ] T10 (S6.3) Area 600 m further west and 300 m further south; Palacio Real and the other sights. Route: inline (tools/city, city data, landmarks, start, flight).
 - [ ] T11 (S6) Bring all together; vehicles and street clutter; frame rate; final pictures.
 
@@ -46,3 +47,4 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - L15 (2026-12-25) 710 zebra bars lay across another one: nodes shared by two ways were painted twice, and carriageways side by side spilled over. `zebras` in `build.py` lays each crossing once; 660 groups of bars became 489. Stop lines at the end of a way were on the wrong side, fixed too. Only `paint.bin.gz` and `meta.json` changed in a full rebuild. `npx vitest run`: 65 tests in 8 files pass; `npx tsc --noEmit` and `npm run build` pass.
 - L16 (2026-12-25, user, verbatim): "its not bad... but it still needs more details, more photorealism, more buildings,( like palario real, etc)... better bike model (the the NY one). Make it way better"
 - L17 (2026-12-25) Compared with the reference in the same kind of street. Behind: hands like a mannequin's and a thin bar; ground clean, bleached in the sun and nearly black in the shade; trees small and round without branches; many grey fronts; a van with torn faces; the map ends 100 m before the Palacio Real.
+- L18 (2026-12-25, user, verbatim): "Also, you couls add leaves falling, etc.. to make it more moody"
