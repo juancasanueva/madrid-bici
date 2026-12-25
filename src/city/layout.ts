@@ -26,6 +26,7 @@ const BETWEEN = 2.9
 export const LAST = 4
 
 const OLD = [0xd8b07a, 0xe2c698, 0xcf9d70, 0xcb917a, 0xe5d6ba, 0xd6a68c, 0xb9735c, 0xcbbaa0, 0xe8decb, 0xb3b9a8, 0xd9c391, 0xdcb58f, 0xe7cfae, 0xc7a98b]
+const BRICKS = [0xa8705a, 0x96624f, 0xb58468]
 const STONE = [0xd2c6b0, 0xdad1bf, 0xc9bda8, 0xded7c9, 0xc6b69c, 0xd5c8b4]
 const FRAMES = [0xefece2, 0xe6e0d2, 0x2f4a3a, 0x5a3b26, 0x3c3a37, 0xefece2, 0x6b4a30]
 const SLATS = [0x3f5b48, 0x4b6a55, 0x5e4430, 0x8a8f86, 0x74563c, 0xd9d3c4, 0x35503f]
@@ -72,7 +73,8 @@ function guess(plot: number, year: number, use: number, floors: number, flags: n
   if (flags & 1 || (use !== 0 && floors >= 5) || r.chance(0.08)) {
     return { manner: 'stone', way: 'none', wall: r.pick(STONE), layer: r.chance(0.7) ? 8 : 5, trim: r.pick([0xdcd4c4, 0xcfc6b4, 0xe3ddd0]), frame: r.pick([0x3c3a37, 0xe6e0d2, 0x5a3b26, 0x2d3b35]), slats: r.pick(SLATS), bay: r.range(3.0, 3.7), wide: r.range(1.45, 1.8), seed }
   }
-  return { manner: 'old', way: 'none', wall: r.pick(OLD), layer: r.chance(0.14) ? 6 : 4, trim: r.pick([0xe7dfd0, 0xd9cfbd, 0xcabfae, 0xeee8dc]), frame: r.pick(FRAMES), slats: r.pick(SLATS), bay: r.range(2.55, 3.05), wide: r.range(1.1, 1.3), seed }
+  const plaster = r.pick(OLD), bricks = r.chance(0.14)
+  return { manner: 'old', way: 'none', wall: bricks ? BRICKS[Math.floor(seed * 97) % BRICKS.length] : plaster, layer: bricks ? FINISH.brick : FINISH.plaster, trim: r.pick([0xe7dfd0, 0xd9cfbd, 0xcabfae, 0xeee8dc]), frame: r.pick(FRAMES), slats: r.pick(SLATS), bay: r.range(2.55, 3.05), wide: r.range(1.1, 1.3), seed }
 }
 const ALUMINIUM = 0xa9acad, WHITE = 0xe4e3de, BRONZE = 0x4a3a2c, BLACK = 0x2b2b2c
 function recent(r: ReturnType<typeof dice>, seed: number, year: number, works: boolean): Omit<Style, 'order'> {
@@ -263,7 +265,9 @@ export function layout(city: City): Layout {
       const a = Math.max(u - wide / 2 - 0.5, lo * w), b = Math.min(u + wide / 2 + 0.5, hi * w), half = Math.min(u - a, b - u)
       piece(lo * w, u - half, C.blank, 0.1, 0.1); piece(u - half, u + half, C.gate, Math.min(wide, half * 2 - 0.1), tall); piece(u + half, hi * w, C.blank, 0.1, 0.1)
     }
-    const bays = manner === 'old' && n >= 3 && floors >= 4 && st.seed > 0.74
+    // Glazed bays: at both ends, in the middle, or in every second bay.
+    const luck = dice(t[BLOCK.plot] + 991), glazed = manner === 'old' && !plain && n >= 2 && floors >= 4 && w > 2.3 && (st.seed > 0.74 || luck.chance(0.32)), kindly = luck.next()
+    const bays = Array.from({ length: n }, (_, i) => glazed && (n === 2 ? i === 1 : n > 4 && kindly < 0.25 ? i % 2 === 1 : n % 2 && kindly < 0.55 ? i === (n - 1) / 2 : i === 0 || i === n - 1))
     const shuttered = manner === 'old' && st.seed < 0.3
     const topKind = floors >= 5 && (st.seed * 7) % 1 < 0.35 ? C.stone : C.french
     const some = dice(t[BLOCK.plot] + 77)
@@ -396,7 +400,9 @@ export function layout(city: City): Layout {
         } else if (manner === 'mayor') put(s === 1 ? C.wide : C.french, i, y, up, wide, up - 1.05, 0.1, 0.26, 0.5, 0)
         else {
           const tall = last ? up - 1.35 : up - 1.0
-          if (bays && !last && (i === 0 || i === n - 1)) put(C.bay, i, y, up, Math.min(1.7, w - 0.9), 2.4, 0.1, 0.1, 0.75, 0)
+          if (bays[i] && !last) put(C.bay, i, y, up, Math.min(1.7, w - 0.9), 2.4, 0.1, 0.1, 0.75, s === 1 ? 8 : 0)
+          // Its roof is the balcony of the storey above.
+          else if (bays[i]) put(C.french, i, y, up, Math.min(1.7, w - 0.9), up - 1.35, 0.1, 0.26, 0.92, ends)
           else if (last && topKind === C.stone) put(C.stone, i, y, up, wide * 0.9, up - 1.75, 0.85, 0.22, 0, ends)
           else if (s === 1 && st.seed > 0.45) put(C.wide, i, y, up, wide, tall, 0.1, 0.26, 0.6, ends)
           else put(shuttered ? C.shutter : bare, i, y, up, wide, tall, 0.1, 0.26, s === 1 ? 0.6 : 0.48, ends)

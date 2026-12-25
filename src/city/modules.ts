@@ -156,21 +156,32 @@ export function pieces() {
     p.box(c(-1), c(1), h(1, 0), h(1, 0.3), z(), z(0.12), P.trim, 'ftb')
     void fine
   }
+  /** The glazed bay of wood and iron that hangs before the wall, one above the other. */
   const bay = (p: Piece, fine: boolean) => {
-    // The glazed bay of white wood that hangs before the wall.
     p.quad([c(-1), f(0), z()], [c(1), f(0), z()], [c(1), f(1), z()], [c(-1), f(1), z()], [0, 0, 1], P.wall)
-    const l = o(-1, -0.25), r = o(1, 0.25), d = z(0, 0, 1.25), w = 0.05
-    p.box(l, r, f(0, 0.02), f(0, 0.2), z(), z(0.05, 0, 1.25), P.frame).box(l, r, f(1, -0.28), f(1, 0.01), z(), z(0.07, 0, 1.25), P.frame)
-    p.box(o(-1, -0.22), o(1, 0.22), f(0, 0.2), f(1, -0.28), z(), z(-0.03, 0, 1.25), P.glass, 'flr')
-    p.box(o(-1, -0.23), o(1, 0.23), f(0, 0.2), f(0, 0.75), z(), z(-0.01, 0, 1.25), P.frame, 'flr')
-    for (const y of [0.75, 1.9]) p.box(l, r, f(0, y), f(0, y + 0.05), z(-0.05, 0, 1.25), d, P.frame, 'ftb')
+    const l = o(-1, -0.25), r = o(1, 0.25), d = z(0, 0, 1.25), out = (m: number) => z(m, 0, 1.25), w = 0.05, side = fine ? 'flrtb' : 'flrb'
+    p.box(o(-1, -0.29), o(1, 0.29), f(0, 0.0), f(0, 0.1), z(), out(0.04), P.frame, side).box(l, r, f(0, 0.1), f(0, 0.2), z(), d, P.frame, 'flr')
+    // Its head: a plain beam, over it a little cornice.
+    p.box(l, r, f(1, -0.4), f(1, -0.13), z(), out(0.0), P.frame, 'flrb').box(o(-1, -0.29), o(1, 0.29), f(1, -0.13), f(1, -0.06), z(), out(0.05), P.frame, 'flrb').box(o(-1, -0.33), o(1, 0.33), f(1, -0.06), f(1, 0.005), z(), out(0.1), P.frame, side)
+    p.box(o(-1, -0.22), o(1, 0.22), f(0, 0.2), f(1, -0.4), z(), out(-0.03), P.glass, 'flr')
+    p.box(o(-1, -0.23), o(1, 0.23), f(0, 0.2), f(0, 0.8), z(), out(-0.012), P.frame, 'flr')
+    for (const [a, b] of [[f(0, 0.8), f(0, 0.86)], [f(1, -0.92), f(1, -0.86)]]) p.box(l, r, a, b, z(-0.05, 0, 1.25), d, P.frame, 'ftb')
     const n = 6
     for (let i = 0; i <= n; i++) {
-      const t = i / n, x: X = [-1 + 2 * t, 0, -0.25 + 0.5 * t]
-      p.box([x[0], 0, x[2] - w / 2], [x[0], 0, x[2] + w / 2], f(0, 0.2), f(1, -0.28), z(-0.05, 0, 1.25), d, P.frame, fine ? 'flr' : 'f')
+      const at = (t: number, m: number): X => [-1 + 2 * t, 0, -0.25 + 0.5 * t + m], x = i / n, thick = i % 2 ? w * 0.7 : w * 1.3
+      p.box(at(x, i ? -thick / 2 : 0), at(x, i === n ? 0 : thick / 2), f(0, 0.2), f(1, -0.4), z(-0.05, 0, 1.25), out(i % 2 ? 0 : 0.015), P.frame, fine ? 'flr' : 'f')
+      // A raised panel under every pane.
+      if (fine && i < n) p.box(at(x + 0.5 / n, -0.08), at(x + 0.5 / n, 0.08), f(0, 0.3), f(0, 0.7), z(-0.05, 0, 1.25), out(0.012), P.frame, 'flrtb')
     }
-    for (const s of [l, r]) p.box([s[0], 0, s[2] - 0.02], [s[0], 0, s[2] + 0.02], f(0, 0.2), f(1, -0.28), z(-0.03, 0, 0.62), z(0.03, 0, 0.62), P.frame, 'flr')
+    for (const s of [l, r]) for (const t of fine ? [0.42, 0.84] : [0.62]) p.box([s[0], 0, s[2] - 0.02], [s[0], 0, s[2] + 0.02], f(0, 0.2), f(1, -0.4), z(-0.025, 0, t), z(0.025, 0, t), P.frame, 'flr')
+    if (fine) for (const s of [l, r]) for (const [a, b] of [[f(0, 0.8), f(0, 0.86)], [f(1, -0.92), f(1, -0.86)]]) p.box([s[0], 0, s[2] - 0.02], [s[0], 0, s[2] + 0.02], a, b, z(), out(-0.03), P.frame, 'lrtb')
+    // The lowest rests on brackets.
+    p.only = ONLY.solid
+    p.box(l, r, f(0, -0.1), f(0), z(), out(-0.05), P.frame, 'flrb')
+    for (const x of [-0.86, 0, 0.86]) p.box(o(x, -0.06), o(x, 0.06), f(0, -0.62), f(0, -0.1), z(), z(0.05, 0, 0.28), P.trim, 'flrb').box(o(x, -0.06), o(x, 0.06), f(0, -0.34), f(0, -0.1), z(), z(0, 0, 0.75), P.trim, 'flrb').box(o(x, -0.06), o(x, 0.06), f(0, -0.2), f(0, -0.1), z(), z(0, 0, 1.1), P.trim, 'flrb')
+    p.only = 0
   }
+  const bayFar = new Piece().quad([c(-1), f(0), z()], [c(1), f(0), z()], [c(1), f(1), z()], [c(-1), f(1), z()], [0, 0, 1], P.wall).box(o(-1, -0.25), o(1, 0.25), f(0), f(1), z(), z(0, 0, 1.25), P.wall, 'flrtb').build()
   /** Pots along the rail, green spilling over them. */
   const plants = (p: Piece, fine: boolean) => {
     const r = dice(41)
@@ -322,7 +333,7 @@ export function pieces() {
     ['shop', lined(shop)],
     ['door', lined(door)],
     ['arcade', lined(arcade)],
-    ['bay', lined(bay)],
+    ['bay', [...three(bay), bayFar]],
     ['crown', [...three(crown), eavesFar]],
     ['belt', [...three(belt), null]],
     ['gate', [through, through, through]],

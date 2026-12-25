@@ -174,6 +174,25 @@ describe('great houses in a street', () => {
   it('come out the same every time', () => { const again = layout(row); expect(again.cells).toEqual(made.cells); expect(again.kinds).toEqual(made.kinds) })
 })
 
+describe('glazed bays of old houses', () => {
+  const old = town(80, { flags: 0, use: 0, year: 1880, floors: 5, high: 4.2 + 4 * 3.2, low: 4.2, up: 3.2 }, 14, 0), made = layout(old), bays = cellsOf(made, C.bay)
+  const stacks = new Map<string, Float32Array[]>()
+  for (const b of bays) { const k = `${b[12]},${b[0].toFixed(1)},${b[2].toFixed(1)}`; if (!stacks.has(k)) stacks.set(k, []); stacks.get(k)!.push(b) }
+  it('hang on many of them, but not on most', () => {
+    const with_ = new Set(bays.map((b) => b[12])), all = made.styles.filter((s) => s.manner === 'old').length
+    expect(with_.size).toBeGreaterThan(all * 0.25); expect(with_.size).toBeLessThan(all * 0.65)
+  })
+  it('stand one above the other, the lowest on brackets, with a balcony on the roof of the highest', () => {
+    for (const list of stacks.values()) {
+      list.sort((a, b) => a[1] - b[1])
+      expect(list.length).toBe(3)
+      list.forEach((b, i) => { expect(b[1]).toBeCloseTo(600 + 4.2 + i * 3.2, 2); expect(Math.floor(b[14] / 8) % 2).toBe(i ? 0 : 1) })
+      const over = cellsOf(made, C.french).find((c) => c[12] === list[0][12] && Math.hypot(c[0] - list[0][0], c[2] - list[0][2]) < 0.01 && c[1] > list[2][1] + 1)
+      expect(over).toBeDefined(); expect(over![10]).toBeGreaterThan(0.8)
+    }
+  })
+})
+
 describe('pieces of great houses', () => {
   const NEW = Object.entries(C).filter(([, k]) => k >= C.noble).map(([name]) => name), shapes = new Map(pieces())
   const corner = (g: any, i: number, cell = { wide: 3.4, high: 3.45, openW: 1.6, openH: 2.3, sill: 0.4, depth: 0.3, reach: 1.7 }) => {
