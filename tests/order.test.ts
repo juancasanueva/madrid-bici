@@ -28,6 +28,14 @@ it('leaves a pass without recorded groups as it is', () => {
   expect(drawn).toEqual(['halos', 'ground'])
 })
 
+it('waits while a group is being recorded, which cannot draw other groups', () => {
+  const { renderer, pass, drawn } = stage()
+  pass.currentPass = {}
+  renderer._renderTransparents(['halos'])
+  expect(drawn).toEqual(['halos', 'ground'])
+  expect(pass.renderBundles).toEqual(['cars', 'trees'])
+})
+
 it('finds in three.js what it relies on', () => {
   expect(typeof (THREE.WebGPURenderer.prototype as any)._renderTransparents).toBe('function')
 })

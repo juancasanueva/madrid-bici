@@ -10,7 +10,8 @@ export function bundlesFirst(renderer: any) {
   if (!clear || !backend?.get) return
   renderer._renderTransparents = function (...all: unknown[]) {
     const pass = this._currentRenderContext && backend.get(this._currentRenderContext)
-    if (pass?.currentPass && pass.renderBundles?.length) {
+    // While a group is being recorded there is no pass that could draw others; they wait for the next chance.
+    if (pass?.currentPass?.executeBundles && pass.renderBundles?.length) {
       pass.currentPass.executeBundles(pass.renderBundles)
       pass.renderBundles = []
       pass.currentSets = { attributes: {}, bindingGroups: [], pipeline: null, index: null }
