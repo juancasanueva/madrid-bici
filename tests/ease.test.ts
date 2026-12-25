@@ -22,4 +22,16 @@ describe('easing the picture', () => {
     expect(ease.feel(4)).toBe(null)
     expect(run(ease, 10, 60)).toEqual([])
   })
+  it('helps the slowest machines too, where every picture is a long halt', () => {
+    expect(run(new Ease(), 120, 2)).toEqual(STEPS.slice(1).map((_, i) => i + 1))
+  })
+  it('sees a slow machine through hitches that keep coming', () => {
+    const ease = new Ease(), taken: number[] = []
+    for (let i = 0; i < 20; i++) { taken.push(...run(ease, 1.2, 22)); const s = ease.feel(0.4); if (s !== null) taken.push(s) }
+    expect(taken.length).toBeGreaterThan(1)
+  })
+  it('leaves a fast machine alone that only hitches now and then', () => {
+    const ease = new Ease()
+    for (let i = 0; i < 20; i++) { expect(run(ease, 1.2, 60)).toEqual([]); expect(ease.feel(0.4)).toBe(null) }
+  })
 })
