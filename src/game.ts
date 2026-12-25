@@ -40,7 +40,9 @@ import { Spray } from './city/spray'
 import { Leaves } from './city/leaves'
 import { Focus } from './ride/focus'
 import { EYE, Rider } from './ride/rider'
-import { Sound } from './ride/sound'
+import type { Car } from './city/traffic'
+import { blocks, type Ear, type World } from './ride/ears'
+import { Sound, type Riding } from './ride/sound'
 import { Hud } from './ui/hud'
 
 /** Where the ride begins: on the Gran Vía a little east of Callao, in the middle of the right lane, the Telefónica ahead. */
@@ -218,7 +220,15 @@ export async function start() {
   await post.warm()
   rider.bicycle.visible = mode === 'ride'
   document.getElementById('cover')!.classList.add('gone')
-  let frames = 0, before = performance.now(), rough = 0, green = 0
+  let frames = 0, before = performance.now(), rough = 0
+  /** Who listens: the rider, or on the way in whoever looks down on the city. */
+  const ear: Ear = { x: 0, z: 0, up: 0, heading: 0, speed: 0 }
+  const around: World = {
+    walkers: people.crowd.walkers, cars: driving.traffic.cars, fountains: landmarks.fountains, crowns: trees.crowns, wall: (x, z) => city.field.wall(x, z),
+    waits: (c) => mode === 'ride' && blocks(bike, c) && !driving.red(c as Car, clock.value), get evening() { return day.hour === 'evening' },
+  }
+  const riding: Riding = { speed: 0, pedalling: false, rolled: 0, rough: 0 }, ahead = new THREE.Vector3()
+  sound.load()
   const demo = query.get('demo')?.split(',').map(Number)
   renderer.setAnimationLoop(() => {
     const now = performance.now()
@@ -239,10 +249,10 @@ export async function start() {
       cockpit.show(Math.abs(bike.speed) * 3.6, bike.rolled)
       hud.update(dt, bike.x, bike.z, bike.heading, bike.speed)
       post.speed.value = Math.max(0, Math.abs(bike.speed) - 5) / 9
-      if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35; green = trees.crowns.reduce((n, t) => n + (Math.abs(t.x - bike.x) < 25 && Math.abs(t.z - bike.z) < 25 ? 1 : 0), 0) / 14 }
+      if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35 }
       const step = ease?.feel((now - last) / 1000) ?? null
       if (step !== null) { most = STEPS[step].ratio; size(); post.ease(STEPS[step]); leaves.ease(STEPS[step]) }
-      sound.update(dt, { speed: bike.speed, pedalling: input.go > 0, rolled: bike.rolled, rough: rough + bike.jolt, green: Math.min(green, 1), car: driving.heard(bike) })
+      riding.speed = bike.speed; riding.pedalling = input.go > 0; riding.rolled = bike.rolled; riding.rough = rough + bike.jolt
     }
     if (focus.follow(middle())) fill()
     grass.follow(middle())
@@ -255,6 +265,8 @@ export async function start() {
     const foot = shadow.follow(camera)
     bake.near.value.set(foot.x, foot.y, foot.z, shadow.reach)
     const over = camera.position.y - city.land.at(camera.position.x, camera.position.z)
+    if (mode === 'ride') { ear.x = bike.x; ear.z = bike.z; ear.up = 0; ear.heading = bike.heading; ear.speed = bike.speed } else { camera.getWorldDirection(ahead); ear.x = camera.position.x; ear.z = camera.position.z; ear.up = Math.max(over - 1.7, 0); ear.heading = Math.atan2(ahead.x, -ahead.z); ear.speed = 0 }
+    sound.update(dt, ear, around, mode === 'ride' ? riding : null)
     Herd.look(camera.position, over, city.town.gates)
     hiding.look(camera.position, over)
     for (const herd of herds) herd.update(renderer, camera, look.sun, foot, shadow.reach, 1)
@@ -276,6 +288,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { day, STEPS, ease, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
+  Object.assign(window as any, { game: { day, STEPS, ease, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, sound, around, ear, Herd } })
   void EYE
 }
