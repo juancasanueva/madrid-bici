@@ -32,6 +32,7 @@ import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
 import { Beams, buildHalos, Glows, shopPools, spread } from './look/glow'
 import { Herd } from './core/herd'
+import { bundlesFirst } from './core/order'
 import { Grass } from './city/grass'
 import { Jets } from './city/jets'
 import { Spray } from './city/spray'
@@ -53,6 +54,7 @@ export async function start() {
   const canvas = document.getElementById('view') as HTMLCanvasElement
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   await renderer.init()
+  bundlesFirst(renderer)
   // The picture is developed in look/post.ts.
   renderer.toneMapping = THREE.NoToneMapping
   renderer.shadowMap.enabled = true
