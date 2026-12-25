@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { settled } from '../core/herd'
 import { BLOCK, H, W, type City, type Mesh } from './data'
 import { hollows, onTar, soak } from './rain'
 import { layOf } from './rooftops'
@@ -262,7 +263,7 @@ export function buildGround(city: City, light: Light) {
   })
   const face = normalize(normalWorldGeometry)
   const normal = normalize(vec3(face.x.add(made.slope.x), face.y, face.z.add(made.slope.y)))
-  const material = light.dress(new THREE.MeshStandardNodeMaterial(), { albedo: made.colour, rough: made.rough, normal, crease: made.crease, wet: made.wet })
+  const material = light.dress(settled(new THREE.MeshStandardNodeMaterial()), { albedo: made.colour, rough: made.rough, normal, crease: made.crease, wet: made.wet })
   const group = squares(city.ground, true, material)
   group.name = 'ground'
   return group
@@ -297,7 +298,7 @@ export function buildRoofs(city: City, light: Light, air: THREE.Texture) {
     base.assign(mix(base, vec3(0.12, 0.11, 0.06), moss.mul(tiled).mul(0.45)))
     return { colour: base, rough: float(0.88), slope: vec2(wave.mul(show).mul(-0.55).mul(smoothstep(1, 0.8, abs(wave))), 0) }
   })
-  const material = light.dress(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), { albedo: f.colour, rough: f.rough, normal: bend(normalize(normalWorldGeometry), f.slope) })
+  const material = light.dress(settled(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })), { albedo: f.colour, rough: f.rough, normal: bend(normalize(normalWorldGeometry), f.slope) })
   const group = squares(city.roof, true, material, (g) => {
     const { tag } = city.roof, a = new Float32Array(tag.length * 3)
     for (let i = 0; i < tag.length; i++) { a[i * 3] = Math.cos(turn[tag[i]]); a[i * 3 + 1] = Math.sin(turn[tag[i]]); a[i * 3 + 2] = (blocks[tag[i] * BLOCK.width + BLOCK.flags] & 4) / 4 }

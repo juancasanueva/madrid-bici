@@ -78,7 +78,7 @@ class Glazed extends Herd {
     const levels = Math.max(...kinds.map((k) => k.shapes.length)) + 1
     const own = new (THREE as any).IndirectStorageBufferAttribute(new Uint32Array(kinds.length * 5), 1), clear = glass(seen!)
     let calls: any = null
-    for (const mesh of [...this.group.children] as THREE.Mesh[]) {
+    for (const mesh of this.meshes) {
       const slot = Number(mesh.name.split('-').pop()), k = Math.floor(slot / levels), { hubs, track, cabin, sash } = cars[k]
       calls = (mesh.geometry as any).indirect
       const about = { hubs: new THREE.Vector4(...hubs), cabin: new THREE.Vector4(cabin[0], cabin[1], cabin[2], track), ends: new THREE.Vector4(cabin[3], cabin[4], sash, 0) }

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Herd, reader, type Kind, type View } from '../core/herd'
+import { Herd, reader, settled, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import { clad, hall, is, lettered, office, pane, seenRoom, Signs, slatted, spot, wall, WALLS, Walls, type Dress } from './fronts'
@@ -442,7 +442,7 @@ export function buildFacades(city: City, light: Light) {
     const inside = hole.mul(pane).mul(float(1).sub(blind)).toVar()
     return { colour, rough: mix(0.88, 0.15, inside), slope: w.slope.mul(float(1).sub(hole)) }
   })
-  const plain = light.dress(new THREE.MeshStandardNodeMaterial(), { albedo: g.colour, rough: g.rough, normal: bend(normalize((THREE as any).TSL.normalWorldGeometry), g.slope) })
+  const plain = light.dress(settled(new THREE.MeshStandardNodeMaterial()), { albedo: g.colour, rough: g.rough, normal: bend(normalize((THREE as any).TSL.normalWorldGeometry), g.slope) })
   for (const geometry of others) {
     const mesh = new THREE.Mesh(geometry, plain)
     // Without this they stand in full sun wherever they are: a bright slit between two houses, white gables in dark streets.

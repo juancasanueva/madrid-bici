@@ -1,6 +1,6 @@
 /** What everybody knows Madrid by: gates, fountains, riders of bronze, and the tops of the great houses. */
 import * as THREE from 'three/webgpu'
-import { SHADOW_LAYER } from '../core/herd'
+import { settled, SHADOW_LAYER } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import { abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, positionWorld, select, smoothstep, step, uniform, varying, vec2, vec3 } from '../look/tsl'
@@ -191,7 +191,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
   // Which way the front looks, where it stands along that way, and how deep it goes.
   const recess = uniform(new THREE.Vector4()).onObjectUpdate(({ object }: { object: THREE.Object3D }) => object.userData.recess ?? NONE)
   const back = recess.z.sub(at.xz.dot(recess.xy)), out = max(back.add(2.5), 0).mul(step(back, recess.w)).mul(step(0.01, recess.w)), airy = at.add(vec3(recess.x, 0, recess.y).mul(out))
-  const material = light.dress(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), { at: airy, albedo: f.colour, rough: f.rough, metal: f.metal, normal: bend(n, f.slope), face: n, crease: f.crease.mul(mix(1, 0.6, smoothstep(0, max(recess.w, 0.1), back).mul(step(back, recess.w)))), glow: f.glow, shine: mix(0.04, 0.09, is(GLASS)), glass: true })
+  const material = light.dress(settled(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })), { at: airy, albedo: f.colour, rough: f.rough, metal: f.metal, normal: bend(n, f.slope), face: n, crease: f.crease.mul(mix(1, 0.6, smoothstep(0, max(recess.w, 0.1), back).mul(step(back, recess.w)))), glow: f.glow, shine: mix(0.04, 0.09, is(GLASS)), glass: true })
   const roofs = new Map<number, number>(), floors = new Map<number, number>()
   for (let b = 0; b < city.blocks.length; b += BLOCK.width) { const house = city.blocks[b + BLOCK.flags] >> 3; if (house) { roofs.set(house, Math.max(roofs.get(house) ?? -1e3, city.blocks[b + BLOCK.foot] + city.blocks[b + BLOCK.high])); floors.set(house, city.blocks[b + BLOCK.foot]) } }
   const add = (shape: THREE.BufferGeometry, shadow: boolean) => {

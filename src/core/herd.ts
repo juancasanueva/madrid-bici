@@ -30,6 +30,23 @@ export function throughs(gates: [number, number, number, number, number][], x: n
 }
 export const SHADOW_LAYER = 1
 
+/**
+ * Tells the renderer that nothing of a single thing drawn with this material changes from one picture to the next, neither
+ * its place nor its shape: what does change (camera, sun, clock) is the same for all of them. Else it would look every one
+ * of them over, hundreds of times a picture.
+ */
+export function settled<T extends THREE.Material>(material: T): T {
+  const m = material as any, was = m.setupObserver
+  m.setupObserver = function (builder: any) {
+    const watch = was.call(this, builder)
+    watch.hasNode = false
+    watch.needsVelocity = () => false
+    watch.equals = () => true
+    return watch
+  }
+  return material
+}
+
 /** What a material needs to find the record of the thing it draws. */
 export interface View { record: Node; listed: Node; stride: number }
 
@@ -50,6 +67,7 @@ export class Herd {
     Herd.low.value = over < LOW && Math.hypot(x - eye.x, z - eye.z) > half + 2.5 ? 1 : 0
   }
   readonly group = new THREE.Group()
+  readonly meshes: THREE.Mesh[] = []
   readonly data: THREE.StorageBufferAttribute
   private readonly planes = uniformArray(Array.from({ length: 6 }, () => new THREE.Vector4()), 'vec4')
   private readonly eye = uniform(new THREE.Vector3())
@@ -91,6 +109,11 @@ export class Herd {
     const record = storage(this.data, 'vec4', records.length / 4).toReadOnly()
     const listed = storage(lists, 'uint', room).toReadOnly()
     const materials = paint({ record, listed, stride })
+    // The calls are always the same, only the counts they read change: they are recorded once and played again for every picture.
+    // What one sees through stays out, it has to come after everything solid.
+    const still = new (THREE as any).BundleGroup() as THREE.Group
+    this.group.add(still)
+    for (const m of new Set(materials.flat())) if (!m.transparent) settled(m)
     kinds.forEach((kind, k) => {
       const add = (shape: THREE.BufferGeometry, slot: number, material: THREE.Material, shadow: boolean) => {
         const g = new THREE.BufferGeometry()
@@ -107,7 +130,8 @@ export class Herd {
         mesh.castShadow = shadow
         if (shadow) mesh.layers.set(SHADOW_LAYER)
         mesh.name = `${kind.name}-${slot}`
-        this.group.add(mesh)
+        this.meshes.push(mesh)
+        ;(material.transparent ? this.group : still).add(mesh)
       }
       kind.shapes.forEach((shape, l) => shape && add(shape, k * levels + l, materials[k][Math.min(l, materials[k].length - 1)], false))
       const s = kind.shadow ?? -1
