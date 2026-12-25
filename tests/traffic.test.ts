@@ -107,6 +107,33 @@ describe('Traffic', () => {
     for (const c of traffic.cars) expect(c.lane.cars.filter((o) => o === c).length).toBe(1)
     for (const l of roads.lanes) for (const c of l.cars) expect((c as (typeof traffic.cars)[number]).lane).toBe(l)
   })
+  it('leaves the spot where a rider lands, but nobody beside it has to go', () => {
+    const map = JSON.parse(readFileSync('public/city/town.json', 'utf8')), roads = new Roads(map.streets, map.signals)
+    const traffic = new Traffic(roads, Array(60).fill('sedan'), long, 3), [on, beside] = traffic.cars
+    traffic.settle({ x: -205, z: -237.2, heading: 0, speed: 0 }, 60, 400)
+    const lane = roads.lanes.find((l) => l.kind === 'primary' && l.long > 40)!
+    traffic.put(on, lane, 20); traffic.put(beside, lane, 32)
+    // The bonnet is over the rider, who is not in the middle of the car.
+    const lost = () => traffic.cars.filter((c) => !c.lane.cars.includes(c)).length, before = lost()
+    const rider = { x: on.x + Math.sin(on.heading) * 2, z: on.z - Math.cos(on.heading) * 2 }, was = { x: beside.x, z: beside.z }
+    traffic.makeRoom(rider)
+    expect(Math.hypot(on.x - rider.x, on.z - rider.z)).toBeGreaterThan(200)
+    expect({ x: beside.x, z: beside.z }).toEqual(was)
+    expect(lane.cars).not.toContain(on)
+    expect(on.lane.cars.filter((o) => o === on).length).toBe(1)
+    expect(lost()).toBe(before)
+  })
+  it('gives way in time to a rider who has just landed', () => {
+    const roads = new Roads([street([1, 2], [[0, 0], [900, 0]])], []), rider = { x: 300, z: 0, heading: 1.57, speed: 0 }
+    // A row of cars at full speed: whichever is near when the rider comes down, none may touch the bicycle.
+    for (let at = 270; at < 306; at += 1.5) {
+      const traffic = new Traffic(roads, ['sedan'], long, 5), [car] = traffic.cars
+      traffic.put(car, roads.lanes[0], at)
+      car.v = roads.lanes[0].pace
+      traffic.makeRoom(rider)
+      for (let i = 0; i < 300; i++) { traffic.step(1 / 30, i / 30, [rider], { x: 300, z: 0 }); if (Math.abs(car.x - 300) < 200) expect(Math.abs(car.x - 300) - 2.2).toBeGreaterThan(0.9) }
+    }
+  })
   it('flows through the real streets of Madrid', () => {
     const map = JSON.parse(readFileSync('public/city/town.json', 'utf8'))
     const roads = new Roads(map.streets, map.signals)

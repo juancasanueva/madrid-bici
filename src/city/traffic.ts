@@ -85,6 +85,14 @@ export class Traffic {
     return false
   }
   settle(at: Rider, near: number, far: number) { for (const c of this.cars) this.find(c, at.x, at.z, near, far) }
+  /** Nobody stands where a rider lands, or comes too fast to stop before it. */
+  makeRoom(at: { x: number; z: number }) {
+    for (const c of this.cars) {
+      const dx = at.x - c.x, dz = at.z - c.z, fx = Math.sin(c.heading), fz = -Math.cos(c.heading)
+      const along = dx * fx + dz * fz, room = c.long / 2 + 1.4
+      if (along > -room && along < room + c.v && Math.abs(dx * fz - dz * fx) < 1.9) this.find(c, at.x, at.z, 260, 420)
+    }
+  }
 
   /** Decides early enough where to turn: what cannot be seen cannot be braked for. */
   private plan(c: Car) {

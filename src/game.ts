@@ -134,12 +134,14 @@ export async function start() {
 
   const controls = new Controls(canvas), streets = new Streets(city.town.names, city.town.streets), sound = new Sound()
   const hud = new Hud(city, streets, places, controls)
+  /** Neither people nor cars where the rider comes to stand. */
+  const clear = () => { people.makeRoom(bike); driving.makeRoom(bike) }
   /** Puts the rider on the nearest carriageway or square, looking along the street. */
   const land = (x: number, z: number) => {
     const spot = streets.near(x, z, (s) => s.w > 3)
     if (spot) bike.place(spot.x, spot.z, spot.heading)
     else bike.place(START.x, START.z, START.heading)
-    people.makeRoom(bike)
+    clear()
   }
   hud.onGoTo = land
   const wake = () => sound.wake()
@@ -192,7 +194,7 @@ export async function start() {
   const fill = () => {
     driving.start({ x: focus.x, z: focus.z, heading: 0, speed: 0 })
     people.start(focus)
-    people.makeRoom(bike)
+    clear()
   }
   fill()
   line.textContent = 'opening the streets'
@@ -208,7 +210,11 @@ export async function start() {
     const now = performance.now()
     const last = before, dt = Math.min((now - before) / 1000, 0.1)
     before = now
-    if (mode === 'fly' && flight) { if (flight.step(dt, camera)) { flight = null; begin(); people.makeRoom(bike) } } else if (mode === 'ride') {
+    if (mode === 'fly' && flight) {
+      const high = !flight.landing, there = flight.step(dt, camera)
+      if (there || (high && flight.landing)) clear()
+      if (there) { flight = null; begin() }
+    } else if (mode === 'ride') {
       const input = hud.open ? { go: 0, brake: 0.6, steer: 0, sprint: false } : controls.read(dt)
       if (demo) { input.go = demo[0]; input.steer = demo[1] ?? 0; input.sprint = !!demo[2] }
       // Small steps keep the wheels on the ground when the picture is slow.
@@ -227,7 +233,7 @@ export async function start() {
     if (focus.follow(middle())) fill()
     grass.follow(middle())
     clock.value += dt
-    const rider_ = mode === 'ride' ? bike : nobody
+    const rider_ = mode === 'ride' || flight?.landing ? bike : nobody
     passer.value.set(rider_.x, 0, rider_.z)
     driving.step(dt, clock.value, [rider_, ...people.crossing()], focus)
     people.step(dt, clock.value, rider_, focus, driving)

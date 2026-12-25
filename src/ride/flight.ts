@@ -32,6 +32,8 @@ export class Flight {
     camera.quaternion.copy(this.way).slerp(this.there.copy(this.turn), k)
     return this.t >= 1
   }
+  /** On the last stretch: time for the traffic to stop before the landing place. */
+  get landing() { return this.t > 0.6 }
   skip() { this.t = Math.max(this.t, 0.985) }
   get away() { return this.end }
 }

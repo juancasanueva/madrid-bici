@@ -51,6 +51,7 @@ export class Driving {
   }
 
   start(at: Rider) { this.traffic.settle(at, 16, 400); this.write(0); this.write(0) }
+  makeRoom(at: { x: number; z: number }) { this.traffic.makeRoom(at) }
 
   step(dt: number, clock: number, riders: Rider[], focus: { x: number; z: number }) {
     // Two short steps are steadier than a long one.
