@@ -39,8 +39,9 @@ export class Driving {
     this.traffic = new Traffic(roads, kinds, (k) => SIZE[k].long, 9)
     this.rows = new Float32Array(count * 16)
     const tint = new THREE.Color()
+    let last = -1
     this.traffic.cars.forEach((c, i) => {
-      paintOf(c.kind, r, tint)
+      tint.set(last = paintOf(c.kind, r, last))
       this.rows.set([1e5, 0, 1e5, 0, 0, 0, 0, c.seed, tint.r, tint.g, tint.b, words(c.kind.startsWith('taxi'), 0, 0), 1e5, 0, 1e5, 0], i * 16)
     })
     this.side = kinds.map(() => 0)

@@ -7,8 +7,8 @@ import type { Floor } from './floor'
 import type { Pole } from './props'
 import { BAY } from './roads'
 
-/** What stands in the streets of Madrid: mostly white, greys, black and silver, some blue and red. */
-const PAINTS: [number, number][] = [[0xeeeeec, 30], [0x929ba6, 14], [0x474e58, 13], [0x0e0f11, 15], [0xbdc4cc, 10], [0x6e0a10, 5], [0x1b3767, 7], [0x5f86a8, 2], [0x272e36, 3], [0xb9b2a4, 1]]
+/** What stands in the streets of Madrid: a third white, a third greys and silver, then black, blue and red. */
+const PAINTS: [number, number][] = [[0xeeeeec, 34], [0x929ba6, 15], [0x474e58, 14], [0xbdc4cc, 12], [0x0e0f11, 13], [0x272e36, 2], [0x1b3767, 7], [0x5f86a8, 3], [0x7c0c12, 5], [0xb9b2a4, 1]]
 const CARS: [string, number][] = [['hatch', 30], ['suv', 25], ['saloon', 11], ['estate', 11], ['electric', 9], ['van', 10]]
 const BIKES: [number, number][] = [[0xe8e8e4, 4], [0x111215, 4], [0x6e0a10, 2], [0x23508c, 1.5], [0x7d8184, 2], [0x2f5d50, 1]]
 type Dice = ReturnType<typeof dice>
@@ -17,21 +17,25 @@ function pick<T>(list: [T, number][], r: Dice): T {
   for (const [v, w] of list) { p -= w; if (p <= 0) return v }
   return list[0][0]
 }
-export function paintOf(kind: string, r: Dice, out = new THREE.Color()) {
-  if (kind.startsWith('taxi')) return out.set(0xf2f2ef)
-  if (kind === 'bus') return out.set(0x0a4f9e)
-  if (kind === 'scooter' || kind === 'motorbike') return out.set(pick(BIKES, r))
-  if (kind === 'van') return out.set(r.chance(0.72) ? 0xe8e8e4 : pick(PAINTS, r))
-  return out.set(pick(PAINTS, r))
+/** Whether two paints look the same from across the street: white and silver do. */
+export const alike = (a: number, b: number) => Math.hypot((a >> 16) - (b >> 16), ((a >> 8) & 255) - ((b >> 8) & 255), (a & 255) - (b & 255)) < 76
+/** The paint of a vehicle, unlike that of the one beside it. */
+export function paintOf(kind: string, r: Dice, beside = -1) {
+  if (kind.startsWith('taxi')) return 0xf2f2ef
+  if (kind === 'bus') return 0x0a4f9e
+  const list = kind === 'scooter' || kind === 'motorbike' ? BIKES : PAINTS
+  if (kind === 'van' && r.chance(0.72) && !(beside >= 0 && alike(0xe8e8e4, beside))) return 0xe8e8e4
+  return pick(beside < 0 ? list : list.filter(([c]) => !alike(c, beside)), r)
 }
 export const anyCar = (r: Dice) => pick(CARS, r)
 
 export function buildParked(city: City, floor: Floor, fleet: Fleet, poles: Pole[]) {
   const rows: number[] = [], of: string[] = [], hard: Pole[] = [], tint = new THREE.Color(), { field, town } = city
+  let last = -1
   const put = (kind: string, x: number, z: number, heading: number, r: Dice) => {
     const fx = Math.sin(heading), fz = -Math.cos(heading), axle = SIZE[kind].long * 0.3
     const a = floor.at(x + fx * axle, z + fz * axle), b = floor.at(x - fx * axle, z - fz * axle), y = (a + b) / 2
-    paintOf(kind, r, tint)
+    tint.set(last = paintOf(kind, r, last))
     rows.push(x, y, z, heading, Math.atan2(a - b, axle * 2), -0.02, r.range(0, 6), r.next(), // Most drivers leave the wheels straight.
       tint.r, tint.g, tint.b, words(false, 0, r.chance(0.3) ? r.range(-0.4, 0.4) : 0), x, y, z, heading)
     of.push(kind)
