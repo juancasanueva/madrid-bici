@@ -8,13 +8,15 @@ export interface Step {
   shafts: boolean
   /** Soft shade in corners and where things meet the ground. */
   hollows: boolean
+  /** Share of the leaves in the air. */
+  leaves: number
 }
 export const STEPS: Step[] = [
-  { scale: 0.75, ratio: 1.5, shafts: true, hollows: true },
-  { scale: 0.7, ratio: 1.25, shafts: false, hollows: true },
-  { scale: 0.62, ratio: 1, shafts: false, hollows: true },
-  { scale: 0.55, ratio: 1, shafts: false, hollows: false },
-  { scale: 0.45, ratio: 1, shafts: false, hollows: false },
+  { scale: 0.75, ratio: 1.5, shafts: true, hollows: true, leaves: 1 },
+  { scale: 0.7, ratio: 1.25, shafts: false, hollows: true, leaves: 0.6 },
+  { scale: 0.62, ratio: 1, shafts: false, hollows: true, leaves: 0.45 },
+  { scale: 0.55, ratio: 1, shafts: false, hollows: false, leaves: 0.3 },
+  { scale: 0.45, ratio: 1, shafts: false, hollows: false, leaves: 0.2 },
 ]
 const SLOW = 1 / 40, WATCH = 2.5, REST = 1.5
 /** The most seconds one picture counts for. */
