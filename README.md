@@ -33,9 +33,9 @@ On a phone the left thumb rides and steers, the right side looks around.
 | `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
 | `src/ui` | Map, street names, speed and sights |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
-| `tools/assets` | Python: surfaces, leaves, vehicles and people |
+| `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, the rider's gloves and bicycle |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks |
-| `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file |
+| `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file. `clutter.py` makes the kiosks, plants and other small things |
 
 Coordinates are metres: x to the east, z to the south, y up from 640 m above sea level, with the origin in the middle of the 3000 × 1800 m area (EPSG:25830).
 

@@ -25,9 +25,9 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - [x] T5 (S1,S3) Life: cars, taxis, buses, pedestrians, traffic lights. Route: inline. Commits: 7f03eff (traffic), d514bca (people).
 - [x] T6 (S1,A1) Credits page, README, automatic quality steps, cover, city to the horizon, final visual pass. Route: inline. Commits: b8eb4a3, 70bd431, ac79539, cd5e4cc.
 - [x] T7 (S1,S3) Fixes after the review: streets filled at once after a jump, slowest machines, start without scenery, zebras. Route: inline. Commits: 3b9666e, 204ef9b, e20d7b7, 9c13732, 646c7c7.
-- [ ] T8 (S6.1) Bike, hands and forearms. Route: delegated in its own worktree (parallel unit, disjoint files: src/ride/cockpit.ts, src/ride/rider.ts, cockpit models).
+- [x] T8 (S6.1) Bike, hands and forearms. Commits: a50e054, a02b0bb, 3c0ff45, merged in 03570c2. Route: delegated in its own worktree (parallel unit, disjoint files: src/ride/cockpit.ts, src/ride/rider.ts, cockpit models).
 - [ ] T9 (S6.2, S6.4, S6.5) Autumn mood, light and its effects, ground, trees, facades, glass. Route: delegated in its own worktree (parallel unit, disjoint files: src/look, src/light, ground, paint, facade, modules, layout, signs, trees).
-- [ ] T10 (S6.3) Area 600 m further west and 300 m further south; Palacio Real and the other sights. Route: inline (tools/city, city data, landmarks, start, flight).
+- [x] T10 (S6.3) Commits: a7af895, 74a43ef. Area 600 m further west and 300 m further south; Palacio Real and the other sights. Route: inline (tools/city, city data, landmarks, start, flight).
 - [ ] T11 (S6) Bring all together; vehicles and street clutter; frame rate; final pictures.
 
 ## Log
@@ -50,3 +50,6 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - L17 (2026-12-25) Compared with the reference in the same kind of street. Behind: hands like a mannequin's and a thin bar; ground clean, bleached in the sun and nearly black in the shade; trees small and round without branches; many grey fronts; a van with torn faces; the map ends 100 m before the Palacio Real.
 - L18 (2026-12-25, user, verbatim): "Also, you couls add leaves falling, etc.. to make it more moody"
 - L19 (2026-12-25, user, verbatim): "add also lighting effects, etc"
+- L20 (2026-12-25) T10: the area is 3000 x 1800 m (438900..441900, 4473500..4475300). The Palacio Real, the arcades and the Teatro Real and Prado fronts are laid as bays along the cadastre's outlines (`src/city/kits.ts`), single monuments stand as one model (`src/city/landmarks.ts`), both from scripts in `tools/blender`. Heights of known houses are set by hand in `build.py` (the cadastre counts storeys, not metres). Plans marked `cut` in `marks.py` take their share out of a house instead of the whole block. `models/landmarks.blend` stays at its first state: a full save would carry the other scenes along (57 MB); the scripts rebuild the rest. Evidence: 72 of 72 tests, `tsc` clean, pictures of every sight.
+- L21 (2026-12-25) T8 back: scanned gloves (CC BY 4.0, Eve Bat Studios, credited), own bicycle, 120,912 triangles, 5.4 MiB, about 1 ms a picture. Open: `models/cockpit.blend` still holds the first bicycle, since Blender's safe mode refuses that save; the scripts in `tools/assets` make the model.
+- L22 (2026-12-25) T11 under way: car windows show seats and the street behind (`Fleet.through`), paint mirrors; street lamps, head lamps, brake and traffic lights with halos (`Glows`); kiosks, lottery booths, posters, plants, menu boards, scooters for hire, parking meters, pigeons that fly up (`tools/blender/clutter.py`, `props.ts`); tiles, chimneys, aerials and coolers on the roofs (`rooftops.ts`). WebGPU hands at most 16 values from corners to points: a 17th made all cars vanish.
