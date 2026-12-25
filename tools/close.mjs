@@ -1,7 +1,8 @@
 /**
  * Close pictures of one vehicle, thing of the street or person of each kind: node tools/close.mjs [kind...] writes shots/close-<kind>.jpg.
  * AT chooses which, 0 to 1; SIDE 1 or -1 the side; REAR=1 looks from behind; NEAR the distance in metres; SCALE the points a pixel.
- * Kinds that drive (bus, taxi, taxiev, taxiwagon) are taken where they are; people are "person", "talk" and "walk".
+ * Kinds that drive (bus, taxi, taxiev, taxiwagon) are taken where they are; people are "person", "walk", "talk", "phone" and "pack";
+ * closer than a metre their face fills the picture.
  */
 import { chromium } from 'playwright-core'
 
@@ -14,7 +15,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 540 }, devi
 page.on('pageerror', (e) => console.log(String(e.stack ?? e).slice(0, 600)))
 page.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 900)) })
 await page.goto(`${process.env.URL ?? 'http://localhost:5199/'}?view=-205,1.6,-237,-100,6,-230`)
-await page.waitForFunction(() => window.frames > 5, undefined, { timeout: 100000, polling: 100 })
+await page.waitForFunction(() => window.frames > 40, undefined, { timeout: 100000, polling: 100 })
 for (const kind of kinds) {
   // Traffic and people gather anew where one looks, so whoever moves is looked for a second time, close to the first place.
   const look = (again) => page.evaluate(([kind, side, at, rear, near, again]) => {
@@ -22,7 +23,8 @@ for (const kind of kinds) {
     const pick = (all, place) => (again ? all.sort((a, b) => far(place(a)) - far(place(b)))[0] : all[Math.floor(all.length * at)]), far = ([x, z]) => Math.hypot(x - camera.position.x, z - camera.position.z)
     // Whoever is looked at stands still for the picture.
     if (again) driving.traffic.step = () => {}
-    const persons = { person: () => true, talk: (w) => w.doing === 'stand', walk: (w) => w.doing === 'walk' || w.doing === 'roam' }[kind]
+    const row = (w) => people.rows[people.crowd.walkers.indexOf(w) * 16 + 7]
+    const persons = { person: () => true, talk: (w) => w.with?.with === w, walk: (w) => w.doing === 'walk' || w.doing === 'roam', phone: (w) => w.phone, pack: (w) => row(w) & 128 }[kind]
     let x, z, h, d, from_ = null
     if (persons) {
       if (kind !== 'talk' && again) people.crowd.step = () => {}
@@ -38,8 +40,8 @@ for (const kind of kinds) {
       if (from === props) h += Math.PI
       d = near || (from === props ? { kiosk: 4.6, booth: 3, mupi: 2.6, planter: 2.2, pigeon: 1.3 }[kind] ?? 1.9 : ['scooter', 'motorbike'].includes(kind) ? 1.9 : kind === 'bus' ? 9 : 3.6)
     }
-    const fx = Math.sin(h) * rear, fz = -Math.cos(h) * rear, high = persons ? 1.62 : d < 1.5 ? 0.8 : 1.6
-    lookFrom([x + fx * d + fz * d * side * 0.7, high, z + fz * d - fx * d * side * 0.7, x, persons ? 1.25 : d < 1.5 ? 0.1 : d > 2.5 ? 1.1 : 0.7, z])
+    const fx = Math.sin(h) * rear, fz = -Math.cos(h) * rear, high = persons ? (d < 1 ? 1.64 : 1.5) : d < 1.5 ? 0.8 : 1.6
+    lookFrom([x + fx * d + fz * d * side * 0.7, high, z + fz * d - fx * d * side * 0.7, x, persons ? (d < 1 ? 1.6 : 1.1) : d < 1.5 ? 0.1 : d > 2.5 ? 1.1 : 0.7, z])
     window.from = window.frames
     return persons || from_ === driving ? 'again' : 'done'
   }, [kind, Number(process.env.SIDE ?? 1), Number(process.env.AT ?? 0.37), process.env.REAR ? -1 : 1, Number(process.env.NEAR ?? 0), again])

@@ -34,6 +34,20 @@ export interface Walker {
   since: number
   look: number
   seed: number
+  /** Whom one has met and talks with. */
+  with: Walker | null
+  /** Where in the round of gestures one began, 0 to 1, and whether one is the first to talk. */
+  beat: number; first: boolean
+  /** Has the telephone out. */
+  phone: boolean
+}
+/** Seconds a round of gestures takes; it begins and ends in the same attitude. */
+export const STAY = 9.6
+/** What somebody who stands does with hands and head: two who have met take turns. part: 0 to 1 through the round. */
+export function gesture(w: Walker, time: number): { kind: 'wait' | 'talk' | 'hear'; part: number } {
+  const at = time / STAY + w.beat, round = Math.floor(at), part = at - round, o = w.with
+  const met = o && o.with === w && w.doing === 'stand' && o.doing === 'stand' && Math.hypot(o.x - w.x, o.z - w.z) < 1.8
+  return { kind: met ? ((round % 2 === 0) === w.first ? 'talk' : 'hear') : 'wait', part }
 }
 
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -83,8 +97,10 @@ export class Crowd {
   constructor(readonly paths: Paths, paces: number[], seed = 5) {
     this.rnd = dice(seed)
     this.walkers = paces.map((pace) => ({
-      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, beside: 0, goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(),
+      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, beside: 0, goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(), with: null, beat: 0, first: false, phone: false,
     }))
+    // Some wait or walk with their eyes on the telephone.
+    for (const w of this.walkers) { w.beat = (w.seed * 97) % 1; w.phone = w.seed < 0.05 || (w.seed > 0.5 && w.seed < 0.57) }
     paths.walks.forEach((c, l) => { for (let i = 0; i + 1 < c.length; i++) for (const k of along(c[i], c[i + 1], 12)) push(this.lines, k, [l, i]) })
     for (const z of paths.crossings) { push(this.ends, key(...z.a, 12), [z, 0]); push(this.ends, key(...z.b, 12), [z, 1]) }
     for (const p of paths.poles) push(this.posts, key(p.x, p.z, 4), p)
@@ -100,6 +116,7 @@ export class Crowd {
   private bring(w: Walker, at: { x: number; z: number }, near: number) {
     const { rnd, paths } = this, { ground } = paths
     w.zebra = null; w.since = 0; w.vx = w.vz = 0
+    if (w.with) { if (w.with.with === w) w.with.with = null; w.with = null }
     const what = w.seed
     for (let tries = 0; tries < 60; tries++) {
       const far = Math.sqrt(rnd.range(near * near, REACH * REACH)), a = rnd.range(0, Math.PI * 2), x = at.x + Math.sin(a) * far, z = at.z + Math.cos(a) * far
@@ -114,12 +131,12 @@ export class Crowd {
       }
       if (what < 0.42 && tries < 45) {
         if (ground.wall(x, z) < 4 || ground.road(x, z) > -2.5 || !this.open(x, z)) continue
-        if (what < 0.24) {
+        if (what < 0.28) {
           // Two or three who have met on the square.
-          const friend = this.walkers.find((o) => o !== w && o.doing === 'stand' && o.seed > 0.16 && Math.hypot(o.x - at.x, o.z - at.z) > near && Math.hypot(o.x - at.x, o.z - at.z) < REACH && !this.crowded(o.x + Math.sin(o.look) * 0.95, o.z - Math.cos(o.look) * 0.95, 0.5))
-          if (friend && rnd.chance(0.75)) {
+          const friend = this.walkers.find((o) => o !== w && !o.with && o.doing === 'stand' && o.seed > 0.16 && Math.hypot(o.x - at.x, o.z - at.z) > near && Math.hypot(o.x - at.x, o.z - at.z) < REACH && !this.crowded(o.x + Math.sin(o.look) * 0.95, o.z - Math.cos(o.look) * 0.95, 0.5))
+          if (friend && rnd.chance(0.9)) {
             const side = rnd.range(-0.35, 0.35), px = friend.x + Math.sin(friend.look + side) * 0.95, pz = friend.z - Math.cos(friend.look + side) * 0.95
-            if (this.open(px, pz)) { this.stand(w, px, pz, friend.look + side + Math.PI); return }
+            if (this.open(px, pz)) { this.stand(w, px, pz, friend.look + side + Math.PI); w.with = friend; friend.with = w; w.beat = friend.beat; w.first = !friend.first; return }
           }
           this.stand(w, x, z, rnd.range(-3.1, 3.1))
           return
