@@ -2,7 +2,7 @@
 Runs inside Blender in the scene "Scene"; writes public/models/clutter.glb. Set ROOT to the folder of the repository."""
 import bpy, math
 from mathutils import Vector
-ROOT='/home/juancasanueva/Projects/madrid-bike'
+ROOT='/path/to/madrid-bike'
 SC=bpy.data.scenes['Scene']
 V=[];F=[];M=[];S=[];MATS=[];T=[0,0,1,0]
 TONES={'iron':(.022,.026,.024,.5,.3),'grey':(.2,.205,.21,.45,.6),'steel':(.5,.51,.52,.3,1),'black':(.018,.018,.02,.5,0),'white':(.7,.7,.68,.4,0),'wood':(.23,.115,.05,.6,0),'stone':(.38,.36,.33,.8,0),'glass':(.03,.035,.04,.08,0),'ad':(.6,.6,.6,.2,0),'milk':(.7,.68,.62,.3,0),'canvas':(.6,.6,.6,.85,0),
