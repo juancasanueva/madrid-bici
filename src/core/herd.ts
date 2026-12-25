@@ -64,10 +64,9 @@ export class Herd {
    * records: `stride` groups of four numbers a thing. The first group is x, y, z and the turn;
    * sphere() tells the middle (xyz) and radius (w) from the record; paint() makes the materials, by kind and fineness.
    */
-  constructor(readonly kinds: Kind[], records: Float32Array, kindOf: Uint32Array, readonly stride: number, sphere: (read: (k: number) => Node) => Node, paint: (view: View) => THREE.Material[][], readonly moving = false) {
+  constructor(readonly kinds: Kind[], records: Float32Array, kindOf: Uint32Array, readonly stride: number, sphere: (read: (k: number) => Node) => Node, paint: (view: View) => THREE.Material[][]) {
     const count = kindOf.length
     this.data = new THREE.StorageBufferAttribute(records, 4)
-    if (moving) this.data.setUsage(THREE.DynamicDrawUsage)
     const levels = Math.max(...kinds.map((k) => k.shapes.length)) + 1
     const of = new THREE.StorageBufferAttribute(kindOf, 1)
     const held = new Array(kinds.length).fill(0)

@@ -63,13 +63,17 @@ function plates() {
 export class Cockpit {
   readonly wheel = new THREE.Group()
   private readonly canvas = document.createElement('canvas')
-  private readonly screen: THREE.CanvasTexture
+  private readonly pen = this.canvas.getContext('2d', { willReadFrequently: true })!
+  /** Its points are read here and handed over: a canvas handed over as it is halts the ride until the graphics card is done with all else. */
+  private readonly screen = new THREE.DataTexture(new Uint8ClampedArray(512 * 320 * 4), 512, 320)
   private shown = ''
 
   private constructor() {
     this.canvas.width = 512
     this.canvas.height = 320
-    this.screen = new THREE.CanvasTexture(this.canvas)
+    this.screen.minFilter = THREE.LinearMipmapLinearFilter
+    this.screen.magFilter = THREE.LinearFilter
+    this.screen.generateMipmaps = true
     this.screen.colorSpace = THREE.SRGBColorSpace
     this.screen.flipY = false
     this.screen.anisotropy = 4
@@ -164,7 +168,7 @@ export class Cockpit {
     const text = String(Math.round(kmh))
     if (text !== this.shown) {
       this.shown = text
-      const pen = this.canvas.getContext('2d')!, face = '"Figtree Variable", sans-serif'
+      const { pen } = this, face = '"Figtree Variable", sans-serif'
       pen.fillStyle = '#05080c'
       pen.fillRect(0, 0, 512, 320)
       pen.fillStyle = '#f3f7fa'
@@ -185,6 +189,7 @@ export class Cockpit {
       // The motor helps more the faster one goes.
       const help = Math.min(5, Math.ceil(kmh / 6))
       for (let i = 0; i < 5; i++) { pen.fillStyle = i < help ? '#4aa3ff' : '#22303f'; pen.fillRect(44 + i * 86, 274, 76, 14) }
+      ;(this.screen.image.data as Uint8ClampedArray).set(pen.getImageData(0, 0, 512, 320).data)
       this.screen.needsUpdate = true
     }
     this.wheel.rotation.x = -rolled / AXLE.y

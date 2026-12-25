@@ -1,10 +1,10 @@
 /** From the rendered scene to the picture: shade in corners, lit haze, a steady and sharp image, the eye's adaption, film. */
 import * as THREE from 'three/webgpu'
-import { taau } from 'three/addons/tsl/display/TAAUNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
-import type { Step } from './ease'
+import { fine, type Step } from './ease'
 import type { Bake } from '../light/bake'
+import { Steady } from './steady'
 import {
   Fn, If, Loop, abs, clamp, dot, exp, float, fract, instanceIndex, interleavedGradientNoise, log2, luminance, max, min, mix, mod, mrt, output, pass, pow, renderOutput, rtt, screenCoordinate, screenUV, sin, smoothstep,
   storage, texture, time, uint, uniform, vec2, vec3, vec4, velocity, type Node,
@@ -14,6 +14,8 @@ import {
 const ROOM = 5
 const squeeze = (c: Node): Node => c.div(max(c.r, max(c.g, c.b)).div(ROOM).add(1))
 const release = (c: Node): Node => c.div(max(float(1).sub(max(c.r, max(c.g, c.b)).div(ROOM)), 0.03))
+
+const size = new THREE.Vector2()
 
 export class Post {
   readonly pipeline: any
@@ -32,7 +34,10 @@ export class Post {
   private readonly sharp: any
   private readonly blank = new THREE.DepthTexture(1, 1)
   private readonly meter: any
-  private parts: any[] = []
+  private readonly hollows = uniform(1)
+  private readonly shafts = uniform(1)
+  private readonly parts: { lit: any; net: any; hollow: any }
+  private step: Step
   private frames = 0
 
   constructor(private readonly renderer: THREE.WebGPURenderer, scene: THREE.Scene, private readonly camera: THREE.PerspectiveCamera, private readonly bake: Bake, private readonly sun: THREE.DirectionalLight, step: Step) {
@@ -40,7 +45,8 @@ export class Post {
     this.pipeline = new Pipeline(renderer)
     this.pipeline.outputColorTransform = false
     this.scene = pass(scene, camera, { samples: 0 })
-    this.scene.setMRT(mrt({ output, velocity }))
+    // Halos add their light and leave the motion of what is behind them; without this they would wipe it out.
+    this.scene.setMRT(mrt({ output, velocity }).setBlendMode('velocity', new (THREE as any).BlendMode(THREE.MaterialBlending)))
     this.blank.compareFunction = THREE.LessEqualCompare
     this.sharp = texture(this.blank as any)
 
@@ -60,47 +66,55 @@ export class Post {
       const want = clamp(pow(float(0.3).div(mean), 0.62), 0.72, 2.1)
       kept.element(instanceIndex).assign(mix(kept.element(instanceIndex), want, this.pace))
     })().compute(1)
-    this.build(step)
+    this.step = step
+    this.parts = this.build()
+    this.ease(step)
   }
 
-  /** Puts the picture together with as much as the step allows. */
-  build(step: Step) {
-    for (const part of this.parts) part.dispose?.()
-    this.parts = []
-    this.scene.setResolutionScale(step.scale)
+  /** Spends as much on the picture as the step allows. The shaders stay as they are: making them anew would halt the ride for seconds. */
+  ease(step: Step) {
+    const { net, hollow } = this.parts
+    this.step = step
+    this.fit()
+    net.autoUpdate = step.shafts
+    hollow.updateBeforeType = step.hollows ? THREE.NodeUpdateType.FRAME : THREE.NodeUpdateType.NONE
+    this.shafts.value = step.shafts ? 1 : 0
+    this.hollows.value = step.hollows ? 1 : 0
+  }
+
+  /** To be told when the window has another size. */
+  fit() {
+    const { x, y } = this.renderer.getDrawingBufferSize(size), scale = fine(this.step, x, y), { lit, net } = this.parts
+    this.scene.setResolutionScale(scale)
+    lit.setResolutionScale(scale)
+    net.setResolutionScale(scale * 0.36)
+  }
+
+  /** Puts the picture together. */
+  private build() {
     const colour = this.scene.getTextureNode('output'), depth = this.scene.getTextureNode('depth'), moved = this.scene.getTextureNode('velocity')
-    let shade: Node = float(1)
-    if (step.hollows) {
-      const hollow = (ao as any)(depth, null, this.camera)
-      hollow.resolutionScale = 0.5
-      hollow.radius.value = 1.1
-      hollow.thickness.value = 1
-      hollow.scale.value = 1.25
-      hollow.samples.value = 8
-      hollow.useTemporalFiltering = true
-      shade = hollow.getTextureNode().r
-      this.parts.push(hollow)
-    }
-    let shafts: Node = vec3(0)
-    if (step.shafts) {
-      const net = rtt(this.shafts(depth), null, null, { resolutionScale: step.scale * 0.36, depthBuffer: false })
-      this.parts.push(net)
-      shafts = net.sample(screenUV).rgb
-    }
+    const hollow = (ao as any)(depth, null, this.camera)
+    hollow.resolutionScale = 0.5
+    hollow.radius.value = 1.1
+    hollow.thickness.value = 1
+    hollow.scale.value = 1.25
+    hollow.samples.value = 8
+    hollow.useTemporalFiltering = true
+    const shade = hollow.getTextureNode().r
+    const net = rtt(this.beams(depth), null, null, { depthBuffer: false })
     // Of the scene's own size: the blending over time looks up depth and motion by its points.
     const lit = rtt(Fn(() => {
       const c = colour.rgb.toVar()
       // Creases darken what the sky lights, hardly what the sun lights.
-      if (step.hollows) c.mulAssign(mix(shade, 1, smoothstep(0.5, 2.2, luminance(c)).mul(0.7)))
-      return vec4(squeeze(min(c.add(shafts), 60)), 1)
-    })(), null, null, { resolutionScale: step.scale, depthBuffer: false })
-    const steady = (taau as any)(lit, depth, moved, this.camera)
+      c.mulAssign(mix(1, mix(shade, 1, smoothstep(0.5, 2.2, luminance(c)).mul(0.7)), this.hollows))
+      return vec4(squeeze(min(c.add(net.sample(screenUV).rgb.mul(this.shafts)), 60)), 1)
+    })(), null, null, { depthBuffer: false })
+    const steady = new (Steady as any)(lit, depth, moved, this.camera)
     // Told as a share of the farthest distance: about a third of a metre, or walkers leave ghosts on the wall behind them.
     steady.depthThreshold = 0.35 / this.camera.far
     steady.edgeDepthDiff = 0.7 / this.camera.far
     steady.currentFrameWeight = 0.045
     const glow = (bloom as any)(steady, 0.16, 0.62, 1.55)
-    this.parts.push(lit, steady, glow)
     const gain = storage(this.gain, 'float', 1).toReadOnly()
     const point = vec2(1).div(vec2(steady.getTextureNode().size()))
     this.pipeline.outputNode = Fn(() => {
@@ -133,11 +147,11 @@ export class Post {
       shown.addAssign(grain.mul(0.014))
       return vec4(clamp(shown.mul(float(1).sub(this.dark)), 0, 1), 1)
     })()
-    this.pipeline.needsUpdate = true
+    return { lit, net, hollow }
   }
 
   /** Haze lit by the sun: along each line of sight, how much of the air stands in the sun. */
-  private shafts(depth: Node): Node {
+  private beams(depth: Node): Node {
     const { bake } = this
     return Fn(() => {
       const uv = screenUV
@@ -172,6 +186,16 @@ export class Post {
       const phase = float(0.055).add(float(0.115).div(pow(float(1.36).sub(c.mul(1.2)), 1.5)))
       return vec4(vec3(1.0, 0.8, 0.55).mul(sum.mul(phase).mul(0.0014).mul(this.haze)), 1)
     })()
+  }
+
+  /** Makes every shader before the ride begins, also for what is not in view yet: made on the way each would halt it. */
+  async warm() {
+    const culled: THREE.Object3D[] = []
+    this.scene.scene.traverse((o: THREE.Object3D) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o) } })
+    await this.scene.compileAsync(this.renderer)
+    for (const o of culled) o.frustumCulled = true
+    this.render()
+    await (this.renderer.backend as any).device.queue.onSubmittedWorkDone()
   }
 
   render() {

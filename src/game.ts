@@ -35,7 +35,7 @@ import { EYE, Rider } from './ride/rider'
 import { Sound } from './ride/sound'
 import { Hud } from './ui/hud'
 
-/** Where the ride begins: on the Calle de Alcalá, the Gran Vía opening ahead. */
+/** Where the ride begins: on the Gran Vía a little east of Callao, the Telefónica ahead. */
 const START = { x: -205, z: -237.2, heading: 1.67 }
 /** How far one can ride. */
 const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
@@ -110,15 +110,16 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  await bake.run(renderer, scene, [leaves.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  await bake.run(renderer, scene, [halos, glows.mesh, leaves.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
-  const post = new Post(renderer, scene, camera, bake, sun, { ...STEPS[0], scale: Number(query.get('scale') ?? STEPS[0].scale), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0' })
+  const post = new Post(renderer, scene, camera, bake, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0' })
   const ease = query.has('scale') ? null : new Ease()
   let most = STEPS[0].ratio
   const size = () => {
     const ratio = Math.min(devicePixelRatio, most)
     renderer.setPixelRatio(ratio)
     renderer.setSize(innerWidth, innerHeight, false)
+    post.fit()
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
@@ -188,6 +189,12 @@ export async function start() {
     people.makeRoom(bike)
   }
   fill()
+  line.textContent = 'opening the streets'
+  rider.bicycle.visible = true
+  camera.updateMatrixWorld()
+  shadow.follow(camera)
+  await post.warm()
+  rider.bicycle.visible = mode === 'ride'
   document.getElementById('cover')!.classList.add('gone')
   let frames = 0, before = performance.now(), rough = 0, green = 0
   const demo = query.get('demo')?.split(',').map(Number)
@@ -208,7 +215,7 @@ export async function start() {
       post.speed.value = Math.max(0, Math.abs(bike.speed) - 5) / 9
       if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35; green = trees.crowns.reduce((n, t) => n + (Math.abs(t.x - bike.x) < 25 && Math.abs(t.z - bike.z) < 25 ? 1 : 0), 0) / 14 }
       const step = ease?.feel((now - last) / 1000) ?? null
-      if (step !== null) { most = STEPS[step].ratio; post.build(STEPS[step]); leaves.ease(STEPS[step]); size() }
+      if (step !== null) { most = STEPS[step].ratio; size(); post.ease(STEPS[step]); leaves.ease(STEPS[step]) }
       sound.update(dt, { speed: bike.speed, pedalling: input.go > 0, rolled: bike.rolled, rough: rough + bike.jolt, green: Math.min(green, 1), car: driving.heard(bike) })
     }
     if (focus.follow(middle())) fill()
@@ -231,6 +238,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
+  Object.assign(window as any, { game: { STEPS,  bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
   void EYE
 }

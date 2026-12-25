@@ -10,8 +10,11 @@ export const {
   mix, step, smoothstep, clamp, saturate, min, max, abs, sign, floor, fract, mod, sin, cos, atan, pow, exp, sqrt, dot, cross, normalize, length,
   reflect, fwidth, dFdx, dFdy, select, hash, luminance, atomicAdd, atomicStore, frontFacing, renderOutput, materialReference, convertToTexture,
   interleavedGradientNoise, log2, rtt, cameraProjectionMatrix, cameraNear, cameraFar, uniformArray, array, instancedBufferAttribute,
+  context, OnBeforeRenderPipeline, OnAfterRenderPipeline,
 } = t
 export type Node = any
+/** A number that is the same for everything drawn. A plain `uniform` is kept and sent again for each thing by itself. */
+export const shared = (value: any): Node => t.uniform(value).setGroup(t.renderGroup)
 /** Handed from the corners of a triangle to its inside without blending. */
 export const flat = (node: Node): Node => t.varying(node).setInterpolation('flat', 'either')
 

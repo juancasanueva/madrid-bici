@@ -222,7 +222,7 @@ export class Fleet {
    * Four groups a vehicle: place and heading; pitch, brake light, turn of the wheels, chance;
    * paint and whether it is a taxi; place and heading one picture ago.
    */
-  herd(records: Float32Array, of: string[], moving: boolean) {
+  herd(records: Float32Array, of: string[]) {
     const kindOf = new Uint32Array(of.map((n) => this.names.indexOf(n)))
     return new Herd(this.kinds, records, kindOf, 4, (r) => vec4(r(0).x, r(0).y.add(1), r(0).z, 6.3), (view) => {
       const read = reader(view), place = read(0), state = read(1), paint = flat(read(2)), was = read(3)
@@ -275,6 +275,6 @@ export class Fleet {
       })
       this.light.dress(m, { albedo: f.colour, rough: f.rough, metal: f.metal, face, glow: f.glow, glass: true, shine: is(PART.glass).mul(0.06).add(is(PART.paint).mul(0.02)).add(0.04) })
       return this.names.map(() => [m])
-    }, moving)
+    })
   }
 }

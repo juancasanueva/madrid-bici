@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu'
 import { H, W, type City } from '../city/data'
 import {
-  Fn, If, Loop, Break, float, int, vec2, vec3, vec4, ivec2, uvec3, uniform, texture, texture3D, textureLoad, textureStore, screenCoordinate,
+  Fn, If, Loop, Break, float, int, vec2, vec3, vec4, ivec2, uvec3, uniform, shared, texture, texture3D, textureLoad, textureStore, screenCoordinate,
   positionWorld, instanceIndex, max, min, clamp, smoothstep, sqrt, cos, sin, fract, floor, dot, normalize, abs, mix, step, select, type Node,
 } from '../look/tsl'
 
@@ -16,9 +16,9 @@ const NX = W / 4, NZ = H / 4, NY = 10, REACH = 64
 export const SKY = new THREE.Color(0.7, 0.79, 0.98)
 
 export class Bake {
-  readonly sun = uniform(new THREE.Vector3(0, 1, 0))
-  readonly sunColour = uniform(new THREE.Color(1, 0.8, 0.55))
-  readonly skyColour = uniform(SKY.clone())
+  readonly sun = shared(new THREE.Vector3(0, 1, 0))
+  readonly sunColour = shared(new THREE.Color(1, 0.8, 0.55))
+  readonly skyColour = shared(SKY.clone())
   readonly height = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false })
   readonly shade = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false })
   readonly sight = store(THREE.HalfFloatType)
@@ -30,7 +30,7 @@ export class Bake {
    */
   readonly marks = texture(white())
   /** Middle and reach of the sharp shadows near the rider. */
-  readonly near = uniform(new THREE.Vector4(0, 0, 0, 46))
+  readonly near = shared(new THREE.Vector4(0, 0, 0, 46))
   readonly land: THREE.DataTexture
   readonly field: THREE.DataTexture
 
@@ -88,6 +88,8 @@ export class Bake {
   }
 
   async run(renderer: THREE.WebGPURenderer, scene: THREE.Scene, hide: THREE.Object3D[], progress: (share: number) => void) {
+    // One piece after the other: given all at once, the graphics card would halt the page and the whole desktop for seconds.
+    const rest = () => (renderer.backend as any).device.queue.onSubmittedWorkDone() as Promise<void>
     // From above.
     const camera = new THREE.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, 1, 600)
     camera.position.set(0, 300, 0)
@@ -133,7 +135,7 @@ export class Bake {
     const quad = new THREE.QuadMesh(shadow)
     this.shade.scissorTest = true
     renderer.autoClear = false
-    const strips = 6
+    const strips = 12
     for (let s = 0; s < strips; s++) {
       this.shade.scissor.set(0, (s * H * RES) / strips, W * RES, (H * RES) / strips)
       renderer.setRenderTarget(this.shade)
@@ -147,10 +149,10 @@ export class Bake {
     renderer.toneMapping = before.tone
 
     // Light in the air: rays from every point against the city's heights.
-    const level = uniform(0, 'uint')
+    const level = uniform(0, 'uint'), from = uniform(0, 'uint'), PARTS = 3
     const RAYS = 56
     const fill = Fn(() => {
-      const ix = instanceIndex.mod(NX), iz = instanceIndex.div(NX)
+      const me = instanceIndex.add(from), ix = me.mod(NX), iz = me.div(NX)
       const xz = vec2(float(ix).add(0.5).mul(4).sub(W / 2), float(iz).add(0.5).mul(4).sub(H / 2)).toVar()
       const share = float(level).div(NY - 1)
       const y = this.ground(xz).add(0.4).add(share.mul(share).mul(REACH)).toVar()
@@ -190,11 +192,12 @@ export class Bake {
       const cellAt = uvec3(ix, iz, level)
       textureStore(this.sight, cellAt, open.div(RAYS).mul(w)).toWriteOnly()
       textureStore(this.bounce, cellAt, vec4(glow.div(RAYS).mul(w), w)).toWriteOnly()
-    })().compute(NX * NZ)
-    for (let l = 0; l < NY; l++) {
-      level.value = l
-      await renderer.computeAsync(fill)
-      progress(0.4 + 0.6 * ((l + 1) / NY))
+    })().compute((NX * NZ) / PARTS)
+    for (let l = 0; l < NY * PARTS; l++) {
+      level.value = Math.floor(l / PARTS)
+      from.value = ((l % PARTS) * NX * NZ) / PARTS
+      renderer.compute(fill)
+      progress(0.4 + 0.6 * ((l + 1) / (NY * PARTS)))
       await rest()
     }
   }
@@ -227,5 +230,4 @@ export function marksOf(shade: Uint8Array, fall: Uint8Array, pools: Uint8Array) 
   t.needsUpdate = true
   return t
 }
-const rest = () => new Promise<void>((done) => setTimeout(done, 0))
 void [abs, floor, min, select]

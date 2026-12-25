@@ -1,6 +1,6 @@
 /** Light that lamps and shop windows give: warm pools on the ground, and the soft bloom of a lamp seen in the haze. */
 import * as THREE from 'three/webgpu'
-import { cameraPosition, cameraViewMatrix, exp, instancedBufferAttribute, mix, normalize, positionGeometry, uv, varying, vec3, vec4, type Node } from './tsl'
+import { cameraPosition, cameraViewMatrix, exp, instancedBufferAttribute, mix, mrt, normalize, positionGeometry, uv, varying, vec2, vec3, vec4, type Node } from './tsl'
 import type { Light } from './lit'
 
 /** A place that is lit from close by: r is how far the light reaches, power 1 a bright shop window. */
@@ -49,6 +49,8 @@ function haloes(spot: THREE.InstancedBufferAttribute, tone: THREE.InstancedBuffe
   const eye = normalize(cameraPosition.sub(at.xyz))
   m.positionNode = at.xyz.add(eye.mul(at.w.mul(0.3).min(0.35))).add(axis('x').mul(positionGeometry.x).add(axis('y').mul(positionGeometry.y)).mul(at.w.mul(2)))
   m.colorNode = vec4(varying(own.mul(mix(1, sunny, light.bake.sunlit(at.xyz, 1)))).mul(halo()), 1)
+  // It adds light only: motion added to that of what is behind would leave its edges ragged.
+  m.mrtNode = mrt({ velocity: vec2(0) })
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m)
   mesh.count = spot.count
   mesh.frustumCulled = false

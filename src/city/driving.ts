@@ -30,7 +30,7 @@ export class Driving {
       paintOf(c.kind, r, tint)
       this.rows.set([1e5, 0, 1e5, 0, 0, 0, 0, c.seed, tint.r, tint.g, tint.b, c.kind.startsWith('taxi') ? 1 : 0, 1e5, 0, 1e5, 0], i * 16)
     })
-    this.herd = fleet.herd(this.rows, kinds, true)
+    this.herd = fleet.herd(this.rows, kinds)
     this.herd.group.name = 'driving'
   }
 

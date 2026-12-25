@@ -5,7 +5,7 @@ import { Herd, reader, type Kind } from '../core/herd'
 import type { Glows } from '../look/glow'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
-import { abs, attribute, cos, finding, flat, float, floor as down, Fn, fract, If, max, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, step, uniform, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
+import { abs, attribute, cos, finding, flat, float, floor as down, Fn, fract, If, max, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, shared, sin, smoothstep, step, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
 import type { City } from './data'
 import type { Floor } from './floor'
 import { noise } from './ground'
@@ -15,9 +15,9 @@ import { GREEN, ROUND, type Roads } from './roads'
 import { rooftops, roofShapes } from './rooftops'
 
 /** Seconds, the same for the lights as for the cars. */
-export const clock = uniform(0)
+export const clock = shared(0)
 /** Where the rider is, for the pigeons. */
-export const passer = uniform(new THREE.Vector3(1e4, 0, 1e4))
+export const passer = shared(new THREE.Vector3(1e4, 0, 1e4))
 /** Marks a pigeon, where a traffic light keeps its share of the round. */
 const BIRD = 9
 

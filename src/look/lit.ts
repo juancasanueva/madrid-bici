@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { SUN, type Bake } from '../light/bake'
 import { HORIZON, type Look } from './surfaces'
 import {
-  Fn, If, uniform, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, type Node,
+  Fn, If, shared, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, type Node,
 } from './tsl'
 
 export interface Skin {
@@ -28,7 +28,7 @@ export interface Skin {
 export class Light {
   constructor(readonly bake: Bake, readonly look: Look) {}
   /** Surfaces smoother than this show the houses opposite; 0 switches that off. */
-  readonly sharp = uniform(0.1)
+  readonly sharp = shared(0.1)
   readonly far = new THREE.Color(0.62, 0.72, 0.86)
 
   /** What a mirror would show at this place: sky where it is open, sunny walls where it is not. */

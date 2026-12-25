@@ -116,7 +116,7 @@ export class People {
       light.dress(m, { albedo: colour, rough: mix(mix(0.58, 0.88, cloth), 0.55, hair), face, shine: 0.035, crease: smoothstep(0, 0.5, high).mul(0.25).add(0.75) })
       ;(m as any).maskNode = hair.lessThan(0.5).or(texel.a.greaterThan(0.42))
       return kinds.map(() => [m])
-    }, true)
+    })
   }
 
   /** Nobody stands where a rider lands. */
