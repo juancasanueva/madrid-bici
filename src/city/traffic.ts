@@ -39,6 +39,7 @@ interface Pool { x: number; z: number; far: number; lanes: Lane[]; sums: Float64
 
 /** Seconds a bus stands at a stop, more or less. */
 export const DWELL = 12
+export const stay = (bus: { seed: number }) => DWELL * (0.7 + bus.seed * 0.7)
 export interface Ways { lively?: (x: number, z: number) => number; stops?: [number, number, number, string][] }
 
 export class Traffic {
@@ -245,7 +246,7 @@ export class Traffic {
         if (at !== undefined && c.served !== lane) {
           follow(Math.max(way + at, 0) + GAP, 0)
           if (way + at < 1.6 && c.v < 0.4) c.halted += dt
-          if (c.halted > DWELL * (0.7 + c.seed * 0.7)) { c.served = lane; c.halted = 0 }
+          if (c.halted > stay(c)) { c.served = lane; c.halted = 0 }
           break
         }
         way += lane.long
