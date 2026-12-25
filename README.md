@@ -2,24 +2,25 @@
 
 A bicycle ride through the centre of Madrid in the browser. You fly in past the Almudena and the Royal Palace, land on a bike on the Gran Vía and ride wherever you like, from the Royal Palace to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights and people who wait at the zebras.
 
-Needs a browser with WebGPU (current Chrome, Edge or Safari) and a real graphics card.
+![Riding down the Calle de la Cava Baja after a shower](docs/cava-baja.webp)
+
+| | |
+| --- | --- |
+| ![The Metrópolis building against the sun, pigeons on the wet pavement](docs/metropolis.webp) | ![The Plaza Mayor with its towers and arcades](docs/plaza-mayor.webp) |
+| ![The Palacio de Cibeles behind a zebra crossing](docs/cibeles.webp) | ![Shops on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
+
+These are pictures of the running game.
 
 ## Run it
 
+You need a browser with WebGPU (current Chrome, Edge or Safari), a real graphics card and Node.js 22.12 or newer.
+
 ```sh
+git clone https://github.com/juancasanueva/madrid-bici.git   # about 225 MB
+cd madrid-bici
 npm install
-npm run dev      # http://localhost:5199
-npm test         # physics, traffic, crowd and city data
-npm run build    # static files in dist/, ready for any web host
+npm run dev      # then open http://localhost:5199
 ```
-
-Chromium on Linux may keep WebGPU switched off. This opens the game with it, in a profile of its own:
-
-```sh
-chromium --user-data-dir="$HOME/.cache/madrid-bike-browser" --ozone-platform=x11 --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan --app=http://localhost:5199/
-```
-
-`--ozone-platform=x11` matters: with Vulkan under Wayland, Chromium 159 leaves every 2D canvas empty, so the maps, the shop signs and the number of the bike are missing. Headless pictures do not show this. The game follows the refresh rate of the screen its window is on.
 
 | Ride | Keys |
 | --- | --- |
@@ -28,7 +29,25 @@ chromium --user-data-dir="$HOME/.cache/madrid-bike-browser" --ozone-platform=x11
 | Map, and jump to any street | M |
 | Look around | Mouse |
 
-On a phone the left thumb rides and steers, the right side looks around.
+On a phone the left thumb rides and steers, the right side looks around. Phones and Safari have not been tried yet.
+
+### Chromium on Linux
+
+It may keep WebGPU switched off. This opens the game with it, in a profile of its own:
+
+```sh
+chromium --user-data-dir="$HOME/.cache/madrid-bike-browser" --ozone-platform=x11 --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan --app=http://localhost:5199/
+```
+
+`--ozone-platform=x11` matters: with Vulkan under Wayland, Chromium 159 leaves every 2D canvas empty, so the maps, the shop signs and the number of the bike are missing. Headless pictures do not show this. The game follows the refresh rate of the screen its window is on.
+
+## Work on it
+
+```sh
+npm test         # physics, traffic, crowd and city data
+npm run check    # types
+npm run build    # static files in dist/, ready for any web host
+```
 
 ## How it works
 
@@ -77,6 +96,16 @@ Put these behind the address, and join them with `&`:
 
 `node tools/assets/posters.mjs` prints the street posters from photographs taken in the game.
 
-## Sources
+## Licence
 
-Map data © OpenStreetMap contributors (ODbL), Dirección General del Catastro, and PNOA and MDT of the Sistema Cartográfico Nacional (CC BY 4.0). Models, surfaces and people are listed with their authors and licences in [credits.html](credits.html).
+The code, and what was made for this game (bicycle, street furniture, façades, landmarks and sounds), is under the [MIT licence](LICENSE). The rest keeps the licence of its authors:
+
+| What | Licence |
+| --- | --- |
+| City data in `public/city`, from © OpenStreetMap contributors | ODbL: changed versions stay under it |
+| Buildings, from the Dirección General del Catastro; terrain and pictures from the air, from PNOA and MDT of the Sistema Cartográfico Nacional | Terms of the Catastro; CC BY 4.0 |
+| Vehicles and the rider's gloves | CC BY 4.0: name the authors |
+| People and their movements, Microsoft Rocketbox | MIT |
+| Surfaces, rooms and sky, from ambientCG and Poly Haven | CC0 |
+
+Every author is named in [credits.html](credits.html), and [public/licences.txt](public/licences.txt) holds the texts that have to be passed on.
