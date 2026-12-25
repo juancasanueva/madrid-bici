@@ -10,6 +10,7 @@ import { Driving } from './city/driving'
 import { Fleet } from './city/fleet'
 import { buildParked } from './city/parked'
 import { buildLandmarks, Hiding } from './city/landmarks'
+import { lively } from './city/lively'
 import { People } from './city/people'
 import { buildProps, clock, passer } from './city/props'
 import { Roads } from './city/roads'
@@ -85,7 +86,7 @@ export async function start() {
   scene.add(buildGround(city, light), buildRoofs(city, light, air))
   const floor = new Floor(city.ground, city.land)
   const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = await buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads)
-  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 220))
+  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 260), { lively: lively(city.town), stops: city.town.stops })
   // Only scenery: without it one can still ride.
   const beyond = await buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
   const landmarks = await buildLandmarks(city, light, facades.made)

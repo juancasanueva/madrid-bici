@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Street } from '../src/city/data'
 import { green, Roads } from '../src/city/roads'
-import { Traffic } from '../src/city/traffic'
+import { lively } from '../src/city/lively'
+import { DWELL, Traffic } from '../src/city/traffic'
+import { mix } from '../src/city/driving'
 
 const street = (i: number[], c: [number, number][], more: Partial<Street> = {}): Street => ({ n: 0, k: 'residential', l: 1, o: 1, w: 3.9, f: 0, p: 0, v: 30, b: 0, i, c, ...more })
 /** Two streets that cross in the middle, both ways open, and a ring road around them so that nobody runs out of road. */
@@ -159,6 +161,72 @@ describe('Traffic', () => {
       for (const l of new Set(traffic.cars.map((c) => c.lane))) for (let i = 1; i < l.cars.length; i++) if (l.cars[i - 1].s - l.cars[i].s < 3) crash++
     }
     expect(sum / n).toBeGreaterThan(2)
+    expect(traffic.cars.filter((c) => c.still > 60).length).toBeLessThan(12)
+    expect(crash / n).toBeLessThan(0.002)
+  })
+})
+
+describe('Traffic on the busy streets', () => {
+  const nobody = { x: 9999, z: 9999, heading: 0, speed: 0 }, map = JSON.parse(readFileSync('public/city/town.json', 'utf8')), much = lively(map)
+  const via = { x: 60, z: -212, heading: 0, speed: 0 }, long = (kind: string) => (kind === 'bus' ? 12 : 4.4)
+  const kinds = mix(240)
+
+  it('has taxis and buses among everything else', () => {
+    const share = (like: RegExp) => kinds.filter((k) => like.test(k)).length / kinds.length
+    expect(share(/^taxi/)).toBeGreaterThan(0.2)
+    expect(share(/^taxi/)).toBeLessThan(0.4)
+    expect(share(/^bus/)).toBeGreaterThan(0.06)
+    expect(new Set(kinds).size).toBeGreaterThan(8)
+  })
+  it('gathers on the Gran Vía, with many taxis and buses, and stays there', () => {
+    const roads = new Roads(map.streets, map.signals), traffic = new Traffic(roads, kinds, long, 9, { lively: much, stops: map.stops })
+    const here = () => traffic.cars.filter((c) => Math.hypot(c.x - via.x, c.z - via.z) < 200 && much(c.x, c.z) > 0.6)
+    traffic.settle(via, 16, 400)
+    const first = here()
+    expect(first.length).toBeGreaterThan(28)
+    for (let clock = 0; clock < 90; clock += 1 / 20) traffic.step(1 / 20, clock, [nobody], via)
+    const later = here()
+    expect(later.length).toBeGreaterThan(22)
+    for (const list of [first, later]) {
+      expect(list.filter((c) => /^(taxi|bus)/.test(c.kind)).length / list.length).toBeGreaterThan(0.33)
+      expect(list.filter((c) => c.kind === 'bus').length).toBeGreaterThan(1)
+    }
+  })
+  it('lets a bus halt at its stop, for a while, and drive on; other cars pass by', () => {
+    // Eastwards, so the pavement with the stop lies south.
+    const line = () => new Roads([street([1, 2], [[0, 0], [400, 0]], { k: 'primary', w: 7, v: 50 })], [])
+    const ride = (kind: string) => {
+      const roads = line(), traffic = new Traffic(roads, [kind], long, 5, { stops: [[200, 5.5, 0, 'Plaza'], [120, -5.5, 0, 'across the street']] }), [c] = traffic.cars
+      traffic.put(c, roads.lanes.find((l) => l.index === 0)!, 40)
+      const still = new Map<number, number>()
+      for (let clock = 0; clock < 70 && c.s < 380; clock += 1 / 30) { traffic.step(1 / 30, clock, [nobody], { x: 200, z: 0 }); if (c.v < 0.1) still.set(Math.round(c.x), (still.get(Math.round(c.x)) ?? 0) + 1 / 30) }
+      return { still: [...still], end: c.x }
+    }
+    const bus = ride('bus')
+    expect(bus.still.length).toBe(1)
+    expect(Math.abs(bus.still[0][0] - 200)).toBeLessThan(7)
+    expect(bus.still[0][1]).toBeGreaterThan(DWELL * 0.5)
+    expect(bus.still[0][1]).toBeLessThan(DWELL * 2)
+    expect(bus.end).toBeGreaterThan(300)
+    expect(ride('sedan').still).toEqual([])
+  })
+  it('finds the stops of the town beside its lanes', () => {
+    const traffic = new Traffic(new Roads(map.streets, map.signals), ['bus'], long, 1, { stops: map.stops })
+    let found = 0
+    for (const [lane, list] of traffic.halts) for (const s of list) { found++; expect(lane.index).toBe(0); expect(s).toBeGreaterThan(5); expect(s).toBeLessThan(lane.long) }
+    expect(found).toBeGreaterThan(80)
+  })
+  it('is not held up for good by halting buses', () => {
+    const roads = new Roads(map.streets, map.signals), traffic = new Traffic(roads, kinds, long, 9, { lively: much, stops: map.stops })
+    traffic.settle(via, 16, 400)
+    let sum = 0, n = 0, crash = 0
+    for (let clock = 0; clock < 150; clock += 1 / 20) {
+      traffic.step(1 / 20, clock, [nobody], via)
+      if (clock < 40) continue
+      for (const c of traffic.cars) { sum += c.v; n++ }
+      for (const l of new Set(traffic.cars.map((c) => c.lane))) for (let i = 1; i < l.cars.length; i++) if (l.cars[i - 1].s - l.cars[i].s < 3) crash++
+    }
+    expect(sum / n).toBeGreaterThan(1.8)
     expect(traffic.cars.filter((c) => c.still > 60).length).toBeLessThan(12)
     expect(crash / n).toBeLessThan(0.002)
   })
