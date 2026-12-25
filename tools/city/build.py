@@ -301,6 +301,49 @@ def write(name, array):
     (OUT / f"{name}.bin.gz").write_bytes(gzip.compress(np.ascontiguousarray(array).tobytes(), 9, mtime=0))
 
 
+def seen(high, base, kind):
+    """Whether so much of a wall stands out over what is before it that it is drawn."""
+    return high - base > (0.6 if kind == 0 else 1.2)
+
+
+def close_fronts(sides, high, most=1.0):
+    """Beside a front the look outwards may end in the house next door. Hidden bits shorter than `most` metres next to a
+    street front become part of it, or one could see through the corner. sides: a ring of [from, to, base, kind] by steps."""
+    # The ends of a side that is a front otherwise.
+    for a, b, base, kind in sides:
+        few = min(int(most / (math.dist(a, b) / len(base))), len(base) - 1)
+        for order in (range(len(base)), range(len(base) - 1, -1, -1)):
+            order = list(order)
+            at = next((k for k, i in enumerate(order) if seen(high, base[i], kind[i])), None)
+            if at and at <= few and kind[order[at]] == 0:
+                for i in order[:at]:
+                    base[i], kind[i] = base[order[at]], 0
+    # Whole short sides between others.
+    steps = [(s, i, math.dist(s[0], s[1]) / len(s[2])) for s in sides for i in range(len(s[2]))]
+    n = len(steps)
+    shown = [seen(high, s[2][i], s[3][i]) for s, i, _ in steps]
+    front = [ok and s[3][i] == 0 for ok, (s, i, _) in zip(shown, steps)]
+    if not any(front):
+        return
+    first = front.index(True)
+    k = 1
+    while k < n:
+        at = (first + k) % n
+        if shown[at]:
+            k += 1
+            continue
+        run = 0
+        while k + run < n and not shown[(first + k + run) % n]:
+            run += 1
+        gap = [(first + k + j) % n for j in range(run)]
+        beside = next((q for q in ((gap[0] - 1) % n, (gap[-1] + 1) % n) if front[q]), None)
+        if beside is not None and sum(steps[g][2] for g in gap) < most:
+            s, i, _ = steps[beside]
+            for g in gap:
+                steps[g][0][2][steps[g][1]], steps[g][0][3][steps[g][1]] = s[2][i], 0
+        k += run
+
+
 # ---------------------------------------------------------------- the parts together
 
 SURFACE = dict(asphalt=0, sett=1, slab=2, stone=3, grass=4, sand=5, water=6, kerb=7, walk=8)
@@ -392,7 +435,7 @@ def main():
             # Starting with the longest wall, every short step has a wall before it.
             first = int(np.argmax(np.hypot(*np.diff(pts, axis=0).T)))
             pts = np.vstack([pts[first:-1], pts[:first + 1]])
-            before = None
+            sides = []
             for a, b in zip(pts[:-1], pts[1:]):
                 length = math.dist(a, b)
                 if length < 0.02:
@@ -408,13 +451,15 @@ def main():
                 base = np.where(other == n + 1, 1e3, heights[other])
                 kind = np.where(other > 0, 2, np.where(open_air[row // 2, col // 2], 0, 1))
                 # A short step in the wall looks into its own corner: it belongs to the wall before it.
-                if length < 0.9 and base[0] > 900 and before is not None:
-                    base, kind = np.full(steps, before[0]), np.full(steps, before[1])
-                before = (base[-1], kind[-1])
-                start = 0
+                if length < 0.9 and base[0] > 900 and sides:
+                    base, kind = np.full(steps, sides[-1][2][-1]), np.full(steps, sides[-1][3][-1])
+                sides.append([a, b, base.astype(float), kind])
+            close_fronts(sides, high)
+            for a, b, base, kind in sides:
+                steps, start = len(base), 0
                 for i in range(1, steps + 1):
                     if i == steps or abs(base[i] - base[start]) > 0.4 or kind[i] != kind[start]:
-                        if high - base[start] > (0.6 if kind[start] == 0 else 1.2):
+                        if seen(high, base[start], kind[start]):
                             p0, p1 = a + (b - a) * (start / steps), a + (b - a) * (i / steps)
                             walls.append([n, *p0, *p1, base[start], high, kind[start]])
                             if kind[start] == 0:

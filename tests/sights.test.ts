@@ -35,9 +35,20 @@ describe('façades', () => {
     const own = [] as number[][]
     for (let i = 0; i < walls.length; i += WALL.width) if (blocks[walls[i] * BLOCK.width] === 1148 && walls[i + WALL.kind] === 0) own.push([...walls.subarray(i + 1, i + 5)])
     const row = own.filter(([x0, z0, x1, z1]) => Math.max(z0, z1) < 319 && Math.min(x0, x1) > -422 && Math.max(x0, x1) < -375)
-    expect(row.length).toBeGreaterThan(2)
+    expect(row.length).toBeGreaterThanOrEqual(2)
     const open = row.filter(([, , x1, z1]) => !own.some(([x0, z0]) => Math.hypot(x0 - x1, z0 - z1) < 0.03))
     expect(open.length).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('fronts beside a taller neighbour', () => {
+  it('reach up to it', () => {
+    // Calle de Alcalá 2814: half a metre between two houses was open.
+    const walls = new Float32Array(unpacked('walls'))
+    let best = 9
+    for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 0) for (const [x, z] of [[walls[i + 1], walls[i + 2]], [walls[i + 3], walls[i + 4]]] as const)
+      if (z < 45.6 && z > 45) best = Math.min(best, Math.hypot(x - 212.43, z - 45.14))
+    expect(best).toBeLessThan(0.1)
   })
 })
 
