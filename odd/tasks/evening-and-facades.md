@@ -1,0 +1,31 @@
+# Evening light and the houses above the shops
+Objective: the next step of realism for the ride through Madrid (first feature: `odd/tasks/madrid-center.md`, merged as pull request 1). Branch: `feat/evening-and-facades`. Delivery: `ask-on-risk` (push/PR are the user's call).
+Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript. Test runner: `npm test` (vitest); visual checks: `node tools/shot.mjs`, `tools/views.sh`; frame rate: `node tools/pace.mjs`.
+
+## Specs
+- S1 Houses (proposal the user accepted, verbatim): "**Buildings above the shops.** This is the biggest giveaway. The street level is rich, but above it the walls are flat, with the same window repeated for a hundred metres. The real Gran Vía has columns, curved corners, carved stone, domes and rooftop signs."
+  - S1.1 The great houses of 1900 to 1950 along Gran Vía, Alcalá and the like are composed as real ones are: a base, a middle held together by columns or pilasters over several storeys, a richer top under a heavy cornice. Windows differ from storey to storey, and neighbours differ from each other.
+  - S1.2 Houses at street corners of that kind turn the corner with something of their own: a rounded or cut corner, a glazed bay, a turret or dome above the roof.
+  - S1.3 Carved stone reads as carved from the saddle: capitals, brackets, balusters, garlands or shields, with real depth and shade.
+  - S1.4 Some roofs carry large signs of letters on a frame. All names are invented, no real trademarks.
+  - S1.5 Older and plainer houses gain what is typical of Madrid, such as glazed bays of iron and wood, where they are flat today.
+- S2 Evening (verbatim): "**Evening and night.** The sun never moves at the moment. At dusk you'd get lit windows, glowing signs and headlights on wet streets. The signs, lamps and reflections are already there, so it's a lot of effect for the work."
+  - S2.1 Dusk: the sun is down, a glow is left in the west, the sky is blue and dark but not black.
+  - S2.2 Street lamps light the ground, walls, people, cars and trees near them; shop windows and signs throw their colour on the pavement.
+  - S2.3 Many windows are lit, differing in tone and brightness, also from far and from the air.
+  - S2.4 Cars drive with their lamps on, which show on the wet road; so does the bicycle.
+  - S2.5 The great monuments are lit up from below, as Madrid does.
+  - S2.6 The afternoon stays as it is and can be chosen; one can change while riding. Assumption: the ride begins in the evening, since that is what was asked to see.
+- S3 Smooth (from the talk with the user): "Calle Mayor already runs at 54–59 frames a second, so there's little to spare. Night and sound should cost little and the façades somewhat more." At 1920x1080 on a sprint on the user's machine, no less than now: Gran Vía 60, Calle Mayor 54 to 59, Paseo del Prado 51 to 58.
+- S4 What works stays: tests, build, flight, map, landing place, the houses that have models of their own.
+- S5 (rules that hold throughout) Only openly licensed data and assets, credited in `credits.html`; nothing copied from the reference site; artifacts in English; conventional commits without attribution lines.
+
+## Tasks
+- [ ] T1 (S2.6) One switch for the hour that every material can read. Route: inline.
+- [ ] T2 (S1, S3, S4) Houses above the shops. Route: delegated in its own worktree (writer reason: parallel unit, several files, disjoint from T3 but for lit windows).
+- [ ] T3 (S2, S3, S4) Evening light. Route: inline.
+- [ ] T4 (all) Bring together, frame rate, independent look, final pictures. Route: inline.
+
+## Log
+- L1 (2026-12-25, user, verbatim): "what else could we do to make it more realistic?", answered with five proposals; then "yes, start with the façades and the evening light".
+- L2 (2026-12-25) How the light works today: `light/bake.ts` works out house shadows (`shade`), open sky (`sight`) and light from sunny walls (`bounce`) once on loading for one sun; `marks.a` holds weak pools under lamps. A material may use sixteen textures and some use them all, so the evening needs no new one: in the evening `shade` has no meaning, and its place can hold the light of the lamps.
