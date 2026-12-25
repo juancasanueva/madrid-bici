@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { Field, type Town } from '../src/city/data'
-import { Crowd, zebras, type Ground, type Walker } from '../src/city/crowd'
+import { Crowd, gesture, zebras, type Ground, type Walker } from '../src/city/crowd'
 import { green, Roads } from '../src/city/roads'
 
 const nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
@@ -85,6 +85,48 @@ describe('Crowd', () => {
     const here = crowd.walkers.filter((w) => w.x < 9e4)
     expect(here.length).toBeGreaterThan(20)
     for (const w of here) { expect(Math.hypot(w.x, w.z)).toBeLessThan(136); expect(Math.hypot(w.x, w.z)).toBeGreaterThan(57) }
+  })
+})
+
+describe('people who have met', () => {
+  const square: Ground = { wall: () => 50, road: () => -50, firm: () => true }
+  const crowd = new Crowd({ walks, places: [], crossings: [], ground: square, poles: [] }, Array.from({ length: 200 }, () => 1.3))
+  crowd.settle({ x: 0, z: 0 })
+  const pairs = crowd.walkers.filter((w) => w.with).map((w) => [w, w.with!] as const)
+  it('stand an arm\'s length apart and look at each other', () => {
+    expect(pairs.length).toBeGreaterThan(9)
+    for (const [a, b] of pairs) {
+      expect(b.with).toBe(a)
+      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(1.3)
+      const to = Math.atan2(b.x - a.x, -(b.z - a.z)), off = Math.atan2(Math.sin(to - a.look), Math.cos(to - a.look))
+      expect(Math.abs(off)).toBeLessThan(0.6)
+    }
+  })
+  it('take turns: one talks while the other listens, and they change over between two attitudes', () => {
+    for (const [a, b] of pairs.slice(0, 12)) {
+      const kinds = new Set<string>()
+      let last = gesture(a, 0)
+      for (let t = 0; t < 60; t += 1 / 30) {
+        const x = gesture(a, t), y = gesture(b, t)
+        expect([x.kind, y.kind].sort()).toEqual(['hear', 'talk'])
+        expect(x.part).toBeGreaterThanOrEqual(0)
+        expect(x.part).toBeLessThan(1)
+        if (x.kind !== last.kind) { expect(x.part).toBeLessThan(0.01); expect(last.part).toBeGreaterThan(0.99) }
+        kinds.add(x.kind)
+        last = x
+      }
+      expect(kinds.size).toBe(2)
+    }
+  })
+  it('stop talking when the other has gone', () => {
+    const [a, b] = pairs[0]
+    b.x += 60
+    expect(gesture(a, 5).kind).toBe('wait')
+    b.x -= 60
+  })
+  it('leaves whoever stands alone waiting', () => {
+    const alone = crowd.walkers.find((w) => w.doing === 'stand' && !w.with)!
+    expect(gesture(alone, 3).kind).toBe('wait')
   })
 })
 
