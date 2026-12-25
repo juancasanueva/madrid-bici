@@ -1,7 +1,6 @@
-"""Last touches after the other scripts, then public/models/landmarks.glb. Runs inside Blender; set OUT to the place of the file."""
+"""Last touches to the models of the second round, once. Runs inside Blender; shade.py writes the file."""
 import bmesh, bpy, math
 
-OUT = "//../public/models/landmarks.glb"  # then: gzip -9 public/models/landmarks.glb
 SC = bpy.data.scenes["Scene"]
 NEW = ["royal_a", "royal_b", "royal_c", "arcade", "almudena", "clock", "chapel", "rail", "king", "oriente", "cervantes", "debod", "francisco", "teatro_a", "teatro_b", "prado_bay", "velazquez", "congreso", "market", "corner_a", "corner_b"]
 
@@ -61,12 +60,3 @@ for name in NEW:
         col.objects.link(o)
     if o.name in SC.collection.objects:
         SC.collection.objects.unlink(o)
-was = {}
-for o in col.objects:
-    was[o.name] = tuple(o.location)
-    o.location = (0, 0, 0)
-with bpy.context.temp_override(scene=SC, view_layer=SC.view_layers[0]):
-    SC.view_layers[0].update()
-    bpy.ops.export_scene.gltf(filepath=bpy.path.abspath(OUT), collection="landmarks", export_format="GLB", export_texcoords=False, export_animations=False, export_yup=True, export_apply=True)
-for name in was:
-    SC.objects[name].location = was[name]

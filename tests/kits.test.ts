@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { lay, lumps, mitre, straightened, type Dressed, type Kit } from '../src/city/kits'
+import { GLASS, glazed, GREAT, lay, lumps, mitre, straightened, wanted, type Dressed, type Kit } from '../src/city/kits'
 import { KINGS, SPOTS } from '../src/city/landmarks'
 import { BLOCK, WALL, type City } from '../src/city/data'
 import { cupolas, KITS, type Style } from '../src/city/layout'
@@ -47,10 +47,60 @@ describe('bays on a front', () => {
   })
 })
 
+describe('storeys on a front', () => {
+  // Three storeys of one metre's depth: a ground floor of 4, floors of 3, a cornice of 2.
+  const storey = (high: number) => new Faces().box(-2.5, 0, -0.2, 2.5, high, 0, [1, 1, 1], [1, 0, 0, 0]).build()
+  const parts = new Map([['shop', storey(4)], ['floor', storey(3)], ['pier', storey(3)], ['cornice', storey(2)]])
+  const tall: Kit = { over: 1, bays: [], high: 0, wide: 5, odd: true, stack: { foot: [{ bays: ['shop'], high: 4 }], body: [{ bays: ['floor'], high: 3, ends: 'pier' }], head: [{ bays: ['cornice'], high: 2 }] } }
+  const face = (long: number, top: number, from?: number): Dressed => ({ x0: 0, z0: 0, x1: long, z1: 0, foot: 1, top, from, kit: tall })
+  const rows = (f: Dressed) => {
+    const v = [0, 0, 0]
+    return lay([f], parts).pieces.map((p) => {
+      const name = [...parts].find(([, g]) => g === p.shape)![0], q = p.shape.attributes.position.array, ys: number[] = []
+      for (let i = 0; i < q.length; i += 3) { p.place(q[i], q[i + 1], q[i + 2], v); ys.push(v[1]) }
+      return { name, low: Math.min(...ys), top: Math.max(...ys) }
+    })
+  }
+  it('fill the height without a gap: ground floor and cornice in their own size, floors as many as fit', () => {
+    // 21 metres in all, so 15 between for floors of three: a front of 15 metres has three bays.
+    const all = rows(face(15, 22)), low = [...new Set(all.map((r) => r.low.toFixed(3)))].map(Number).sort((a, b) => a - b)
+    expect(low).toEqual([1, 5, 8, 11, 14, 17, 20])
+    expect(Math.max(...all.map((r) => r.top))).toBeCloseTo(22, 4)
+    expect(all.filter((r) => r.name === 'floor').length).toBe(5); expect(all.filter((r) => r.name === 'pier').length).toBe(10)
+  })
+  it('stretch the floors a little where the height does not divide', () => {
+    const all = rows(face(5, 23)), tops = all.map((r) => r.top), lows = all.map((r) => r.low)
+    for (const t of tops) if (t < 22.99) expect(lows.some((l) => Math.abs(l - t) < 1e-3)).toBe(true)
+  })
+  it('leave out what a lower part of the house hides', () => {
+    const all = rows(face(15, 22, 11))
+    expect(Math.min(...all.map((r) => r.low))).toBeCloseTo(11, 4)
+    expect(all.some((r) => r.name === 'shop')).toBe(false)
+  })
+  it('come in odd numbers where the front has a middle', () => {
+    expect(rows(face(20, 22)).filter((r) => r.name === 'cornice').length % 2).toBe(1)
+  })
+  it('do not run on over a step in height, or where another roof begins', () => {
+    expect(straightened([face(10, 22, 1), { ...face(10, 22, 11), x0: 10, x1: 20 }]).length).toBe(2)
+  })
+})
+
+describe('window panes', () => {
+  it('know where they are in their window, and no two bays are alike', () => {
+    const pane = new Faces().quad([1, 2, 0], [3, 2, 0], [3, 5, 0], [1, 5, 0], [0, 0, 0], [0.1, 0, 0, GLASS]).build()
+    glazed(pane)
+    const t = pane.attributes.tone.array
+    expect([t[0], t[1], t[3], t[4], t[6], t[7]]).toEqual([0, 0, 1, 0, 1, 1])
+    const one: Kit = { over: 1, bays: ['bay'], high: 6, wide: 4 }
+    const [lump] = lumps(lay([{ x0: 0, z0: 0, x1: 8, z1: 0, foot: 0, top: 6, kit: one }], new Map([['bay', pane]])).pieces), own = lump.near.attributes.tone.array
+    expect(own[2]).not.toBeCloseTo(own[4 * 3 + 2], 3)
+  })
+})
+
 describe('the models file', () => {
   it('has every landmark, king and bay that is asked for', () => {
     const file = gunzipSync(readFileSync('public/models/landmarks.glb.gz')), names = new Set(JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()).nodes.map((n: { name: string }) => n.name))
-    const asked = [...SPOTS.map((s) => s.name), 'rail', 'king', ...Object.values(KITS).flat().flatMap((k) => [...k.bays, ...(k.pier ? [k.pier[0]] : [])])]
+    const asked = [...SPOTS.map((s) => s.name), 'rail', 'king', ...[...Object.values(KITS), ...Object.values(GREAT)].flat().flatMap(wanted)]
     expect(asked.filter((n) => !names.has(n))).toEqual([])
     expect(KINGS.length).toBeGreaterThan(20)
   })
