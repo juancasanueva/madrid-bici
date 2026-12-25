@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
-import { attribute, finding, float, mix, normalWorldGeometry, positionWorld, smoothstep, step, vec3 } from '../look/tsl'
+import { attribute, Discard, finding, float, mix, normalWorldGeometry, positionWorld, smoothstep, step, vec3 } from '../look/tsl'
 import type { City } from './data'
 import type { Floor } from './floor'
 import { noise } from './ground'
@@ -60,12 +60,15 @@ export function buildPaint(city: City, floor: Floor, light: Light) {
   const f = finding(() => {
     const at = positionWorld.xz
     const mark = attribute('own', 'float'), own_ = mark.abs()
-    const tar = look.tint(S.asphalt, at.div(2.6)).r
-    const patches = noise(at.mul(1.9)).mul(0.5).add(noise(at.mul(7.3)).mul(0.3))
-    // Paint stays longest in the hollows of the asphalt.
-    const left = smoothstep(0.24, 0.52, patches.add(float(0.62).sub(own_.mul(0.34))).sub(tar.mul(0.55)))
-    const road = look.grain(S.asphalt, at.div(2.6)).mul(vec3(0.13, 0.127, 0.122))
-    return { colour: mix(road, mix(vec3(0.05, 0.26, 0.1), vec3(0.56, 0.55, 0.52), step(0, mark)).mul(noise(at.mul(0.6)).mul(0.2).add(0.8)), left.mul(0.92)), rough: float(0.72) }
+    const stones = look.grain(S.asphalt, at.div(1.25)).x, cracks = look.grain(S.cracked, at.div(3.1)).x
+    // Paint goes first where wheels pass, on the tops of the stones and along cracks.
+    const patches = noise(at.mul(0.9).add(17)).mul(0.5).add(noise(at.mul(4.7)).mul(0.34)).toVar()
+    const left = patches.add(float(0.72).sub(own_.mul(0.3))).sub(stones.sub(1).mul(0.42)).sub(float(1).sub(cracks).max(0).mul(0.55)).toVar()
+    // What is gone shows the street below; what is about to go has let the tar through.
+    Discard(left.lessThan(0.7))
+    const thin = smoothstep(0.7, 0.98, left).mul(0.6).add(0.4), dirt = noise(at.mul(0.45).add(60)).mul(0.6).add(noise(at.mul(2.3).add(7)).mul(0.4))
+    const hue = mix(vec3(0.045, 0.21, 0.085), mix(vec3(0.4, 0.375, 0.335), vec3(0.55, 0.54, 0.51), dirt), step(0, mark))
+    return { colour: hue.mul(thin).mul(stones.mul(0.3).add(0.7)), rough: float(0.72) }
   })
   const material = light.dress(new THREE.MeshStandardNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), { albedo: f.colour, rough: f.rough, face: normalWorldGeometry })
   const mesh = new THREE.Mesh(g, material)
