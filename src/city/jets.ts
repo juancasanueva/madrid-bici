@@ -1,5 +1,6 @@
 /** Fountains that play: every drop flies its own arc over and over, worked out from the clock alone. */
 import * as THREE from 'three/webgpu'
+import { evening } from '../light/hour'
 import { dice } from '../core/dice'
 import type { Light } from '../look/lit'
 import { SUN } from '../light/bake'
@@ -80,7 +81,7 @@ export class Jets {
     const toSun = max(dot(normalize(eye).negate(), bake.sun), 0), glint = step(0.95, chance(7)).mul(1.6).mul(flies)
     const sun = bake.sunColour.mul(bake.sunlit(at, 0.5)).mul(SUN).mul(toSun.pow(6).mul(0.8).add(0.5).add(glint))
     const d = uv().sub(0.5).length().mul(2), thin = varying(min(thick.div(wide), 1).mul(0.95).mul(mist.oneMinus()).add(mist.mul(t.oneMinus()).mul(min(t.mul(8), 1)).mul(0.16)))
-    m.colorNode = vec4(varying(bake.skyColour.mul(0.6).add(sun)), thin.mul(exp(d.mul(d).mul(-2.4)).sub(0.09).max(0)))
+    m.colorNode = vec4(varying(bake.skyColour.mul(0.6).add(sun).add(vec3(0.5, 0.49, 0.44).mul(evening))), thin.mul(exp(d.mul(d).mul(-2.4)).sub(0.09).max(0)))
     // Leaves the motion of what is behind as it is.
     m.mrtNode = mrt({ velocity: vec4(0) })
     this.group.name = 'jets'

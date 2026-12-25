@@ -1,7 +1,8 @@
+import { float } from 'three/tsl'
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { bulbs } from '../src/city/props'
-import { Glows } from '../src/look/glow'
+import { Beams, Glows } from '../src/look/glow'
 
 const shape = (points: [number, number, number, number][]) => {
   const g = new THREE.BufferGeometry()
@@ -46,5 +47,25 @@ describe('halos of moving lamps', () => {
     for (let i = 0; i < 9; i++) g.add(i, 1, 0, 0.5, 0, -1, [1, 1, 1], 1)
     g.end()
     expect(g.count).toBe(4)
+  })
+})
+
+describe('light of head lamps on the road', () => {
+  const light: any = { bake: { ground: () => float(0) } }
+  it('is gathered for the cars close by', () => {
+    const b = new Beams(light, 3)
+    b.begin(new THREE.Vector3(0, 1.6, 0))
+    b.add(10, 0, 0, -1, 13, 6, 1)
+    b.add(500, 0, 0, -1, 13, 6, 1)
+    expect(b.count).toBe(1)
+    for (let i = 0; i < 9; i++) b.add(i, 0, 0, -1, 13, 6, 1)
+    b.end()
+    expect(b.count).toBe(3)
+  })
+  it('leaves nothing on the road when all lamps are off', () => {
+    const b = new Beams(light, 3)
+    b.begin(new THREE.Vector3()); b.add(1, 0, 0, -1, 13, 6, 1); b.end()
+    b.begin(new THREE.Vector3()); b.end()
+    expect([...(b as any).size.array.slice(0, 3)]).toEqual([0, 0, 0])
   })
 })

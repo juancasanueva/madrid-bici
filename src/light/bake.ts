@@ -37,6 +37,9 @@ export class Bake {
    * a: pools of light under lamps and before shop windows, see look/glow.ts.
    */
   readonly marks = texture(white())
+  /** The lamp of the bicycle: its place on the map, metres over the street, strength; and where it points. */
+  readonly torch = shared(new THREE.Vector4(0, 0, 0.85, 0))
+  readonly aim = shared(new THREE.Vector3(0, 0, -1))
   /** Middle and reach of the sharp shadows near the rider. */
   readonly near = shared(new THREE.Vector4(0, 0, 0, 46))
   readonly land: THREE.DataTexture
@@ -94,6 +97,9 @@ export class Bake {
         const { tone, more, way } = this.lit(xz, up)
         // Where lamps stand all around their ways cancel out: that part comes from everywhere.
         sum.assign(tone.mul(min(more, 7)).mul(max(dot(way, normal), 0).add(float(1).sub(way.length()).max(0).mul(0.32)).add(0.05)))
+        const { torch, aim } = this, to = vec3(torch.x.sub(xz.x), torch.z.sub(up), torch.y.sub(xz.y)).toVar(), far = to.length().max(0.3).toVar()
+        to.divAssign(far)
+        sum.addAssign(vec3(1, 0.95, 0.86).mul(torch.w).mul(smoothstep(0.9, 0.99, dot(to, aim).negate())).mul(max(dot(to, normal), 0)).div(far.mul(far).add(0.8)).mul(smoothstep(34, 14, far)))
       })
       return sum
     })()

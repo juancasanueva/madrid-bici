@@ -1,10 +1,10 @@
 /** The one way everything in the city takes its light: sun with shadows, sky by openness, light from sunny walls. */
 import * as THREE from 'three/webgpu'
 import { SUN, type Bake } from '../light/bake'
-import { ember, horizon, level } from '../light/hour'
+import { ember, evening, horizon, level } from '../light/hour'
 import type { Look } from './surfaces'
 import {
-  Fn, If, Loop, shared, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, mrt, velocity, type Node,
+  Fn, If, Loop, shared, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, step, mrt, velocity, type Node,
 } from './tsl'
 
 export interface Skin {
@@ -87,7 +87,10 @@ export class Light {
       const pane = mix(vec3(0.075, 0.095, 0.125), vec3(0.5, 0.47, 0.42), smoothstep(0.68, 0.7, own).mul(smoothstep(0.3, 0.34, fract(up.div(3.4)))))
       const band = smoothstep(0.05, 0.02, abs(fract(up.div(3.4)).sub(0.03)))
       const face = mix(tone.mul(float(1).sub(band.mul(0.35))), pane, hole).mul(smoothstep(0, 1.2, up).mul(0.5).add(0.5))
-      colour.assign(face.mul(bake.sunColour.mul(lit.mul(SUN)).add(bake.skyColour.mul(0.34)).add(glow.mul(0.8))))
+      colour.assign(face.mul(bake.sunColour.mul(lit.mul(SUN)).add(bake.skyColour.mul(0.34)).add(glow.mul(0.8)).add(bake.lamplight(p.xz.add(wall.xz.mul(1.5)), up, wall))))
+      // Lamps behind every other pane, and the shops below.
+      const home = step(0.52, fract(own.mul(37.7))).mul(fract(own.mul(91.3)).mul(0.6).add(0.3)), shop = smoothstep(3.1, 2.8, up).mul(smoothstep(0.35, 0.6, up)).mul(step(0.3, house))
+      colour.addAssign(vec3(1, 0.68, 0.36).mul(max(hole.mul(home), shop.mul(0.55))).mul(evening))
     }).Else(() => {
       colour.assign(this.look.skyAt(vec3(r.x, abs(r.y).max(0.02), r.z)))
       if (spark) {

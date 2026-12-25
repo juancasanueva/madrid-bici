@@ -30,7 +30,7 @@ import { Bike, type Post as Pole } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
-import { buildHalos, Glows, shopPools, spread } from './look/glow'
+import { Beams, buildHalos, Glows, shopPools, spread } from './look/glow'
 import { Herd } from './core/herd'
 import { Grass } from './city/grass'
 import { Jets } from './city/jets'
@@ -89,9 +89,9 @@ export async function start() {
   bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
-  const halos = buildHalos(props.lamps, light), glows = new Glows(light)
+  const halos = buildHalos(props.lamps, light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
-  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, paint, wear, landmarks.group, beyond)
+  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, paint, wear, landmarks.group, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -118,7 +118,7 @@ export async function start() {
   rider.bicycle.visible = false
 
   await facades.ready
-  bake.survey(renderer, scene, [halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
+  bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun, new Lamplight([...props.shining, ...shopLamps(facades.made.shops, facades.made.signs)], W, H, (x, z) => city.field.wall(x, z)))
   await day.begin((s) => (line.textContent = `${hour === 'evening' ? 'lighting the lamps' : 'getting the light right'} ${Math.round(s * 100)}%`))
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
@@ -257,9 +257,16 @@ export async function start() {
     spray.update(dt, mode === 'ride' ? bike : null, driving.traffic.cars, camera.position)
     jets.update(camera.position)
     glows.begin(camera.position)
-    driving.shine(glows)
+    beams.begin(camera.position)
+    const lit = day.hour === 'evening'
+    // The bicycle's own lamp looks a little down on the road.
+    const wx = Math.sin(bike.heading), wz = -Math.cos(bike.heading)
+    bake.torch.value.set(bike.x + wx * 0.85, bike.z + wz * 0.85, 0.85, lit && mode === 'ride' ? 12 : 0)
+    bake.aim.value.set(wx, -0.1, wz).normalize()
+    driving.shine(glows, beams, lit)
     props.shine(glows)
     glows.end()
+    beams.end()
     post.render()
     frames++
     ;(window as any).frames = frames

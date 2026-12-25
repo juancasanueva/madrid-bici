@@ -204,7 +204,9 @@ def dusk():
     side = np.abs((wide - u + w / 2) % w - w / 2) * 360 / w
     # Broad light and the drawing of the clouds are kept apart: the first is made anew, the second stays.
     bright = top @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-    broad = np.exp(cv2.GaussianBlur(np.log(bright + 1e-3), (0, 0), 170))
+    # All around without a seam.
+    round_ = np.concatenate([bright[:, -600:], bright, bright[:, :600]], 1)
+    broad = np.exp(cv2.GaussianBlur(np.log(round_ + 1e-3), (0, 0), 170))[:, 600:-600]
     drawing = (bright / broad).clip(0.35, 2.6)[..., None]
     hue = top / np.maximum(top.max(-1, keepdims=True), 1e-3)
     ember = np.exp(-((side / 62) ** 2))

@@ -1,5 +1,6 @@
 /** What house fronts are made of, as the shaders see it: walls, panes, blinds, and the pictures they are painted with. */
 import * as THREE from 'three/webgpu'
+import { evening } from '../light/hour'
 import { picture } from '../core/load'
 import { S, type Look } from '../look/surfaces'
 import { If, Fn, abs, atan, clamp, float, floor, fract, max, min, mix, normalize, pow, saturate, select, sin, smoothstep, step, texture, vec2, vec3, type Node } from '../look/tsl'
@@ -158,14 +159,16 @@ export const pane = (look: Look, at: Node, own: Node, eye: Node, wide: Node, blu
   // Heavy curtains to the sides, or thin white ones all over, as most in Madrid.
   const curtain = smoothstep(drawn.mul(0.5).add(0.35), drawn.mul(0.5).add(0.39), u).mul(step(kind, 0.38))
   const sheer = step(0.38, kind).mul(step(kind, 0.72)).mul(smoothstep(0.02, 0.05, abs(cloth.x))).mul(mix(0.78, 0.94, fract(own.mul(5.7))))
-  const lit = step(0.8, fract(own.mul(23.9)))
+  // By day a lamp burns here and there, in the evening somebody is in behind every other window: under a warm lamp, a white one, or before a screen.
+  const lit = step(mix(0.8, 0.52, evening), fract(own.mul(23.9))), mood = fract(own.mul(87.1))
+  const lamp = mix(vec3(1.05, 0.8, 0.5), select(mood.lessThan(0.62), vec3(1.15, 0.76, 0.4), select(mood.lessThan(0.93), vec3(1.05, 0.92, 0.72), vec3(0.3, 0.45, 0.85))).mul(fract(own.mul(141.7)).mul(0.9).add(0.45)), evening)
   const layer = floor(fract(own.mul(61.3)).mul(3.99)).add(HOMES)
   const room = seenRoom(look, layer, vec2(at.x.add(fract(own.mul(9.1)).sub(0.5).mul(1.4)), at.y.add(0.35)), normalize(eye), 2.2, 2.9, 4.2, blur)
-  const inside = room.mul(mix(vec3(0.085, 0.08, 0.075), vec3(1.05, 0.8, 0.5), lit))
+  const inside = room.mul(mix(vec3(0.085, 0.08, 0.075).mul(mix(1, 0.12, evening)), lamp, lit))
   const linen = mix(vec3(0.42, 0.41, 0.39), mix(vec3(0.4, 0.3, 0.22), vec3(0.3, 0.12, 0.09), step(0.7, fract(own.mul(3.3)))), step(kind, 0.38)).mul(folds)
   const cover = max(curtain, sheer)
   // Cloth takes the light of the street; the room gives what it has.
-  return { colour: linen.mul(cover), glow: inside.mul(float(1).sub(cover)).add(linen.mul(cover).mul(lit).mul(vec3(0.7, 0.5, 0.28))) }
+  return { colour: linen.mul(cover), glow: inside.mul(float(1).sub(cover)).add(linen.mul(cover).mul(lit).mul(mix(vec3(0.7, 0.5, 0.28), lamp.mul(0.85), evening))) }
 }
 
 /** An office behind its pane: a ceiling of white boards with lamps let into it, grey desks and walls, a cloth let down against the sun. at: from the middle of the pane and from its sill. */

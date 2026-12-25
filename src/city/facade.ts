@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { evening } from '../light/hour'
 import { Herd, reader, settled, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
@@ -453,9 +454,11 @@ export function buildFacades(city: City, light: Light) {
     const window = mix(mix(frame, glass, pane), slats, blind).mul(shade)
     const colour = mix(mix(w.colour.mul(0.95), w.colour.mul(1.12).add(0.03), max(sill, edge.mul(0.8))), window, hole)
     const inside = hole.mul(pane).mul(float(1).sub(blind)).toVar()
-    return { colour, rough: mix(0.88, 0.15, inside), slope: w.slope.mul(float(1).sub(hole)) }
+    // In the evening somebody is at home behind some of them.
+    const home = step(0.56, fract(own.mul(31.3))).mul(evening), lamp = mix(vec3(1, 0.62, 0.3), vec3(0.95, 0.8, 0.58), step(0.6, fract(own.mul(57.1)))).mul(fract(own.mul(91.7)).mul(0.5).add(0.25))
+    return { colour, rough: mix(0.88, 0.15, inside), slope: w.slope.mul(float(1).sub(hole)), glow: lamp.mul(home).mul(inside.add(blind.mul(pane).mul(0.06))).mul(shade) }
   })
-  const plain = light.dress(settled(new THREE.MeshStandardNodeMaterial()), { albedo: g.colour, rough: g.rough, normal: bend(normalize((THREE as any).TSL.normalWorldGeometry), g.slope) })
+  const plain = light.dress(settled(new THREE.MeshStandardNodeMaterial()), { albedo: g.colour, rough: g.rough, normal: bend(normalize((THREE as any).TSL.normalWorldGeometry), g.slope), glow: g.glow })
   for (const geometry of others) {
     const mesh = new THREE.Mesh(geometry, plain)
     // Without this they stand in full sun wherever they are: a bright slit between two houses, white gables in dark streets.

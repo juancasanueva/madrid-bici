@@ -290,7 +290,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
       const l = { x: x + b.x * c - b.z * s, y: y + b.y, z: z + b.x * s + b.z * c }, high = Math.max(l.y - city.land.at(l.x, l.z), 2.5), steel = names[kind] === 'lampsteel'
       lamps.push({ ...l, r: steel ? 1.3 : 0.85, tone: [0.62, 0.4, 0.17] })
       // All lamps of a post together light the street below as much as one would.
-      shining.push({ x: l.x, z: l.z, high, power: (steel ? 0.62 : 0.55) / at.get(names[kind])!.length, tone: steel ? [1, 0.79, 0.52] : [1, 0.69, 0.38], reach: Math.min(7 + high * 2.6, 30) })
+      shining.push({ x: l.x, z: l.z, high, power: (steel ? 0.8 : 0.72) / at.get(names[kind])!.length, tone: steel ? [1, 0.79, 0.52] : [1, 0.69, 0.38], reach: Math.min(7 + high * 2.6, 30) })
     }
     const [forth, high, power, tone, reach] = GLEAMS[names[kind]] ?? []
     if (power) shining.push({ x: x - s * forth!, z: z + c * forth!, high: high!, power, tone: tone!, reach: reach! })
@@ -344,13 +344,13 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
       const go = step(t, GREEN), slow = step(GREEN, t).mul(step(t, GREEN + 0.05)), stop = step(GREEN + 0.05, t)
       const walk = step(GREEN + 0.08, t).mul(step(t, 0.94))
       const red = mix(stop, float(1).sub(walk), foot), amber = slow.mul(float(1).sub(foot)), lime = mix(go, walk, foot)
-      const shone = vec3(1, 0.05, 0.02).mul(red).mul(step(feel.w, 2.5)).add(vec3(1, 0.42, 0.03).mul(amber).mul(step(2.5, feel.w).mul(step(feel.w, 3.5)))).add(vec3(0.04, 1, 0.42).mul(lime).mul(step(3.5, feel.w)))
+      const shone = vec3(1, 0.012, 0.008).mul(red).mul(step(feel.w, 2.5)).add(vec3(1, 0.3, 0.01).mul(amber).mul(step(2.5, feel.w).mul(step(feel.w, 3.5)))).add(vec3(0.02, 0.9, 0.3).mul(lime).mul(step(3.5, feel.w)))
       const dull = select(feel.w.lessThan(2.5), vec3(0.09, 0.008, 0.006), select(feel.w.lessThan(3.5), vec3(0.1, 0.05, 0.006), vec3(0.006, 0.06, 0.03)))
       colour.assign(mix(colour, dull, lamp))
       const milk = step(4.5, feel.w).mul(step(feel.w, 5.5)), ad = step(5.5, feel.w)
       const sheet = poster(prints, local, way, seed).mul(ad)
       colour.assign(mix(mix(colour, vec3(0.62, 0.55, 0.42), milk), sheet, ad))
-      const glow = mix(tone.mul(feel.z), shone.mul(6), lamp).add(vec3(1, 0.62, 0.27).mul(milk).mul(2.6)).add(sheet.mul(0.55))
+      const glow = mix(tone.mul(feel.z), shone.mul(1.25), lamp).add(vec3(1, 0.62, 0.27).mul(milk).mul(2.6)).add(sheet.mul(0.55))
       return { colour, rough: feel.x.add(relief.z.sub(0.5).mul(0.25)), metal: feel.y, glow }
     })
     light.dress(m, { albedo: f.colour, rough: f.rough, metal: f.metal, face, glow: f.glow })
