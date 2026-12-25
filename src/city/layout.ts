@@ -106,7 +106,8 @@ export function layout(city: City): Layout {
     const st = styles[front.block]
     const floors = t[BLOCK.floors], foot = t[BLOCK.foot], low = t[BLOCK.low], up = t[BLOCK.up]
     const long = Math.hypot(front.x1 - front.x0, front.z1 - front.z0)
-    if (long < 0.35) continue
+    // Even the shortest side is built, or one looks through the house.
+    if (long < 0.03) continue
     const ax = (front.x1 - front.x0) / long, az = (front.z1 - front.z0) / long
     const turn = Math.atan2(-az, -ax), nx = az, nz = -ax
     const n = long < 1.7 ? 1 : Math.max(1, Math.round(long / st.bay))

@@ -28,6 +28,7 @@ import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
 import { shopPools, spread } from './look/glow'
+import { Herd } from './core/herd'
 import { Leaves } from './city/leaves'
 import { Focus } from './ride/focus'
 import { EYE, Rider } from './ride/rider'
@@ -62,6 +63,7 @@ export async function start() {
   const bake = new Bake(city)
   bake.sun.value.copy(look.sun)
   const light = new Light(bake, look)
+  Herd.roofs = (xz) => bake.top(xz)
   const sun = new THREE.DirectionalLight(bake.sunColour.value as THREE.Color, SUN * Math.PI)
   sun.position.copy(look.sun).multiplyScalar(300)
   scene.add(sun, sun.target)
@@ -215,12 +217,13 @@ export async function start() {
     camera.updateMatrixWorld()
     const foot = shadow.follow(camera)
     bake.near.value.set(foot.x, foot.y, foot.z, shadow.reach)
+    Herd.look(camera.position, camera.position.y - city.land.at(camera.position.x, camera.position.z), city.town.gates)
     for (const herd of herds) herd.update(renderer, camera, look.sun, foot, shadow.reach, 1)
     leaves.update(renderer, dt, clock.value, middle(), mode === 'ride' ? bike : null, driving.traffic.cars)
     post.render()
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls, scene, post, light, city, leaves } })
+  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls, scene, post, light, city, leaves, Herd } })
   void EYE
 }

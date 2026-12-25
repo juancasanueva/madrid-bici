@@ -60,3 +60,14 @@ describe('shops', () => {
   })
   it('keep to the width of their bay', () => { for (const s of shops) expect(s[OPEN]).toBeLessThan(s[WIDE]) })
 })
+
+describe('walls', () => {
+  it('stay closed where the outline of a house has a very short side', () => {
+    const blocks = new Float32Array(BLOCK.width), walls = new Float32Array(WALL.width * 2)
+    blocks[BLOCK.plot] = 9000; blocks[BLOCK.floors] = 5; blocks[BLOCK.year] = 1890; blocks[BLOCK.foot] = 600; blocks[BLOCK.low] = 4.4; blocks[BLOCK.up] = 3.4; blocks[BLOCK.high] = 18
+    walls.set([0, 0, 0, 14, 0, 0, 18, 0]); walls.set([0, 14, 0, 14, 0.2, 0, 18, 0], WALL.width)
+    const made = layout({ blocks, walls, land: { at: () => 600 }, town: { trade: {}, gates: [], streets: [], names: [] } } as any)
+    const strip = cells(made, C.blank).filter((c) => Math.abs(c[WIDE] - 0.2) < 1e-3)
+    expect(strip.reduce((sum, c) => sum + c[5], 0)).toBeCloseTo(18, 0)
+  })
+})

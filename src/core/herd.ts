@@ -3,7 +3,7 @@
  * and how finely it is drawn, and writes the lists and the counts the draw calls read. A second list feeds the shadows.
  */
 import * as THREE from 'three/webgpu'
-import { Fn, If, float, int, uint, vec3, storage, instanceIndex, uniform, uniformArray, atomicAdd, atomicStore, dot, select, type Node } from '../look/tsl'
+import { Break, Fn, If, Loop, float, int, uint, vec3, storage, instanceIndex, uniform, uniformArray, atomicAdd, atomicStore, dot, select, vec2, type Node } from '../look/tsl'
 
 export interface Kind {
   name: string
@@ -15,12 +15,40 @@ export interface Kind {
   shadow?: number
 }
 
+/** Looks along the way to a thing for houses that hide it. */
+const STEPS = 28
+/** Metres over the ground below which the eye is down between the houses. */
+const LOW = 8
+/** Ways through houses that are watched at a time. */
+export const SEEN_THROUGH = 8
+/** The nearest ways through houses, given as [x, z, x, z, width]: the middle, half the width and half the length of each. */
+export function throughs(gates: [number, number, number, number, number][], x: number, z: number) {
+  const all = gates.map(([a, b, c, d, wide]) => [(a + c) / 2, (b + d) / 2, wide / 2, Math.hypot(c - a, d - b) / 2])
+    .sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z)).slice(0, SEEN_THROUGH)
+  while (all.length < SEEN_THROUGH) all.push([1e6, 1e6, 0, 0])
+  return all
+}
 export const SHADOW_LAYER = 1
 
 /** What a material needs to find the record of the thing it draws. */
 export interface View { record: Node; listed: Node; stride: number }
 
 export class Herd {
+  /** Height of the roofs at a place on the map, set before the first herd is made: what stands behind houses is not drawn. */
+  static roofs: ((xz: Node) => Node) | null = null
+  /** 0 draws the hidden ones as well, to compare. */
+  static readonly hides = uniform(1)
+  /** 1 while the eye is down between the houses. From above them one sees through gaps too narrow for this test. */
+  private static readonly low = uniform(0)
+  private static readonly gates = uniformArray(Array.from({ length: SEEN_THROUGH }, () => new THREE.Vector4(1e6, 1e6, 0, 0)), 'vec4')
+  /** Told once a picture where the eye is, how high over the ground, and which ways lead through houses. */
+  static look(eye: THREE.Vector3, over: number, gates: [number, number, number, number, number][]) {
+    const near = throughs(gates, eye.x, eye.z)
+    near.forEach((g, i) => (Herd.gates.array[i] as THREE.Vector4).set(g[0], g[1], g[2], g[3]))
+    const [x, z, , half] = near[0]
+    // In such a way there is a roof overhead, but nothing is hidden.
+    Herd.low.value = over < LOW && Math.hypot(x - eye.x, z - eye.z) > half + 2.5 ? 1 : 0
+  }
   readonly group = new THREE.Group()
   readonly data: THREE.StorageBufferAttribute
   private readonly planes = uniformArray(Array.from({ length: 6 }, () => new THREE.Vector4()), 'vec4')
@@ -104,6 +132,31 @@ export class Herd {
         const place = atomicAdd(counts.element(slot.mul(5).add(1)), uint(1))
         write.element(starting.element(slot).add(place)).assign(me)
       }
+      const { roofs } = Herd
+      if (roofs) If(shown.greaterThan(0.5).and(away.greaterThan(18)).and(Herd.hides.mul(Herd.low).greaterThan(0.5)), () => {
+        // Hidden if houses stand before its top along five lines, from its left to its right.
+        const to = ball.xyz.sub(this.eye).toVar(), long = to.xz.length().max(0.1).toVar()
+        const side = vec3(to.z.negate(), 0, to.x).div(long).mul(ball.w).toVar(), top = to.add(vec3(0, ball.w, 0)).toVar()
+        const sees = vec3(1).toVar(), more = vec2(1).toVar()
+        // Neither what it stands before nor what it is part of counts.
+        const last = float(1).sub(ball.w.add(4.5).div(long)).toVar()
+        Loop(STEPS, ({ i }: any) => {
+          const t = float(i).add(1).div(STEPS).mul(last)
+          const at = (way: Node) => { const p = this.eye.add(way.mul(t)); return select(roofs(p.xz).greaterThan(p.y.add(1.3)), 0, 1) }
+          sees.mulAssign(vec3(at(top.sub(side)), at(top), at(top.add(side))))
+          more.mulAssign(vec2(at(top.sub(side.mul(0.4))), at(top.add(side.mul(0.4)))))
+          If(sees.x.add(sees.y).add(sees.z).add(more.x).add(more.y).lessThan(0.5), () => { Break() })
+        })
+        // What one may see through a way that leads under a house is drawn as well.
+        const through = float(0).toVar()
+        Loop(SEEN_THROUGH, ({ i }: any) => {
+          const g = Herd.gates.element(i), way = g.xy.sub(this.eye.xz).toVar()
+          const t = dot(way, to.xz).div(long.mul(long)).clamp(0, 1).toVar(), past = way.sub(to.xz.mul(t)).length()
+          // Upper floors stay hidden: the line to their foot runs above the ceiling, 4 m, with 2 m for sloping ground.
+          through.assign(through.max(select(past.lessThan(g.z.add(ball.w).add(0.8)).and(to.y.sub(ball.w).mul(t).lessThan(6)), 1, 0)))
+        })
+        shown.mulAssign(sees.x.max(sees.y).max(sees.z).max(more.x).max(more.y).max(through))
+      })
       If(shown.greaterThan(0.5), () => {
         const level = int(-1).toVar()
         for (let l = levels - 2; l >= 0; l--) {
