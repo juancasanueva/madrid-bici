@@ -46,21 +46,66 @@ describe('what hangs on the fronts', () => {
 })
 
 describe('shops', () => {
-  const shops = cells(old, C.shop)
+  const bars = town(60, 1890, { cafe: Array.from({ length: 60 }, (_, i) => [i * 14 + 4, 0]), bank: Array.from({ length: 60 }, (_, i) => [i * 14 + 11, 0]) })
+  const each = [old, bars, town(60, 2005, { clothes: Array.from({ length: 60 }, (_, i) => [i * 14 + 7, 0]) })]
+  const shopOf = (c: Float32Array) => Math.floor(c[EXTRA] / 16)
+  /** Where an opening or a thing lies on the front: left, right, bottom, top. */
+  const box = (c: Float32Array, grow = 0) => [c[X] - c[OPEN] / 2 - grow, c[X] + c[OPEN] / 2 + grow, c[Y] + c[8], c[Y] + c[8] + c[7]]
+  const cross = (a: number[], b: number[]) => a[0] < b[1] - 1e-3 && b[0] < a[1] - 1e-3 && a[2] < b[3] - 1e-3 && b[2] < a[3] - 1e-3
   it('show a room that goes with what they sell', () => {
-    expect(shops.length).toBeGreaterThan(60)
-    for (const s of shops) { const sign = s[EXTRA] % 128, room = Math.floor(s[EXTRA] / 128); expect(ROOMS[Math.floor(sign / SIGNS_A_TRADE)]).toContain(room) }
-  })
-  it('that share a sign share one room behind both windows', () => {
-    for (let i = 1; i < shops.length; i++) {
-      const [a, b] = [shops[i - 1], shops[i]]
-      if (a[BLOCK_] !== b[BLOCK_] || a[EXTRA] !== b[EXTRA] || !a[REACH] || !b[REACH] || a[REACH] === b[REACH] || Math.abs(a[X] - b[X]) > a[WIDE] * 1.1) continue
-      // The model's x runs against the wall's.
-      expect(-a[X] + a[REACH]).toBeCloseTo(-b[X] + b[REACH], 3)
+    for (const made of each) {
+      expect(made.signs.length).toBeGreaterThan(30)
+      for (const s of made.signs) { expect(ROOMS[s.trade]).toContain(s.room); expect(Math.floor(s.line / SIGNS_A_TRADE)).toBe(s.trade) }
+      for (const c of cells(made, C.shop, C.entry, C.board)) expect(shopOf(c)).toBeLessThan(made.signs.length)
     }
-    expect(shops.some((s) => s[REACH] !== 0)).toBe(true)
   })
-  it('keep to the width of their bay', () => { for (const s of shops) expect(s[OPEN]).toBeLessThan(s[WIDE]) })
+  it('have one door, one board over all their bays, and panes that end level under it', () => {
+    for (const made of each) made.signs.forEach((sign, k) => {
+      const bays = cells(made, C.shop, C.entry).filter((c) => shopOf(c) === k), board = cells(made, C.board).filter((c) => shopOf(c) === k)
+      expect(cells(made, C.entry).filter((c) => shopOf(c) === k).length).toBe(1)
+      expect(board.length).toBe(1)
+      expect(bays.reduce((sum, c) => sum + c[WIDE], 0)).toBeCloseTo(board[0][WIDE], 2)
+      expect(sign.size).toBeLessThan(board[0][7])
+      expect(sign.wide).toBeCloseTo(board[0][OPEN], 3)
+      for (const c of bays) {
+        const [, , , top] = box(c)
+        expect(top).toBeLessThanOrEqual(board[0][Y]); expect(top).toBeGreaterThan(board[0][Y] - 0.2)
+        expect(c[7]).toBeGreaterThan(2)
+        // Behind all the panes lies one room; the model's x runs against the wall's.
+        expect(-c[X] + c[REACH]).toBeCloseTo(-board[0][X], 3)
+        expect(c[OPEN]).toBeLessThan(c[WIDE])
+      }
+    })
+  })
+  it('keep their boards under the first floor', () => { for (const made of each) for (const c of cells(made, C.board)) { expect(c[Y] + c[7]).toBeLessThan(604.4 - 0.35); expect(c[Y]).toBeGreaterThan(602.2) } })
+  it('hang signs over the pavement high enough for a head, and clear of the windows', () => {
+    let seen = 0
+    for (const made of each) {
+      const holes = cells(made, C.french, C.simple, C.shutter, C.wide, C.stone, C.modern, C.panel).map((c) => box(c))
+      for (const c of cells(made, C.blade)) {
+        seen++
+        expect(c[Y]).toBeGreaterThan(602.4)
+        const own = [c[X] - 0.09, c[X] + 0.09, c[Y], c[Y] + c[7]]
+        expect(holes.filter((o) => cross(own, o))).toEqual([])
+      }
+    }
+    expect(seen).toBeGreaterThan(15)
+  })
+  it('have nothing screwed on where a window or a door is', () => {
+    let seen = 0
+    for (const made of [...each, late]) {
+      const holes = cells(made, C.french, C.simple, C.shutter, C.wide, C.stone, C.modern, C.panel, C.door, C.lobby, C.grille, C.shop, C.entry).map((c) => box(c))
+      // What hangs on the rail of a balcony stands out from the wall; cash machines are let into the shop front.
+      for (const c of cells(made, C.note)) if (c[REACH] === 0) { seen++; expect(holes.filter((o) => cross(box(c), o))).toEqual([]) }
+    }
+    expect(seen).toBeGreaterThan(60)
+  })
+  it('of one house lie side by side without a gap or an overlap', () => {
+    for (const made of each) {
+      const all = cells(made, C.board).sort((a, b) => a[X] - b[X])
+      for (let i = 1; i < all.length; i++) expect(all[i][X] - all[i][WIDE] / 2).toBeGreaterThanOrEqual(all[i - 1][X] + all[i - 1][WIDE] / 2 - 1e-2)
+    }
+  })
 })
 
 describe('houses of the last seventy years', () => {
@@ -103,7 +148,7 @@ describe('houses of the last seventy years', () => {
     blocks[BLOCK.plot] = 9000; blocks[BLOCK.floors] = 5; blocks[BLOCK.year] = 1970; blocks[BLOCK.foot] = 600; blocks[BLOCK.low] = 4.4; blocks[BLOCK.up] = 3.4; blocks[BLOCK.high] = 18
     walls.set([0, 0, 0, 21, 0, 0, 18, 0])
     // The street falls three metres along the house.
-    const made = layout({ blocks, walls, land: { at: (x: number) => 598 - x / 7 }, town: { trade: {}, gates: [], streets: [], names: [] } } as any), low = [...made.kinds].map((k, i) => [...made.cells.subarray(i * CELL, (i + 1) * CELL), k]).filter((c) => c[Y] < 604 && ![C.pipe, C.cool, C.plants, C.toldo, C.pane, C.fins, C.belt].includes(c[CELL]))
+    const made = layout({ blocks, walls, land: { at: (x: number) => 598 - x / 7 }, town: { trade: {}, gates: [], streets: [], names: [] } } as any), low = [...made.kinds].map((k, i) => [...made.cells.subarray(i * CELL, (i + 1) * CELL), k]).filter((c) => c[Y] < 604 && ![C.pipe, C.cool, C.plants, C.toldo, C.pane, C.fins, C.belt, C.note, C.cable, C.board, C.blade, C.lamp, C.canopy, C.roller].includes(c[CELL]))
     const columns = new Map<string, number[][]>()
     for (const c of low) { const k = c[X].toFixed(1); if (!columns.has(k)) columns.set(k, []); columns.get(k)!.push(c) }
     let between = 0
@@ -119,6 +164,14 @@ describe('houses of the last seventy years', () => {
     const tops = cells(old, C.french, C.stone, C.simple, C.shutter).filter((c) => Math.floor(c[EXTRA] / LAST) === 1)
     expect(tops.length).toBeGreaterThan(30)
     for (const c of tops) expect(c[Y]).toBeCloseTo(600 + 4.4 + 3 * 3.4, 1)
+  })
+})
+
+describe('ground floors of offices without a shop', () => {
+  it('are of glass, not of barred windows', () => {
+    const offices = town(60, 1985, {}, 1)
+    for (const c of cells(offices, C.grille)) expect(['curtain', 'office', 'panel', 'light']).not.toContain(offices.styles[c[BLOCK_]].way)
+    expect(cells(offices, C.curtain).filter((c) => c[Y] < 601).length).toBeGreaterThan(20)
   })
 })
 

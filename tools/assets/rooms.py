@@ -23,7 +23,7 @@ ROOMS = [
     ("gear_store", 240), ("poly_haven_studio", 290), ("aft_lounge", 180), ("wooden_lounge", 160),
     ("lythwood_lounge", 55), ("anniversary_lounge", 300), ("combination_room", 75), ("lythwood_room", 60),
 ]
-BLUR = {15: [(0.0, 0.3, 1.0, 1.0)]}
+BLUR = {10: [(0.638, 0.475, 0.715, 0.56)], 15: [(0.0, 0.3, 1.0, 1.0)]}
 
 
 def panorama(name):
@@ -56,7 +56,7 @@ def view(k, name, bearing):
 
 if __name__ == "__main__":
     views = [view(k, *r) for k, r in enumerate(ROOMS)]
-    half = len(views) // 2
-    sheet = np.concatenate([np.concatenate(views[:half]), np.concatenate(views[half:])], 1)
+    # Two a row, in the order the game reads them.
+    sheet = np.concatenate([np.concatenate(views[i:i + 2], 1) for i in range(0, len(views), 2)])
     Image.fromarray(sheet).save(OUT / "rooms.webp", quality=80, method=6)
     print(sheet.shape, (OUT / "rooms.webp").stat().st_size // 1024, "KB")

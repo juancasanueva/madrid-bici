@@ -1,37 +1,38 @@
 import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
-import { bend, roomSeen, S } from '../look/surfaces'
-import { is, office, pane, slatted, spot, wall, WALLS, Walls, type Dress } from './fronts'
+import { bend, S } from '../look/surfaces'
+import { clad, hall, is, lettered, office, pane, seenRoom, Signs, slatted, spot, wall, WALLS, Walls, type Dress } from './fronts'
 import {
-  Fn, If, abs, attribute, cameraPosition, clamp, cos, dot, finding, flat, float, floor, fract, fwidth, max, min, mix, mod, normalize, positionPrevious, positionWorld, saturate, select, pow, sin, smoothstep, step,
-  storage, texture, uint, varying, vec2, vec3, vec4, normalGeometry, positionGeometry, sign, type Node,
+  Fn, If, abs, attribute, cameraPosition, cos, dot, finding, flat, float, floor, fract, fwidth, max, min, mix, mod, normalize, positionPrevious, positionWorld, saturate, select, pow, sin, smoothstep, step,
+  storage, uint, varying, vec2, vec3, vec4, normalGeometry, positionGeometry, sign, type Node,
 } from '../look/tsl'
 import { BLOCK, H, W, WALL, type City } from './data'
 import { dice, noise, stones } from './ground'
-import { CELL, FINISH, layout, WAYS, type Layout } from './layout'
+import { CELL, FINISH, layout, NOTE, WAYS, type Layout } from './layout'
 import { C, P, pieces } from './modules'
-import { SIGN, signSheet } from './signs'
+import { SHOP, shopRow } from './shops'
+import { CARDS } from './signs'
 
 /** How far the small things are drawn. */
-const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0], [C.fins]: [45, 200, 900], [C.coping]: [45, 150, 5000], [C.pane]: [40, 140, 0] }
+const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0], [C.fins]: [45, 200, 900], [C.coping]: [45, 150, 5000], [C.pane]: [40, 140, 0], [C.board]: [30, 110, 1600], [C.roller]: [40, 160, 0], [C.blade]: [35, 190, 0], [C.lamp]: [30, 90, 0], [C.note]: [30, 85, 0], [C.cable]: [35, 110, 0], [C.canopy]: [35, 260, 0] }
 /** Pieces drawn by the shader for shops and small things, the rest is the house itself. */
-const STREET = new Set<number>([C.shop, C.arcade, C.plants, C.toldo, C.cool])
+const STREET = new Set<number>([C.shop, C.entry, C.arcade, C.plants, C.toldo, C.cool, C.board, C.roller, C.blade, C.lamp, C.note, C.cable, C.canopy])
 /** What each shader can paint: the shorter the list, the faster it runs. */
 const USED = {
   house: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.base, P.zinc],
-  street: [P.wall, P.shop, P.sign, P.frame, P.base, P.trim, P.iron, P.leaf, P.pot, P.awning, P.vent],
-  far: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.sign, P.shop],
+  street: [P.wall, P.shop, P.clad, P.sign, P.frame, P.base, P.trim, P.iron, P.metal, P.roller, P.blade, P.note, P.canvas, P.wire, P.bulb, P.leaf, P.pot, P.awning, P.vent],
+  far: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.sign, P.shop, P.clad],
   clear: [P.clear],
 }
 const linear = (hex: number) => new THREE.Color().setHex(hex)
 /** Paint as it is in the open: a little deeper in colour than on the card. */
 const warmed = (hex: number, share: number) => { const c = linear(hex), m = (c.r + c.g + c.b) / 3; return c.setRGB(m + (c.r - m) * 1.18, m + (c.g - m) * 1.18, m + (c.b - m) * 1.18).multiplyScalar(share) }
 
-/** What the shaders know about each house: wall, trim, paint and slat colours; and after them how long the letters of each sign are. */
-function styleTable(made: Layout, letters: Float32Array) {
-  const data = new Float32Array(made.styles.length * 16 + letters.length * 4)
-  letters.forEach((long, i) => { data[made.styles.length * 16 + i * 4] = long })
+/** What the shaders know about each house: wall, trim, paint and slat colours; and after the houses the shops. */
+function styleTable(made: Layout) {
+  const data = new Float32Array(made.styles.length * 16 + Math.max(made.signs.length, 1) * SHOP * 4)
+  made.signs.forEach((s, i) => data.set(shopRow(s), made.styles.length * 16 + i * SHOP * 4))
   made.styles.forEach((st, i) => {
     const later = st.way !== 'none', wall = later ? linear(st.wall).multiplyScalar(0.86) : warmed(st.wall, 0.7), trim = later ? linear(st.trim).multiplyScalar(0.8) : warmed(st.trim, 0.7), frame = linear(st.frame), slats = linear(st.slats)
     data.set([wall.r, wall.g, wall.b, st.layer, trim.r, trim.g, trim.b, WAYS.indexOf(st.way), frame.r, frame.g, frame.b, st.seed, slats.r, slats.g, slats.b, st.manner === 'stone' ? 1 : 0], i * 16)
@@ -41,8 +42,8 @@ function styleTable(made: Layout, letters: Float32Array) {
 
 export function buildFacades(city: City, light: Light) {
   const made = layout(city)
-  const { map: signs, letters } = signSheet()
-  const table = styleTable(made, letters)
+  const signs = new Signs(made.plates)
+  const table = styleTable(made)
   const look = light.look
 
   const walls = new Walls()
@@ -103,12 +104,18 @@ export function buildFacades(city: City, light: Light) {
       const kind = cell3.y, kinds = (...n: number[]) => is(kind, ...n)
       const half = cell.z.mul(0.5), tall = cell.w
       const low = step(0.1, cell3.w).toVar(), up = mix(float(9), inCell.y, low).toVar()
-      const isShop = select(kinds(C.shop), 1, 0).toVar(), later = step(0.5, style.trim.w).toVar()
-      const last = select(kinds(C.shop, C.arcade), 0, step(3.5, mod(cell3.z, 8))).toVar()
-      // Shops keep the number of their sign and of the room behind in one number.
-      const sign_ = select(isShop.greaterThan(0.5), mod(cell3.z, 128), float(0)).toVar(), taste = fract(sign_.mul(0.377).add(style.seed.mul(7.9))).toVar()
-      const paintOf = (n: Node) => mix(mix(mix(vec3(0.022, 0.05, 0.036), vec3(0.11, 0.022, 0.02), step(0.22, n)), mix(vec3(0.018, 0.018, 0.02), vec3(0.02, 0.035, 0.065), step(0.6, n)), step(0.4, n)), mix(vec3(0.42, 0.38, 0.3), vec3(0.16, 0.08, 0.036), step(0.88, n)), step(0.74, n))
-      const front_ = paintOf(taste).toVar(), wooden = isShop.mul(step(0.5, fract(taste.mul(13.1)))).toVar()
+      const isShop = select(kinds(C.shop, C.entry), 1, 0).toVar(), later = step(0.5, style.trim.w).toVar()
+      const last = select(cell3.z.greaterThan(15.5).or(kinds(C.arcade)), 0, step(3.5, mod(cell3.z, 8))).toVar()
+      // What the shop behind this is like: letters and room, front, board, ink, the rest.
+      const stall = part_ === 'house' || part_ === 'clear' ? null : (() => {
+        const has = kinds(C.shop, C.entry, C.board, C.roller, C.blade, C.lamp, C.canopy), first = select(has, floor(cell3.z.div(16)), float(0)).mul(SHOP).add(made.styles.length * 4 + 0.5)
+        const get = (k: number) => table.element(uint(first.add(k))).toVar()
+        const [a, b, c, d, e] = [0, 1, 2, 3, 4].map(get)
+        return { line: a.x, long: a.y, kind: a.z, room: a.w, paint: b.rgb, front: b.w, board: c.rgb, size: c.w, ink: d.rgb, glow: d.w, high: e.x, word: floor(e.y), wordLong: fract(e.y).mul(32), seed: e.z, drawing: e.w }
+      })()
+      const taste = stall ? stall.seed : float(0), front_ = stall ? select(stall.front.lessThan(0.5), style.frame.rgb, stall.paint) : style.frame.rgb
+      // Panes and boards of a shop lie before the wall it was built into.
+      const cast = float(1).toVar(), ray = vec3(dot(sun.xz, axis), sun.y, dot(sun.xz, outward)).toVar()
 
       if (far) {
         // Looks through the opening on to what lies behind it, so that windows keep their depth however far they are.
@@ -117,7 +124,7 @@ export function buildFacades(city: City, light: Light) {
         const inside = step(abs(x), reach).mul(step(0, y)).mul(step(y, tall)).mul(step(0.5, kind)).toVar()
         const deep = select(kinds(C.closed), 0.1, cell2.y), b = middle.add(slant.mul(deep)).toVar()
         const seen = inside.mul(step(abs(b.x), reach)).mul(step(0, b.y)).mul(step(b.y, tall)).toVar()
-        const paned = float(1).sub(select(kinds(C.door, C.shop, C.arcade), 1, 0)), thin = step(blur, 0.14)
+        const paned = float(1).sub(select(kinds(C.door, C.shop, C.entry, C.arcade), 1, 0)), thin = step(blur, 0.14)
         const share = max(fract(own.mul(13.7)).mul(1.9).sub(0.9), 0.04)
         If(inside.greaterThan(0.5), () => {
           // The sides of the hole, or its back.
@@ -134,7 +141,7 @@ export function buildFacades(city: City, light: Light) {
             }).ElseIf(paned.greaterThan(0.5), () => {
               const bars = max(step(half.sub(0.07), abs(b.x)).mul(float(1).sub(across)), max(step(abs(fract(b.x.div(cell.x).mul(3).add(0.5)).sub(0.5)), 0.03).mul(across), max(step(abs(b.x), 0.05).mul(float(1).sub(across)).mul(select(kinds(C.panel), 0, 1)), step(abs(b.y.sub(tall.mul(0.74))), 0.04).mul(float(1).sub(later))))).mul(thin)
               code.assign(select(b.y.greaterThan(tall.sub(share.mul(tall))), P.blind, select(bars.greaterThan(0.5), P.frame, P.glass)))
-            }).Else(() => { code.assign(select(kinds(C.door), P.door, P.shop)) })
+            }).Else(() => { code.assign(select(kinds(C.door), P.door, select(isShop.mul(step(b.y, mix(0.09, 0.57, step(7.5, mod(cell3.z, 16))))).greaterThan(0.5), P.clad, select(isShop.mul(step(abs(abs(b.x).sub(half.mul(0.5))), half.mul(0.5).sub(0.05))).lessThan(0.5).and(isShop.greaterThan(0.5)), P.frame, P.shop)))) })
           })
           // What stands in the plane of the wall itself hides all that.
           const solid = step(7.5, mod(cell3.z, 16)), cutIn = select(kinds(C.loggia, C.attic), 1, 0)
@@ -150,8 +157,6 @@ export function buildFacades(city: City, light: Light) {
         code.assign(select(ring.greaterThan(0.5), select(later.greaterThan(0.5), P.metal, P.trim), code))
         const slatsHere = select(kinds(C.shutter), 1, 0).mul(step(half, abs(x))).mul(step(abs(x), half.mul(1.52))).mul(step(0, y)).mul(step(y, tall))
         code.assign(select(slatsHere.greaterThan(0.5), P.louvre, code))
-        const board = isShop.mul(step(abs(x), half.add(0.12))).mul(step(tall.add(0.04), y)).mul(step(y, tall.add(0.62)))
-        code.assign(select(board.greaterThan(0.5), P.sign, code))
         const isWide = select(kinds(C.wide, C.terrace), 1, 0), full = select(kinds(C.terrace), 1, 0)
         const rail = step(0.05, cell2.z).mul(float(1).sub(isShop)).mul(select(kinds(C.glassy), 0, 1))
         const railed = rail.mul(step(y, 1.02)).mul(step(-0.2, y)).mul(max(step(abs(x), half.add(0.28)), isWide))
@@ -160,9 +165,12 @@ export function buildFacades(city: City, light: Light) {
         code.assign(select(cover.greaterThan(0.5), select(y.lessThan(0.02).or(full.mul(solid).greaterThan(0.5)), P.slab, P.iron), code))
         If(cover.greaterThan(0.5), () => { sunk.assign(0) })
         code.assign(select(select(kinds(C.grille), 1, 0).mul(inside).mul(step(0.86, fract(abs(x).div(half).mul(4)))).greaterThan(0.5), P.iron, code))
+        If(kinds(C.board), () => { code.assign(part); sunk.assign(0) })
       }
 
       type Part = [number[], () => void]
+      /** The front of a shop, whatever it is made of; the wall of the house where it has none. */
+      const dressed = () => { const c = clad(look, walls, signs, stall!.front, front_, stall!.seed, at, up, blur); colour.assign(c.colour); slope.assign(c.slope); rough.assign(c.rough) }
       const wallHere: Part = [[P.wall], () => {
         const w = wall(look, walls, style, at, up, blur, cell.y)
         colour.assign(w.colour); slope.assign(w.slope); rough.assign(w.rough)
@@ -206,13 +214,7 @@ export function buildFacades(city: City, light: Light) {
           colour.assign(look.grain(S.granite, at.div(0.9)).mul(mix(vec3(0.3, 0.29, 0.275), vec3(0.09, 0.088, 0.086), later.mul(step(0.5, fract(style.seed.mul(43)))))).mul(float(1).sub(slabs.joint.mul(0.6))).mul(dice(slabs.cell).mul(0.2).add(0.85)).mul(smoothstep(-0.1, 0.5, up).mul(0.4).add(0.6)))
           rough.assign(mix(0.8, 0.35, later)); slope.assign(vec2(0))
         })
-        // Old shops stand in a front of painted wood that takes up the whole bay.
-        const panel = wooden.mul(step(middle.y, tall.add(0.7))).mul(step(0.24, up))
-        If(panel.greaterThan(0.5), () => {
-          const px = side.sub(half), board = smoothstep(0.012, 0.03, min(abs(px.sub(0.09)), min(abs(middle.y.sub(0.75)), abs(middle.y.sub(tall.sub(0.25))))))
-          colour.assign(front_.mul(board.mul(0.45).add(0.55)).mul(noise(at.mul(vec2(19, 1.3))).mul(0.24).add(0.88)))
-          rough.assign(0.42); slope.assign(vec2(0))
-        })
+        if (stall) If(isShop.mul(step(0.5, stall.front)).mul(step(middle.y, tall.add(0.07).add(stall.high))).greaterThan(0.5), dressed)
         // Soot gathers beside and below the openings, and it is dim right under the eaves.
         const e = max(side.sub(half), max(middle.y.sub(tall), under))
         crease.mulAssign(mix(1, smoothstep(0, 0.22, abs(e)).mul(0.25).add(0.75), opening)).mulAssign(mix(1, smoothstep(-0.1, 1.5, lip).mul(0.5).add(0.5), last.mul(flush).mul(mix(1, 0.3, later))))
@@ -227,12 +229,13 @@ export function buildFacades(city: City, light: Light) {
           rough.assign(0.82)
         }],
         [[P.base], () => { colour.assign(look.grain(S.granite, at.div(0.9)).mul(vec3(0.34, 0.33, 0.31))); rough.assign(0.6) }],
-        [[P.frame], () => { colour.assign(mix(style.frame.rgb, front_, isShop).mul(noise(at.mul(9)).mul(0.16).add(0.86))); rough.assign(mix(0.46, 0.34, later)) }],
+        [[P.frame], () => { colour.assign(front_.mul(noise(at.mul(9)).mul(0.16).add(0.86))); rough.assign(mix(0.46, 0.34, later)) }],
         [[P.glass], () => {
           const works = select(kinds(C.curtain, C.ribbon), 1, 0).toVar(), q = middle.toVar(), mine = own.toVar(), wide = cell.z.toVar()
           // In walls of glass every pane has a room of its own.
           If(works.greaterThan(0.5), () => { const n = select(kinds(C.curtain), 2, 3), k = floor(middle.x.div(cell.x).add(0.5).mul(n)); mine.assign(fract(own.add(k.mul(0.381)))); wide.assign(cell.x.div(n)); q.x.assign(middle.x.sub(k.add(0.5).div(n).sub(0.5).mul(cell.x))) })
           If(works.greaterThan(0.5), () => { const g = office(q, mine, eye, tall, floor(positionWorld.y.div(cell.y))); colour.assign(g.colour); glow.assign(g.glow) })
+            .ElseIf(kinds(C.lobby), () => { colour.assign(vec3(0.012)); glow.assign(hall(walls, vec2(middle.x, middle.y), eye, style.seed)) })
             .Else(() => { const g = pane(look, q, mine, eye, wide, blur); colour.assign(g.colour); glow.assign(g.glow) })
           rough.assign(0.05)
           // Old panes are never quite flat; new ones are, but each hangs its own way and bulges a little.
@@ -261,40 +264,77 @@ export function buildFacades(city: City, light: Light) {
           const wood = mix(vec3(0.095, 0.05, 0.026), vec3(0.03, 0.055, 0.04), step(0.6, style.seed))
           colour.assign(wood.mul(walls.grain(WALLS.wood, at.yx.div(1.4))).mul(noise(at.mul(vec2(26, 1.4))).mul(0.2).add(0.9))); rough.assign(0.36)
         }],
-        [[P.sign], () => {
-          const id = sign_
-          // Long names shrink until they fit the board, with a little room at both ends.
-          const share = min(1, cell.z.add(0.04).div(max(table.element(uint(id.add(0.5)).add(made.styles.length * 4)).x, 0.1))).toVar()
-          const q = vec2(middle.x.div(SIGN.wide), middle.y.sub(cell.w).sub(0.04).div(SIGN.tall).sub(0.5)).div(share).add(0.5).toVar()
-          const ink = texture(signs, vec2(mod(id, 4).add(clamp(q.x, 0.002, 0.998)).div(4), floor(id.div(4)).add(float(1).sub(clamp(q.y, 0.03, 0.97))).div(32))).level(clamp(blur.mul(110).div(share).log2(), 0, 5))
-          colour.assign(ink.rgb.mul(0.92)); rough.assign(0.45)
-          glow.assign(ink.rgb.mul(ink.rgb).mul(vec3(1, 0.86, 0.66)).mul(mix(0.12, 0.6, step(0.55, fract(taste.mul(29))))))
-        }],
+        ...(stall ? [[[P.clad], () => {
+          If(stall.front.lessThan(0.5), () => { colour.assign(style.trim.rgb.mul(noise(at.mul(vec2(3, 1))).mul(0.2).add(0.8))); rough.assign(0.6) }).Else(dressed)
+          // Dust on ledges.
+          colour.assign(mix(colour, vec3(0.2, 0.185, 0.165), smoothstep(0.5, 0.9, face.y).mul(0.5)))
+        }], [[P.sign], () => {
+          const flank = step(abs(dot(face.xz, outward)), 0.5), q = vec2(middle.x, middle.y.sub(tall.mul(0.5)))
+          const b = lettered(look, walls, signs, stall, q, vec2(half, tall.mul(0.5)), at, eye, ray, blur, part_ === 'street')
+          colour.assign(mix(b.colour, stall.board.mul(0.7), flank)); rough.assign(mix(b.rough, 0.45, flank)); slope.assign(b.slope.mul(float(1).sub(flank))); metal.assign(b.metal.mul(float(1).sub(flank)))
+          glow.assign(b.glow.mul(float(1).sub(flank))); cast.assign(mix(b.cast, 1, flank)); crease.assign(mix(b.crease, 1, flank))
+        }], [[P.blade], () => {
+          // Read from along the street: the drawing of the trade on a disc or a box, or a word that climbs up the wall.
+          const way = sign(dot(face.xz, axis)), tallOne = step(0.5, cell2.y), disc = step(7.5, mod(cell3.z, 16)), reach = cell2.z
+          const q = vec2(inCell.z.sub(select(disc.greaterThan(0.5), 0.45, reach.add(0.14).mul(0.5))).mul(way).negate(), middle.y.sub(tall.mul(0.5))).toVar(), soft = max(blur, 0.0015)
+          const wide = reach.sub(0.14).mul(0.5), edge = select(disc.greaterThan(0.5), float(0.31).sub(q.length()), min(wide.sub(abs(q.x)), tall.mul(0.5).sub(abs(q.y))))
+          const size = min(wide.mul(1.1), tall.sub(0.35).div(stall.wordLong)), box = float(0.44)
+          const d = select(tallOne.greaterThan(0.5), signs.away(stall.word, vec2(q.y, q.x.negate()), size, blur), float(0.5).sub(signs.mark(stall.drawing, 0, vec2(q.x, q.y.negate()).div(box).add(0.5), blur.div(box))).mul(2 * 24 / 256).mul(box))
+          const on = max(smoothstep(soft.mul(0.6), soft.mul(-0.6), d), smoothstep(0.006, 0.002, abs(edge.sub(0.03))).mul(saturate(float(0.012).div(soft)))).mul(step(0, edge))
+          const face_ = mix(stall.board, stall.ink, on), lit = step(0.5, stall.glow)
+          colour.assign(face_.mul(mix(noise(at.mul(5)).mul(0.14).add(0.88), 0.6, lit))); rough.assign(0.3)
+          glow.assign(face_.mul(lit).mul(1.5).mul(smoothstep(-0.05, 0.1, edge).mul(0.4).add(0.6)))
+        }], [[P.note], () => {
+          const q = vec2(middle.x.div(cell.z).add(0.5), float(1).sub(middle.y.div(tall))).toVar(), n = cell3.z, fine = blur.div(cell.z), edge = min(half.sub(abs(middle.x)), min(middle.y, tall.sub(middle.y)))
+          If(n.greaterThan(NOTE.street - 0.5), () => {
+            // Blue enamel with a white line.
+            const ink = max(smoothstep(0.35, 0.65, signs.plate(n.sub(NOTE.street), q, fine)), smoothstep(0.004, 0.002, abs(edge.sub(0.014))))
+            colour.assign(mix(vec3(0.018, 0.05, 0.2), vec3(0.78, 0.78, 0.75), ink)); rough.assign(0.16)
+          }).ElseIf(n.greaterThan(NOTE.number - 0.5), () => {
+            // A tile with the number of the house, one to three figures.
+            const m = floor(n.sub(NOTE.number).add(0.5)), count = select(m.greaterThan(99.5), 3, select(m.greaterThan(9.5), 2, 1)), u = q.x.sub(0.5).mul(1.75).add(count.mul(0.5)), k = floor(u)
+            const figure = floor(m.div(pow(float(10), count.sub(1).sub(k))).add(1e-3)).mod(10), inside = step(0, u).mul(step(u, count))
+            const ink = smoothstep(0.47, 0.53, signs.mark(figure, 1, vec2(fract(u).sub(0.5).mul(0.62).add(0.5), q.y.sub(0.5).mul(1.12).add(0.5)), fine)).mul(inside)
+            colour.assign(mix(vec3(0.72, 0.71, 0.66), vec3(0.02, 0.05, 0.19), max(ink, smoothstep(0.004, 0.002, abs(edge.sub(0.01)))))); rough.assign(0.14)
+          }).Else(() => { colour.assign(signs.card(n, q, fine).mul(0.8)); rough.assign(0.4); glow.assign(colour.mul(select(is(n, CARDS.cash), 0.5, 0))) })
+        }], [[P.canvas], () => {
+          // Cloth in the colour of the shop, plain or striped, bleached where the sun lies on it.
+          const u = middle.x.add(half), stripe = step(0.5, fract(u.div(cell.z.div(floor(cell.z.div(0.44)).add(0.5))))).mul(step(0.45, fract(stall.seed.mul(19.9)))), cloth = select(stall.paint.g.greaterThan(0.35), vec3(0.32, 0.07, 0.035), stall.paint.mul(1.25).add(0.012))
+          colour.assign(mix(cloth, vec3(0.58, 0.55, 0.48), stripe).mul(noise(at.mul(vec2(3, 0.9))).mul(0.24).add(0.8))); rough.assign(0.9)
+          slope.assign(vec2(sin(u.mul(9).add(stall.seed.mul(40))).mul(0.05), 0))
+          glow.assign(colour.mul(smoothstep(0, -0.5, face.y)).mul(light.bake.sunlit(positionWorld.add(vec3(0, 0.4, 0)), 0.5)).mul(vec3(1.1, 0.95, 0.7)))
+        }], [[P.roller], () => {
+          // The iron shutter, painted over by night.
+          const rib = fract(middle.y.div(0.085)), seen = saturate(float(0.05).div(blur.add(1e-4)).sub(0.4)), t = fract(stall.seed.mul(91)), wide = float(2.1)
+          const n = floor(fract(stall.seed.mul(43).add(floor(at.x.div(wide)).mul(0.37))).mul(16)), q = vec2(fract(at.x.div(wide)), float(1.5).sub(up).div(wide).add(0.5))
+          const tag = signs.mark(n, 2, q, blur.div(wide)).mul(step(0, q.y)).mul(step(q.y, 1)).mul(step(0.3, t))
+          const spray = mix(vec3(0.02, 0.02, 0.025), mix(vec3(0.05, 0.16, 0.34), mix(vec3(0.42, 0.06, 0.1), vec3(0.6, 0.6, 0.62), step(0.75, fract(t.mul(57)))), step(0.5, fract(t.mul(57)))), step(0.35, fract(t.mul(23))))
+          const run = walls.tint(WALLS.grime, at.div(vec2(3.1, 2.7))).rgb
+          colour.assign(mix(mix(vec3(0.3, 0.305, 0.3), stall.paint.mul(0.8).add(0.03), step(0.6, fract(t.mul(5.3)))), spray, tag).mul(mix(0.8, mix(0.5, 1.05, smoothstep(0, 0.4, rib).mul(smoothstep(1, 0.8, rib).mul(0.3).add(0.7))), seen)).mul(float(1).sub(run.b.mul(0.3).add(run.g.mul(0.4)))))
+          slope.assign(vec2(0, rib.sub(0.5).mul(-0.9).mul(seen))); rough.assign(0.48)
+        }], [[P.wire], () => { colour.assign(vec3(0.02)); rough.assign(0.6) }], [[P.bulb], () => { colour.assign(vec3(0.6)); glow.assign(vec3(3.2, 2.5, 1.6)) }],
         [[P.shop], () => {
-          // Behind the glass a photographed room, one for each pair of bays; in the arcades of the square the walk under them.
-          const cave = step(C.arcade - 0.5, kind)
-          const way = normalize(eye)
-          const room = roomSeen(look, mix(floor(cell3.z.div(128)), 19, cave), vec2(middle.x.sub(cell2.z), middle.y), way, 4.3, cell.w.add(0.45), 8.4, blur)
-          const lamp = mix(0.4, 0.76, fract(taste.mul(31.7)))
+          // Behind the glass a photographed room, one for each shop; in the arcades of the square the walk under them.
+          const cave = select(kinds(C.arcade), 1, 0), way = normalize(eye), old = step(7.5, mod(cell3.z, 16)).mul(isShop), porch = select(kinds(C.entry), 1, 0).mul(step(0.5, sunk))
+          // A pane that stands back looks into the same room from the same place.
+          const q = middle.sub(way.xy.div(way.z.abs().max(0.1)).mul(max(sunk.sub(0.24), 0)).mul(float(1).sub(cave)))
+          const room = seenRoom(look, mix(stall.room, 19, cave), vec2(q.x.sub(cell2.z), q.y), way, 4.3, cell.w.add(0.45), 8.4, blur)
           colour.assign(vec3(0.012))
-          glow.assign(room.mul(vec3(1.12, 0.96, 0.78)).mul(lamp).mul(mix(1, 0.16, cave)))
-          rough.assign(mix(0.05, 0.9, cave))
-          // Bills and stickers on the inside of the pane.
-          const spot_ = middle.sub(vec2(0, 0.35)).div(vec2(0.31, 0.43)), which = floor(spot_), number = dice(which.add(floor(own.mul(300)))), on = fract(spot_).sub(0.5).add(vec2(number, fract(number.mul(9))).sub(0.5).mul(0.3))
-          const bill = step(0.968, number).mul(step(abs(on.x), 0.3)).mul(step(abs(on.y), 0.32)).mul(step(0, which.y)).mul(step(which.y, 3.5)).mul(float(1).sub(cave))
-          const print = step(0.5, fract(on.y.mul(9))).mul(step(abs(on.x), 0.22)).mul(step(on.y, 0.12))
-          colour.assign(mix(colour, mix(vec3(0.62, 0.6, 0.55), mix(vec3(0.6, 0.42, 0.1), vec3(0.45, 0.06, 0.05), step(0.993, number)), step(0.984, number)).mul(float(1).sub(print.mul(0.6))), bill)); glow.mulAssign(float(1).sub(bill)); rough.assign(mix(rough, 0.6, bill))
-          // Some have their iron shutter down, painted over by night.
-          const shut = step(0.9, fract(taste.mul(17.9))).mul(step(fract(sign_.div(12).floor().mul(0.21)), 0.8)).mul(isShop)
-          If(shut.greaterThan(0.5), () => {
-            const rib = fract(middle.y.div(0.075)), seen = saturate(float(0.05).div(blur.add(1e-4)).sub(0.4))
-            const q = middle.add(own.mul(50)), swirl = noise(q.mul(1.7)).mul(0.6).add(noise(q.mul(3.1).add(7)).mul(0.4))
-            const paint = smoothstep(0.05, 0.03, abs(swirl.sub(0.5))).mul(smoothstep(2.1, 1.5, middle.y)).mul(step(0.3, fract(taste.mul(91))))
-            const spray = mix(vec3(0.02, 0.02, 0.025), mix(vec3(0.05, 0.16, 0.34), vec3(0.42, 0.06, 0.1), step(0.5, fract(taste.mul(57)))), step(0.4, fract(taste.mul(43))))
-            colour.assign(mix(mix(vec3(0.3, 0.3, 0.29), front_.add(0.05), step(0.6, fract(taste.mul(5.3)))), spray, paint).mul(mix(0.8, mix(0.55, 1.05, smoothstep(0, 0.5, rib)), seen)).mul(noise(at.mul(vec2(2, 0.7))).mul(0.3).add(0.75)))
-            slope.assign(vec2(0, rib.sub(0.5).mul(-0.8).mul(seen))); rough.assign(0.5); glow.assign(vec3(0))
-          })
-        }],
+          glow.assign(room.mul(vec3(1.12, 0.96, 0.78)).mul(mix(0.45, 0.85, fract(taste.mul(31.7)))).mul(mix(1, 0.16, cave)))
+          // Banks work under rows of lamps.
+          If(floor(stall.line.div(12)).equal(6).and(isShop.greaterThan(0.5)), () => { glow.assign(office(vec2(q.x.sub(cell2.z), q.y), float(0.6), eye, float(2.9), float(1)).glow.mul(1.15)) })
+          rough.assign(mix(0.05, 0.9, cave)); slope.assign(vec2(sin(at.y.mul(1.3).add(own.mul(40))), sin(at.x.mul(1.1).add(own.mul(20)))).mul(0.003))
+          // What is stuck to the inside of the pane: hours by the door, prices in a row, a bill or two; the name in white.
+          const food = step(stall.line, 23.5), left = half.negate(), pick = fract(own.mul(77.7)), sill = mix(0.2, 0.72, old), n = float(0).toVar(), on = vec2(9).toVar(), size = float(0.2).toVar()
+          If(porch.greaterThan(0.5), () => { n.assign(select(middle.y.lessThan(1.32), CARDS.pay, select(pick.greaterThan(0.6), CARDS.open, CARDS.hours))); size.assign(select(middle.y.lessThan(1.32), 0.12, 0.2)); on.assign(middle.sub(vec2(left.add(0.36), select(middle.y.lessThan(1.32), 1.2, 1.5)))) })
+            .ElseIf(food.greaterThan(0.5).and(pick.greaterThan(0.35)), () => { n.assign(select(pick.greaterThan(0.7), CARDS.menu, CARDS.prices)); size.assign(0.3); on.assign(middle.sub(vec2(half.sub(0.32), 1.45))) })
+            .ElseIf(food.lessThan(0.5).and(pick.greaterThan(0.45)).and(middle.y.lessThan(sill.add(0.2))), () => { n.assign(CARDS.tag); size.assign(0.085); on.assign(vec2(fract(middle.x.div(0.47).add(own)).sub(0.5).mul(0.47), middle.y.sub(sill.add(0.1)))) })
+            .ElseIf(pick.greaterThan(0.75), () => { n.assign(select(pick.greaterThan(0.93), CARDS.let, select(pick.greaterThan(0.84), CARDS.concert, CARDS.sale))); size.assign(0.42); on.assign(middle.sub(vec2(left.add(0.5), sill.add(0.42)))) })
+          const bill = step(abs(on.x), size.mul(0.5)).mul(step(abs(on.y), size.mul(0.5))).mul(isShop).toVar()
+          If(bill.greaterThan(0.5), () => { colour.assign(signs.card(n, vec2(on.x, on.y.negate()).div(size).add(0.5), blur.div(size)).mul(0.62)); glow.mulAssign(0); rough.assign(0.06) })
+          const small = min(0.13, half.mul(1.5).div(stall.long)), name = smoothstep(max(blur, 0.0015).mul(0.6), max(blur, 0.0015).mul(-0.6), signs.away(stall.line, middle.sub(vec2(select(kinds(C.entry), 0.58, 0), 1.62)), small, blur)).mul(step(0.5, fract(stall.seed.mul(5.9)))).mul(select(kinds(C.shop), step(0.5, mod(cell3.z, 2)), step(2.5, mod(cell3.z, 4)))).mul(isShop).mul(float(1).sub(porch))
+          colour.assign(mix(colour, vec3(0.72, 0.7, 0.66), name)); glow.mulAssign(float(1).sub(name))
+        }]] as Part[] : []),
         [[P.leaf], () => {
           const v = dice(floor(at.mul(17)).add(own.mul(70))), bloom = step(0.78, v).mul(step(0.35, own))
           colour.assign(mix(mix(vec3(0.03, 0.075, 0.02), vec3(0.1, 0.17, 0.05), fract(v.mul(7))), mix(vec3(0.55, 0.05, 0.05), vec3(0.6, 0.2, 0.3), step(0.6, fract(own.mul(9)))), bloom)); rough.assign(0.6)
@@ -317,7 +357,7 @@ export function buildFacades(city: City, light: Light) {
         [[P.zinc], () => { colour.assign(mix(vec3(0.2, 0.205, 0.21), style.wall.rgb.mul(0.8), step(0.5, fract(style.seed.mul(83)))).mul(noise(at.mul(vec2(4, 1.1))).mul(0.4).add(0.66))); rough.assign(0.5) }],
         [[P.clear], () => { colour.assign(vec3(0.1, 0.13, 0.12)); rough.assign(0.05) }],
       ]
-      const used = USED[part_].map((k) => parts.find(([n]) => n.includes(k))!)
+      const used = USED[part_].map((k) => parts.find(([n]) => n.includes(k))!).filter(Boolean)
       let chain: any = null
       for (const [n, work] of new Set(used)) chain = chain ? chain.ElseIf(is(code, ...n), work) : If(is(code, ...n), work)
       if (part_ !== 'clear') chain.Else(() => { colour.assign(vec3(0.05, 0.045, 0.04)); rough.assign(0.9) })
@@ -325,8 +365,8 @@ export function buildFacades(city: City, light: Light) {
       // The hole itself is dim: light comes in from the front only.
       crease.mulAssign(mix(1, float(1).div(sunk.mul(mix(2.1, 0.75, step(1, cell2.y))).add(1)), step(0.01, sunk)))
       // Where the sun comes in through the opening, worked out: far off no shadow is sharp enough for that.
-      const ray = vec3(dot(sun.xz, axis), sun.y, dot(sun.xz, outward)).toVar(), facing = max(ray.z, 0.03), soft = max(blur, 0.012)
-      const hit = middle.add(ray.xy.mul(sunk).div(facing)), free = select(kinds(C.ribbon, C.attic), 9, 0)
+      const facing = max(ray.z, 0.03), soft = max(blur, 0.012)
+      const hit = middle.add(ray.xy.mul(sunk).div(facing)), free = select(kinds(C.ribbon, C.attic, C.board, C.blade, C.note, C.canopy), 9, 0)
       const through = smoothstep(soft.negate(), soft, min(half.add(free).sub(abs(hit.x)), min(tall.sub(hit.y), hit.y.add(0.3))))
       const open = mix(1, through, step(0.02, sunk)).toVar()
       // Balconies and eaves throw theirs down the wall; near the rider the sharp shadows do that.
@@ -334,7 +374,7 @@ export function buildFacades(city: City, light: Light) {
       const over_ = mix(select(reach.greaterThan(0.05), cell2.x.sub(0.1), 90), select(later.greaterThan(0.5), 90, -0.2), last), out_ = mix(reach, 0.6, last)
       const down = cell.y.add(over_).sub(inCell.y).div(max(ray.y, 0.05)), wide_ = select(kinds(C.wide, C.terrace), 9, half.add(0.28)).add(last.mul(9))
       const shade = step(0, down).mul(smoothstep(soft.negate(), soft, out_.sub(facing.mul(down).add(sunk.negate())))).mul(step(abs(middle.x.add(ray.x.mul(down))), wide_)).mul(float(1).sub(low)).mul(away)
-      open.mulAssign(float(1).sub(shade))
+      open.mulAssign(float(1).sub(shade).mul(cast))
       const shine = select(rough.lessThan(0.08), select(kinds(C.curtain).or(kinds(C.ribbon)), 0.13, 0.07), 0.04)
       return { colour, rough, slope, crease, metal, glow, open, sunk, shine }
     })
@@ -355,7 +395,7 @@ export function buildFacades(city: City, light: Light) {
   const shapes = pieces()
   const kinds: Kind[] = shapes.map(([name, forms], k) => ({
     name, shapes: forms,
-    until: UNTIL[k] ?? [38, 125, 5000], shadow: k === C.blank || k === C.belt || k === C.pane ? -1 : 1,
+    until: UNTIL[k] ?? [38, 125, 5000], shadow: k === C.blank || k === C.belt || k === C.pane || k === C.note || k === C.cable || k === C.lamp ? -1 : 1,
   }))
   const herd = new Herd(kinds, made.cells, made.kinds, CELL / 4, (r) => {
     const a = r(0), b = r(1)
@@ -410,7 +450,7 @@ export function buildFacades(city: City, light: Light) {
     mesh.matrixAutoUpdate = false
     herd.group.add(mesh)
   }
-  return { herd, group: herd.group, made, ready: walls.ready }
+  return { herd, group: herd.group, made, ready: Promise.all([walls.ready, signs.ready]) }
 }
 
 function plainWalls(city: City, made: Layout) {

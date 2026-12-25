@@ -3,6 +3,11 @@ import { dice } from '../core/dice'
 import { BLOCK, KERB, WALL, type City } from './data'
 import type { Dressed, Kit } from './kits'
 import { C } from './modules'
+import { BLADE, designShop, FRONT, HOMES, KIND, ROOMS, type Shop } from './shops'
+import { CARDS, SIGNS_A_TRADE } from './signs'
+import { Streets } from './streets'
+
+export { HOMES, ROOMS, SIGNS_A_TRADE }
 
 export type Manner = 'old' | 'stone' | 'modern' | 'mayor'
 /** How later houses are built: brick with cut-in terraces, terraces that stand out, clad offices, walls of glass, large panels, white flats with panes for rails. */
@@ -129,6 +134,16 @@ export function fronts(walls: Float32Array): Front[] {
   return out
 }
 
+/** Tells whether the row of houses turns at the end of a front. */
+function corners(all: Front[]) {
+  const at = new Map<string, [number, number][]>()
+  for (const f of all) { const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0); if (l > 2) for (const [x, z] of [[f.x0, f.z0], [f.x1, f.z1]]) { const k = `${Math.round(x)},${Math.round(z)}`; if (!at.has(k)) at.set(k, []); at.get(k)!.push([(f.x1 - f.x0) / l, (f.z1 - f.z0) / l]) } }
+  return (x: number, z: number, ax: number, az: number) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [bx, bz] of at.get(`${Math.round(x) + i},${Math.round(z) + j}`) ?? []) if (Math.abs(ax * bx + az * bz) < 0.65) return true
+    return false
+  }
+}
+
 /** Four groups of four numbers a cell. */
 export const CELL = 16
 export const TRADES = ['food', 'bar', 'clothes', 'books', 'pharmacy', 'bakery', 'bank', 'hotel', 'other'] as const
@@ -136,12 +151,18 @@ const TRADE_OF: Record<string, number> = {
   restaurant: 0, fast_food: 0, supermarket: 0, convenience: 0, deli: 0, greengrocer: 0, bar: 1, cafe: 1, pub: 1, nightclub: 1, ice_cream: 5, clothes: 2, shoes: 2, fashion_accessories: 2, jewelry: 2, bag: 2,
   books: 3, art: 3, music: 3, stationery: 3, pharmacy: 4, optician: 4, perfumery: 4, cosmetics: 4, beauty: 4, bakery: 5, pastry: 5, confectionery: 5, bank: 6, bureau_de_change: 6, hotel: 7,
 }
-export const SIGNS_A_TRADE = 12
-/** Which pictures of tools/assets/rooms.py go with each trade; those from HOMES on are for the floors above. */
-export const ROOMS = [[0, 1, 2, 3], [0, 4, 6, 7], [8, 9, 10, 11], [12, 13, 14], [15], [5, 6, 2], [17], [18, 19], [9, 10, 11, 14, 16]]
-export const HOMES = 20
+/** What a note on the wall shows: one of CARDS, from here on the number of a house, from there on the name of a street. */
+export const NOTE = { number: 100, street: 1000 }
+/** As many names of streets as the sheet of signs has room for. */
+const PLATES = 512
+/** Signs hang at least this high over the pavement. */
+const HEAD = 2.55
 
 export interface Layout { cells: Float32Array; kinds: Uint32Array; styles: Style[]; shops: { x: number; z: number; nx: number; nz: number; trade: number; wide: number }[]
+  /** How each shop looks; its cells hold its number times 16. */
+  signs: Shop[]
+  /** Names on the plates at the corners. */
+  plates: string[]
   /** Ways through houses, with the height of their ceiling. */
   gates: { x0: number; z0: number; x1: number; z1: number; wide: number; top: number }[]
   /** Fronts that wait for bays from Blender. */
@@ -167,16 +188,28 @@ export function layout(city: City): Layout {
     return found
   }
 
-  const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = [], dressed: Dressed[] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
+  const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = [], signs: Shop[] = [], plates: string[] = [], dressed: Dressed[] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
   const kitOf = (t: Float32Array) => KITS[t[BLOCK.flags] >> 3]?.find((k) => t[BLOCK.high] > k.over)
   const clothed = new Set<number>()
   for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 2 && walls[i + WALL.to] - walls[i + WALL.from] > 5) {
     const [b, x0, z0, x1, z1] = walls.subarray(i, i + 5), t = blocks.subarray(b * BLOCK.width, (b + 1) * BLOCK.width), kit = kitOf(t)
     if (kit) { clothed.add(i); dressed.push({ x0, z0, x1, z1, foot: t[BLOCK.foot], top: t[BLOCK.foot] + t[BLOCK.high], kit }) }
   }
+  const streets = new Streets(town.names, town.streets), all = fronts(walls), turns = corners(all)
+  // There is no room for all of them: those nearest to the middle of the map come first.
+  const middle_ = new Map<string, number>()
+  for (const st of town.streets) { const name = town.names[st.n]; if (name) middle_.set(name, st.c.reduce((least, [x, z]) => Math.min(least, Math.hypot(x, z)), middle_.get(name) ?? Infinity)) }
+  const central = new Set([...middle_].sort((a, b) => a[1] - b[1]).slice(0, PLATES).map(([name]) => name))
+  /** The plate of the street a front looks on to, or -1. */
+  const plateOf = (x: number, z: number) => {
+    const name = streets.near(x, z)?.name
+    if (!name || !central.has(name)) return -1
+    const at = plates.indexOf(name)
+    return at >= 0 ? at : plates.push(name) - 1
+  }
   /** Houses that have their rain pipe. */
   const piped = new Set<number>()
-  for (const front of fronts(walls)) {
+  for (const front of all) {
     const t = blocks.subarray(front.block * BLOCK.width, (front.block + 1) * BLOCK.width)
     const st = styles[front.block], civic = CIVIC.has(t[BLOCK.flags] >> 3)
     const floors = t[BLOCK.floors], foot = t[BLOCK.foot], low = t[BLOCK.low], up = t[BLOCK.up]
@@ -231,6 +264,7 @@ export function layout(city: City): Layout {
     // Later houses: where their terraces are, whether people have glazed them in, fins before the panes, a top floor that steps back.
     const cut = terraced(way, n, some), closing = some.range(0.15, 0.5), solid = some.chance(0.45), finned = (way === 'office' && some.chance(0.55)) || (way === 'curtain' && some.chance(0.3))
     const attic = floors >= 4 && some.chance(way === 'light' || way === 'panel' ? 0.6 : way === 'terrace' ? 0.4 : way === 'brick' ? 0.25 : 0), strewn = some.chance(0.6)
+    const wired = manner === 'old' && some.chance(0.6)
     let free = 0
     /** Flower pots, a sunblind or a cooler on the cell just made. */
     const hang = (i: number, y: number, up: number) => {
@@ -262,27 +296,70 @@ export function layout(city: City): Layout {
       else put(C.modern, i, y, up, Math.min(st.wide, w - 0.8), 1.4, set, 0.16, 0, ends)
       if (kinds[kinds.length - 1] === C.glassy) { hang(i, y, up); put(C.pane, i, y, up, Math.min(st.wide, w - 0.8), Math.min(2.4, up - 0.5), 0.06, 0.26, s % 2 && strewn ? 0.12 : 0.9, 0) } else hang(i, y, up)
     }
+    // The ground floor takes up the slope of the street; where that leaves too much bare wall there are windows between.
+    const bay = Array.from({ length: n }, (_, i) => {
+      const x = front.x0 + ax * w * (i + 0.5), z = front.z0 + az * w * (i + 0.5), here = land.at(x + nx * 0.6, z + nz * 0.6) + KERB, whole = foot + low - here
+      return { x, z, here, rows: plain || manner === 'mayor' || open.has(i) ? 0 : Math.max(0, Math.min(3, Math.floor((whole - 3.9) / BETWEEN))) }
+    })
+    const doorAt = !plain && manner !== 'mayor' && (long > 6 || n < 3) && !(n < 3 && r.chance(0.5)) ? Math.floor(n / 2) : -1
+    const note = (u: number, y: number, wide: number, high: number, code: number, reach = 0) => place(C.note, u, wide, y, high, wide, high, 0, 0, reach, code)
+    /** Bays that belong to a shop. */
+    const sold = new Set<number>()
+    const free_ = (i: number) => i < n && !open.has(i) && i !== doorAt && !sold.has(i)
+    if (!plain && manner !== 'mayor' && !civic) for (let a = 0; a < n; a++) {
+      if (!free_(a)) continue
+      // One to three bays to a shop, as many as stand next to each other at the same height.
+      let b = a + 1
+      const most = r.pick([1, 2, 2, 3, 3])
+      while (b - a < most && (b + 1 - a) * w < 11 && free_(b) && bay[b].rows === bay[a].rows) b++
+      const list = bay.slice(a, b), found = list.map(({ x, z }) => tradeNear(x, z)).find((t) => t >= 0) ?? -1
+      if (!(found >= 0 ? r.chance(0.94) : r.chance(manner === 'stone' ? 0.55 : 0.3))) { a = b - 1; continue }
+      const ceiling = foot + low - bay[a].rows * BETWEEN, ground = Math.max(...list.map((o) => o.here)), wide = (b - a) * w
+      // Where the street has no awnings of its own already, some shops let one out; over those there the board hangs higher.
+      const shaded = list.some(({ x, z }) => Math.abs(Math.sin(Math.round(x / 9) * 12.9 + Math.round(z / 9) * 78.2)) < 0.34)
+      const high = Math.min(r.range(0.46, 0.76), Math.max(ceiling - ground - 0.6 - 2.5, 0.4)), foot_ = Math.min(ceiling - 0.6 - high, ground + (shaded ? 3.42 : r.range(2.85, 3.3)))
+      if (foot_ - ground < 2.35) { a = b - 1; continue }
+      const shop = designShop(r, found >= 0 ? found : 8, wide - 0.24, high, way), k = signs.push(shop) - 1, middle = w * (a + b) / 2, classic = shop.front === FRONT.wood || shop.front === FRONT.tiles ? 8 : 0
+      const entry = a + (b - a === 3 ? 1 : r.chance(0.5) ? 0 : b - a - 1), pier = shop.front === FRONT.metal ? 0.34 : 0.56
+      for (let i = a; i < b; i++) {
+        const { x, z, here, rows } = bay[i], extra = k * 16 + (i === a ? 1 : 0) + (i === b - 1 ? 2 : 0) + classic, whole = foot + low - here - rows * BETWEEN, tall = foot_ - 0.07 - here - 0.04, u = w * (i + 0.5)
+        sold.add(i)
+        // All bays look into one room: its middle lies in the middle of the shop.
+        put(i === entry ? C.entry : C.shop, i, here, whole, w - pier, tall, 0.04, i === entry ? 1.05 : 0.24, u - middle, extra, 0.8)
+        if (shop.down > 0) { const drop = shop.down === 1 ? tall : tall * shop.down; put(C.roller, i, here, whole, w - pier, drop, 0.04 + tall - drop, 0.12, 0, extra) }
+        if (shop.lamps) put(C.lamp, i, foot_ + high, 0.3, 1, 1, 0, 0, 0, extra)
+        shops.push({ x, z, nx, nz, trade: shop.trade, wide: w })
+      }
+      place(C.board, middle, wide, foot_, high, wide - 0.24, high, 0, shop.kind === KIND.box ? 0.2 : 0.08, 0, k * 16 + classic)
+      if (shop.trade === 6) { const i = entry === a ? b - 1 : a; if (i !== entry) note(w * (i + 0.5), bay[i].here + 0.72, 1.0, 1.0, CARDS.cash, 0.02) }
+      if (!shaded && foot_ - ground > 2.8 && shop.trade !== 6 && shop.trade !== 4 && r.chance(shop.trade < 2 ? 0.4 : 0.22)) place(C.canopy, middle, wide, foot_, 1, wide - 0.4, 1, 0, 0, r.range(0.75, 1.05), k * 16)
+      if (shop.blade !== BLADE.none) {
+        // Between two bays, where no window above gets in its way; tall ones climb past the floors, if no balcony runs through there.
+        const u = w * (r.chance(0.5) ? a : b), inside = Math.min(Math.max(u, 0.15), long - 0.15), runs = manner === 'stone' || way === 'terrace' || (manner === 'old' && (st.seed > 0.45 || n >= 3))
+        const tall = shop.blade === BLADE.tall && !runs && floors > 3 && (w - st.wide > 1 || way === 'office' || way === 'curtain')
+        const size = tall ? 2.6 + r.next() * 1.4 : 0.62, y = tall ? foot + low + 0.5 : Math.min(Math.max(foot_ - 0.1, ground + HEAD), foot + low - 0.2 - size)
+        if (y - ground >= HEAD - 0.01) place(C.blade, inside, 0.2, y, size, 0.12, size, 0, tall ? 1 : 0, tall ? 0.72 : 0.7, k * 16 + (!tall && shop.blade === BLADE.disc ? 8 : 0))
+      }
+      a = b - 1
+    }
+    const living_ = way === 'none' || living, number = 1 + Math.floor(st.seed * 131)
     for (let i = 0; i < n; i++) {
-      const x = front.x0 + ax * w * (i + 0.5), z = front.z0 + az * w * (i + 0.5)
-      const here = land.at(x + nx * 0.6, z + nz * 0.6) + KERB
-      // The ground floor takes up the slope of the street; where that leaves too much bare wall there are windows between.
-      const whole = foot + low - here, rows = plain || manner === 'mayor' || open.has(i) ? 0 : Math.max(0, Math.min(3, Math.floor((whole - 3.9) / BETWEEN))), high = whole - rows * BETWEEN
-      const doorAt = Math.floor(n / 2)
+      const { here, rows } = bay[i], whole = foot + low - here, high = whole - rows * BETWEEN
       // Cells at the ends of the house carry its corner stones.
       const ends_ = (i === 0 ? 1 : 0) + (i === n - 1 ? 2 : 0)
-      if (open.has(i)) { /* a way through */ }
+      if (open.has(i) || sold.has(i)) { /* a way through, or a shop */ }
       else if (plain) put(C.blank, i, here, high, 0.1, 0.1, 0, 0.1, 0, 0, 0.8)
       else if (manner === 'mayor') put(C.arcade, i, here, high, w - 0.95, Math.min(high - 0.9, 3.7), 0, 2.4, 0, 0, 0.8)
-      else if (i === doorAt && (long > 6 || n < 3) && !(n < 3 && r.chance(0.5))) { if (way === 'none') put(C.door, i, here, high, Math.min(1.55, w - 0.8), Math.min(high - 0.75, 3.35), 0.05, 0.35, 0, 0, 0.8); else put(C.lobby, i, here, high, Math.min(2.3, w - 0.6), Math.min(high - 0.9, 2.75), 0.04, 0.75, 0, 0, 0.8) }
+      else if (i === doorAt) {
+        const wide = way === 'none' ? Math.min(1.55, w - 0.8) : Math.min(2.3, w - 0.6), side = w * (i + 0.5) + (wide / 2 + (way === 'none' ? 0.3 : 0.16))
+        if (way === 'none') put(C.door, i, here, high, wide, Math.min(high - 0.75, 3.35), 0.05, 0.35, 0, 0, 0.8)
+        else put(C.lobby, i, here, high, wide, Math.min(high - 0.9, 2.75), 0.04, 0.75, 0, 0, 0.8)
+        // Bells, and over them the number of the house.
+        note(side, here + 1.25, 0.17, 0.3, CARDS.bells); note(side, here + 2.0, 0.19, 0.19, NOTE.number + number)
+      } else if (!living_ || way === 'light') put(C.curtain, i, here, high, w, Math.min(high - 0.62, 4.4), 0.12, 0.06, 0, ends_, 0.8)
       else {
-        const trade = civic ? -1 : tradeNear(x, z)
-        if (civic ? false : trade >= 0 ? r.chance(0.93) : r.chance(manner === 'stone' ? 0.55 : 0.3)) {
-          const kind = trade >= 0 ? trade : 8
-          const pair = Math.floor(i / 2), sign = kind * SIGNS_A_TRADE + Math.floor(((st.seed * 97 + pair * 0.37) % 1) * SIGNS_A_TRADE), room = ROOMS[kind][Math.floor(((st.seed * 53 + pair * 0.61) % 1) * ROOMS[kind].length)]
-          // Two bays look into one room: its middle lies between them.
-          put(C.shop, i, here, high, w - (manner === 'old' ? 0.75 : 0.55), Math.min(high - 1.15, 3.2), 0.12, 0.28, i % 2 ? w / 2 : -w / 2, sign + room * 128, 0.8)
-          shops.push({ x, z, nx, nz, trade: kind, wide: w })
-        } else put(C.grille, i, here, high, Math.min(st.wide, w - 0.8), Math.min(2.1, high - 1.8), 1.0, 0.24, 0, ends_, 0.8)
+        put(C.grille, i, here, high, Math.min(st.wide, w - 0.8), Math.min(2.1, high - 1.8), 1.0, 0.24, 0, ends_, 0.8)
+        if (i > 0 && i - 1 !== doorAt && !sold.has(i - 1) && !open.has(i - 1) && some.chance(0.35)) note(w * i, here + 0.75, 0.36, 0.52, CARDS.power)
       }
       for (let k = 1; k <= rows; k++) {
         const y = foot + low - k * BETWEEN
@@ -290,6 +367,8 @@ export function layout(city: City): Layout {
         else put(C.stone, i, y, BETWEEN, Math.min(st.wide, w - 0.8) * 0.9, 1.45, 0.75, 0.24, 0, ends_)
       }
       if (living) put(C.belt, i, foot + low - 0.02, 0.4, 1, 1, 0, 0, 0, 0)
+      // Old fronts carry the wires of a hundred years.
+      if (wired && !plain) put(C.cable, i, foot + low - 0.18, 0.2, 1, 1, 0, 0, 0, some.chance(0.22) ? 8 : 0)
       for (let s = 1; s < floors; s++) {
         const y = foot + low + (s - 1) * up
         const last = s === floors - 1
@@ -312,15 +391,21 @@ export function layout(city: City): Layout {
           else put(shuttered ? C.shutter : bare, i, y, up, wide, tall, 0.1, 0.26, s === 1 ? 0.6 : 0.48, ends)
         }
         hang(i, y, up)
+        if (s < 4 && kinds[kinds.length - 1] === bare && r.chance(0.02)) note(w * (i + 0.5), y + 0.26, 0.62, 0.62, CARDS.let, 0.5)
       }
       if (i === n - 1 && long > 6 && manner !== 'mayor' && !piped.has(front.block)) {
         piped.add(front.block)
         put(C.pipe, i, here, foot + t[BLOCK.high] - here, 1, 1, 0, 0, 0, 0)
       }
+      // The name of the street, at both of its corners.
+      if (long > 4 && !plain && manner !== 'mayor' && ((i === 0 && turns(front.x0, front.z0, ax, az)) || (i === n - 1 && turns(front.x1, front.z1, ax, az)))) {
+        const at = plateOf(bay[i].x + nx * 4, bay[i].z + nz * 4)
+        if (at >= 0) note(i === 0 ? 0.62 : long - 0.62, foot + low - 0.55, 0.68, 0.34, NOTE.street + at)
+      }
       if (floors > 1 || long > 3) put(way === 'none' ? C.crown : C.coping, i, foot + t[BLOCK.high], 1, 1, 1, 0, 0, 0, 0)
     }
   }
-  return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops, dressed, clothed, gates: gates.filter((g) => g.top > -1e3) }
+  return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops, signs, plates, dressed, clothed, gates: gates.filter((g) => g.top > -1e3) }
 }
 
 /** Little domes over the corners of old stone houses, as along the Gran Vía and the Calle de Alcalá: at most one a house, and never two close together. */
