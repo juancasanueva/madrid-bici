@@ -35,10 +35,12 @@ KERB = 0.13
 HALF_W, HALF_H = W / 2, H / 2
 # Houses everybody knows, by a place inside them; layout.ts dresses them in the same order, counted from one.
 KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 444, -77), ("bellas", 509, -6), ("correos", -110, 171),
-         ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299)]
+         ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299), ("cervantes", 578, -122), ("biblioteca", 1120, -590)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
-STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "teatro": (5, 9.1, 9.1, 20, 20, 20, 29), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,)}
-RISE = {"españa": (7, 4.5), "torre": (6, 3.75)}  # the ground floor, and each floor above
+STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "teatro": (5, 9.1, 9.1, 20, 20, 20, 29), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,), "banco": (5, 7.5, 12, 14, 20.5, 20.5, 24)}
+# Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
+PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle"]
+FIRST_PART = 40
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
@@ -407,7 +409,8 @@ def main():
     groups = defaultdict(list)
     for plot, floors, faces in parts.values():
         groups[plot, floors].extend(faces)
-    skip = json.loads((RAW.parent / "landmarks.json").read_text())
+    marks = json.loads((RAW.parent / "landmarks.json").read_text())
+    skip = [l for l in marks if "house" not in l]
     gone = [Point(l["x"], l["z"]).buffer(l["r"]) if "r" in l else Polygon(l["ring"]) for l in skip]
     blocks = []
     for (plot, floors), faces in groups.items():
@@ -422,6 +425,20 @@ def main():
                 blocks.append([plot, floors, shape])
             else:  # A model takes the place of part of the house: thin leftovers go too.
                 blocks += [[plot, floors, p] for p in polygons(shape.difference(left)) if not p.buffer(-1.6).is_empty]
+    # Houses drawn by hand: they take the place of all parts the cadastre has in that plot.
+    own = []
+    for name in dict.fromkeys(l["house"] for l in marks if "house" in l):
+        spot = Point(next(k[1:] for k in KNOWN if k[0] == name))
+        plot = min(blocks, key=lambda b: b[2].distance(spot))[0]
+        blocks = [b for b in blocks if b[0] != plot]
+        higher = Polygon()
+        for l in sorted((l for l in marks if l.get("house") == name), key=lambda l: -l["high"]):
+            for shape in polygons(Polygon(l["ring"], l.get("holes", [])).difference(higher)):
+                if shape.area > 1:
+                    own.append((l, [plot, max(2, round(l["high"] / 3.6)), shape]))
+            higher = higher.union(Polygon(l["ring"]).buffer(0.01))
+    drawn = {len(blocks) + i: l for i, (l, _) in enumerate(own)}
+    blocks += [b for _, b in own]
     plots = sorted({b[0] for b in blocks})
     index = {p: i for i, p in enumerate(plots)}
     say("parts", len(parts), "blocks", len(blocks), "plots", len(plots))
@@ -432,14 +449,13 @@ def main():
         known.update({plot: k + 1 for plot in here})
         say("known", name, [(p, round(sum(b[2].area for b in blocks if b[0] == p)), max(b[1] for b in blocks if b[0] == p)) for p in here])
 
-    def tall(plot, floors):
+    def tall(plot, floors, n):
+        if n in drawn:
+            return drawn[n]["high"], 5, (drawn[n]["high"] - 5) / max(floors - 1, 1)
         name = KNOWN[known[plot] - 1][0] if plot in known else ""
         if name in STOREYS:
             high = STOREYS[name][min(floors, len(STOREYS[name])) - 1]
             return high, min(high, 5), max((high - 5) / max(floors - 1, 1), 1)
-        if name in RISE:
-            low, up = RISE[name]
-            return low + (floors - 1) * up, low, up
         year, use = info.get(plot, (1900, ""))
         low, up = (4.6, 3.45) if year < 1960 else (4.2, 3.05)
         if "office" in use or "public" in use:
@@ -450,7 +466,7 @@ def main():
     RES = 4
     ids = Image.new("I", (W * RES, H * RES), 0)
     pen = ImageDraw.Draw(ids)
-    for n in sorted(range(len(blocks)), key=lambda n: blocks[n][1]):
+    for n in sorted(range(len(blocks)), key=lambda n: drawn[n]["high"] / 3.6 if n in drawn else blocks[n][1]):
         shape = blocks[n][2]
         to = lambda r: [((x + HALF_W) * RES - .5, (z + HALF_H) * RES - .5) for x, z in r.coords]
         if shape.interiors:
@@ -484,7 +500,7 @@ def main():
     say("street share", open_air.mean())
 
     # Outer walls: what is seen above the neighbour, street sides apart from courtyards.
-    heights = np.array([0.0] + [tall(p, f)[0] for p, f, _ in blocks])
+    heights = np.array([0.0] + [tall(p, f, n)[0] for n, (p, f, _) in enumerate(blocks)])
     walls = []
     feet = {}
     for n, (plot, floors, shape) in enumerate(blocks):
@@ -554,16 +570,16 @@ def main():
     roof = Mesh()
     for n, (plot, floors, shape) in enumerate(blocks):
         year, use = info.get(plot, (1900, ""))
-        high, low, up = tall(plot, floors)
+        high, low, up = tall(plot, floors, n)
         x, z = shape.representative_point().coords[0]
         inner = shape.buffer(-1.0)
         spot = np.array([p.coords[0] for q in polygons(inner)[:3] for p in [q.representative_point(), q.centroid]] or [(x, z)])
         c = ((spot[:, 0] + HALF_W) * PIX).astype(int).clip(3, W * PIX - 4)
         r = ((spot[:, 1] + HALF_H) * PIX).astype(int).clip(3, H * PIX - 4)
         colour = np.median(np.concatenate([air[b - 3:b + 4, a - 3:a + 4].reshape(-1, 3) for a, b in zip(c, r)]), 0)
-        tiled = colour[0] > colour[2] * 1.28 and shape.area > 25 and floors < 9
+        tiled = n not in drawn and colour[0] > colour[2] * 1.28 and shape.area > 25 and floors < 9
         kind = 0 if "residential" in use else 1 if "office" in use else 2 if "retail" in use else 3
-        flags = (1 if grand.intersects(shape) else 0) + (2 if mayor.intersects(shape) else 0) + (4 if tiled else 0) + 8 * known.get(plot, 0)
+        flags = (1 if grand.intersects(shape) else 0) + (2 if mayor.intersects(shape) else 0) + (4 if tiled else 0) + 8 * (FIRST_PART + PARTS.index(drawn[n]["part"]) if n in drawn else known.get(plot, 0))
         y = foot[plot]
         table[n] = [index[plot], floors, year, kind, flags, y, high, low, up, *(colour / 255)]
         top = y + high + (0.35 if tiled else 0)

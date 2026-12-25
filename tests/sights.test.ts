@@ -19,9 +19,13 @@ describe('landmarks', () => {
   })
   it('block the way in their middle, but for the gate', () => {
     for (const s of SPOTS.filter((s) => outline(s.name).length)) {
-      if (s.name === 'alcala') expect(field.wall(s.x, s.z)).toBeGreaterThan(1)
+      if (s.name === 'alcala' || s.name === 'cib_gate') expect(field.wall(s.x, s.z), s.name).toBeGreaterThan(1)
       else expect(field.wall(s.x, s.z), s.name).toBeLessThan(0)
     }
+  })
+  it('let a rider through the passage beside the Palacio de Cibeles, from gate to gate', () => {
+    const [north, south] = SPOTS.filter((s) => s.name === 'cib_gate')
+    for (let t = -0.05; t <= 1.05; t += 0.02) expect(field.wall(north.x + (south.x - north.x) * t, north.z + (south.z - north.z) * t), t.toFixed(2)).toBeGreaterThan(1)
   })
   it('let a rider into the Plaza Mayor through the houses', () => {
     expect(town.gates.length).toBeGreaterThan(10)
