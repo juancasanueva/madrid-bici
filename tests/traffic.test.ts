@@ -95,6 +95,18 @@ describe('Traffic', () => {
     expect(traffic.cars[0].x).toBeGreaterThan(100)
     expect(traffic.cars[0].x + 2.2).toBeLessThan(119.5)
   })
+  it('is there at once after a jump, and gone from where it was', () => {
+    const map = JSON.parse(readFileSync('public/city/town.json', 'utf8')), roads = new Roads(map.streets, map.signals)
+    const traffic = new Traffic(roads, Array(150).fill('sedan'), long, 3), to = { x: -545, z: -95, heading: 0, speed: 0 }
+    traffic.settle({ x: 700, z: 0, heading: 0, speed: 0 }, 16, 400)
+    for (let i = 0; i < 300; i++) traffic.step(1 / 30, i / 30, [nobody], { x: 700, z: 0 })
+    traffic.settle(to, 16, 400)
+    const far = traffic.cars.map((c) => Math.hypot(c.x - to.x, c.z - to.z))
+    expect(far.filter((d) => d < 120).length).toBeGreaterThan(5)
+    expect(Math.min(...far)).toBeGreaterThan(12)
+    for (const c of traffic.cars) expect(c.lane.cars.filter((o) => o === c).length).toBe(1)
+    for (const l of roads.lanes) for (const c of l.cars) expect((c as (typeof traffic.cars)[number]).lane).toBe(l)
+  })
   it('flows through the real streets of Madrid', () => {
     const map = JSON.parse(readFileSync('public/city/town.json', 'utf8'))
     const roads = new Roads(map.streets, map.signals)

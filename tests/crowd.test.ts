@@ -110,6 +110,16 @@ describe('Crowd on the map of Madrid', () => {
     const moved = crowd.walkers.filter((w, i) => w.walked - from[i] > 15).length
     expect(moved).toBeGreaterThan(130)
   })
+  it('is there at once after a jump to another street', () => {
+    const crowd = new Crowd({ walks: town.walks, places: [], crossings, ground: ground_, poles: [] }, Array.from({ length: 300 }, () => 1.2)), to = { x: -545, z: -95 }
+    crowd.settle({ x: 276, z: 57 })
+    crowd.step(1 / 30, 0, nobody, { x: 276, z: 57 }, [])
+    crowd.settle(to)
+    crowd.makeRoom(to)
+    const far = crowd.walkers.map((w) => Math.hypot(w.x - to.x, w.z - to.z))
+    expect(far.filter((d) => d < 50).length).toBeGreaterThan(25)
+    expect(Math.min(...far)).toBeGreaterThan(7)
+  })
   it('makes room where a rider lands', () => {
     const crowd = new Crowd({ walks: town.walks, places: [], crossings: [], ground: ground_, poles: [] }, Array.from({ length: 300 }, () => 1.2))
     const at = { x: -410, z: 290 }

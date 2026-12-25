@@ -26,6 +26,7 @@ import { Bike, type Post as Pole } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
+import { Focus } from './ride/focus'
 import { EYE, Rider } from './ride/rider'
 import { Sound } from './ride/sound'
 import { Hud } from './ui/hud'
@@ -170,12 +171,14 @@ export async function start() {
   }
 
   const herds = [facades.herd, trees.herd, props.herd, parked.herd, driving.herd, people.herd]
-  const focus = { x: bike.x, z: bike.z }, nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
-  const around = () => { if (mode === 'ride') { focus.x = bike.x; focus.z = bike.z } else { focus.x = camera.position.x; focus.z = camera.position.z } }
-  around()
-  driving.start({ ...focus, heading: 0, speed: 0 })
-  people.start(focus)
-  if (mode === 'ride') people.makeRoom(bike)
+  const middle = () => (mode === 'ride' ? bike : camera.position), focus = new Focus(middle()), nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
+  /** Brings traffic and people to where one is now, but nobody onto the landing spot. */
+  const fill = () => {
+    driving.start({ x: focus.x, z: focus.z, heading: 0, speed: 0 })
+    people.start(focus)
+    people.makeRoom(bike)
+  }
+  fill()
   document.getElementById('cover')!.classList.add('gone')
   let frames = 0, before = performance.now(), rough = 0, green = 0
   const demo = query.get('demo')?.split(',').map(Number)
@@ -183,7 +186,7 @@ export async function start() {
     const now = performance.now()
     const last = before, dt = Math.min((now - before) / 1000, 0.1)
     before = now
-    if (mode === 'fly' && flight) { if (flight.step(dt, camera)) { flight = null; begin() } } else if (mode === 'ride') {
+    if (mode === 'fly' && flight) { if (flight.step(dt, camera)) { flight = null; begin(); people.makeRoom(bike) } } else if (mode === 'ride') {
       const input = hud.open ? { go: 0, brake: 0.6, steer: 0, sprint: false } : controls.read(dt)
       if (demo) { input.go = demo[0]; input.steer = demo[1] ?? 0; input.sprint = !!demo[2] }
       // Small steps keep the wheels on the ground when the picture is slow.
@@ -199,7 +202,7 @@ export async function start() {
       if (step !== null) { most = STEPS[step].ratio; post.resolution(STEPS[step].scale); size() }
       sound.update(dt, { speed: bike.speed, pedalling: input.go > 0, rolled: bike.rolled, rough: rough + bike.jolt, green: Math.min(green, 1), car: driving.heard(bike) })
     }
-    around()
+    if (focus.follow(middle())) fill()
     clock.value += dt
     const rider_ = mode === 'ride' ? bike : nobody
     driving.step(dt, clock.value, [rider_, ...people.crossing()], focus)
