@@ -1,14 +1,16 @@
-/** The cars at the kerbs and the scooters on the pavements. */
+/** The cars at the kerbs, the scooters and motorbikes on the pavements. */
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import type { City } from './data'
-import { SIZE, type Fleet } from './fleet'
+import { SIZE, words, type Fleet } from './fleet'
 import type { Floor } from './floor'
 import type { Pole } from './props'
 import { BAY } from './roads'
 
-const PAINTS: [number, number][] = [[0xe9e9e6, 28], [0x8d9093, 15], [0x4a4d50, 13], [0x0d0e10, 17], [0xb9bcbd, 9], [0x7d1216, 6], [0x1d3a68, 7], [0x4f7fa8, 2], [0xb8ab90, 2], [0x27402f, 1]]
-const CARS: [string, number][] = [['hatch', 27], ['compact', 21], ['sedan', 14], ['wagon', 13], ['minivan', 7], ['suv', 8], ['van', 8], ['coupe', 2]]
+/** What stands in the streets of Madrid: mostly white, greys, black and silver, some blue and red. */
+const PAINTS: [number, number][] = [[0xeeeeec, 30], [0x929ba6, 14], [0x474e58, 13], [0x0e0f11, 15], [0xbdc4cc, 10], [0x6e0a10, 5], [0x1b3767, 7], [0x5f86a8, 2], [0x272e36, 3], [0xb9b2a4, 1]]
+const CARS: [string, number][] = [['hatch', 30], ['suv', 25], ['saloon', 11], ['estate', 11], ['electric', 9], ['van', 10]]
+const BIKES: [number, number][] = [[0xe8e8e4, 4], [0x111215, 4], [0x6e0a10, 2], [0x23508c, 1.5], [0x7d8184, 2], [0x2f5d50, 1]]
 type Dice = ReturnType<typeof dice>
 function pick<T>(list: [T, number][], r: Dice): T {
   let p = r.next() * list.reduce((s, [, w]) => s + w, 0)
@@ -18,6 +20,7 @@ function pick<T>(list: [T, number][], r: Dice): T {
 export function paintOf(kind: string, r: Dice, out = new THREE.Color()) {
   if (kind.startsWith('taxi')) return out.set(0xf2f2ef)
   if (kind === 'bus') return out.set(0x0a4f9e)
+  if (kind === 'scooter' || kind === 'motorbike') return out.set(pick(BIKES, r))
   if (kind === 'van') return out.set(r.chance(0.72) ? 0xe8e8e4 : pick(PAINTS, r))
   return out.set(pick(PAINTS, r))
 }
@@ -29,7 +32,8 @@ export function buildParked(city: City, floor: Floor, fleet: Fleet, poles: Pole[
     const fx = Math.sin(heading), fz = -Math.cos(heading), axle = SIZE[kind].long * 0.3
     const a = floor.at(x + fx * axle, z + fz * axle), b = floor.at(x - fx * axle, z - fz * axle), y = (a + b) / 2
     paintOf(kind, r, tint)
-    rows.push(x, y, z, heading, Math.atan2(a - b, axle * 2), -0.02, r.range(0, 6), r.next(), tint.r, tint.g, tint.b, kind.startsWith('taxi') ? 1 : 0, x, y, z, heading)
+    rows.push(x, y, z, heading, Math.atan2(a - b, axle * 2), -0.02, r.range(0, 6), r.next(), // Most drivers leave the wheels straight.
+      tint.r, tint.g, tint.b, words(false, 0, r.chance(0.3) ? r.range(-0.4, 0.4) : 0), x, y, z, heading)
     of.push(kind)
   }
   // Lamps and trees that already stand somewhere.
@@ -75,7 +79,7 @@ export function buildParked(city: City, floor: Floor, fleet: Fleet, poles: Pole[
         for (let k = 0, all = 2 + Math.floor(r.next() * 5); k < all; k++) {
           const px = x + dx * k * 0.92, pz = z + dz * k * 0.92, e = field.road(px, pz)
           if (e > -0.9 || e < -1.6 || field.wall(px, pz) < 1.6 || taken.has(`${Math.round(px)},${Math.round(pz)}`)) continue
-          put('scooter', px, pz, Math.atan2(-nx, nz) + r.range(-0.12, 0.12), r)
+          put(r.chance(0.68) ? 'scooter' : 'motorbike', px, pz, Math.atan2(-nx, nz) + r.range(-0.12, 0.12), r)
           hard.push({ x: px, z: pz, r: 0.42 })
         }
         break
