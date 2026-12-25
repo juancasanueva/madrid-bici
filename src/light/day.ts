@@ -14,12 +14,13 @@ export class Day {
   /** Told when another hour begins. */
   onHour: (hour: Hour) => void = () => {}
 
-  constructor(public hour: Hour, private readonly bake: Bake, private readonly look: Look, private readonly sun: THREE.DirectionalLight) {}
+  constructor(public hour: Hour, private readonly renderer: THREE.WebGPURenderer, private readonly bake: Bake, private readonly look: Look, private readonly sun: THREE.DirectionalLight) {}
 
-  /** Works out the light of both hours, before the first picture. */
-  async begin(renderer: THREE.WebGPURenderer, lamps: Lamplight, progress: (share: number) => void) {
+  /** Gets the light of the first hour, before the first picture. anew: works it out, as if none lay ready. */
+  async begin(lamps: Lamplight, progress: (share: number) => void, anew = false) {
     while (!lamps.done) { lamps.step(); progress(lamps.share * 0.2); await pause() }
-    await this.bake.light(renderer, this.look.sun, lamps, (s) => progress(0.2 + s * 0.8))
+    this.bake.begin(lamps, anew)
+    await this.bake.prepare(this.renderer, this.hour, this.look.sun, (s) => progress(0.2 + s * 0.8))
     this.set()
   }
 
@@ -38,7 +39,7 @@ export class Day {
     this.busy = true
     const next = other(this.hour)
     try {
-      await this.look.prepare(next)
+      await Promise.all([this.look.prepare(next), this.bake.prepare(this.renderer, next, this.look.sun)])
       await fade(1, SHUT)
       await this.look.dawn(next)
       this.hour = next
@@ -46,7 +47,7 @@ export class Day {
       this.onHour(next)
       await fade(0, OPEN)
     } catch (error) {
-      // The other sky could not be fetched: everything stays as it is.
+      // The other sky or its light could not be fetched: everything stays as it is.
       console.warn('The hour does not change:', error)
     } finally {
       dark.value = 0

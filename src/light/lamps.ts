@@ -24,7 +24,7 @@ export class Lamplight {
   private readonly by: Lamp[][]
 
   /** wall: metres from a place to the nearest wall, 0 inside houses. */
-  constructor(lamps: Lamp[], readonly wide: number, readonly deep: number, private readonly wall: (x: number, z: number) => number) {
+  constructor(readonly lamps: Lamp[], readonly wide: number, readonly deep: number, private readonly wall: (x: number, z: number) => number) {
     this.data = new Uint16Array(wide * deep * 8)
     this.by = Array.from({ length: Math.ceil(deep / STRIP) }, () => [])
     for (const l of lamps) for (let s = Math.max(Math.floor((l.z + deep / 2 - l.reach) / STRIP), 0); s <= Math.min(Math.floor((l.z + deep / 2 + l.reach) / STRIP), this.by.length - 1); s++) this.by[s].push(l)

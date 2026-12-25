@@ -4,20 +4,22 @@
  *  - shade: how high the shadow of the houses reaches at every spot, for a sun that stands still
  *  - volume: how much sky, and how much light from walls and streets, comes in at every spot of the air: from sunny ones,
  *    and from those the lamps shine on. The ways of the light are the same at any hour, so both come out of one run.
+ *    This takes seconds, so it comes ready made, see air.ts, and is only worked out where those pictures are missing.
  */
 import * as THREE from 'three/webgpu'
 import { H, W, type City } from '../city/data'
 import { unsettle } from '../core/herd'
+import { json, picture } from '../core/load'
 import { Skyline } from '../core/skyline'
+import { DRAW, file, NX, NY, NZ, RANGE, REACH, stampOf } from './air'
 import { evening, MOODS, type Hour } from './hour'
 import type { Lamplight } from './lamps'
 import {
   Fn, If, Loop, Break, float, int, vec2, vec3, vec4, ivec2, uvec3, uniform, shared, exchangeable, texture, texture3D, textureLoad, textureStore, screenCoordinate,
-  positionWorld, instanceIndex, max, min, clamp, smoothstep, sqrt, cos, sin, fract, floor, dot, normalize, abs, mix, step, select, type Node,
+  positionWorld, instanceIndex, max, min, clamp, smoothstep, sqrt, cos, sin, fract, floor, dot, normalize, abs, mix, pow, step, select, type Node,
 } from '../look/tsl'
 
 const RES = 2
-const NX = W / 4, NZ = H / 4, NY = 10, REACH = 64
 export const SKY = new THREE.Color(0.7, 0.79, 0.98)
 
 export class Bake {
@@ -46,7 +48,11 @@ export class Bake {
   readonly land: THREE.DataTexture
   readonly field: THREE.DataTexture
 
-  constructor(city: City) {
+  private lamplit!: Lamplight
+  private anew = false
+  private readonly have = new Set<'shade' | 'sight' | Hour>()
+
+  constructor(private readonly city: City) {
     const { land, field } = city
     const half = new Uint16Array(land.grid.length)
     for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(land.grid[i])
@@ -170,13 +176,40 @@ export class Bake {
     hide.forEach((o, i) => (o.visible = was[i]))
   }
 
-  /** Works out the light of every hour. sun: where it stands in the afternoon; lamps: what burns in the evening. */
-  async light(renderer: THREE.WebGPURenderer, sun: THREE.Vector3, lamps: Lamplight, progress: (share: number) => void = () => {}) {
+  /** What burns in the evening. anew: the light is worked out here, whatever lies ready. */
+  begin(lamps: Lamplight, anew = false) {
+    this.lamplit = lamps
+    this.anew = anew
     this.lamps = new THREE.DataTexture(lamps.data, W, H * 2, THREE.RGBAFormat, THREE.HalfFloatType)
     this.lamps.minFilter = this.lamps.magFilter = THREE.LinearFilter
     this.lamps.needsUpdate = true
-    await this.shadows(renderer, sun, (s) => progress(s * 0.2))
-    await this.volume(renderer, sun, (s) => progress(0.2 + 0.8 * s))
+  }
+
+  /** Makes ready what an hour needs. to: where the sun stands in the afternoon. */
+  async prepare(renderer: THREE.WebGPURenderer, hour: Hour, to: THREE.Vector3, progress: (share: number) => void = () => {}) {
+    const { have } = this
+    if (!have.has(hour)) {
+      try {
+        if (this.anew) throw new Error('asked for')
+        if (import.meta.env.DEV && (await json<{ stamp: string }>('look/air.json')).stamp !== this.stamp(to)) throw new Error('the city or its lamps have changed, run node tools/light.mjs')
+        const [sight, glow] = await Promise.all([have.has('sight') ? null : picture(file('sight')), picture(file(hour))])
+        this.unfold(renderer, hour, glow, sight)
+      } catch (error) {
+        // On a ride this would halt the picture for seconds: then the hour rather stays as it is.
+        if (have.has('sight')) throw error
+        console.warn('The light is worked out anew:', error)
+        await this.shadows(renderer, to)
+        await this.volume(renderer, to, progress)
+        have.add('afternoon').add('evening')
+      }
+      have.add('sight').add(hour)
+    }
+    if (hour === 'afternoon') await this.shadows(renderer, to)
+  }
+  /** Tells whether pictures of the light belong to this city. */
+  stamp(to: THREE.Vector3) {
+    const { blocks, roof } = this.city
+    return stampOf(this.lamplit.lamps, to.toArray(), blocks, roof.pos, ...Object.values(MOODS).flatMap((m) => [m.sun, m.sky]))
   }
   /** From now on the light of this hour. */
   show(hour: Hour) {
@@ -186,9 +219,9 @@ export class Bake {
   }
 
   /** Along the way to the sun: the highest roof line that stands before it. */
-  private async shadows(renderer: THREE.WebGPURenderer, to: THREE.Vector3, progress: (share: number) => void) {
-    const tone = renderer.toneMapping
-    renderer.toneMapping = THREE.NoToneMapping
+  private async shadows(renderer: THREE.WebGPURenderer, to: THREE.Vector3) {
+    if (this.have.has('shade')) return
+    this.have.add('shade')
     const top = this.height.texture
     const flat = Math.hypot(to.x, to.z), way = vec2(to.x / flat, to.z / flat), rise = to.y / flat
     const shadow = new THREE.NodeMaterial()
@@ -205,41 +238,70 @@ export class Bake {
       return vec4(best, 0, 0, 1)
     })()
     shadow.blending = THREE.NoBlending
-    const quad = new THREE.QuadMesh(shadow)
+    const quad = new THREE.QuadMesh(shadow), strips = 12
     this.shade.scissorTest = true
-    renderer.autoClear = false
-    const strips = 12
     for (let s = 0; s < strips; s++) {
+      // Pictures of the ride may be drawn between two strips: each leaves everything as it was.
+      const { toneMapping, autoClear } = renderer
+      renderer.toneMapping = THREE.NoToneMapping
+      renderer.autoClear = false
       this.shade.scissor.set(0, (s * H * RES) / strips, W * RES, (H * RES) / strips)
       renderer.setRenderTarget(this.shade)
       quad.render(renderer)
-      progress((s + 1) / strips)
+      renderer.setRenderTarget(null)
+      renderer.autoClear = autoClear
+      renderer.toneMapping = toneMapping
       await rest(renderer)
     }
     this.shade.scissorTest = false
-    renderer.autoClear = true
-    renderer.setRenderTarget(null)
-    renderer.toneMapping = tone
   }
 
-  /** Light in the air: rays from every point against the city's heights. */
-  private async volume(renderer: THREE.WebGPURenderer, to: THREE.Vector3, progress: (share: number) => void) {
-    const top = this.height.texture, sun = vec3(to.x, to.y, to.z), shade = texture(this.shade.texture), lamps = texture(this.lamps), { afternoon, evening: dusk } = MOODS
+  /** A spot of the air: its place on the map and height, how high the city stands anywhere, and what the spot counts for: nearly nothing inside houses. */
+  private spot(ix: Node, iz: Node, layer: Node) {
+    const top = this.height.texture
+    const xz = vec2(float(ix).add(0.5).mul(4).sub(W / 2), float(iz).add(0.5).mul(4).sub(H / 2)).toVar()
+    const share = float(layer).div(NY - 1)
+    const y = this.ground(xz).add(0.4).add(share.mul(share).mul(REACH)).toVar()
+    const cell = (p: Node) => ivec2(clamp(p.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))
+    const tall = (p: Node) => textureLoad(top, cell(p)).r
+    const w = float(1).sub(step(y, tall(xz))).add(0.0005).toVar()
+    return { xz, y, tall, w }
+  }
+
+  /** Reads the light of an hour out of its picture, see air.ts. */
+  private unfold(renderer: THREE.WebGPURenderer, hour: Hour, glow: ImageBitmap, sight: ImageBitmap | null) {
+    const sheet = (image: ImageBitmap) => {
+      const t = new THREE.Texture(image as any)
+      t.minFilter = t.magFilter = THREE.NearestFilter
+      t.generateMipmaps = t.flipY = false
+      t.needsUpdate = true
+      return t
+    }
+    const bright = sheet(glow), open = sight && sheet(sight), [low, high] = RANGE[hour]
+    renderer.compute(Fn(() => {
+      const ix = instanceIndex.mod(NX), iz = instanceIndex.div(NX).mod(NZ), layer = instanceIndex.div(NX * NZ)
+      const { w } = this.spot(ix, iz, layer), at = ivec2(ix, iz.add(layer.mul(NZ))).toVar(), to = uvec3(ix, iz, layer)
+      textureStore(this.bounces[hour], to, vec4(pow(vec3(high / low), textureLoad(bright, at).rgb).mul(low).mul(w), w)).toWriteOnly()
+      if (!open) return
+      const part = (k: number) => textureLoad(open, at.add(ivec2(k * NX, 0))).r
+      textureStore(this.sight, to, vec4(part(0), vec3(part(1), part(2), part(3)).sub(0.5).mul(2 * DRAW)).mul(w)).toWriteOnly()
+    })().compute(NX * NZ * NY))
+    for (const t of [bright, open]) { t?.dispose(); (t?.image as ImageBitmap | undefined)?.close() }
+  }
+
+  /** Light in the air: rays from every point against the city's heights. round: another one sends them other ways. */
+  private async volume(renderer: THREE.WebGPURenderer, to: THREE.Vector3, progress: (share: number) => void, round = 0) {
+    const sun = vec3(to.x, to.y, to.z), shade = texture(this.shade.texture), lamps = texture(this.lamps), { afternoon, evening: dusk } = MOODS
     const level = uniform(0, 'uint'), from = uniform(0, 'uint'), PARTS = 3
     const RAYS = 56
     const fill = Fn(() => {
       const me = instanceIndex.add(from), ix = me.mod(NX), iz = me.div(NX)
-      const xz = vec2(float(ix).add(0.5).mul(4).sub(W / 2), float(iz).add(0.5).mul(4).sub(H / 2)).toVar()
-      const share = float(level).div(NY - 1)
-      const y = this.ground(xz).add(0.4).add(share.mul(share).mul(REACH)).toVar()
-      const cell = (p: Node) => ivec2(clamp(p.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))
-      const tall = (p: Node) => textureLoad(top, cell(p)).r
+      const { xz, y, tall, w } = this.spot(ix, iz, level)
       const open = vec4(0).toVar()
       const glow = vec3(0).toVar(), late = vec3(0).toVar()
-      const inside = step(y, tall(xz)).toVar()
-      const turn = fract(sin(dot(xz, vec2(12.9898, 78.233)).add(float(level).mul(3.7))).mul(43758.5453)).toVar()
+      const turn = fract(sin(dot(xz, vec2(12.9898, 78.233)).add(float(level).mul(3.7))).mul(43758.5453)).add(round * 0.61803399).toVar()
       Loop(RAYS, ({ i }: any) => {
-        const h = float(i).add(0.5).div(RAYS).mul(2).sub(1).toVar()
+        const h = float(i).add((round * 0.7548777 + 0.5) % 1).div(RAYS).mul(2).sub(1).toVar()
         const a = float(i).mul(2.39996323).add(turn.mul(6.2832)).toVar()
         const r = sqrt(max(float(1).sub(h.mul(h)), 0))
         const d = vec3(cos(a).mul(r), h, sin(a).mul(r)).toVar()
@@ -265,7 +327,6 @@ export class Bake {
           late.addAssign(skin.mul(vec3(...dusk.sky).mul(0.36).add(this.fallen(lamps, p.xz.add(n.xz.mul(0.8)), p.y.sub(this.ground(p.xz)).max(0), n))))
         })
       })
-      const w = float(1).sub(inside).add(0.0005)
       const cellAt = uvec3(ix, iz, level)
       textureStore(this.sight, cellAt, open.div(RAYS).mul(w)).toWriteOnly()
       textureStore(this.bounces.afternoon, cellAt, vec4(glow.div(RAYS).mul(w), w)).toWriteOnly()
