@@ -12,6 +12,8 @@ const BEDS = ['people', 'terrace', 'traffic', 'sparrows'] as const
 const MIX = { people: 1.15, terrace: 1.4, traffic: 0.7, sparrows: 0.45, fountain: 0.9, motor: 1, roll: 1.3, single: 1.2, bicycle: 2.4, walls: 1, main: 0.5 }
 /** So many vehicles near by sound for themselves. */
 const ENGINES = 5
+/** How often a recording is asked for, and the seconds between. */
+const TRIES = 3, AGAIN = 4
 /** Seconds between two looks around, and how soon loudness and side follow. */
 const LOOK = 1 / 15, SOON = 0.07
 
@@ -65,7 +67,17 @@ export class Sound {
 
   /** Fetches the recordings; for after the ride has begun, nobody should wait for them. */
   load() {
-    const get = async (name: string) => { const a = await fetch(`./sound/${name}`, { priority: 'low' } as RequestInit); if (!a.ok) throw new Error(`${name}: ${a.status}`); return a }
+    const get = async (name: string, tries = TRIES): Promise<Response> => {
+      try {
+        const a = await fetch(`./sound/${name}`, { priority: 'low' } as RequestInit)
+        if (!a.ok) throw new Error(`${name}: ${a.status}`)
+        return a
+      } catch (error) {
+        if (tries < 2) throw error
+        await new Promise((done) => setTimeout(done, AGAIN * 1000))
+        return get(name, tries - 1)
+      }
+    }
     this.files = { table: get('sound.json').then((a) => a.json()), of: new Map(['things', ...BEDS].map((n) => [n, get(`${n}.mp3`).then((a) => a.arrayBuffer())])) }
     // Whoever waits for them later hears of what went wrong; until then it is no fault of the page.
     this.files.table.catch(() => {})
@@ -147,6 +159,7 @@ export class Sound {
     return { ...loop, pan }
   }
 
+  /** Off, the clock of the audio stands still: whatever were started then would all sound together later. */
   toggle() {
     this.on = !this.on
     this.wake()
@@ -233,6 +246,18 @@ export class Sound {
   }
   bell() {
     this.wake()
-    this.cut('bell', 0.8, { rate: 0.98 + Math.random() * 0.04 })
+    if (!this.on) return
+    if (this.things) this.cut('bell', 0.8, { rate: 0.98 + Math.random() * 0.04 })
+    else this.chime()
+  }
+  /** A bell made of tones, for as long as the recorded one is not there. */
+  private chime() {
+    const ctx = this.ctx!
+    for (const [late, loud] of [[0, 1], [0.13, 0.75]]) for (const [hz, high, long] of [[2140, 0.12, 1.5], [3310, 0.06, 0.9], [5480, 0.035, 0.45], [2162, 0.07, 1.7]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + late
+      o.frequency.value = hz
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(high * loud, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + long)
+      o.connect(g).connect(this.main); o.start(t); o.stop(t + long + 0.05)
+    }
   }
 }

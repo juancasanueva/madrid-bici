@@ -62,13 +62,15 @@ export function hear(ear: Ear, w: World) {
     terrace: together(ear, w.walkers, 3.2, 64, 5, (p) => (p.seat?.of === 'table' ? 1 : 0)),
     traffic: { loud: Math.min(Math.hypot(HUM, traffic.loud * 0.9), 1), side: traffic.side * 0.5 },
     // Sparrows gather in the trees when the sun goes down; some are in every street.
-    sparrows: { loud: clamp((w.evening ? 0.8 : 1) * (0.1 + leaves.loud * 0.9)) * clamp(1 - ear.up / 60), side: leaves.side * 0.5 },
+    sparrows: { loud: clamp((w.evening ? 1 : 0.75) * (0.1 + leaves.loud * 0.9)) * clamp(1 - ear.up / 60), side: leaves.side * 0.5 },
     fountain,
     echo: 0.12 + 0.3 * clamp(1 - (w.wall(ear.x, ear.z) - 3) / 15),
   }
 }
 
 const AIR = 343
+/** Metres up to which a vehicle is as loud as it gets, and from which on it is not heard. */
+const BESIDE = 5, GONE = 65
 /** How loud the engine of each is where it stands and where it drives, and its tyres; the rest are cars with petrol. */
 const LOUD: Record<string, [number, number, number]> = { bus: [0.5, 1.5, 1.3], van: [0.22, 0.85, 1.1], taxiev: [0, 0, 0.95] }, CAR = [0.13, 0.7, 1]
 /** One of the vehicles near by, as one hears it: pitch is that of its engine, shift what comes and goes with its way. */
@@ -80,7 +82,7 @@ export class Voices {
   constructor(count: number) { this.slots = Array(count).fill(null) }
 
   of(ear: Ear, cars: readonly Engine[]): Voice[] {
-    const { slots } = this, worth = (c: Engine) => reaches(ear, c.x, c.z, 5, 65) * (c.kind === 'bus' ? 1.8 : 1) * (slots.includes(c) ? 1.25 : 1)
+    const { slots } = this, worth = (c: Engine) => reaches(ear, c.x, c.z, BESIDE, GONE) * (c.kind === 'bus' ? 1.8 : 1) * (slots.includes(c) ? 1.25 : 1)
     const best = cars.map((car) => ({ car, much: worth(car) })).filter((o) => o.much > 0).sort((a, b) => b.much - a.much).slice(0, slots.length).map((o) => o.car)
     slots.forEach((c, i) => { if (c && !best.includes(c)) slots[i] = null })
     for (const c of best) if (!slots.includes(c)) slots[slots.indexOf(null)] = c
@@ -89,24 +91,26 @@ export class Voices {
 
   private voice(ear: Ear, car: Engine | null): Voice {
     if (!car) return { car, loud: 0, side: 0, motor: 0, roll: 0, pitch: 1, shift: 1, dull: 1 }
-    const loud = reaches(ear, car.x, car.z, 5, 65), [idle, drives, tyres] = LOUD[car.kind] ?? CAR, d = Math.max(apart(ear, car), 1), dx = (car.x - ear.x) / d, dz = (car.z - ear.z) / d
+    const loud = reaches(ear, car.x, car.z, BESIDE, GONE), [idle, drives, tyres] = LOUD[car.kind] ?? CAR, d = Math.max(apart(ear, car), 1), dx = (car.x - ear.x) / d, dz = (car.z - ear.z) / d
     const own = ear.speed ?? 0, away = (Math.sin(car.heading) * car.v - Math.sin(ear.heading) * own) * dx - (Math.cos(car.heading) * car.v - Math.cos(ear.heading) * own) * dz
     // Every few metres a second the next gear brings the engine down again.
     const gear = car.kind === 'bus' ? 4.2 : 5, high = car.v < 1.2 ? (car.v / 1.2) * 0.3 : 0.3 + ((car.v - 1.2) % gear) / gear
-    return { car, loud, side: side(ear, car.x, car.z), motor: loud * (idle + (drives - idle) * clamp(car.v / 5)), roll: loud * tyres * clamp(car.v / 13) ** 1.4, pitch: 1 + high * (car.kind === 'bus' ? 0.55 : 1), shift: AIR / (AIR + away), dull: clamp(d / 65) }
+    return { car, loud, side: side(ear, car.x, car.z), motor: loud * (idle + (drives - idle) * clamp(car.v / 5)), roll: loud * tyres * clamp(car.v / 13) ** 1.4, pitch: 1 + high * (car.kind === 'bus' ? 0.55 : 1), shift: AIR / (AIR + away), dull: clamp(d / GONE) }
   }
 }
 
-/** Whether somebody on a bicycle keeps that car from driving on. */
+/** Whether somebody on a bicycle keeps that car from driving on; a bus at its stop does not want to yet. */
 export function blocks(rider: Spot, car: Engine) {
   const dx = rider.x - car.x, dz = rider.z - car.z, ahead = dx * Math.sin(car.heading) - dz * Math.cos(car.heading)
-  return car.v < 0.5 && ahead > car.long / 2 && ahead < car.long / 2 + 7 && Math.abs(dx * Math.cos(car.heading) + dz * Math.sin(car.heading)) < 1.7
+  return car.v < 0.5 && !car.halted && ahead > car.long / 2 && ahead < car.long / 2 + 7 && Math.abs(dx * Math.cos(car.heading) + dz * Math.sin(car.heading)) < 1.7
 }
 
 /** Metres of a step. */
 const STEP = 0.74
 /** Seconds a driver has patience, and those until the next one loses it. */
 const PATIENCE = 5, PEACE = 14
+/** The doors begin to close so many seconds before the bus leaves; the recording lasts as long. */
+const CLOSING = 5
 const sits = (p: Hearable) => p.seat?.of === 'table'
 
 /** What is heard once in a while. Ask it a few times a second. */
@@ -152,7 +156,7 @@ export class Ears {
         this.buses.set(c, 'stands')
         // Whoever comes by later finds the doors open.
         if (c.halted < 1.5) out.push({ what: 'air', ...at, loud: 0.55 }, { what: 'open', ...at, loud: 0.8, late: 0.9 })
-      } else if (was === 'stands' && c.halted > stay(c) - 5) { this.buses.set(c, 'leaves'); out.push({ what: 'close', ...at, loud: 0.7 }) }
+      } else if (was === 'stands' && c.halted > stay(c) - CLOSING) { this.buses.set(c, 'leaves'); out.push({ what: 'close', ...at, loud: 0.7 }) }
     }
   }
 

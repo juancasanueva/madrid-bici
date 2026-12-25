@@ -70,6 +70,7 @@ describe('hear', () => {
   it('has more birds under trees, and the nearest fountain', () => {
     const crowns = Array.from({ length: 30 }, (_, i) => ({ x: (i % 6) * 8 - 20, z: Math.floor(i / 6) * 8 - 16 })), h = hear(ear(), world({ crowns, fountains: [{ x: 14, z: 0 }, { x: 300, z: 0 }] }))
     expect(h.sparrows.loud).toBeGreaterThan(hear(ear(), world()).sparrows.loud * 2)
+    expect(hear(ear(), world({ crowns, evening: true })).sparrows.loud).toBeGreaterThan(h.sparrows.loud)
     expect(h.fountain.loud).toBeGreaterThan(0.3)
     expect(h.fountain.side).toBeGreaterThan(0.8)
     expect(hear(ear(), world({ fountains: [{ x: 300, z: 0 }] })).fountain.loud).toBe(0)
@@ -156,5 +157,8 @@ describe('blocks', () => {
     expect(blocks({ x: 0, z: 5 }, waiting)).toBe(false)
     expect(blocks({ x: 3, z: -5 }, waiting)).toBe(false)
     expect(blocks({ x: 0, z: -5 }, { ...waiting, v: 5 })).toBe(false)
+    // A bus that stands at its stop is not in a hurry yet.
+    expect(blocks({ x: 0, z: -9 }, { ...waiting, kind: 'bus', long: 12, halted: 6 })).toBe(false)
+    expect(blocks({ x: 0, z: -9 }, { ...waiting, kind: 'bus', long: 12 })).toBe(true)
   })
 })
