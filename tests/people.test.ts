@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { STAY } from '../src/city/crowd'
 import { opened, PIECE, type Head } from '../src/city/people'
 
 const head: Head = JSON.parse(readFileSync('public/models/people.json', 'utf8'))
 const raw = gunzipSync(readFileSync('public/models/people.bin.gz'))
-const pack = opened(head, raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer)
+const body = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer
+const pack = opened(head, body)
 const { bones, walk, stay, pictures } = head, WALKS = 3
 /** A place on a bone in some picture of a person's movements. */
 const at = (who: number, frame: number, bone: number, p: number[]) => {
@@ -42,6 +44,10 @@ describe('the pack of people', () => {
     expect(wrong).toBe(0)
     head.people.forEach((p) => p.lods.forEach(([start, long]) => { for (let i = start; i < start + long; i += 7) if (pack.index[i] < p.first || pack.index[i] >= p.first + p.corners) wrong++ }))
     expect(wrong).toBe(0)
+  })
+  it('is refused when it does not belong to its list, as after half a download', () => {
+    expect(() => opened(head, body.slice(0, body.byteLength - 1000))).toThrow(/people/)
+    expect(() => opened({ ...head, index: head.index - 3 }, body)).toThrow(/people/)
   })
   it('gives everybody a scarf, a pack and a telephone to wear or leave at home', () => {
     head.people.forEach((p) => {
@@ -82,13 +88,14 @@ describe('the movements', () => {
     head.people.forEach((p, who) => {
       const [wait, talk, hear, text] = [0, 1, 2, 3].map((k) => WALKS * walk + k * stay)
       for (const b of tips) {
-        const m = middle(who, b)
-        if (!m) continue
+        const m = middle(who, b)!
+        expect(m, `${p.name} has no ${bones[b]}`).not.toBeNull()
         for (const other of [talk, hear]) expect(apart(at(who, wait, b, m), at(who, other, b, m)), `${p.name} ${bones[b]}`).toBeLessThan(0.004)
         for (const from of [wait, talk, hear, text]) expect(apart(at(who, from, b, m), at(who, from + stay - 1, b, m)), `${p.name} ${bones[b]} ends`).toBeLessThan(0.05)
       }
     })
   })
+  it('lasts as long as the crowd counts for a round of gestures', () => { expect(stay / head.rate).toBeCloseTo(STAY, 6) })
   it('moves the lips of who talks, and lets everybody blink', () => {
     const jaw = bones.indexOf('MBottomLip'), lid = bones.indexOf('REyeBlinkTop'), top = bones.indexOf('Head')
     const sway = (who: number, from: number, bone: number) => {

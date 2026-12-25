@@ -38,16 +38,21 @@ export interface Walker {
   with: Walker | null
   /** Where in the round of gestures one began, 0 to 1, and whether one is the first to talk. */
   beat: number; first: boolean
+  /** The round of gestures one is in, and whether one spends it in company. */
+  round: number; met: boolean
   /** Has the telephone out. */
   phone: boolean
 }
 /** Seconds a round of gestures takes; it begins and ends in the same attitude. */
 export const STAY = 9.6
-/** What somebody who stands does with hands and head: two who have met take turns. part: 0 to 1 through the round. */
+/**
+ * What somebody who stands does with hands and head: two who have met take turns. part: 0 to 1 through the round.
+ * Meeting and parting count from the next round on, for only its ends share an attitude.
+ */
 export function gesture(w: Walker, time: number): { kind: 'wait' | 'talk' | 'hear'; part: number } {
   const at = time / STAY + w.beat, round = Math.floor(at), part = at - round, o = w.with
-  const met = o && o.with === w && w.doing === 'stand' && o.doing === 'stand' && Math.hypot(o.x - w.x, o.z - w.z) < 1.8
-  return { kind: met ? ((round % 2 === 0) === w.first ? 'talk' : 'hear') : 'wait', part }
+  if (w.round !== round) { w.round = round; w.met = !!o && o.with === w && w.doing === 'stand' && o.doing === 'stand' && Math.hypot(o.x - w.x, o.z - w.z) < 1.8 }
+  return { kind: w.met ? ((round % 2 === 0) === w.first ? 'talk' : 'hear') : 'wait', part }
 }
 
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -97,7 +102,7 @@ export class Crowd {
   constructor(readonly paths: Paths, paces: number[], seed = 5) {
     this.rnd = dice(seed)
     this.walkers = paces.map((pace) => ({
-      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, beside: 0, goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(), with: null, beat: 0, first: false, phone: false,
+      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, beside: 0, goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(), with: null, beat: 0, first: false, round: NaN, met: false, phone: false,
     }))
     // Some wait or walk with their eyes on the telephone.
     for (const w of this.walkers) { w.beat = (w.seed * 97) % 1; w.phone = w.seed < 0.05 || (w.seed > 0.5 && w.seed < 0.57) }
@@ -115,7 +120,7 @@ export class Crowd {
   /** Gives somebody a new place in the ring around the rider. */
   private bring(w: Walker, at: { x: number; z: number }, near: number) {
     const { rnd, paths } = this, { ground } = paths
-    w.zebra = null; w.since = 0; w.vx = w.vz = 0
+    w.zebra = null; w.since = 0; w.vx = w.vz = 0; w.round = NaN
     if (w.with) { if (w.with.with === w) w.with.with = null; w.with = null }
     const what = w.seed
     for (let tries = 0; tries < 60; tries++) {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { Field, type Town } from '../src/city/data'
-import { Crowd, gesture, zebras, type Ground, type Walker } from '../src/city/crowd'
+import { Crowd, gesture, STAY, zebras, type Ground, type Walker } from '../src/city/crowd'
 import { green, Roads } from '../src/city/roads'
 
 const nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
@@ -118,10 +118,17 @@ describe('people who have met', () => {
       expect(kinds.size).toBe(2)
     }
   })
-  it('stop talking when the other has gone', () => {
+  it('stop talking when the other has gone, but only when the round is over, so that nobody jumps from one attitude to another', () => {
     const [a, b] = pairs[0]
-    b.x += 60
-    expect(gesture(a, 5).kind).toBe('wait')
+    let last = gesture(a, 100), left = false
+    for (let t = 100; t < 100 + STAY * 1.5; t += 1 / 30) {
+      if (!left && last.part > 0.4 && last.part < 0.6) { b.x += 60; left = true }
+      const now = gesture(a, t)
+      if (now.kind !== last.kind) { expect(now.part).toBeLessThan(0.01); expect(last.part).toBeGreaterThan(0.99) }
+      last = now
+    }
+    expect(left).toBe(true)
+    for (let t = 200; t < 200 + STAY * 2; t += 1) expect(gesture(a, t).kind).toBe('wait')
     b.x -= 60
   })
   it('leaves whoever stands alone waiting', () => {

@@ -34,7 +34,7 @@ const LIGHT = new Set(['Female_Adult_08', 'Male_Adult_16', 'Female_Adult_01', 'F
 /** No room for a scarf under a hood. */
 const HOOD = new Set(['Male_Adult_18', 'Male_Adult_04'])
 
-/** Takes the pack apart: numbers are kept as steps from one to the next, low bytes first. */
+/** Takes the pack apart: numbers are kept as steps from one to the next, low bytes first. A pack that does not belong to its list is refused. */
 export function opened(head: Head, body: ArrayBuffer) {
   const raw = new Uint8Array(body), n = head.corners
   let at = 0
@@ -60,6 +60,7 @@ export function opened(head: Head, body: ArrayBuffer) {
   // Movements lie in the order of time, and are asked for picture by picture.
   const b = head.bones.length * 12, many = head.people.length * b * head.pictures, line = new Int16Array(many), frames = new Float32Array(many)
   row(line, many, 2, 1, 0, 1, true)
+  if (at !== raw.length) throw new Error(`The people pack holds ${raw.length} bytes, but its list asks for ${at}`)
   for (let p = 0, i = 0; p < head.people.length; p++) for (let k = 0; k < b; k++) for (let f = 0; f < head.pictures; f++, i++) frames[(p * head.pictures + f) * b + k] = line[i] / 6000
   return { position, normal, uv, joints, weights, index, frames }
 }
