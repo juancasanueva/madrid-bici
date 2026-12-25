@@ -12,6 +12,7 @@ from collections import defaultdict
 import mapbox_earcut as earcut
 import numpy as np
 import shapely
+from shapely import affinity
 from PIL import Image, ImageDraw
 from pyproj import Transformer
 from scipy import ndimage
@@ -677,6 +678,32 @@ def passages(streets, solid):
     return out
 
 
+def zebras(found):
+    """One set of bars a crossing, the widest first, and no bar across another. found: (node, bars, stop line or None)."""
+    out, laid, done = [], [], set()
+    for node, bars, stop in sorted(found, key=lambda f: -len(f[1])):
+        if node in done or not bars:
+            continue
+        done.add(node)
+        tree = shapely.STRtree([shape for shape, _ in laid])
+        free, turned = [], 0.0
+        for bar in bars:
+            _, x, z, angle, long, wide = bar
+            shape = affinity.translate(affinity.rotate(box(-long / 2, -wide / 2, long / 2, wide / 2), angle, (0, 0), use_radians=True), x, z)
+            hits = tree.query(shape.buffer(0.3), "intersects")
+            turned = max([turned, *(abs(math.sin(angle - laid[k][1])) for k in hits)])
+            if not len(hits):
+                free.append((shape, bar))
+        # The rest of a zebra goes on beside another one only where both look the same way.
+        if len(free) < (2 if turned < 0.2 else max(3, len(bars) * 0.6)):
+            continue
+        laid.extend((shape, bar[3]) for shape, bar in free)
+        out.extend(bar for _, bar in free)
+        if stop:
+            out.append(stop)
+    return out
+
+
 def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
     """Everything that is a list: streets, markings, trees, lamps, shops, walks."""
     r2 = lambda v: round(float(v), 2)
@@ -722,7 +749,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
                     if inside(*m) and room.contains(Point(m)):
                         paint.append([kind, *m, math.atan2(b[1] - a[1], b[0] - a[0]), math.dist(a, b), wide])
                 at = end + off
-    crossings = set()
+    crossings, found = set(), []
     for i, _, tags in streets.points(lambda t: str(t.get("highway", "")).startswith("crossing")):
         if tags.get("crossing") not in ("no", "unmarked", "informal"):
             crossings.add(i)
@@ -753,16 +780,18 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
             if n not in crossings:
                 continue
             p = np.array(streets.at[n])
-            q = np.array(streets.at[w["nodes"][i + 1 if i + 1 < len(w["nodes"]) else i - 1]])
-            d = (q - p) / max(1e-6, math.dist(p, q))
+            a, b = (np.array(streets.at[w["nodes"][k]]) for k in (max(i - 1, 0), min(i + 1, len(w["nodes"]) - 1)))
+            d = (b - a) / max(1e-6, math.dist(a, b))
             side = np.array([-d[1], d[0]])
+            bars, line = [], None
             for s in np.arange(-w["width"] / 2 - 2, w["width"] / 2 + 2, 1.0):
                 m = p + side * s
                 if room.contains(Point(m)):
-                    paint.append([1, *m, math.atan2(d[1], d[0]), 3.6, 0.5])
+                    bars.append([1, *m, math.atan2(d[1], d[0]), 3.6, 0.5])
             stop = p - d * 3.6
             if room.contains(Point(stop)) and streets.nodes[n]["tags"].get("crossing") == "traffic_signals":
-                paint.append([0, *stop, math.atan2(side[1], side[0]), w["lanes"] * wide - 0.4, 0.4])
+                line = [0, *stop, math.atan2(side[1], side[0]), w["lanes"] * wide - 0.4, 0.4]
+            found.append((n, bars, line))
         if w["kind"] in ("primary", "secondary", "tertiary", "trunk") and w["oneway"]:
             for at in np.arange(18, curve.length - 14, 120):
                 a, b = np.array(curve.interpolate(at).coords[0]), np.array(curve.interpolate(at + 1).coords[0])
@@ -777,6 +806,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
                 continue
             a, b = np.array(curve.interpolate(at).coords[0]), np.array(curve.interpolate(at + 1).coords[0])
             paint.append([3, *a, math.atan2(*(b - a)[::-1]), 3.4, 1.6])
+    paint.extend(zebras(found))
     seen = {}
     for p in paint:
         seen[p[0], round(p[1] * 2), round(p[2] * 2)] = p

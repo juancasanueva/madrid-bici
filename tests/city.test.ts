@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { Field, H, Land, W, type Mesh } from '../src/city/data'
 import { Floor } from '../src/city/floor'
@@ -53,6 +55,25 @@ describe('fronts', () => {
   it('leaves courtyard walls out and houses apart', () => {
     const made = fronts(new Float32Array([...wall(1, 0, 0, 5, 0), ...wall(2, 5, 0, 9, 0), ...wall(2, 9, 0, 9, 6, 20, 1)]))
     expect(made.map((f) => f.block)).toEqual([1, 2])
+  })
+})
+
+describe('Zebras on the map of Madrid', () => {
+  const file = gunzipSync(readFileSync('public/city/paint.bin.gz')), paint = new Float32Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength))
+  const bars: { x: number; z: number; c: number; s: number; long: number; wide: number }[] = []
+  for (let i = 0; i < paint.length; i += 6) if (paint[i] === 1) bars.push({ x: paint[i + 1], z: paint[i + 2], c: Math.cos(paint[i + 3]), s: Math.sin(paint[i + 3]), long: paint[i + 4] / 2, wide: paint[i + 5] / 2 })
+  type Bar = (typeof bars)[number]
+  /** Whether two bars lie across each other: no side of either one parts them. */
+  const across = (a: Bar, b: Bar) => {
+    const x = b.x - a.x, z = b.z - a.z, c = Math.abs(a.c * b.c + a.s * b.s), s = Math.abs(a.c * b.s - a.s * b.c)
+    return Math.abs(x * a.c + z * a.s) < a.long + b.long * c + b.wide * s && Math.abs(z * a.c - x * a.s) < a.wide + b.long * s + b.wide * c
+      && Math.abs(x * b.c + z * b.s) < b.long + a.long * c + a.wide * s && Math.abs(z * b.c - x * b.s) < b.wide + a.long * s + a.wide * c
+  }
+  it('are there', () => expect(bars.length).toBeGreaterThan(2500))
+  it('never lie across each other', () => {
+    let hits = 0
+    for (let i = 0; i < bars.length; i++) for (let j = i + 1; j < bars.length; j++) if (Math.abs(bars[i].x - bars[j].x) < 4 && Math.abs(bars[i].z - bars[j].z) < 4 && across(bars[i], bars[j])) hits++
+    expect(hits).toBe(0)
   })
 })
 
