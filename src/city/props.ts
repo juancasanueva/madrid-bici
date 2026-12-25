@@ -2,10 +2,11 @@
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
+import { picture } from '../core/load'
 import type { Glows } from '../look/glow'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
-import { abs, attribute, cos, finding, flat, float, floor as down, Fn, fract, If, max, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, shared, sin, smoothstep, step, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
+import { abs, attribute, clamp, cos, finding, flat, float, floor as down, Fn, fract, If, max, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, shared, sin, smoothstep, step, texture, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
 import type { City } from './data'
 import type { Floor } from './floor'
 import { noise } from './ground'
@@ -59,24 +60,25 @@ function cross() {
   return f.build()
 }
 
-/** A poster behind glass, none like the other: two colours, a shape, and lines that pass for words. */
-const poster = (at: Node, seed: Node): Node => {
-  const own = (k: number) => fract(seed.mul(k * 17.31 + 3.7).add(k * 0.37))
-  const u = fract(at.x.add(at.z).mul(0.86).add(0.5)), v = at.y.sub(0.35).div(1.65)
-  const hue = (h: Node, s: number, l: number) => vec3(cos(h.mul(6.283)), cos(h.mul(6.283).sub(2.09)), cos(h.mul(6.283).add(2.09))).mul(s).add(l)
-  const ground = hue(own(1), 0.24, 0.42), ink = hue(own(1).add(own(2).mul(0.4)).add(0.33), 0.3, 0.38)
-  const d = vec2(u.sub(own(3).mul(0.4).add(0.3)), v.sub(own(4).mul(0.25).add(0.55)).mul(1.4))
-  const round = smoothstep(0.31, 0.3, d.length()), slab = step(abs(d.x.add(d.y.mul(own(5).sub(0.5)))), 0.16)
-  const shape = mix(round, slab, step(0.55, own(6)))
-  const line = step(0.35, fract(v.mul(26))).mul(step(v, 0.24)).mul(step(0.05, v)).mul(step(0.12, u)).mul(step(u, own(7).mul(0.3).add(0.5).add(sin(down(v.mul(26)).mul(4.1)).mul(0.12))))
-  const title = step(abs(v.sub(0.88)), 0.035).mul(step(0.1, u)).mul(step(u, own(8).mul(0.3).add(0.55)))
-  return mix(mix(ground, ink, shape), vec3(0.9, 0.88, 0.82), max(line.mul(0.8), title)).mul(smoothstep(0.02, 0.03, u).mul(smoothstep(0.98, 0.97, u)).mul(0.75).add(0.25))
+/** A poster behind glass, one of eight, printed by tools/assets/posters.mjs; the other side of the stand shows another. */
+const poster = (sheet: THREE.Texture, at: Node, way: Node, seed: Node): Node => {
+  // Stands are read from the front and the back, kiosks from their ends.
+  const end = step(0.5, abs(way.x)), across = at.x.mul(way.z).sub(at.z.mul(way.x))
+  const u = across.div(mix(1.16, 1.3, end)).add(0.5), v = at.y.sub(mix(0.55, 0.5, end)).div(mix(1.9, 1.75, end))
+  const which = down(fract(seed.mul(57.3)).mul(8)).add(step(way.x.add(way.z), 0).mul(3)).mod(8)
+  const spot = vec2(which.mod(4).add(clamp(u, 0.004, 0.996)).div(4), down(which.div(4)).add(clamp(v.oneMinus(), 0.004, 0.996)).div(2))
+  return texture(sheet, spot).rgb.mul(step(abs(u.sub(0.5)), 0.5).mul(0.97).add(0.03))
 }
 
 const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Independencia|Cánovas|España|Colón|la Lealtad)|Calle Mayor|Calle del Arenal|Plaza de (Oriente|Isabel II)|Plaza Mayor)/
 
 export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
-  const shapes = await models('models/street.glb', (m) => PART[m] ?? 0)
+  const shapes = await models('models/street.glb', (m) => PART[m] ?? 0), prints = new THREE.Texture((await picture('look/posters.webp')) as any)
+  prints.colorSpace = THREE.SRGBColorSpace
+  prints.flipY = false
+  prints.generateMipmaps = true
+  prints.anisotropy = 8
+  prints.needsUpdate = true
   for (const [name, shape] of await models('models/clutter.glb', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
   for (const [name, shape] of roofShapes()) shapes.set(name, shape)
   shapes.set('awning', awning())
@@ -321,7 +323,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
       return p
     })()
     const face = normalize(varying(turned(normalGeometry))), local = varying(positionGeometry.mul(vec3(size.x, 1, 1)))
-    const tone = varying(attribute('tone', 'vec3')), feel = varying(attribute('feel', 'vec4')), seed = flat(size.z)
+    const tone = varying(attribute('tone', 'vec3')), feel = varying(attribute('feel', 'vec4')), seed = flat(size.z), way = flat(normalGeometry)
     const f = finding(() => {
       const own = step(0.5, feel.w).mul(step(feel.w, 1.5))
       const stripes = mix(vec3(0.82, 0.78, 0.7), tint.rgb, step(0.5, fract(local.x.mul(2.2))))
@@ -341,7 +343,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
       const dull = select(feel.w.lessThan(2.5), vec3(0.09, 0.008, 0.006), select(feel.w.lessThan(3.5), vec3(0.1, 0.05, 0.006), vec3(0.006, 0.06, 0.03)))
       colour.assign(mix(colour, dull, lamp))
       const milk = step(4.5, feel.w).mul(step(feel.w, 5.5)), ad = step(5.5, feel.w)
-      const sheet = poster(local, seed).mul(ad)
+      const sheet = poster(prints, local, way, seed).mul(ad)
       colour.assign(mix(mix(colour, vec3(0.62, 0.55, 0.42), milk), sheet, ad))
       const glow = mix(tone.mul(feel.z), shone.mul(6), lamp).add(vec3(1, 0.62, 0.27).mul(milk).mul(2.6)).add(sheet.mul(0.55))
       return { colour, rough: feel.x.add(relief.z.sub(0.5).mul(0.25)), metal: feel.y, glow }

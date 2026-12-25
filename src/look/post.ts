@@ -63,7 +63,7 @@ export class Post {
         weight.addAssign(w)
       })
       const mean = pow(2, sum.div(weight))
-      const want = clamp(pow(float(0.3).div(mean), 0.62), 0.72, 2.1)
+      const want = clamp(pow(float(0.27).div(mean), 0.62), 0.6, 2.1)
       kept.element(instanceIndex).assign(mix(kept.element(instanceIndex), want, this.pace))
     })().compute(1)
     this.step = step
@@ -139,7 +139,8 @@ export class Post {
       c.mulAssign(float(1).sub(dot(from, from).mul(0.42)))
       const shown = clamp(renderOutput(vec4(max(c, 0), 1)).rgb, 0, 1).toVar()
       // Film: a little more contrast about the middle, fuller colour, warm lights over neutral shade.
-      shown.assign(mix(shown, smoothstep(0, 1, shown), 0.55))
+      // Bright walls keep their grain: the curve is let go of towards white.
+      shown.assign(mix(shown, smoothstep(0, 1, shown), smoothstep(1.02, 0.5, shown).mul(0.6)))
       const grey = luminance(shown)
       shown.assign(mix(vec3(grey), shown, 1.24))
       shown.mulAssign(mix(vec3(1.0, 0.995, 1.012), vec3(1.022, 1.0, 0.965), smoothstep(0.15, 0.75, grey)))

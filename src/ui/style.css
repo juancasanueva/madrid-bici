@@ -24,7 +24,7 @@ button:focus-visible { outline: 2px solid #f6c65b; outline-offset: 3px; }
 .card em { font-style: normal; margin-left: 9px; color: #f6c65b; font-weight: 650; }
 .card p { margin: 4px 0 0; font-size: 14.5px; color: #dfe4e8; }
 
-.hint { position: absolute; left: 50%; bottom: 25%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; padding: 11px 18px; border-radius: 12px; background: #14181cc4; opacity: 0; transition: opacity .8s; max-width: calc(100vw - 60px); }
+.hint { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; padding: 11px 18px; border-radius: 12px; background: #14181cc4; opacity: 0; transition: opacity .8s; max-width: calc(100vw - 60px); }
 .hint.on { opacity: 1; }
 kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; background: #ffffff24; }
 
@@ -66,6 +66,6 @@ kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; bac
   .pin span { display: none; }
 }
 @media (max-height: 520px) {
-  .hint { bottom: auto; top: 64px; }
+  .hint { top: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
