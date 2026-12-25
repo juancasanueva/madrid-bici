@@ -14,9 +14,9 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - [x] T1 (S2) Data pipeline: Catastro, OSM, PNOA, terrain -> compact city files. Route: inline. Commits: f64a548, 0af8599.
 - [x] T2 (S3,S4) Engine: GPU-driven instancing, facades, ground, baked light, sky, post. Route: inline. Commits: 752fad0, 70bed94.
 - [x] T3 (S1) Ride: bike physics, collisions, camera, cockpit, HUD, minimap, intro flight, sound. Route: inline. Commit: fa228d2. Flight still to be tuned in T6.
-- [ ] T4 (S3,S5) Models in Blender: cockpit and gloves, facade modules, street furniture, trees, landmarks. Route: inline. Commit: 6375ab5 (street furniture); landmarks pending.
+- [x] T4 (S3,S5) Models in Blender: cockpit, street furniture, vehicles, landmarks; facade modules and trees are grown in code. Route: inline. Commits: 6375ab5 (street furniture), bf7fd8c (landmarks, ways through houses, park trees).
 - [x] T5 (S1,S3) Life: cars, taxis, buses, pedestrians, traffic lights. Route: inline. Commits: 7f03eff (traffic), d514bca (people).
-- [ ] T6 (S1,A1) Credits page, README, performance tiers, final visual pass. Route: inline.
+- [x] T6 (S1,A1) Credits page, README, automatic quality steps, cover, city to the horizon, final visual pass. Route: inline. Commits: b8eb4a3, 70bd431, ac79539, cd5e4cc.
 
 ## Log
 - L1 (2026-12-25, user request, verbatim): "I want to implement the same this as https://bikenyc.netlify.app/ but for Madrid. Start with Madrid center. It has to be photorealistic, like NY. Use the same tech as https://bikenyc.netlify.app/ I think its threejs and WebGL or WebGPU. Have a look. If you need to do 3d models, use blender MCP"
@@ -26,3 +26,8 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - L5 Design: fixed late-afternoon sun, so city shadows and sky visibility are baked from the building heightfield; one real shadow cascade near the rider; GPU culling + indirect draws for facade cells.
 - L6 (2026-12-25) T5 evidence: `npx vitest run` 43 tests pass, among them simulations on the real map (no overlapping cars; nobody inside houses or on the carriageway off a zebra). 360 people cost 0.3 ms a frame, 60 fps at 1280x720 on this machine.
 - L7 (2026-12-25) Blender MCP runs in safe mode (user setting): modelling and export only, no file access from scripts. People are Microsoft Rocketbox avatars (MIT), vehicles CC BY models, see credits.
+- L8 (2026-12-25) T4/T6 evidence: `npx vitest run` 56 tests in 7 files pass, `npx tsc --noEmit` clean, `npm run build` passes and the built site was opened (ride, map, credits, touch layout) without console errors. RED seen first for `Crowd.makeRoom`, `Ease`, and the front beside a taller neighbour; the ring test found the outer net 50 m short.
+- L9 (2026-12-25) Ride of 48 s at 1920x1080 on this machine: median 17.0 ms a frame, 95 % under 23.9 ms, 99 % under 50.6 ms, no errors, heap 517 -> 552 MB. Ready in about 7 s from a local server; the site is about 40 MB.
+- L10 (2026-12-25) Slits in facades had three causes: a short first side of a ring without a neighbour to inherit from, a hidden bit at the end of a front, and outlines of neighbours missing each other by centimetres. Handled in `close_fronts` and `seams` in `tools/city/build.py`.
+- L11 (2026-12-25) One Catastro tile of the ring (439800,4473200) answers 404 on the server; the south-western ring lacks those far blocks. Not in the rideable area.
+- L12 Known limits: automatic quality steps are tested as logic but not on a slow machine; not tried on a phone or in Safari; other languages of the interface, night and weather are out of scope.
