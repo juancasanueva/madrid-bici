@@ -10,6 +10,8 @@ export interface Town {
   names: string[]; streets: Street[]; trees: number[][]; lamps: number[][]; signals: number[][]; benches: number[][]; bins: number[][]
   stops: [number, number, number, string][]; metro: [number, number, number, string][]; docks: [number, number, number, string, number][]
   bollards: number[][]; terraces: number[][]; trade: Record<string, [number, number][]>; walks: [number, number][][]; ponds: [number, number][][]
+  /** Ways through houses: from face to face, and how wide. */
+  gates: [number, number, number, number, number][]
 }
 export interface Mesh { pos: Float32Array; tag: Float32Array; idx: Uint32Array; info: MeshInfo }
 

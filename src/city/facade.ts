@@ -220,17 +220,26 @@ export function buildFacades(city: City, light: Light) {
         const back = step(tz, t.add(1e-3)), side = step(tx, t.add(1e-3)).mul(float(1).sub(back)), roof = step(ty, t.add(1e-3)).mul(step(0, dir.y)).mul(float(1).sub(max(back, side)))
         const shelfAt = select(back.greaterThan(0.5), q.x, q.z)
         // Boxes, bottles and books of all heights, rounded by the light.
-        const each = mix(0.09, 0.26, fract(own.mul(11.3)))
-        const bay = vec2(floor(shelfAt.div(each)), floor(q.y.div(0.42)))
-        const v = dice(bay.add(floor(own.mul(400)))), inBay = fract(shelfAt.div(each)), over = fract(q.y.div(0.42))
+        const trade = floor(cell3.z.div(12)).toVar(), sells = (...k: number[]) => k.map((n) => step(abs(trade.sub(n)), 0.5)).reduce((p, n) => p.add(n))
+        const books = sells(3), wear = sells(2), chemist = sells(4), taps = sells(0, 1), office = sells(6, 7), rest = float(1).sub(books.add(wear).add(chemist).add(taps).add(office))
+        const each = mix(0.09, 0.26, fract(own.mul(11.3))).mul(books.add(rest)).add(wear.mul(0.075)).add(chemist.mul(0.12)).add(taps.mul(0.1)).add(office.mul(1.7)).toVar()
+        const storey = wear.mul(1.35).add(office.mul(3)).add(chemist.mul(0.3)).add(taps.mul(0.46)).add(books.mul(0.34)).add(rest.mul(0.5)).toVar()
+        const bay = vec2(floor(shelfAt.div(each)), floor(q.y.div(storey)))
+        const v = dice(bay.add(floor(own.mul(400)))), inBay = fract(shelfAt.div(each)), over = fract(q.y.div(storey))
         // One range of colours a shop, now and then something bright.
-        const vivid = mix(0.1, 0.34, step(0.86, fract(v.mul(37.1))))
-        const hue = cos(vec3(0, 2.1, 4.2).add(v.mul(1.4)).add(cell3.z.mul(1.7))).mul(vivid).add(0.42)
-        const goods = mix(vec3(0.28, 0.2, 0.13), hue.mul(v.mul(0.8).add(0.25)), step(0.08, over)).mul(mix(1, mix(0.16, 1, step(over, fract(v.mul(19.7)).mul(0.5).add(0.42))), step(0.08, over))).mul(sin(inBay.mul(3.1416)).mul(0.75).add(0.3)).mul(step(q.y, 2.3))
-        const plainWall = mix(vec3(0.55, 0.49, 0.4), vec3(0.35, 0.33, 0.31), fract(own.mul(5.1)))
-        const floorTone = vec3(0.24, 0.2, 0.16)
+        const vivid = mix(0.1, 0.34, step(0.86, fract(v.mul(37.1)))).add(wear.mul(0.14)).add(chemist.mul(0.05))
+        const hue = cos(vec3(0, 2.1, 4.2).add(v.mul(wear.mul(5).add(1.4))).add(cell3.z.mul(1.7))).mul(vivid).add(0.42).add(chemist.mul(0.22))
+        const tops = fract(v.mul(19.7)).mul(0.5).add(0.42)
+        const filled = mix(mix(0.16, 1, step(over, tops)), step(0.16, over).mul(step(over, 0.86)), wear)
+        const ware = mix(vec3(0.28, 0.2, 0.13), hue.mul(v.mul(0.8).add(0.25)), step(0.08, over)).mul(mix(1, filled, step(0.08, over))).mul(sin(inBay.mul(3.1416)).mul(0.75).add(0.3)).mul(step(q.y, 2.3))
+        // Bars keep their bottles behind a counter, offices hang pictures.
+        const counter = step(q.y, 1.08).mul(taps), picture = step(abs(inBay.sub(0.5)), 0.27).mul(step(1.15, q.y)).mul(step(q.y, 2.05)).mul(office)
+        const goods = mix(mix(ware, vec3(0.2, 0.11, 0.06).mul(mix(0.75, 1, step(0.08, fract(shelfAt.div(0.62))))), counter), vec3(0), office).add(hue.mul(picture).mul(0.9))
+        const plainWall = mix(mix(vec3(0.55, 0.49, 0.4), vec3(0.35, 0.33, 0.31), fract(own.mul(5.1))), vec3(0.72, 0.72, 0.7), chemist.add(wear.mul(0.6)))
+        const floorTone = mix(vec3(0.24, 0.2, 0.16), vec3(0.45, 0.44, 0.42), chemist.add(wear))
         const lamps = roof.mul(smoothstep(0.32, 0.22, vec2(fract(q.x.div(1.4)).sub(0.5), fract(q.z.div(1.4)).sub(0.5)).length()))
-        const inner = mix(mix(floorTone, plainWall, max(max(side, back), roof)), goods, max(side, back).mul(step(0.02, dot(goods, vec3(1)))).mul(0.85))
+        const covered = mix(step(0.02, dot(goods, vec3(1))), step(0.05, dot(goods, vec3(1))).mul(step(0.16, over)).mul(step(over, 0.86)), wear)
+        const inner = mix(mix(floorTone, plainWall, max(max(side, back), roof)), goods, max(side, back).mul(covered).mul(0.85))
         const lit = float(0.95).sub(q.z.negate().div(deep).mul(0.45)).mul(fract(own.mul(3.7)).mul(0.6).add(0.35))
         const cave = step(C.arcade - 0.5, kind)
         colour.assign(vec3(0.02))
@@ -263,7 +272,7 @@ export function buildFacades(city: City, light: Light) {
     return vec4(a.x, a.y.add(b.y.mul(0.5)), a.z, max(b.x, b.y).mul(0.75).add(1))
   }, (view) => {
     const near = material(view, false), far = material(view, true)
-    return shapes.map((_, k) => (k === C.crown || k === C.belt ? [near] : [near, near, far]))
+    return shapes.map((_, k) => (k === C.crown || k === C.belt || k === C.gate ? [near] : [near, near, far]))
   })
   herd.group.name = 'facades'
 
@@ -298,7 +307,8 @@ function plainWalls(city: City, made: Layout) {
   const { walls, blocks } = city
   const bins = new Map<number, number[]>()
   for (let i = 0; i < walls.length; i += WALL.width) {
-    if (walls[i + WALL.kind] === 0) continue
+    const jog = Math.hypot(walls[i + WALL.x1] - walls[i + WALL.x0], walls[i + WALL.z1] - walls[i + WALL.z0]) < 0.36
+    if (walls[i + WALL.kind] === 0 && !jog) continue
     const key = Math.floor((walls[i + 1] + 1200) / 300) + 8 * Math.floor((walls[i + 2] + 750) / 300)
     if (!bins.has(key)) bins.set(key, [])
     bins.get(key)!.push(i)

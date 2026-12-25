@@ -130,7 +130,7 @@ export function buildGround(city: City, light: Light) {
     }).Else(() => {
       const w = (k: number, sp: number, a: number) => sin(at.x.mul(Math.cos(a) * k).add(at.y.mul(Math.sin(a) * k)).add(time.mul(sp)))
       slope.assign(vec2(w(5.1, 2.1, 0.4).add(w(11, 3.4, 2.1).mul(0.6)).add(w(19, 4.6, 1.2).mul(0.35)), w(4.6, 1.8, 1.9).add(w(9.5, 3.1, 0.8).mul(0.6)).add(w(23, 5.1, 2.8).mul(0.35))).mul(0.045))
-      colour.assign(vec3(0.05, 0.12, 0.125))
+      colour.assign(vec3(0.016, 0.034, 0.03))
       rough.assign(0.08)
     })
     // Dark at the foot of the walls.

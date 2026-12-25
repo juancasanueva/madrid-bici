@@ -19,6 +19,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
 from area import CX, CY, H, OUT, RAW, W, WORK, X0, X1, Y0, Y1, local
+from crowns import crowns
 
 START = time.time()
 
@@ -156,6 +157,18 @@ class Map:
                 outer, inner = unary_union(faces(rings["outer"])), unary_union(faces(rings["inner"]))
                 for p in polygons(outer.difference(inner)):
                     yield p, tags
+
+
+def parks():
+    """Parks that reach beyond the area, by their whole outline."""
+    to = Transformer.from_crs(4326, 25830, always_xy=True)
+    out = []
+    for e in json.loads((RAW / "parks.json").read_text())["elements"]:
+        lines = [LineString([local(*to.transform(p["lon"], p["lat"])) for p in m["geometry"]])
+                 for m in e["members"] if m["type"] == "way" and m["role"] != "inner" and len(m.get("geometry", [])) > 1]
+        merged = linemerge(lines) if len(lines) > 1 else lines[0]
+        out += [Polygon(l.coords).buffer(0) for l in getattr(merged, "geoms", [merged]) if l.is_ring and len(l.coords) > 3]
+    return out
 
 
 BAY = 2.05
@@ -351,7 +364,18 @@ def main():
     free, _ = ndimage.label(ids[::2, ::2] == 0)
     sizes = np.bincount(free.ravel())
     sizes[0] = 0
-    open_air = free == sizes.argmax()
+    # Squares closed in by arches count as street: wherever several points of a named street lie.
+    streets = Map()
+    met = np.zeros(len(sizes), int)
+    for w in streets.ways.values():
+        t = w.get("tags", {})
+        if t.get("name") and t.get("highway") in ("pedestrian", "residential", "living_street", "tertiary", "secondary", "primary") and t.get("area") != "yes":
+            for x, z in {tuple(q) for q in streets.line(w)}:
+                r, c = int((z + HALF_H) * RES) // 2, int((x + HALF_W) * RES) // 2
+                if 0 <= r < free.shape[0] and 0 <= c < free.shape[1]:
+                    met[free[r, c]] += 1
+    met[0] = 0
+    open_air = (free == sizes.argmax()) | ((met >= 4) & (sizes > 400))[free]
     say("street share", open_air.mean())
 
     # Outer walls: what is seen above the neighbour, street sides apart from courtyards.
@@ -365,9 +389,13 @@ def main():
             pts = np.array(shapely.simplify(r, 0.12).coords)
             if r.is_ccw != (k == 0):
                 pts = pts[::-1]
+            # Starting with the longest wall, every short step has a wall before it.
+            first = int(np.argmax(np.hypot(*np.diff(pts, axis=0).T)))
+            pts = np.vstack([pts[first:-1], pts[:first + 1]])
+            before = None
             for a, b in zip(pts[:-1], pts[1:]):
                 length = math.dist(a, b)
-                if length < 0.3:
+                if length < 0.02:
                     continue
                 along = (b - a) / length
                 out = np.array([along[1], -along[0]])
@@ -379,6 +407,10 @@ def main():
                 other = ids[row, col]
                 base = np.where(other == n + 1, 1e3, heights[other])
                 kind = np.where(other > 0, 2, np.where(open_air[row // 2, col // 2], 0, 1))
+                # A short step in the wall looks into its own corner: it belongs to the wall before it.
+                if length < 0.9 and base[0] > 900 and before is not None:
+                    base, kind = np.full(steps, before[0]), np.full(steps, before[1])
+                before = (base[-1], kind[-1])
                 start = 0
                 for i in range(1, steps + 1):
                     if i == steps or abs(base[i] - base[start]) > 0.4 or kind[i] != kind[start]:
@@ -403,7 +435,6 @@ def main():
     sky.save(OUT / "sky.webp", quality=78, method=6)
     air = np.asarray(sky).astype(np.float32)
 
-    streets = Map()
     ways = roads(streets)
     grand = unary_union([LineString([streets.at[n] for n in w["nodes"]]) for w in ways
                          if w["name"] in ("Gran Vía", "Calle de Alcalá", "Paseo del Prado", "Paseo de Recoletos", "Plaza de Cibeles", "Calle Mayor", "Calle de Serrano")
@@ -447,6 +478,9 @@ def main():
     # The ground.
     say('blocks written')
     solid = unary_union([b[2] for b in blocks] + [g for g, l in zip(gone, skip) if l.get("solid", True)]).buffer(0)
+    gates = passages(streets, solid)
+    solid = solid.difference(unary_union([LineString([g[:2], g[2:4]]).buffer(g[4] / 2, cap_style=3) for g in gates])).buffer(0)
+    say("passages", len(gates))
     line = lambda w: LineString([streets.at[n] for n in w["nodes"]])
     bays(ways, streets, solid)
     say("bays", sum(1 for w in ways if w["parking"]))
@@ -463,11 +497,13 @@ def main():
     say('carriage')
     green = lambda t: t.get("landuse") in ("grass", "flowerbed", "meadow", "forest") or t.get("leisure") == "garden" and t.get("access") != "private" or t.get("natural") in ("scrub", "shrubbery")
     lawn = unary_union([p for p, t in streets.areas(green)])
-    park = unary_union([p for p, t in streets.areas(lambda t: t.get("leisure") == "park")])
+    park = unary_union([p for p, t in streets.areas(lambda t: t.get("leisure") == "park")] + parks())
     water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")])
     plaza = unary_union([p for p, t in streets.areas(lambda t: t.get("highway") == "pedestrian" or t.get("place") == "square")]
                         + [line(dict(nodes=[n for n in w["nodes"] if n in streets.at])).buffer(5) for w in streets.ways.values()
                            if w.get("tags", {}).get("highway") == "pedestrian" and w.get("tags", {}).get("area") != "yes" and w.get("tags", {}).get("layer", "0") in ("0", "1") and len([n for n in w["nodes"] if n in streets.at]) > 1])
+    # In the great parks one walks on earth, squares and all.
+    plaza = plaza.difference(unary_union([p for p in polygons(park) if p.area > 40000]))
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
     layers["asphalt"] = carriage
@@ -539,13 +575,37 @@ def main():
     write("field", field)
 
     say('field')
-    town(streets, ways, ground, carriage, solid, shared, plaza, meta)
+    town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates)
     meta.update(width=W, height=H, base=BASE, kerb=KERB, plots=len(plots))
     (OUT / "meta.json").write_text(json.dumps(meta))
     print({p.name: p.stat().st_size // 1024 for p in sorted(OUT.iterdir())})
 
 
-def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
+def passages(streets, solid):
+    """Ways through houses: [x, z, x, z, width] from face to face, short ones only."""
+    out = []
+    for w in streets.ways.values():
+        t = w.get("tags", {})
+        if t.get("tunnel") != "building_passage" or t.get("highway") not in ("pedestrian", "footway", "steps", "service", "living_street", "residential"):
+            continue
+        p = np.array(streets.line(w))
+        if len(p) < 2 or np.linalg.norm(np.diff(p, axis=0), axis=1).sum() > 18 or np.linalg.norm(p[-1] - p[0]) < 2:
+            continue
+        d = (p[-1] - p[0]) / np.linalg.norm(p[-1] - p[0])
+        inner = [q for q in getattr(LineString([p[0] - d * 16, p[-1] + d * 16]).intersection(solid), "geoms", [LineString([p[0] - d * 16, p[-1] + d * 16]).intersection(solid)])
+                 if q.length > 1.5 and q.distance(LineString(p)) < 0.5]
+        if not inner:
+            continue
+        ends = np.array([c for q in inner for c in q.coords])
+        run = (ends - p[0]) @ d
+        a, b = p[0] + d * run.min(), p[0] + d * run.max()
+        if run.max() - run.min() > 26 or not (abs(a[0]) < HALF_W - 6 and abs(a[1]) < HALF_H - 6):
+            continue
+        out.append([*[round(float(v), 2) for v in (*a, *b)], 4.4 if t["highway"] in ("pedestrian", "steps") else 3.0])
+    return out
+
+
+def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
     """Everything that is a list: streets, markings, trees, lamps, shops, walks."""
     r2 = lambda v: round(float(v), 2)
     inside = lambda x, z, pad=0: abs(x) < HALF_W - pad and abs(z) < HALF_H - pad
@@ -670,6 +730,21 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
             row = LineString(streets.line(w))
             for at in np.arange(0, row.length, 7):
                 plant(*row.interpolate(at).coords[0], w["tags"])
+    # Parks are woods the street map hardly knows: their trees are those seen from the air, clear of the paths.
+    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")])
+    paths = [LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1]
+    wood = park.intersection(AREA).difference(unary_union([solid.buffer(2.5), *paths]))
+    shapely.prepare(wood)
+    near = {(round(x / 5), round(z / 5)) for x, z, *_ in trees}
+    cols, rows = crowns(Image.open(OUT / "sky.webp").convert("RGB").resize((W * 4 // 3, H * 4 // 3), Image.LANCZOS), 4 / 3, 7.5)
+    seen = np.c_[(cols + .5) * .75 - HALF_W, (rows + .5) * .75 - HALF_H]
+    known = len(trees)
+    for x, z in seen[shapely.contains_xy(wood, seen[:, 0], seen[:, 1])]:
+        cell = (round(x / 5), round(z / 5))
+        if cell not in near and inside(x, z, 2):
+            near.add(cell)
+            trees.append([r2(x), r2(z), 0 if (x * 13 + z * 7) % 1 < 0.55 else 1, 0])
+    say("trees seen from the air", len(trees) - known)
     off_road = carriage.buffer(0.35)
     shapely.prepare(off_road)
     trees = [t for t in trees if not off_road.contains(Point(t[0], t[1]))]
@@ -749,7 +824,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta):
                             walks.append(c)
     ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0])]
     data = dict(names=names, streets=lines, trees=trees, lamps=lamps, signals=signals, benches=benches, bins=bins, stops=stops, metro=metro,
-                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds)
+                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates)
     say({k: len(v) for k, v in data.items()})
     (OUT / "town.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 

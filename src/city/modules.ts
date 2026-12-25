@@ -163,7 +163,7 @@ const flatWall = () => new Piece().quad([c(-1), f(0), z()], [c(1), f(0), z()], [
 const three = (make: (p: Piece, fine: boolean) => void) => [true, false].map((fine) => { const p = new Piece(); make(p, fine); return p.build() })
 
 /** The order is that of `C` below. */
-export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11 }
+export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12 }
 
 export function pieces() {
   const far = flatWall()
@@ -224,6 +224,12 @@ export function pieces() {
     }
     for (const s of [l, r]) p.box([s[0], 0, s[2] - 0.02], [s[0], 0, s[2] + 0.02], f(0, 0.2), f(1, -0.28), z(-0.03, 0, 0.62), z(0.03, 0, 0.62), P.frame, 'flr')
   }
+  // A way through the house: the opening alone, framed in granite.
+  const gate = new Piece()
+  hole(gate, P.base)
+  for (const s of [-1, 1]) gate.box(s < 0 ? o(-1, -0.42) : o(1), s < 0 ? o(-1) : o(1, 0.42), f(0), h(1, 0.42), z(), z(0.09), P.base, 'flrt')
+  gate.box(o(-1), o(1), h(1), h(1, 0.42), z(), z(0.09), P.base, 'ftb').box(o(0, -0.28), o(0, 0.28), h(1, -0.04), h(1, 0.52), z(), z(0.17), P.base, 'flrtb')
+  const through = gate.build()
   const list: [string, (THREE.BufferGeometry | null)[]][] = [
     ['blank', [blank, blank, far]],
     ['french', lined((p, q) => { hole(p); window(p, q, q ? [0.33, 0.74] : [0.74]); surround(p, q, true); balcony(p, q, false) })],
@@ -237,6 +243,7 @@ export function pieces() {
     ['bay', lined(bay)],
     ['crown', [...three(crown), three(crown)[1]]],
     ['belt', [...three(belt), null]],
+    ['gate', [through, through, through]],
   ]
   return list
 }

@@ -4,6 +4,8 @@ from pathlib import Path
 X0, Y0, X1, Y1 = 439500, 4473800, 441900, 4475300
 CX, CY = (X0 + X1) / 2, (Y0 + Y1) / 2
 W, H = X1 - X0, Y1 - Y0
+RIM = 600  # metres around the area shown as simple blocks
+FAR = 4800  # half the side of the wide picture around everything
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
 WORK = ROOT / "data" / "work"

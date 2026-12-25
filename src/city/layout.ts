@@ -8,15 +8,26 @@ export interface Style { manner: Manner; wall: number; layer: number; trim: numb
 
 const OLD = [0xd8b07a, 0xe2c698, 0xcf9d70, 0xcb917a, 0xe5d6ba, 0xd6a68c, 0xb9735c, 0xcbbaa0, 0xe8decb, 0xb3b9a8, 0xd9c391, 0xdcb58f, 0xe7cfae, 0xc7a98b]
 const STONE = [0xd2c6b0, 0xdad1bf, 0xc9bda8, 0xded7c9, 0xc6b69c, 0xd5c8b4]
-const BRICK = [0xa65a40, 0xb56c4b, 0x92503b, 0xa9684f]
+const BRICK = [0x9a6350, 0xa8745a, 0x875a4a, 0x9c6c58]
 const PLAIN = [0xb9b3a9, 0xd6ccb9, 0xc9c2b4, 0xddd6c8]
 const FRAMES = [0xefece2, 0xe6e0d2, 0x2f4a3a, 0x5a3b26, 0x3c3a37, 0xefece2, 0x6b4a30]
 const SLATS = [0x3f5b48, 0x4b6a55, 0x5e4430, 0x8a8f86, 0x74563c, 0xd9d3c4, 0x35503f]
 
+/** Houses everybody knows, by plot: the Palacio de Cibeles, the Banco de España, Telefónica, Capitol, Metrópolis, Bellas Artes, the Casa de Correos. */
+const KNOWN: Record<number, Partial<Style>> = {
+  3233: { wall: 0xe6dfd2, trim: 0xeee8dc, frame: 0x3c3a37, slats: 0xbdb5a6 }, 2981: { wall: 0xdacfba, trim: 0xe6decf, frame: 0x3c3a37 }, 1544: { wall: 0xdbcfb9, trim: 0xe4dac8, frame: 0x4a4036 },
+  400: { wall: 0xcfc2ab, trim: 0xd9cfbc, frame: 0x3c3a37 }, 2291: { wall: 0xebe5da, trim: 0xf0ebe1, frame: 0xe6e0d2 }, 2566: { wall: 0xddd2bd, trim: 0xe4dccc, frame: 0x3c3a37 },
+  1148: { wall: 0xcbb096, trim: 0xe7dfd0, frame: 0xefece2, layer: 4 },
+}
+
 export function styleOf(plot: number, year: number, use: number, floors: number, flags: number): Style {
+  const known = KNOWN[plot], st = guess(plot, year, use, floors, flags)
+  return known ? { ...st, manner: 'stone', layer: 8, bay: 3.3, wide: 1.55, slats: 0x8a8f86, ...known } : st
+}
+function guess(plot: number, year: number, use: number, floors: number, flags: number): Style {
   const r = dice(plot + 11)
   const seed = r.next()
-  if (flags & 2) return { manner: 'mayor', wall: 0xa9503a, layer: 4, trim: 0xb9b2a5, frame: 0xefece2, slats: 0x5b6a5c, bay: 3.3, wide: 1.25, seed }
+  if (flags & 2) return { manner: 'mayor', wall: 0x9b5f4b, layer: 4, trim: 0xb9b2a5, frame: 0xefece2, slats: 0x5b6a5c, bay: 3.3, wide: 1.25, seed }
   if (year >= 1955 && !(flags & 1 && floors > 6 && r.chance(0.5))) {
     const brick = r.chance(0.5)
     return { manner: 'modern', wall: r.pick(brick ? BRICK : PLAIN), layer: brick ? 6 : 5, trim: 0xb7b0a4, frame: r.pick([0x3b3a38, 0xd9d6cd, 0x5a4a3a, 0x8d9092]), slats: r.pick([0xd8d2c3, 0x8c8f88, 0x6b5140, 0xb9b2a4]), bay: r.range(3.1, 3.8), wide: r.range(1.9, 2.5), seed }
@@ -57,7 +68,9 @@ const TRADE_OF: Record<string, number> = {
 }
 export const SIGNS_A_TRADE = 12
 
-export interface Layout { cells: Float32Array; kinds: Uint32Array; styles: Style[]; shops: { x: number; z: number; nx: number; nz: number; trade: number; wide: number }[] }
+export interface Layout { cells: Float32Array; kinds: Uint32Array; styles: Style[]; shops: { x: number; z: number; nx: number; nz: number; trade: number; wide: number }[]
+  /** Ways through houses, with the height of their ceiling. */
+  gates: { x0: number; z0: number; x1: number; z1: number; wide: number; top: number }[] }
 
 export function layout(city: City): Layout {
   const { blocks, walls, land, town } = city
@@ -82,7 +95,7 @@ export function layout(city: City): Layout {
     return found
   }
 
-  const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = []
+  const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
   for (const front of fronts(walls)) {
     const t = blocks.subarray(front.block * BLOCK.width, (front.block + 1) * BLOCK.width)
     const st = styles[front.block]
@@ -102,6 +115,25 @@ export function layout(city: City): Layout {
     }
     // How this house does its storeys.
     const manner = st.manner
+    // Where a way leads through the house its ground floor stays open.
+    const open = new Set<number>()
+    for (const g of gates) for (const [ex, ez] of [[g.x0, g.z0], [g.x1, g.z1]]) {
+      const u = (ex - front.x0) * ax + (ez - front.z0) * az, off = Math.abs((ex - front.x0) * nx + (ez - front.z0) * nz)
+      const wide = g.wide / Math.max(Math.abs(((g.x1 - g.x0) * nx + (g.z1 - g.z0) * nz) / Math.hypot(g.x1 - g.x0, g.z1 - g.z0)), 0.6)
+      if (off > 0.9 || u < wide / 2 - 0.4 || u > long - wide / 2 + 0.4) continue
+      const lo = Math.max(Math.floor((u - wide / 2 - 0.5) / w), 0), hi = Math.min(Math.ceil((u + wide / 2 + 0.5) / w), n)
+      for (let i = lo; i < hi; i++) open.add(i)
+      const here = land.at(ex + nx * 0.6, ez + nz * 0.6) + KERB, high = foot + low - here, tall = Math.min(high - 0.75, 4.1)
+      g.top = Math.max(g.top, here + tall)
+      const piece = (a: number, b: number, kind: number, openW: number, openH: number) => {
+        if (b - a < 0.02) return
+        const m = (a + b) / 2
+        cells.push(front.x0 + ax * m, here, front.z0 + az * m, turn, b - a, high, openW, openH, 0, 0.5, 0, r.next(), front.block, kind, 0, 0.8)
+        kinds.push(kind)
+      }
+      const a = Math.max(u - wide / 2 - 0.5, lo * w), b = Math.min(u + wide / 2 + 0.5, hi * w), half = Math.min(u - a, b - u)
+      piece(lo * w, u - half, C.blank, 0.1, 0.1); piece(u - half, u + half, C.gate, Math.min(wide, half * 2 - 0.1), tall); piece(u + half, hi * w, C.blank, 0.1, 0.1)
+    }
     const bays = manner === 'old' && n >= 3 && floors >= 4 && st.seed > 0.74
     const shuttered = manner === 'old' && st.seed < 0.3
     const topKind = floors >= 5 && (st.seed * 7) % 1 < 0.35 ? C.stone : C.french
@@ -112,7 +144,8 @@ export function layout(city: City): Layout {
       // The ground floor takes up the slope of the street.
       const high = foot + low - here
       const doorAt = Math.floor(n / 2)
-      if (plain) put(C.blank, i, here, high, 0.1, 0.1, 0, 0.1, 0, 0, 0.8)
+      if (open.has(i)) { /* a way through */ }
+      else if (plain) put(C.blank, i, here, high, 0.1, 0.1, 0, 0.1, 0, 0, 0.8)
       else if (manner === 'mayor') put(C.arcade, i, here, high, w - 0.95, Math.min(high - 0.9, 3.7), 0, 2.4, 0, 0, 0.8)
       else if (i === doorAt && (long > 6 || n < 3) && !(n < 3 && r.chance(0.5))) put(C.door, i, here, high, Math.min(1.55, w - 0.8), Math.min(high - 0.75, 3.35), 0.05, 0.35, 0, 0, 0.8)
       else {
@@ -148,5 +181,5 @@ export function layout(city: City): Layout {
       if (floors > 1 || long > 3) put(C.crown, i, foot + t[BLOCK.high], 1, 1, 1, 0, 0, 0, 0)
     }
   }
-  return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops }
+  return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops, gates: gates.filter((g) => g.top > -1e3) }
 }
