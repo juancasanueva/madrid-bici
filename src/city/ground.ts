@@ -1,23 +1,13 @@
 import * as THREE from 'three/webgpu'
 import { BLOCK, H, W, type City, type Mesh } from './data'
+import { hollows, onTar, soak } from './rain'
 import { layOf } from './rooftops'
-import { dice as chance } from '../core/dice'
 import type { Light } from '../look/lit'
+import { noise } from '../look/noise'
 import { bend, S } from '../look/surfaces'
 import {
   Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, time, saturate, length, type Node, normalLocal, flat, finding, cameraPosition, clamp, cos, dFdx, dFdy, mod, varying,
 } from '../look/tsl'
-
-const CHANCES = 256
-/** Chance in a picture: far cheaper to look up than to work out at every point. */
-const chances = (() => {
-  const r = chance(7), data = Uint8Array.from({ length: CHANCES * CHANCES }, () => r.next() * 255.99)
-  const t = new THREE.DataTexture(data, CHANCES, CHANCES, THREE.RedFormat, THREE.UnsignedByteType)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.minFilter = t.magFilter = THREE.LinearFilter
-  t.needsUpdate = true
-  return t
-})()
 
 /** Splits a mesh into its squares, so that only those in view are drawn. */
 export function squares(mesh: Mesh, normals: boolean, material: THREE.Material, extra?: (g: THREE.BufferGeometry) => void) {
@@ -47,11 +37,6 @@ export function squares(mesh: Mesh, normals: boolean, material: THREE.Material, 
   return group
 }
 
-export const noise = (p: Node): Node => {
-  // The corners of a square lie side by side in the picture: the sampler blends them, and the curve makes it smooth.
-  const i = floor(p), f = fract(p)
-  return texture(chances, i.add(f.mul(f).mul(f.mul(-2).add(3))).add(0.5).div(CHANCES)).level(0).r
-}
 /** How still water leans: ripples of four sizes that cross, each turned against the last so that no grid shows. Flat far off, where they would only flicker. */
 export const ripples = (at: Node, away: Node): Node => {
   const lean = vec2(0).toVar()
@@ -62,6 +47,7 @@ export const ripples = (at: Node, away: Node): Node => {
   }
   return lean.div(away.mul(0.02).add(1))
 }
+export { noise }
 export const dice = (p: Node) => fract(sin(dot(p, vec2(41.3, 289.1))).mul(26737.13))
 
 /** Laid stones: x how much of a joint, yz the stone's own number. */
@@ -146,9 +132,11 @@ export function buildGround(city: City, light: Light) {
   const askew = vec2(at.x.mul(c).sub(at.y.mul(s)), at.x.mul(s).add(at.y.mul(c))).toVar()
 
   const made = finding(() => {
-    const colour = vec3(0.3).toVar(), rough = float(0.9).toVar(), slope = vec2(0).toVar(), crease = float(1).toVar()
     const big = noise(at.mul(0.07)).toVar(), mid = noise(at.mul(0.55)).toVar(), small = noise(at.mul(2.7)).toVar()
-    /** Dirt in broad patches, drips and spilled things, as on any pavement walked for years. */
+    const colour = vec3(0.3).toVar(), rough = float(0.9).toVar(), slope = vec2(0).toVar(), crease = float(1).toVar()
+    /** How deep rain stands here, metres or so: less than nothing where it has run off. */
+    const stands = float(-1).toVar(), hollow = hollows(at).toVar()
+        /** Dirt in broad patches, drips and spilled things, as on any pavement walked for years. */
     const walked = (joint: Node) => {
       const stain = smoothstep(0.56, 0.86, noise(at.mul(0.9).add(17)).mul(0.6).add(small.mul(0.4)))
       const gum = max(spots(at, 0.34, 0.009, 0.021, 0.42, 3), spots(at.add(0.17), 0.52, 0.012, 0.03, 0.4, 19))
@@ -190,6 +178,8 @@ export function buildGround(city: City, light: Light) {
       colour.mulAssign(float(1).sub(smoothstep(0.34, 0.05, d.x).mul(small.mul(0.4).add(0.3))))
       rough.assign(clamp(relief.z.mul(0.24).add(0.74).sub(worn.mul(0.17)).sub(oil.mul(0.24)).sub(drops.mul(0.15)), 0.3, 1))
       crease.assign(float(1).sub(crack.mul(0.5)))
+      // It gathers along the kerb, in the tracks of the wheels and between the grains.
+      stands.assign(onTar(hollow, d.x).add(worn.mul(0.035)).add(old.mul(0.03)).add(crack.mul(0.05)).sub(fine.x.sub(1).mul(0.05)))
     }).ElseIf(is(1), () => {
       const p = askew.div(1.45)
       const r = look.rough(S.sett, p)
@@ -197,6 +187,7 @@ export function buildGround(city: City, light: Light) {
       slope.assign(r.xy.mul(1.1))
       rough.assign(r.z.mul(0.6).add(0.16))
       walked(float(0))
+      stands.assign(hollow.sub(0.62).add(smoothstep(0.9, 0.4, look.grain(S.sett, p).x).mul(0.07)))
     }).ElseIf(is(2), () => {
       // Granite slabs in running bond, no two alike.
       const st = stones(askew, 0.6, 0.4, 0.004)
@@ -210,6 +201,7 @@ export function buildGround(city: City, light: Light) {
       slope.assign(look.rough(S.granite, place).xy.mul(0.22).add(vec2(v, other).sub(0.5).mul(0.035)))
       crease.assign(float(1).sub(st.joint.mul(0.45)))
       walked(st.joint)
+      stands.assign(hollow.sub(0.62).add(st.joint.mul(0.05)).add(v.sub(0.5).mul(0.045)).sub(g.x.sub(1).mul(0.03)))
     }).ElseIf(is(8), () => {
       // The city's cement tile: twenty centimetres, four studs to each.
       const st = stones(askew, 0.4, 0.4, 0.0035), inner = stones(askew.add(0.1), 0.1, 0.1, 0.004)
@@ -225,6 +217,7 @@ export function buildGround(city: City, light: Light) {
       slope.assign(relief.xy.mul(0.5).add(vec2(v, other).sub(0.5).mul(0.03)))
       crease.assign(float(1).sub(st.joint.mul(0.4)))
       walked(st.joint)
+      stands.assign(hollow.sub(0.625).add(max(st.joint, inner.joint).mul(0.05)).add(v.sub(0.5).mul(0.03)))
     }).ElseIf(is(7).or(is(9)), () => {
       // Kerbs of granite a metre long, chipped and rubbed by tyres.
       const run = at.x.add(at.y).mul(0.72)
@@ -238,6 +231,7 @@ export function buildGround(city: City, light: Light) {
       colour.mulAssign(float(1).sub(side.mul(small.mul(0.25).add(0.22))))
       rough.assign(0.74)
       crease.assign(mix(1, 0.75, step(8.5, tag)))
+      stands.assign(hollow.sub(0.68))
     }).ElseIf(is(4), () => {
       const g = look.tint(S.grass, at.div(1.6)).mul(0.62).add(look.tint(S.grass, askew.div(3.7)).mul(0.5))
       // Dry and trodden in places, clumps that differ, darker down between the blades.
@@ -260,6 +254,7 @@ export function buildGround(city: City, light: Light) {
     const foot = smoothstep(0.0, 1.1, d.y)
     colour.mulAssign(mix(1, foot.mul(0.25).add(0.75), step(0.5, tag)))
     crease.mulAssign(foot.mul(0.35).add(0.65))
+    const wet = soak({ colour, rough, slope, stands, lying: smoothstep(0.7, 0.92, normalWorldGeometry.y) })
     const fade = saturate(float(1).sub(near.div(140)))
     slope.mulAssign(fade)
     const leaves = strewn(light, at)
@@ -268,11 +263,12 @@ export function buildGround(city: City, light: Light) {
     colour.assign(mix(colour, leaves.colour, lies))
     slope.assign(mix(slope, leaves.slope, lies))
     rough.assign(mix(rough, 0.72, lies))
-    return { colour, rough, slope, crease }
+    wet.x.mulAssign(float(1).sub(lies))
+    return { colour, rough, slope, crease, wet }
   })
   const face = normalize(normalWorldGeometry)
   const normal = normalize(vec3(face.x.add(made.slope.x), face.y, face.z.add(made.slope.y)))
-  const material = light.dress(new THREE.MeshStandardNodeMaterial(), { albedo: made.colour, rough: made.rough, normal, crease: made.crease })
+  const material = light.dress(new THREE.MeshStandardNodeMaterial(), { albedo: made.colour, rough: made.rough, normal, crease: made.crease, wet: made.wet })
   const group = squares(city.ground, true, material)
   group.name = 'ground'
   return group

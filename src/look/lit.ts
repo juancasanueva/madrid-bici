@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { SUN, type Bake } from '../light/bake'
 import { DAY, HORIZON, type Look } from './surfaces'
 import {
-  Fn, If, shared, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, type Node,
+  Fn, If, shared, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, mrt, velocity, type Node,
 } from './tsl'
 
 export interface Skin {
@@ -24,6 +24,8 @@ export interface Skin {
   glass?: boolean
   /** A clear layer on top, smooth as a mirror: car paint, varnish, glazed tiles. 0 to 1. */
   coat?: Node | number
+  /** Water on the ground, x how much of it, y how still it lies: 1 is a mirror. What it shows is put in by the picture, see mirrors.ts. */
+  wet?: Node
   at?: Node
 }
 
@@ -48,7 +50,7 @@ export class Light {
   }
 
   /** Follows a ray over the roofs of the city: a house with its windows, the street, or the sky with its sun. */
-  private opposite(from: Node, r: Node, glow: Node) {
+  opposite(from: Node, r: Node, glow: Node, spark = true) {
     const { bake } = this
     const flatly = r.xz.length().max(0.05)
     const hit = float(0).toVar(), last = float(0).toVar(), p = vec3(0).toVar()
@@ -74,8 +76,11 @@ export class Light {
       const face = tone.mul(float(1).sub(hole.mul(0.72))).mul(smoothstep(0, 1.2, up).mul(0.5).add(0.5))
       colour.assign(face.mul(bake.sunColour.mul(lit.mul(SUN)).add(bake.skyColour.mul(0.34)).add(glow.mul(0.8))))
     }).Else(() => {
-      const spark = pow(saturate(dot(r, bake.sun)), 1400).mul(150).add(pow(saturate(dot(r, bake.sun)), 60).mul(1.2))
-      colour.assign(this.look.skyAt(vec3(r.x, abs(r.y).max(0.02), r.z)).add(bake.sunColour.mul(spark).mul(bake.sunlit(from, 0.5))))
+      colour.assign(this.look.skyAt(vec3(r.x, abs(r.y).max(0.02), r.z)))
+      if (spark) {
+        const c = saturate(dot(r, bake.sun)).toVar()
+        colour.addAssign(bake.sunColour.mul(pow(c, 1400).mul(150).add(pow(c, 60).mul(1.2))).mul(bake.sunlit(from, 0.5)))
+      }
     })
     return colour
   }
@@ -101,6 +106,9 @@ export class Light {
     m.normalNode = normal.transformDirection(cameraViewMatrix)
     m.envMapIntensity = 0
     const bake = this.bake
+    // How much of the light the water throws back: little from above, most of it far ahead.
+    const film = skin.wet && skin.wet.x.mul(pow(float(1).sub(saturate(dot(normal, normalize(cameraPosition.sub(at))))), 5).mul(0.98).add(0.02)).mul(skin.wet.y.mul(0.45).add(0.55)).toVar()
+    if (film) m.mrtNode = mrt({ velocity: vec4(velocity.xy, film, skin.wet.y) })
     m.receivedShadowNode = Fn(([near]: any) => min(near, bake.shaded(at.add(face.mul(0.7)))))
     m.emissiveNode = Fn(() => {
       const around = bake.around(at.add(face.mul(1.8)), normal)
@@ -110,6 +118,7 @@ export class Light {
       const edge = f0.add(max(vec3(float(1).sub(rough)), f0).sub(f0).mul(pow(float(1).sub(facing), 5)))
       const coated = skin.coat !== undefined
       const gloss = this.mirror(at, normal, rough, around, skin.glass && !coated).mul(edge).mul(mix(1, 0.45, rough.mul(float(1).sub(metal)))).mul(crease)
+      if (skin.wet) return diffuse.add(gloss.mul(float(1).sub(saturate(skin.wet.x.mul(1.5))))).mul(float(1).sub(film!)).add(skin.glow ?? vec3(0))
       const own = diffuse.add(gloss)
       if (!coated) return own.add(skin.glow ?? vec3(0))
       // The clear layer lies on the shape itself, whatever is rough beneath it, and takes its share of the light first.

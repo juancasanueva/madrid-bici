@@ -19,11 +19,11 @@ export const shared = (value: any): Node => t.uniform(value).setGroup(t.renderGr
 export const flat = (node: Node): Node => t.varying(node).setInterpolation('flat', 'either')
 
 /** What a surface shader finds out about a spot, handed back in one piece. */
-const Found = t.struct({ colour: 'vec3', rough: 'float', slope: 'vec2', crease: 'float', metal: 'float', glow: 'vec3' })
-export function finding(work: () => { colour: Node; rough: Node; slope?: Node; crease?: Node; metal?: Node; glow?: Node }) {
+const Found = t.struct({ colour: 'vec3', rough: 'float', slope: 'vec2', crease: 'float', metal: 'float', glow: 'vec3', wet: 'vec2' })
+export function finding(work: () => { colour: Node; rough: Node; slope?: Node; crease?: Node; metal?: Node; glow?: Node; wet?: Node }) {
   const made = t.Fn(() => {
     const f = work()
-    return Found(f.colour, f.rough, f.slope ?? t.vec2(0), f.crease ?? t.float(1), f.metal ?? t.float(0), f.glow ?? t.vec3(0))
+    return Found(f.colour, f.rough, f.slope ?? t.vec2(0), f.crease ?? t.float(1), f.metal ?? t.float(0), f.glow ?? t.vec3(0), f.wet ?? t.vec2(0))
   })().toVar()
-  return { colour: made.get('colour'), rough: made.get('rough'), slope: made.get('slope'), crease: made.get('crease'), metal: made.get('metal'), glow: made.get('glow') }
+  return { colour: made.get('colour'), rough: made.get('rough'), slope: made.get('slope'), crease: made.get('crease'), metal: made.get('metal'), glow: made.get('glow'), wet: made.get('wet') }
 }

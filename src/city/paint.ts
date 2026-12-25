@@ -5,7 +5,8 @@ import { S } from '../look/surfaces'
 import { attribute, Discard, finding, float, mix, normalWorldGeometry, positionWorld, smoothstep, step, vec3 } from '../look/tsl'
 import type { City } from './data'
 import type { Floor } from './floor'
-import { noise } from './ground'
+import { noise } from '../look/noise'
+import { hollows, onTar, soak } from './rain'
 
 /** Corners in turn, x along the sign and y across it, both from -0.5 to 0.5. */
 type Shape = [number, number][][]
@@ -68,9 +69,11 @@ export function buildPaint(city: City, floor: Floor, light: Light) {
     Discard(left.lessThan(0.7))
     const thin = smoothstep(0.7, 0.98, left).mul(0.6).add(0.4), dirt = noise(at.mul(0.45).add(60)).mul(0.6).add(noise(at.mul(2.3).add(7)).mul(0.4))
     const hue = mix(vec3(0.045, 0.21, 0.085), mix(vec3(0.4, 0.375, 0.335), vec3(0.55, 0.54, 0.51), dirt), step(0, mark))
-    return { colour: hue.mul(thin).mul(stones.mul(0.3).add(0.7)), rough: float(0.72) }
+    const colour = hue.mul(thin).mul(stones.mul(0.3).add(0.7)).toVar(), rough = float(0.72).toVar()
+    const wet = soak({ colour, rough, stands: onTar(hollows(at), light.bake.distances(at).x).sub(0.006).sub(stones.sub(1).mul(0.05)), lying: 1 })
+    return { colour, rough, wet }
   })
-  const material = light.dress(new THREE.MeshStandardNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), { albedo: f.colour, rough: f.rough, face: normalWorldGeometry })
+  const material = light.dress(new THREE.MeshStandardNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), { albedo: f.colour, rough: f.rough, face: normalWorldGeometry, wet: f.wet })
   const mesh = new THREE.Mesh(g, material)
   mesh.name = 'paint'
   mesh.matrixAutoUpdate = false

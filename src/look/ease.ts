@@ -10,15 +10,17 @@ export interface Step {
   shafts: boolean
   /** Soft shade in corners and where things meet the ground. */
   hollows: boolean
+  /** Things near by mirrored in the wet ground, not only houses and sky. */
+  mirrors: boolean
   /** Share of the leaves in the air. */
   leaves: number
 }
 export const STEPS: Step[] = [
-  { scale: 1, points: 1.9, ratio: 1.5, shafts: true, hollows: true, leaves: 1 },
-  { scale: 0.85, points: 1.7, ratio: 1.25, shafts: false, hollows: true, leaves: 0.6 },
-  { scale: 0.72, points: 1.25, ratio: 1, shafts: false, hollows: true, leaves: 0.45 },
-  { scale: 0.6, points: 0.9, ratio: 1, shafts: false, hollows: false, leaves: 0.3 },
-  { scale: 0.48, points: 0.6, ratio: 1, shafts: false, hollows: false, leaves: 0.2 },
+  { scale: 1, points: 1.9, ratio: 1.5, shafts: true, hollows: true, mirrors: true, leaves: 1 },
+  { scale: 0.85, points: 1.7, ratio: 1.25, shafts: false, hollows: true, mirrors: true, leaves: 0.6 },
+  { scale: 0.72, points: 1.25, ratio: 1, shafts: false, hollows: true, mirrors: false, leaves: 0.45 },
+  { scale: 0.6, points: 0.9, ratio: 1, shafts: false, hollows: false, mirrors: false, leaves: 0.3 },
+  { scale: 0.48, points: 0.6, ratio: 1, shafts: false, hollows: false, mirrors: false, leaves: 0.2 },
 ]
 /** How finely a window of so many points is drawn. */
 export const fine = (step: Step, wide: number, high: number) => Math.min(step.scale, Math.sqrt((step.points * 1e6) / (wide * high)))

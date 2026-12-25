@@ -3,7 +3,8 @@ import * as THREE from 'three/webgpu'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { fine, type Step } from './ease'
-import type { Bake } from '../light/bake'
+import type { Light } from './lit'
+import { mirrors } from './mirrors'
 import { Steady } from './steady'
 import {
   Fn, If, Loop, abs, clamp, dot, exp, float, fract, instanceIndex, interleavedGradientNoise, log2, luminance, max, min, mix, mod, mrt, output, pass, pow, rtt, screenCoordinate, screenUV, sin, smoothstep, step,
@@ -34,6 +35,8 @@ export class Post {
   private readonly scene: any
   private readonly unproject = uniform(new THREE.Matrix4())
   private readonly place = uniform(new THREE.Matrix4())
+  private readonly project = uniform(new THREE.Matrix4())
+  private readonly lens = uniform(new THREE.Vector2())
   private readonly eye = uniform(new THREE.Vector3())
   private readonly turnSun = uniform(new THREE.Matrix4())
   private readonly tick = uniform(0)
@@ -46,11 +49,12 @@ export class Post {
   private readonly meter: any
   private readonly hollows = uniform(1)
   private readonly shafts = uniform(1)
-  private readonly parts: { lit: any; net: any; hollow: any }
+  private readonly mirrored = uniform(1)
+  private readonly parts: { lit: any; net: any; hollow: any; wet: any }
   private step: Step
   private frames = 0
 
-  constructor(private readonly renderer: THREE.WebGPURenderer, scene: THREE.Scene, private readonly camera: THREE.PerspectiveCamera, private readonly bake: Bake, private readonly sun: THREE.DirectionalLight, step: Step) {
+  constructor(private readonly renderer: THREE.WebGPURenderer, scene: THREE.Scene, private readonly camera: THREE.PerspectiveCamera, private readonly light: Light, private readonly sun: THREE.DirectionalLight, step: Step) {
     const Pipeline = (THREE as any).RenderPipeline ?? (THREE as any).PostProcessing
     this.pipeline = new Pipeline(renderer)
     this.pipeline.outputColorTransform = false
@@ -89,15 +93,17 @@ export class Post {
     net.autoUpdate = step.shafts
     hollow.updateBeforeType = step.hollows ? THREE.NodeUpdateType.FRAME : THREE.NodeUpdateType.NONE
     this.shafts.value = step.shafts ? 1 : 0
+    this.mirrored.value = step.mirrors ? 1 : 0
     this.hollows.value = step.hollows ? 1 : 0
   }
 
   /** To be told when the window has another size. */
   fit() {
-    const { x, y } = this.renderer.getDrawingBufferSize(size), scale = fine(this.step, x, y), { lit, net } = this.parts
+    const { x, y } = this.renderer.getDrawingBufferSize(size), scale = fine(this.step, x, y), { lit, net, wet } = this.parts
     this.scene.setResolutionScale(scale)
     lit.setResolutionScale(scale)
     net.setResolutionScale(scale * 0.36)
+    wet.setResolutionScale(scale * (this.step.mirrors ? 0.6 : 0.3))
   }
 
   /** Puts the picture together. */
@@ -112,11 +118,17 @@ export class Post {
     hollow.useTemporalFiltering = true
     const shade = hollow.getTextureNode().r
     const net = rtt(this.beams(depth), null, null, { depthBuffer: false })
+    const wet = rtt(mirrors(this.light, { colour, depth, moved, unproject: this.unproject, place: this.place, project: this.project, lens: this.lens, eye: this.eye, tick: this.tick, near: this.mirrored }), null, null, { depthBuffer: false })
     // Of the scene's own size: the blending over time looks up depth and motion by its points.
     const lit = rtt(Fn(() => {
       const c = colour.rgb.toVar()
       // Creases darken what the sky lights, hardly what the sun lights.
       c.mulAssign(mix(1, mix(shade, 1, smoothstep(0.5, 2.2, luminance(c)).mul(0.7)), this.hollows))
+      const film = moved.sample(screenUV).z.toVar()
+      If(film.greaterThan(0.004), () => {
+        const shown = wet.sample(screenUV).toVar()
+        c.addAssign(shown.rgb.div(max(shown.a, 0.05)).mul(film).mul(mix(1, shade, this.hollows.mul(0.6))))
+      })
       return vec4(squeeze(min(c.add(net.sample(screenUV).rgb.mul(this.shafts)), 60)), 1)
     })(), null, null, { depthBuffer: false })
     const steady = new (Steady as any)(lit, depth, moved, this.camera)
@@ -174,12 +186,12 @@ export class Post {
       shown.addAssign(grain.mul(0.013))
       return vec4(clamp(shown.mul(float(1).sub(this.dark)), 0, 1), 1)
     })()
-    return { lit, net, hollow }
+    return { lit, net, hollow, wet }
   }
 
   /** Haze lit by the sun: along each line of sight, how much of the air stands in the sun. */
   private beams(depth: Node): Node {
-    const { bake } = this
+    const { bake } = this.light
     return Fn(() => {
       const uv = screenUV
       const d = depth.sample(uv).r
@@ -229,6 +241,8 @@ export class Post {
     const { camera } = this
     this.unproject.value.copy(camera.projectionMatrixInverse)
     this.place.value.copy(camera.matrixWorld)
+    this.project.value.copy(camera.projectionMatrix)
+    this.lens.value.set(camera.projectionMatrix.elements[10], -camera.projectionMatrix.elements[14])
     this.eye.value.setFromMatrixPosition(camera.matrixWorld)
     const shadow = this.sun.shadow
     this.turnSun.value.copy(shadow.matrix)

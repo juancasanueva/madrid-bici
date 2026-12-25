@@ -6,7 +6,9 @@ import { S } from '../look/surfaces'
 import { abs, attribute, dot, finding, flat, float, floor as down, If, max, min, mix, mod, normalize, normalWorldGeometry, positionWorld, smoothstep, step, texture, vec2, vec3, type Node } from '../look/tsl'
 import type { City, Street } from './data'
 import type { Floor } from './floor'
-import { noise, strewn } from './ground'
+import { noise } from '../look/noise'
+import { strewn } from './ground'
+import { hollows, onTar, soak } from './rain'
 
 /** The first four are the pictures of the layer `covers`, in its order. */
 export const WEAR = { round: 0, ribbed: 1, square: 2, drain: 3, patch: 4, tar: 5 }
@@ -152,12 +154,16 @@ export function buildWear(city: City, floor: Floor, light: Light) {
     const s = vec2(slope.x.mul(it.z).sub(slope.y.mul(it.w)), slope.x.mul(it.w).add(slope.y.mul(it.z))).toVar()
     const leaves = strewn(light, at)
     colour.assign(mix(colour, leaves.colour, leaves.cover))
-    return { colour, rough: mix(rough, 0.75, leaves.cover), slope: mix(s, leaves.slope, leaves.cover), metal: metal.mul(float(1).sub(leaves.cover)) }
+    s.assign(mix(s, leaves.slope, leaves.cover))
+    const smooth = mix(rough, 0.75, leaves.cover).toVar()
+    // As wet as the ground round about; lids shed the water, sunk places keep it.
+    const wet = soak({ colour, rough: smooth, slope: s, stands: onTar(hollows(at), light.bake.distances(at).x).sub(0.004), lying: float(1).sub(leaves.cover) })
+    return { colour, rough: smooth, slope: s, metal: metal.mul(float(1).sub(leaves.cover)), wet }
   })
   const face = normalize(normalWorldGeometry)
   const m = new THREE.MeshStandardNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -5 })
   m.maskNode = kind.lessThan(3.5).select(picture.a.greaterThan(0.5), edge.greaterThan(kind.lessThan(4.5).select(float(0), float(0)))) as Node
-  light.dress(m, { albedo: f.colour, rough: f.rough, metal: f.metal, normal: normalize(vec3(face.x.add(f.slope.x), face.y, face.z.add(f.slope.y))) })
+  light.dress(m, { albedo: f.colour, rough: f.rough, metal: f.metal, wet: f.wet, normal: normalize(vec3(face.x.add(f.slope.x), face.y, face.z.add(f.slope.y))) })
   const mesh = new THREE.Mesh(g, m)
   mesh.name = 'wear'
   mesh.matrixAutoUpdate = false
