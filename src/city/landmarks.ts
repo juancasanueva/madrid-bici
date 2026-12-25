@@ -147,7 +147,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     const stone = is(1), marble = is(5), slate = is(2), water = is(3), brick = is(4), pane = is(GLASS), solid = max(stone, marble)
     // Shade made in Blender comes in as less than no light of its own.
     const shut = max(feel.z.negate(), 0).toVar(), sharp = float(1).sub(smoothstep(0.03, 0.2, fwidth(flat_.y)))
-    const coarse = noise(flat_.mul(0.33)), fine = noise(flat_.mul(vec2(2.7, 0.6)).add(7)), grain = look.grain(S.concrete, flat_.div(1.9))
+    const coarse = noise(flat_.mul(0.33)), fine = noise(flat_.mul(vec2(1.9, 0.95)).add(7)), grain = look.grain(S.concrete, flat_.div(1.9))
     const colour = tone.mul(mix(vec3(1), grain, solid.mul(0.75).add(0.1))).toVar()
     // Blocks of a hand's height and more, every row shifted by half, no two of one colour, their edges worn round.
     const row = flat_.y.div(0.62), c = vec2(flat_.x.div(1.24).add(down(row).mul(0.5)), row), e = fract(c).sub(0.5).toVar(), edge = abs(e)
@@ -157,7 +157,8 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     colour.mulAssign(float(1).sub(joint.mul(0.5)))
     // Two centuries of soot and rain: broad clouds, and dark runs down from every ledge and out of every corner.
     colour.mulAssign(mix(vec3(1), mix(vec3(0.82, 0.79, 0.74), vec3(1.05), smoothstep(0.2, 0.62, coarse.mul(0.55).add(fine.mul(0.45)))), solid))
-    const runs = noise(vec2(flat_.x.mul(3.3), flat_.y.mul(0.16)).add(3)).mul(0.65).add(noise(vec2(flat_.x.mul(11), flat_.y.mul(0.35))).mul(0.35))
+    // Deep in an arch no rain runs: there the grime lies evenly.
+    const deep = smoothstep(0.3, 0.6, shut), wet = noise(vec2(flat_.x.mul(3.3), flat_.y.mul(0.16)).add(3)).mul(0.65).add(noise(vec2(flat_.x.mul(11), flat_.y.mul(0.35))).mul(0.35)), runs = mix(wet, coarse, deep)
     const soot = smoothstep(0.12, 0.75, shut.mul(0.6).add(shut.mul(runs).mul(0.9))).mul(solid.add(brick.mul(0.6)))
     colour.mulAssign(mix(vec3(1), vec3(0.6, 0.55, 0.48), soot))
     // Where water stands on ledges the stone goes grey and green.
