@@ -3,7 +3,7 @@ import { Herd, reader, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import {
-  Fn, If, abs, attribute, cameraPosition, clamp, cos, dot, finding, flat, float, floor, fract, fwidth, max, min, mix, mod, normalize, positionPrevious, positionWorld, saturate, select, sin, smoothstep, step,
+  Fn, If, abs, attribute, cameraPosition, clamp, cos, dot, finding, flat, float, floor, fract, fwidth, max, min, mix, mod, normalize, positionPrevious, positionWorld, saturate, select, pow, sin, smoothstep, step,
   storage, texture, uint, varying, vec2, vec3, vec4, normalGeometry, positionGeometry, sign, type Node,
 } from '../look/tsl'
 import { BLOCK, WALL, type City } from './data'
@@ -290,9 +290,27 @@ export function buildFacades(city: City, light: Light) {
     const cellW = metre.z.div(n)
     const q = vec2(fract(metre.x.div(cellW)).sub(0.5).mul(cellW), mod(metre.w.sub(metre.y), 3.4))
     const big = step(2.2, metre.z).mul(step(2.7, metre.w))
-    const inside = big.mul(step(abs(q.x), 0.55)).mul(step(0.9, q.y)).mul(step(q.y, 2.35))
-    const colour = mix(w.colour.mul(0.95), vec3(0.05, 0.055, 0.06), inside)
-    return { colour, rough: mix(0.88, 0.15, inside), slope: w.slope.mul(float(1).sub(inside)) }
+    // Every window its own: how far the blind is down, curtains, a light frame with a bar in the middle, a sill below.
+    const own = dice(vec2(floor(metre.x.div(cellW)), floor(metre.w.sub(metre.y).div(3.4))).add(floor(sf.w.mul(900))))
+    const soft = max(fwidth(q.x), fwidth(metre.y)).mul(0.7).add(0.004).toVar()
+    const box = (x: Node, y: Node, w: number, low: number, high: number) => smoothstep(soft, soft.negate(), abs(x).sub(w)).mul(smoothstep(soft.negate(), soft, y.sub(low))).mul(smoothstep(soft, soft.negate(), y.sub(high)))
+    const up = float(3.25).sub(q.y).toVar()
+    const hole = box(q.x, up, 0.55, 0.9, 2.35).mul(big).toVar()
+    const pane = box(abs(q.x).sub(0.255), up, 0.215, 0.98, 2.28).mul(big)
+    const sill = box(q.x, up, 0.68, 0.79, 0.9).mul(big), edge = box(q.x, up, 0.67, 0.9, 2.49).mul(big).mul(float(1).sub(hole))
+    const drop = mix(2.35, 0.95, own.mul(own)), blind = smoothstep(soft.negate(), soft, up.sub(drop)).mul(step(0.35, own)).mul(hole)
+    // Glass gives back the sky, more of it seen from the side; the head of the window shades what lies behind.
+    const eye = normalize(cameraPosition.sub(positionWorld)), face = normalize((THREE as any).TSL.normalWorldGeometry)
+    const sheen = pow(float(1).sub(saturate(dot(eye, face))), 3).mul(0.5).add(0.05)
+    const drapes = step(0.32, abs(q.x)).mul(step(0.45, fract(own.mul(7.3)))).mul(0.2)
+    const glass = mix(vec3(0.03, 0.033, 0.037).add(drapes.mul(vec3(1, 0.97, 0.9))), vec3(0.38, 0.48, 0.62), sheen)
+    const slats = mix(vec3(0.2, 0.17, 0.13), vec3(0.34, 0.35, 0.33), step(0.5, fract(sf.w.mul(13.7)))).mul(mix(0.82, 1, smoothstep(0.2, 0.6, fract(up.mul(18)))))
+    const frame = mix(vec3(0.5, 0.49, 0.46), vec3(0.13, 0.08, 0.05), step(0.6, fract(sf.w.mul(5.3))))
+    const shade = smoothstep(2.4, 2.05, up).mul(0.5).add(0.5)
+    const window = mix(mix(frame, glass, pane), slats, blind).mul(shade)
+    const colour = mix(mix(w.colour.mul(0.95), w.colour.mul(1.12).add(0.03), max(sill, edge.mul(0.8))), window, hole)
+    const inside = hole.mul(pane).mul(float(1).sub(blind)).toVar()
+    return { colour, rough: mix(0.88, 0.15, inside), slope: w.slope.mul(float(1).sub(hole)) }
   })
   const plain = light.dress(new THREE.MeshStandardNodeMaterial(), { albedo: g.colour, rough: g.rough, normal: bend(normalize((THREE as any).TSL.normalWorldGeometry), g.slope) })
   for (const geometry of others) {

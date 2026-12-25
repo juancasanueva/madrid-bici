@@ -15,6 +15,7 @@ import shapely
 from PIL import Image, ImageDraw
 from pyproj import Transformer
 from scipy import ndimage
+from scipy.spatial import cKDTree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
@@ -344,6 +345,30 @@ def close_fronts(sides, high, most=1.0):
         k += run
 
 
+def seams(walls):
+    """Outlines of neighbours miss each other by some centimetres. Where a wall ends because the house next door hides
+    what follows, a narrow strip runs on into that house, a little inwards so that it stays behind a flush front."""
+    w = np.array(walls)
+    ends = np.concatenate([w[:, 1:3], w[:, 3:5]])
+    owner = np.tile(np.arange(len(w)), 2)
+    pairs = cKDTree(ends).query_pairs(0.6, output_type="ndarray")
+    gap = np.linalg.norm(ends[pairs[:, 0]] - ends[pairs[:, 1]], axis=1)
+    a, b = owner[pairs[:, 0]], owner[pairs[:, 1]]
+    own, other = (w[a, 0] == w[b, 0]) & (gap < 0.03), (w[a, 0] != w[b, 0]) & (gap > 0.015)
+    joined, close = np.zeros(len(ends), bool), np.zeros(len(ends), bool)
+    joined[pairs[own].ravel()] = True
+    close[pairs[other].ravel()] = True
+    out = []
+    for e in np.nonzero(close & ~joined)[0]:
+        n, x0, z0, x1, z1, low, high, kind = walls[owner[e]]
+        long = math.dist((x0, z0), (x1, z1))
+        dx, dz = (x1 - x0) / long, (z1 - z0) / long
+        p, s = (np.array([x0, z0]), -1) if e < len(w) else (np.array([x1, z1]), 1)
+        q = p + np.array([dx, dz]) * s * 0.2 - np.array([dz, -dx]) * 0.05
+        out.append([n, *(q if s < 0 else p), *(p if s < 0 else q), low, high, kind or 1])
+    return out
+
+
 # ---------------------------------------------------------------- the parts together
 
 SURFACE = dict(asphalt=0, sett=1, slab=2, stone=3, grass=4, sand=5, water=6, kerb=7, walk=8)
@@ -468,7 +493,9 @@ def main():
         probe = np.array(street) if street else np.array(shape.exterior.coords)
         feet.setdefault(plot, []).append(ground.at(probe[:, 0], probe[:, 1]))
     foot = {p: float(np.concatenate(v).max()) + KERB for p, v in feet.items()}
-    say("walls", len(walls), {k: sum(w[7] == k for w in walls) for k in (0, 1, 2)})
+    strips = seams(walls)
+    walls += strips
+    say("walls", len(walls), "strips", len(strips), {k: sum(w[7] == k for w in walls) for k in (0, 1, 2)})
 
     # Roof colours and the roof picture, from the air.
     PIX = 2
