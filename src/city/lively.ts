@@ -8,8 +8,10 @@ const BUSY: [RegExp, number][] = [
   [/^(Calle de Alcalá|Calle de la Princesa|Calle de Hortaleza|Calle de Toledo|Carrera de San Jerónimo|Calle de las Huertas|Calle del Príncipe|Calle de la Cava Baja|Plaza de (Santa Ana|España|Oriente|Chueca|Santo Domingo|la Cibeles|la Independencia|Cánovas del Castillo|Dos de Mayo))$/, 0.45],
   [/^(Paseo de(l Prado| Recoletos)|Calle de Atocha|Calle de Bailén|Plaza .*)$/, 0.22],
 ]
+/** Squares that no street of that name leads across: middle, reach, how busy. The Plaza Mayor, San Miguel with its market, Santa Ana. */
+const SQUARES = [[-414, 295, 62, 1], [-553, 301, 36, 0.75], [150, 382, 46, 0.7]]
 /** The quietest street, and what one shop adds to it, up to so much. */
-const QUIET = 0.035, SHOP = 0.02, MOST = 0.3
+const QUIET = 0.035, SHOP = 0.015, MOST = 0.22
 const CELL = 8, COLS = Math.ceil(W / CELL), ROWS = Math.ceil(H / CELL)
 
 export const busyName = (name: string) => BUSY.find(([like]) => like.test(name))?.[1] ?? 0
@@ -35,6 +37,7 @@ export function lively(town: Pick<Town, 'names' | 'streets' | 'trade'>): Lively 
       for (let k = 0; k <= n; k++) around(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, r, (c, far) => { by[c] = Math.max(by[c], much * Math.min(1, (r + 4 - far) / 8)) })
     }
   }
+  for (const [x, z, r, much] of SQUARES) around(x, z, r, (c) => { by[c] = Math.max(by[c], much) })
   for (const spots of Object.values(town.trade)) for (const [x, z] of spots) around(x, z, 24, (c) => { shops[c] += SHOP })
   return (x, z) => {
     const u = Math.floor((x + W / 2) / CELL), v = Math.floor((z + H / 2) / CELL)

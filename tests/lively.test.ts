@@ -34,5 +34,8 @@ describe('how busy a street is', () => {
       for (const side of [-1, 1]) expect(much(x + nx * side * (w / 2 + 3), z + nz * side * (w / 2 + 3))).toBeGreaterThan(0.7)
     }
   })
+  it('knows the squares that no street leads across', () => {
+    for (const [x, z] of [[-414, 295], [-440, 310], [150, 382]]) expect(much(x, z)).toBeGreaterThan(0.6)
+  })
   it('is never nothing, not even off the map', () => { expect(much(1e5, 0)).toBeGreaterThan(0) })
 })

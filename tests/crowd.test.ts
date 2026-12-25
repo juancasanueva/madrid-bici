@@ -54,12 +54,27 @@ describe('Crowd', () => {
     const crowd = people(20)
     crowd.settle({ x: 0, z: 0 })
     const before = new Map(crowd.walkers.map((w) => [w, { x: w.x, z: w.z, s: w.walked }]))
-    run(crowd, 1 / 30, () => {})
+    // Over two pictures, for whoever is far off takes one longer step in two.
+    for (let i = 0; i < 2; i++) crowd.step(1 / 30, i / 30, nobody, { x: 0, z: 0 }, [])
     for (const w of crowd.walkers.filter((o) => before.get(o)!.x < 9e4)) {
       const b = before.get(w)!, d = Math.hypot(w.x - b.x, w.z - b.z)
-      expect(d).toBeLessThan(2.2 / 30)
+      expect(d).toBeLessThan(2 * 2.2 / 30)
       expect(w.walked - b.s).toBeCloseTo(d, 2)
     }
+  })
+  it('keeps the same pace near and far, whichever pictures one moves at', () => {
+    const crowd = people(60)
+    crowd.settle({ x: 0, z: 0 })
+    const pace = (far: boolean) => {
+      const some = crowd.walkers.filter((w) => w.x < 9e4 && !w.lead && w.doing === 'walk' && (Math.hypot(w.x, w.z) > 52) === far)
+      return { some, was: some.map((w) => w.walked) }
+    }
+    const near = pace(false), far = pace(true)
+    for (let i = 0; i < 60; i++) crowd.step(1 / 60, i / 60, nobody, { x: 0, z: 0 }, [])
+    const mean = (g: typeof near) => g.some.reduce((sum, w, i) => sum + (w.walked - g.was[i]) / w.pace, 0) / g.some.length
+    expect(near.some.length).toBeGreaterThan(3)
+    expect(far.some.length).toBeGreaterThan(3)
+    expect(Math.abs(mean(far) - mean(near))).toBeLessThan(0.25)
   })
   it('walks around lamp posts', () => {
     const crowd = new Crowd({ walks, places: [], crossings: [], ground, poles: [{ x: 10, z: 6, r: 0.2 }, { x: -20, z: -6, r: 0.2 }] }, Array.from({ length: 24 }, () => 1.3))

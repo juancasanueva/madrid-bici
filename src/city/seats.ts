@@ -24,4 +24,4 @@ export function seatsOf(of: Seat['of'], x: number, y: number, z: number, turn: n
   return list
 }
 /** How much of the seats is taken, where a street is as busy as that. */
-export const filled = (of: Seat['of'], much: number) => (of === 'table' ? 0.38 + 0.5 * Math.min(much * 1.6, 1) : of === 'bench' ? 0.08 + 0.42 * much : 0.12 + 0.4 * much)
+export const filled = (of: Seat['of'], much: number) => (of === 'table' ? 0.32 + 0.4 * Math.min(much * 1.6, 1) : of === 'bench' ? 0.08 + 0.42 * much : 0.12 + 0.4 * much)

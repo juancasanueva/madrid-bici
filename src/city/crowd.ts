@@ -49,6 +49,8 @@ export interface Walker {
   waits: boolean
   /** The seat one has taken. */
   seat: Seat | null
+  /** Which one of all, and at which of two pictures one moves, -1 at both. */
+  id: number; half: number
 }
 /** Seconds a round of gestures takes; it begins and ends in the same attitude. */
 export const STAY = 9.6
@@ -85,9 +87,11 @@ const WIDE = 7.5, WALL = 0.95, EDGE = -0.75
 /** What people come for: to walk along the houses, to be on a square, to wait at a place, to sit. */
 const WALK = 0, YARD = 1, WAIT = 2, SIT = 3, ALL = [WALK, YARD, WAIT, SIT]
 /** How much sooner somebody goes there than along a street that lacks as many. */
-const SOONER = [1, 1.6, 4, 5]
+const SOONER = [1, 2.2, 4, 3]
 /** Of a hundred square metres of an open square, and people on a metre of line, where nothing else is said. */
 const OPEN = 3, EVEN = 1
+/** Whoever is further off moves at every second picture. */
+const FAR = 48
 /** Of those who walk, so many bring somebody. */
 const TOGETHER = 0.36
 
@@ -137,6 +141,8 @@ export class Crowd {
   private readonly ends = new Map<number, [Zebra, 0 | 1][]>()
   private readonly posts = new Map<number, Pole[]>()
   private readonly near = new Map<number, Walker[]>()
+  private readonly others: Walker[] = []
+  private readonly obstacles: Pole[] = []
   private readonly plots = new Map<number, Plot>()
   private readonly stops = new Map<number, Place[]>()
   private readonly seats = new Map<number, Seat[]>()
@@ -150,8 +156,8 @@ export class Crowd {
 
   constructor(readonly paths: Paths, paces: number[], seed = 5) {
     this.rnd = dice(seed)
-    this.walkers = paces.map((pace) => ({
-      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, lane: 0.5, lead: null, side: 0, mates: [], goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(), with: null, beat: 0, first: false, round: NaN, met: false, phone: false, waits: false, seat: null,
+    this.walkers = paces.map((pace, id) => ({
+      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, lane: 0.5, lead: null, side: 0, mates: [], goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(), with: null, beat: 0, first: false, round: NaN, met: false, phone: false, waits: false, seat: null, id, half: -1,
     }))
     // Some wait or walk with their eyes on the telephone.
     for (const w of this.walkers) { w.beat = (w.seed * 97) % 1; w.phone = w.seed < 0.05 || (w.seed > 0.5 && w.seed < 0.57) }
@@ -358,10 +364,11 @@ export class Crowd {
   }
 
   private set(w: Walker, x: number, z: number) {
-    const had = this.near.get(key(w.x, w.z, 3)), i = had?.indexOf(w) ?? -1
-    if (i >= 0) had!.splice(i, 1)
+    const from = key(w.x, w.z, 3), to = key(x, z, 3), had = this.near.get(from), i = had?.indexOf(w) ?? -1
     w.x = x; w.z = z
-    push(this.near, key(x, z, 3), w)
+    if (from === to && i >= 0) return
+    if (i >= 0) { if (had!.length > 1) had!.splice(i, 1); else this.near.delete(from) }
+    push(this.near, to, w)
   }
   private stand(w: Walker, x: number, z: number, look: number) { this.set(w, x, z); w.doing = 'stand'; w.waits = false; w.rest = 1; w.look = w.heading = angle(look) }
   private follow(w: Walker, line: number, seg: number, way: number) {
@@ -376,9 +383,10 @@ export class Crowd {
     return !this.around(this.posts, x, z, 4).some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.35)
   }
   private crowded(x: number, z: number, r: number) { return this.around(this.near, x, z, 3).some((o) => Math.hypot(o.x - x, o.z - z) < r) }
-  private around<T>(map: Map<number, T[]>, x: number, z: number, cell: number): T[] {
-    const out: T[] = []
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = map.get(key(x + i * cell, z + j * cell, cell)); if (l) out.push(...l) }
+  /** out: a list to use again, for those who ask at every step. */
+  private around<T>(map: Map<number, T[]>, x: number, z: number, cell: number, out: T[] = []): T[] {
+    out.length = 0
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = map.get(key(x + i * cell, z + j * cell, cell)); if (l) for (const o of l) out.push(o) }
     return out
   }
 
@@ -416,13 +424,15 @@ export class Crowd {
     const unseen = (x: number, z: number) => { const dx = x - focus.x, dz = z - focus.z, d = Math.hypot(dx, dz); return d > (rides ? (dx * fx + dz * fz > 0.3 * d ? 106 : 36) : 58) }
     this.counted = false
     let brought = 0
+    const turn = (this.pictures = (this.pictures + 1) % 2)
     for (const w of this.walkers) {
       if (w.lead) {
         // Whoever has lost the other goes on alone.
         if (w.lead.x > 9e4 || Math.hypot(w.x - w.lead.x, w.z - w.lead.z) > 7) { w.lead = null; this.join(w) }
-        if (w.lead) { this.move(w, dt, clock, rider, cars); continue }
+        if (w.lead) { const at = w.lead.half; if (at !== turn) this.move(w, at < 0 ? dt : dt * 2, clock, rider, cars); continue }
       }
-      if (Math.hypot(w.x - focus.x, w.z - focus.z) > REACH + 12 || w.since > 900) {
+      const away = Math.hypot(w.x - focus.x, w.z - focus.z)
+      if (away > REACH + 12 || w.since > 900) {
         if (w.x < 9e4) { this.counted = false; this.leave(w) }
         if (brought > 40) continue
         if (!this.counted) this.survey(focus)
@@ -430,12 +440,15 @@ export class Crowd {
         brought++
         if (!this.bring(w, focus, unseen)) continue
       }
-      this.move(w, dt, clock, rider, cars)
+      // Far off, half of them take a step twice as long while the others wait for the next picture.
+      w.half = away > FAR && dt < 0.035 ? w.id % 2 : -1
+      if (w.half !== turn) this.move(w, w.half < 0 ? dt : dt * 2, clock, rider, cars)
     }
     this.even(focus, unseen)
   }
 
   private turnOf = 0
+  private pictures = 0
   /** Who has strayed from a busy street into a quiet one goes back to where people are missing, once nobody looks. */
   private even(focus: { x: number; z: number }, unseen: (x: number, z: number) => boolean) {
     for (let n = Math.ceil(this.walkers.length / 200); n > 0; n--) {
@@ -519,7 +532,7 @@ export class Crowd {
     if (pace > 0) {
       // Others: pass on the right, keep an arm's length.
       const hx = w.vx, hz = w.vz, v = Math.hypot(hx, hz) || 1, fx = hx / v, fz = hz / v
-      for (const o of this.around(this.near, w.x, w.z, 3)) {
+      for (const o of this.around(this.near, w.x, w.z, 3, this.others)) {
         if (o === w || o === lead || o.lead === w || (lead && o.lead === lead)) continue
         const ox = o.x - w.x, oz = o.z - w.z, d = Math.hypot(ox, oz)
         if (d > 2.6 || d < 1e-4) continue
@@ -529,7 +542,7 @@ export class Crowd {
         const facing = o.vx * fx + o.vz * fz
         if (ahead > 0.7 && facing < 0.4) { const s = ((2.6 - d) / 2.6) * 0.75; dx -= fz * s; dz += fx * s }
       }
-      for (const p of this.around(this.posts, w.x, w.z, 4)) {
+      for (const p of this.around(this.posts, w.x, w.z, 4, this.obstacles)) {
         const ox = p.x - w.x, oz = p.z - w.z, d = Math.hypot(ox, oz), gap = d - p.r
         if (gap > 1.7 || d < 1e-4) continue
         const push = Math.min(Math.exp(-(gap - 0.42) / 0.16), 3)
