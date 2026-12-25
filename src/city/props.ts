@@ -5,7 +5,7 @@ import { Herd, reader, type Kind } from '../core/herd'
 import type { Glows } from '../look/glow'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
-import { abs, attribute, cos, finding, flat, float, floor as down, Fn, fract, max, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, step, uniform, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
+import { abs, attribute, cos, finding, flat, float, floor as down, Fn, fract, If, max, mix, normalGeometry, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, step, uniform, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
 import type { City } from './data'
 import type { Floor } from './floor'
 import { noise } from './ground'
@@ -15,6 +15,10 @@ import { GREEN, ROUND, type Roads } from './roads'
 
 /** Seconds, the same for the lights as for the cars. */
 export const clock = uniform(0)
+/** Where the rider is, for the pigeons. */
+export const passer = uniform(new THREE.Vector3(1e4, 0, 1e4))
+/** Marks a pigeon, where a traffic light keeps its share of the round. */
+const BIRD = 9
 
 /** Parts that are more than a colour: cloth in the colour of the thing, the lamps of a traffic light, street lamps, posters. */
 const PART: Record<string, number> = { canvas: 1, redlight: 2, amber: 3, greenoff: 4, milk: 5, ad: 6 }
@@ -72,9 +76,10 @@ const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Indep
 
 export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
   const shapes = await models('models/street.glb', (m) => PART[m] ?? 0)
+  for (const [name, shape] of await models('models/clutter.glb', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
   shapes.set('awning', awning())
   shapes.set('cross', cross())
-  const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, awning: 260, dock: 170, cross: 260 }
+  const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, awning: 260, dock: 170, cross: 260, kiosk: 340, booth: 260, mupi: 300, pot: 130, jar: 90, planter: 150, kick: 120, meter: 110, menu: 90, pigeon: 48 }
   const names = [...shapes.keys()].filter((n) => !n.endsWith('__far') && n !== 'tub')
   const kinds: Kind[] = names.map((name) => {
     const far = shapes.get(`${name}__far`)
@@ -163,7 +168,6 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   for (const [x, z, a] of town.terraces) { const t = dice(x * 3 + z); put('table', x, z, a + t.range(-0.3, 0.3), 0.7, { pad: 0.9, tint: CANVAS[2] }) }
 
   // From the shop fronts: awnings, chemists' crosses, tables of the bars.
-  let shades = 0
   made.shops.forEach((s, i) => {
     const r = dice(i + 77), turn = Math.atan2(-s.nx, s.nz)
     const y = city.land.at(s.x, s.z) + 0.13, tint = CANVAS[Math.floor(Math.abs(Math.sin(Math.round(s.x / 7) * 3.1 + Math.round(s.z / 7) * 7.7)) * 7.99)]
@@ -172,7 +176,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     if (s.trade < 2 && r.chance(0.62)) {
       const px = s.x + s.nx * 4.3, pz = s.z + s.nz * 4.3
       if (wall(px, pz) > 3.9 && road(px, pz) < -1.7 && put('table', px, pz, turn + r.range(-0.4, 0.4), 0.72, { pad: 1.05, tint })) {
-        if (r.chance(0.6) && wall(px, pz) > 4.0) { shades++; put('shade', px + s.nx * 0.2, pz + s.nz * 0.2, turn + r.range(-0.1, 0.1), 0, { force: true, tint, size: r.range(0.92, 1.05), pad: 0.2 }) }
+        if (r.chance(0.6) && wall(px, pz) > 4.0) put('shade', px + s.nx * 0.2, pz + s.nz * 0.2, turn + r.range(-0.1, 0.1), 0, { force: true, tint, size: r.range(0.92, 1.05), pad: 0.2 })
       }
     }
   })
@@ -197,11 +201,72 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
       }
     }
   }
+  // Along the avenues: newspaper kiosks, lottery booths and lit posters, their backs to the traffic.
+  const every: Record<string, number> = { kiosk: 230, booth: 310, mupi: 95, kick: 120, meter: 85 }, gone: Record<string, number> = { kiosk: 120, booth: 60, mupi: 0, kick: 40, meter: 0 }
+  const block = (x: number, z: number, turn: number, half: number, r: number) => { for (const u of [-1, 0, 1]) poles.push({ x: x + Math.cos(turn) * u * half, z: z + Math.sin(turn) * u * half, r }) }
+  town.streets.forEach((s, n) => {
+    const grand = avenue.has(s.n), dice_ = dice(n + 1951)
+    if (s.k === 'walk' || s.w < 4) return
+    for (let i = 0; i + 1 < s.c.length; i++) {
+      const [x0, z0] = s.c[i], [x1, z1] = s.c[i + 1], long = Math.hypot(x1 - x0, z1 - z0)
+      for (const kind of Object.keys(every)) {
+        if (kind === 'meter' ? !s.p : kind !== 'kick' && !grand) continue
+        gone[kind] += long
+        if (gone[kind] < every[kind] || long < 8) continue
+        const side = dice_.chance(0.5) ? 1 : -1, nx = (-(z1 - z0) / long) * side, nz = ((x1 - x0) / long) * side, m = dice_.range(0.3, 0.7)
+        const cx = x0 + (x1 - x0) * m, cz = z0 + (z1 - z0) * m, deep = { kiosk: 1.9, booth: 1.5, mupi: 0.95, kick: 1.05, meter: 0.5 }[kind]!
+        for (let d = s.w / 2 - 1; d < s.w / 2 + 5; d += 0.2) {
+          const x = cx + nx * d, z = cz + nz * d
+          if (road(x, z) > -deep) continue
+          if (road(x, z) < -deep - 0.8 || wall(x, z) < { kiosk: 3.6, booth: 2.8, mupi: 2, kick: 1.9, meter: 1 }[kind]!) break
+          // Front to the houses; posters across the way one walks.
+          const turn = Math.atan2(-nx, nz)
+          if (kind === 'kick') {
+            for (let k = 0, all = 2 + Math.floor(dice_.next() * 3); k < all; k++) {
+              const px = x + ((x1 - x0) / long) * k * 0.62, pz = z + ((z1 - z0) / long) * k * 0.62
+              if (road(px, pz) < -0.8 && wall(px, pz) > 1.6 && put('kick', px, pz, turn + dice_.range(-0.25, 0.25) + (dice_.chance(0.5) ? Math.PI : 0), 0.3, { pad: 0.28 })) gone.kick = 0
+            }
+          } else if (kind === 'mupi' ? put(kind, x, z, turn + Math.PI / 2, 0.5, { pad: 0.9 }) : put(kind, x, z, turn, kind === 'meter' ? 0.16 : 0, { pad: { kiosk: 2.3, booth: 1.1, meter: 0.3 }[kind] })) {
+            gone[kind] = 0
+            if (kind === 'kiosk') block(x, z, turn, 1.1, 1.05)
+            if (kind === 'booth') poles.push({ x, z, r: 0.85 })
+          }
+          break
+        }
+      }
+    }
+  })
+  // By the doors of the shops: plants, and the dishes of the day.
+  made.shops.forEach((s, i) => {
+    const r = dice(i + 5077), ux = s.nz, uz = -s.nx, turn = Math.atan2(-s.nx, s.nz), half = s.wide / 2
+    if (wall(s.x + s.nx * 2.4, s.z + s.nz * 2.4) < 2 || road(s.x + s.nx * 1.8, s.z + s.nz * 1.8) > -0.4) return
+    if (r.chance(s.trade < 2 ? 0.34 : 0.13)) {
+      const what = r.chance(0.6) ? 'pot' : 'jar'
+      for (const side of r.chance(0.6) ? [1, -1] : [1]) put(what, s.x + s.nx * 0.48 + ux * side * (half - 0.1), s.z + s.nz * 0.48 + uz * side * (half - 0.1), r.range(0, 6.28), 0.32, { pad: 0.4, size: r.range(0.85, 1.15) })
+    }
+    if (s.trade < 2 && r.chance(0.4)) put('menu', s.x + s.nx * 1.25 + ux * half * 0.7, s.z + s.nz * 1.25 + uz * half * 0.7, turn + Math.PI / 2 + r.range(-0.4, 0.4), 0.3, { pad: 0.45 })
+    if (s.trade < 2 && r.chance(0.3) && wall(s.x + s.nx * 6, s.z + s.nz * 6) > 4.5 && road(s.x + s.nx * 6, s.z + s.nz * 6) < -1.6 && put('planter', s.x + s.nx * 6, s.z + s.nz * 6, turn, 0, { pad: 1 })) block(s.x + s.nx * 6, s.z + s.nz * 6, turn, 0.68, 0.34)
+  })
+  // Pigeons where people sit.
+  town.benches.forEach(([x, z], i) => {
+    const r = dice(i + 9091)
+    if (!r.chance(0.3) || wall(x, z) < 3) return
+    const a = r.range(0, 6.28), cx = x + Math.cos(a) * 2.6, cz = z + Math.sin(a) * 2.6
+    for (let k = 0, all = 4 + Math.floor(r.next() * 8); k < all; k++) {
+      const px = cx + r.range(-1.8, 1.8), pz = cz + r.range(-1.8, 1.8)
+      if (road(px, pz) < -0.6 && wall(px, pz) > 0.8 && free(px, pz, 0.12)) put('pigeon', px, pz, r.range(0, 6.28), 0, { y: floor.at(px, pz), place: BIRD, size: r.range(0.9, 1.12) })
+    }
+  })
   // Lanterns on the walls of narrow streets.
-  let run = 0
+  let run = 0, cables = 0
   for (const f of fronts(city.walls)) {
     const long = Math.hypot(f.x1 - f.x0, f.z1 - f.z0)
     run += long
+    cables += long
+    if (cables > 190 && long > 5) {
+      const ax = (f.x1 - f.x0) / long, az = (f.z1 - f.z0) / long, x = f.x0 + ax * 1.2 + az * 0.27, z = f.z0 + az * 1.2 - ax * 0.27
+      if (wall(x + az * 2, z - ax * 2) > 1.8 && road(x + az, z - ax) < -0.6 && !made.shops.some((s) => Math.abs(s.x - x) < 3 && Math.abs(s.z - z) < 3) && put('cabinet', x, z, Math.atan2(-az, -ax), 0.5, { pad: 0.6 })) cables = 0
+    }
     if (run < 21 || long < 4) continue
     const ax = (f.x1 - f.x0) / long, az = (f.z1 - f.z0) / long, nx = az, nz = -ax
     const x = (f.x0 + f.x1) / 2, z = (f.z0 + f.z1) / 2
@@ -217,7 +282,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   const signals: { x: number; y: number; z: number; wx: number; wz: number; place: number; lamp: number }[] = []
   of.forEach((kind, i) => {
     const [x, y, z, turn] = rows.slice(i * 12, i * 12 + 4), c = Math.cos(turn), s = Math.sin(turn)
-    for (const b of at.get(names[kind])!) lamps.push({ x: x + b.x * c - b.z * s, y: y + b.y, z: z + b.x * s + b.z * c, r: names[kind] === 'lampsteel' ? 1.3 : 0.85, tone: [0.62, 0.4, 0.17] })
+    if (names[kind].startsWith('lamp')) for (const b of at.get(names[kind])!) lamps.push({ x: x + b.x * c - b.z * s, y: y + b.y, z: z + b.x * s + b.z * c, r: names[kind] === 'lampsteel' ? 1.3 : 0.85, tone: [0.62, 0.4, 0.17] })
     // Those for cars only, they hang on the side of the post.
     if (names[kind] === 'signal') [red, amber, lime].forEach((list, lamp) => { for (const b of list) if (b.x < 0.2) signals.push({ x: x + b.x * c - b.z * s, y: y + b.y, z: z + b.x * s + b.z * c, wx: -s, wz: c, place: rows[i * 12 + 7], lamp }) })
   })
@@ -236,9 +301,18 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     const place = read(0), size = flat(read(1)), tint = flat(read(2))
     const c = cos(place.w), s = sin(place.w)
     const turned = (d: Node) => vec3(d.x.mul(c).sub(d.z.mul(s)), d.y, d.x.mul(s).add(d.z.mul(c)))
-    const m = new THREE.MeshStandardNodeMaterial()
+    const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })
     m.positionNode = Fn(() => {
-      const p = turned(positionGeometry.mul(vec3(size.x, 1, 1)).mul(size.y)).add(place.xyz).toVar()
+      const own = positionGeometry.toVar(), off = vec3(0).toVar()
+      // Pigeons peck, and fly up before a bicycle.
+      If(size.w.greaterThan(BIRD - 1), () => {
+        const peck = max(sin(clock.mul(size.z.mul(0.9).add(1.1)).add(size.z.mul(60))), 0).pow(6)
+        own.y.subAssign(smoothstep(0.03, 0.12, own.z).mul(peck).mul(0.16))
+        const way = place.xz.sub(passer.xz), near = way.length(), up = smoothstep(6.5, 1.5, near)
+        own.x.mulAssign(abs(sin(clock.mul(34).add(size.z.mul(9)))).mul(2.4).mul(step(0.02, up)).add(1))
+        off.assign(vec3(way.x.div(near.max(0.3)).mul(up.mul(4)), up.mul(size.z.mul(2).add(2.2)), way.y.div(near.max(0.3)).mul(up.mul(4))))
+      })
+      const p = turned(own.mul(vec3(size.x, 1, 1)).mul(size.y)).add(place.xyz).add(off).toVar()
       positionPrevious.assign(p)
       return p
     })()
@@ -273,5 +347,5 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     return names.map(() => [m])
   })
   herd.group.name = 'props'
-  return { herd, poles, count: of.length, shades, lamps, shine }
+  return { herd, poles, of: of.map((k) => names[k]), lamps, shine }
 }

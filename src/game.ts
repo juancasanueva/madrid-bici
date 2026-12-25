@@ -11,7 +11,7 @@ import { Fleet } from './city/fleet'
 import { buildParked } from './city/parked'
 import { buildLandmarks } from './city/landmarks'
 import { People } from './city/people'
-import { buildProps, clock } from './city/props'
+import { buildProps, clock, passer } from './city/props'
 import { Roads } from './city/roads'
 import { Streets, type Places } from './city/streets'
 import { buildTrees, leafFall, leafShade } from './city/trees'
@@ -212,6 +212,7 @@ export async function start() {
     if (focus.follow(middle())) fill()
     clock.value += dt
     const rider_ = mode === 'ride' ? bike : nobody
+    passer.value.set(rider_.x, 0, rider_.z)
     driving.step(dt, clock.value, [rider_, ...people.crossing()], focus)
     people.step(dt, clock.value, rider_, focus, driving)
     camera.updateMatrixWorld()
@@ -227,6 +228,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { bike, driving, parked, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves } })
+  Object.assign(window as any, { game: { bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves } })
   void EYE
 }
