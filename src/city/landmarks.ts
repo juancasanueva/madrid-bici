@@ -3,13 +3,13 @@ import * as THREE from 'three/webgpu'
 import { SHADOW_LAYER } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
-import { abs, attribute, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, positionWorld, select, smoothstep, step, varying, vec2, vec3 } from '../look/tsl'
+import { abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, positionWorld, select, smoothstep, step, varying, vec2, vec3 } from '../look/tsl'
 import { BLOCK, KERB, type City } from './data'
-import { noise } from './ground'
+import { noise, ripples } from './ground'
 import { lay, lumps, stand, straightened, type Dressed, type Piece } from './kits'
 import { cupolas, HOUSE, type Layout } from './layout'
 import { Faces, models } from './models'
-import { clock, type Pole } from './props'
+import type { Pole } from './props'
 
 /** Without more it stands on the ground; or at the height `up`, on the roof of a house, or on the ground so many metres in front of it. */
 interface Spot { name: string; x: number; z: number; turn: number; up?: number; roof?: number; before?: number; size?: number }
@@ -147,7 +147,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     // Rain leaves the bronze green where it runs.
     const metal = step(0.3, feel.y).mul(step(feel.y, 0.9))
     colour.assign(mix(colour, vec3(0.11, 0.17, 0.13), metal.mul(smoothstep(0.45, 0.85, fine)).mul(smoothstep(-0.2, 0.7, n.y)).mul(0.6)))
-    const t = clock.mul(0.7), wave = vec2(noise(at.xz.mul(2.7).add(t)).sub(0.5), noise(at.zx.mul(3.3).sub(t.mul(1.3))).sub(0.5)).mul(0.16).mul(water)
+    const wave = ripples(at.xz, cameraPosition.sub(at).length()).mul(water)
     const relief = look.rough(S.concrete, flat_.div(1.9)).xy.mul(solid).mul(0.35)
     return { colour, rough: feel.x, slope: wave.add(relief), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.3))), metal: feel.y, glow: tone.mul(feel.z) }
   })

@@ -52,6 +52,16 @@ export const noise = (p: Node): Node => {
   const i = floor(p), f = fract(p)
   return texture(chances, i.add(f.mul(f).mul(f.mul(-2).add(3))).add(0.5).div(CHANCES)).level(0).r
 }
+/** How still water leans: ripples of four sizes that cross, each turned against the last so that no grid shows. Flat far off, where they would only flicker. */
+export const ripples = (at: Node, away: Node): Node => {
+  const lean = vec2(0).toVar()
+  for (const [turn, size, pace, high] of [[0.5, 0.55, 0.23, 0.05], [1.9, 1.3, 0.41, 0.045], [3.4, 2.9, 0.74, 0.035], [5.0, 6.7, 1.3, 0.02]]) {
+    const c = Math.cos(turn), s = Math.sin(turn), p = vec2(at.x.mul(c).add(at.y.mul(s)), at.y.mul(c).sub(at.x.mul(s))).mul(size).add(vec2(time.mul(pace), time.mul(pace * 0.37)))
+    const here = noise(p), step_ = 0.22, dx = noise(p.add(vec2(step_, 0))).sub(here), dy = noise(p.add(vec2(0, step_))).sub(here)
+    lean.addAssign(vec2(dx.mul(c).sub(dy.mul(s)), dx.mul(s).add(dy.mul(c))).mul(high / step_))
+  }
+  return lean.div(away.mul(0.02).add(1))
+}
 export const dice = (p: Node) => fract(sin(dot(p, vec2(41.3, 289.1))).mul(26737.13))
 
 /** Laid stones: x how much of a joint, yz the stone's own number. */
@@ -242,8 +252,7 @@ export function buildGround(city: City, light: Light) {
       slope.assign(look.rough(S.sand, at.div(2.4)).xy.mul(0.5))
       rough.assign(0.95)
     }).Else(() => {
-      const w = (k: number, sp: number, a: number) => sin(at.x.mul(Math.cos(a) * k).add(at.y.mul(Math.sin(a) * k)).add(time.mul(sp)))
-      slope.assign(vec2(w(5.1, 2.1, 0.4).add(w(11, 3.4, 2.1).mul(0.6)).add(w(19, 4.6, 1.2).mul(0.35)), w(4.6, 1.8, 1.9).add(w(9.5, 3.1, 0.8).mul(0.6)).add(w(23, 5.1, 2.8).mul(0.35))).mul(0.045))
+      slope.assign(ripples(at, near))
       colour.assign(vec3(0.016, 0.034, 0.03))
       rough.assign(0.08)
     })
