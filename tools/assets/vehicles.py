@@ -703,7 +703,15 @@ def bus():
     c.drop(c.of(31, 37) & (r > 0.07).all(1) & (r < 0.135).all(1) & (c.pos[..., 2] < -5.9).all(1))
     c.patch((-0.12, 0.095), (0.765, 0.81), 2, -1, lift=0.009)
     c.lamps = dict(front=[1.02, 0.86, -6.0], rear=[1.08, 1.05, 6.2])
-    c.add([[0.85, 2.68, -5.87], [-0.85, 2.68, -5.87], [-0.85, 2.92, -5.82], [0.85, 2.92, -5.82]], [[0, 1], [1, 1], [1, 0], [0, 0]], (BOARD, (1, 1, 1), 0.4, 0), DISPLAY)
+    # The board bends with the front, or the middle of its letters would be inside.
+    front = np.ascontiguousarray(c.pos[~c.gone & (c.pos[..., 2] < -4.5).any(1) & (c.pos[..., 1] > 2.4).any(1)])
+    xs = np.linspace(0.85, -0.85, 13)
+    z0, z1 = (np.array([-4.515 - max(struck(np.array([x, y + d, -4.5]), np.array([0, 0, -1.0]), front)[0] for d in (-0.02, 0, 0.02)) for x in xs]) for y in (2.68, 2.92))
+    # The wipers stand out of it: the curve through all of them runs smoothly past.
+    z0, z1 = (np.polyval(np.polyfit(xs, z, 2), xs) - 0.006 for z in (z0, z1))
+    for k in range(12):
+        a, b, u, v = xs[k], xs[k + 1], k / 12, (k + 1) / 12
+        c.add([[a, 2.68, z0[k]], [b, 2.68, z0[k + 1]], [b, 2.92, z1[k + 1]], [a, 2.92, z1[k]]], [[u, 1], [v, 1], [v, 0], [u, 0]], (BOARD, (1, 1, 1), 0.4, 0), DISPLAY)
     c.plate(0.55, True)
     c.plate(0.75, False)
     return c
