@@ -9,7 +9,7 @@ import { buildPaint } from './city/paint'
 import { Driving } from './city/driving'
 import { Fleet } from './city/fleet'
 import { buildParked } from './city/parked'
-import { buildLandmarks } from './city/landmarks'
+import { buildLandmarks, Hiding } from './city/landmarks'
 import { People } from './city/people'
 import { buildProps, clock, passer } from './city/props'
 import { Roads } from './city/roads'
@@ -87,7 +87,8 @@ export async function start() {
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
   const halos = buildHalos(props.lamps, light), glows = new Glows(light)
-  scene.add(halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond)
+  // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
+  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, paint, wear, landmarks.group, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -115,6 +116,7 @@ export async function start() {
 
   await facades.ready
   await bake.run(renderer, scene, [halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })
   const ease = query.has('scale') ? null : new Ease()
@@ -232,7 +234,9 @@ export async function start() {
     camera.updateMatrixWorld()
     const foot = shadow.follow(camera)
     bake.near.value.set(foot.x, foot.y, foot.z, shadow.reach)
-    Herd.look(camera.position, camera.position.y - city.land.at(camera.position.x, camera.position.z), city.town.gates)
+    const over = camera.position.y - city.land.at(camera.position.x, camera.position.z)
+    Herd.look(camera.position, over, city.town.gates)
+    hiding.look(camera.position, over)
     for (const herd of herds) herd.update(renderer, camera, look.sun, foot, shadow.reach, 1)
     leaves.update(renderer, dt, clock.value, middle(), mode === 'ride' ? bike : null, driving.traffic.cars)
     spray.update(dt, mode === 'ride' ? bike : null, driving.traffic.cars, camera.position)
@@ -245,6 +249,6 @@ export async function start() {
     frames++
     ;(window as any).frames = frames
   })
-  Object.assign(window as any, { game: { STEPS, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
+  Object.assign(window as any, { game: { STEPS, hiding, spray, bike, driving, parked, props, people, camera, hud, renderer, controls, lookFrom, scene, post, light, city, leaves, Herd } })
   void EYE
 }

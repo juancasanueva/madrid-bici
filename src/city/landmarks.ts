@@ -1,6 +1,7 @@
 /** What everybody knows Madrid by: gates, fountains, riders of bronze, and the tops of the great houses. */
 import * as THREE from 'three/webgpu'
 import { settled, SHADOW_LAYER } from '../core/herd'
+import type { Skyline } from '../core/skyline'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import { abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, positionWorld, select, smoothstep, step, uniform, varying, vec2, vec3 } from '../look/tsl'
@@ -140,6 +141,30 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
 
 const NONE = new THREE.Vector4()
 
+/** A thing that can be left out while houses hide it: its middle, how far it reaches to the sides, its top. */
+interface Part { what: THREE.Object3D; x: number; z: number; r: number; top: number }
+/** In so many pictures every part is looked at once. */
+const ROUND = 12
+/** Metres over the ground from which everything is drawn. */
+const ALOFT = 8
+
+/** Leaves out what houses hide, a few parts a picture; all of them at once when the eye has jumped. */
+export class Hiding {
+  private at = 0
+  private readonly last = new THREE.Vector3(1e9, 0, 0)
+  constructor(readonly parts: Part[], private readonly skyline: Pick<Skyline, 'hides'>, private readonly gates: [number, number, number, number, number][]) {}
+
+  look(eye: THREE.Vector3, over: number) {
+    const { parts } = this, jumped = this.last.distanceTo(eye) > 5, many = jumped ? parts.length : Math.ceil(parts.length / ROUND)
+    if (jumped || this.at === 0) this.last.copy(eye)
+    for (let k = 0; k < many; k++) {
+      const p = parts[this.at]
+      p.what.visible = over > ALOFT || !this.skyline.hides(eye, p.x, p.z, p.r, p.top, this.gates)
+      this.at = (this.at + 1) % parts.length
+    }
+  }
+}
+
 export async function buildLandmarks(city: City, light: Light, made: Layout) {
   const shapes = await shaded('models/landmarks.glb.gz', (m) => TEXTURE[m] ?? 0)
   // The water of the great fountains flies (see jets.ts); in the models it stands still.
@@ -201,6 +226,13 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     if (shadow) mesh.layers.set(SHADOW_LAYER)
     return mesh
   }
+  const parts: Part[] = [], box = new THREE.Box3(), size_ = new THREE.Vector3()
+  /** To be left out where it is hidden. The object has its place already. */
+  const hideable = (what: THREE.Object3D, shape: THREE.BufferGeometry) => {
+    if (!shape.boundingBox) shape.computeBoundingBox()
+    box.copy(shape.boundingBox!).applyMatrix4(what.matrixWorld).getSize(size_)
+    parts.push({ what, x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r: Math.hypot(size_.x, size_.z) / 2, top: box.max.y })
+  }
   const still = (o: THREE.Object3D) => { o.updateMatrixWorld(true); o.traverse((c) => (c.matrixAutoUpdate = false)); group.add(o) }
   const block = (name: string, x: number, z: number, turn: number) => { const c = Math.cos(turn), s = Math.sin(turn); for (const p of outline(name)) poles.push({ x: x + p.x * c - p.z * s, z: z + p.x * s + p.z * c, r: p.r }) }
   for (const { name, x, z, turn, up, roof, floor, before = 0, size = 1, deep } of SPOTS) {
@@ -214,6 +246,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
       mesh.name = name
       if (deep) mesh.userData.recess = new THREE.Vector4(-Math.sin(turn), Math.cos(turn), z * Math.cos(turn) - x * Math.sin(turn), deep)
       still(mesh)
+      if (!shadow) hideable(mesh, mesh.geometry)
     }
     block(name, x, z, turn)
   }
@@ -242,11 +275,12 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     if (reach) lod.addLevel(add(lump.far, false), reach)
     const shade = add(reach ? lump.far : lump.near, true)
     for (const o of [lod, shade]) { o.position.set(lump.x, 0, lump.z); still(o) }
+    hideable(lod, lump.near)
   }
   const works = new THREE.Mesh(masonry(city, made.gates, fronts, bare, poles), material)
   works.receiveShadow = true
   works.matrixAutoUpdate = false
   group.add(works)
   group.name = 'landmarks'
-  return { group, poles, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
+  return { group, poles, parts, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
 }

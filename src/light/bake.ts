@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three/webgpu'
 import { H, W, type City } from '../city/data'
+import { Skyline } from '../core/skyline'
 import {
   Fn, If, Loop, Break, float, int, vec2, vec3, vec4, ivec2, uvec3, uniform, shared, texture, texture3D, textureLoad, textureStore, screenCoordinate,
   positionWorld, instanceIndex, max, min, clamp, smoothstep, sqrt, cos, sin, fract, floor, dot, normalize, abs, mix, step, select, type Node,
@@ -91,6 +92,13 @@ export class Bake {
     // Lamps and shop windows light the lowest metres of the street.
     const warm = this.marks.sample(at.xz.div(vec2(W, H)).add(0.5)).a.mul(smoothstep(3.4, 0.3, lift)).mul(normal.y.mul(0.3).add(0.7))
     return { sky, glow: b.rgb.div(share).mul(facing).add(vec3(0.62, 0.41, 0.21).mul(warm)), open }
+  }
+
+  /** The roofs once more for the processor, which wants to know what they hide. In strips: the whole picture is 86 MB. */
+  async skyline(renderer: THREE.WebGPURenderer) {
+    const out = new Skyline(W, H), deep = 200
+    for (let from = 0; from < H; from += deep) out.lay((await renderer.readRenderTargetPixelsAsync(this.height, 0, from * RES, W * RES, deep * RES)) as Float32Array, from, deep, RES)
+    return out
   }
 
   async run(renderer: THREE.WebGPURenderer, scene: THREE.Scene, hide: THREE.Object3D[], progress: (share: number) => void) {

@@ -1,0 +1,62 @@
+import * as THREE from 'three/webgpu'
+import { describe, expect, it } from 'vitest'
+import { Hiding } from '../src/city/landmarks'
+import { Skyline } from '../src/core/skyline'
+
+/** 400 by 200 metres, one point a metre: a street along z = 100, a row of houses 20 m high from z = 40 to 80, a yard inside it. */
+const wide = 400, high = 200, map = new Float32Array(wide * high)
+for (let z = 40; z < 80; z++) for (let x = 0; x < wide; x++) map[z * wide + x] = x >= 300 && x < 310 ? 0 : 20
+const city = new Skyline(wide, high).lay(map, 0, high, 1)
+/** Places in the middle of the map are at 0, 0. */
+const at = (x: number, z: number) => [x - wide / 2, z - high / 2] as const
+const eye = (x: number, z: number, y = 1.6) => { const [a, b] = at(x, z); return { x: a, y, z: b } }
+const sees = (e: { x: number; y: number; z: number }, x: number, z: number, r: number, top: number, gates: [number, number, number, number, number][] = []) => { const [a, b] = at(x, z); return !city.hides(e, a, b, r, top, gates) }
+
+describe('what houses hide', () => {
+  it('is what lies low behind them', () => expect(sees(eye(100, 100), 100, 20, 5, 12)).toBe(false))
+  it('is not what stands before them or beside the street', () => {
+    expect(sees(eye(100, 100), 100, 95, 3, 12)).toBe(true)
+    expect(sees(eye(100, 100), 300, 105, 5, 12)).toBe(true)
+  })
+  it('is not what rises over them', () => expect(sees(eye(100, 100), 100, 10, 5, 80)).toBe(true))
+  it('is not what shows through a gap', () => expect(sees(eye(305, 100), 305, 20, 5, 12)).toBe(true))
+  it('is not what shows a part of its side through a gap', () => expect(sees(eye(305, 130), 317, -10, 44, 12)).toBe(true))
+  it('is not what is part of the houses themselves', () => expect(sees(eye(100, 100), 100, 76, 6, 21)).toBe(true))
+  it('is nothing for an eye above the roofs', () => expect(sees(eye(100, 100, 60), 100, 20, 5, 12)).toBe(true))
+  it('is not what one sees through a way under a house', () => {
+    const [x, z0] = at(100, 80), [, z1] = at(100, 40)
+    expect(sees(eye(100, 100), 100, 20, 5, 12, [[x, z0, x, z1, 5]])).toBe(true)
+    expect(sees(eye(180, 100), 180, 20, 5, 12, [[x, z0, x, z1, 5]])).toBe(false)
+  })
+  it('comes out the same from strips, finer points and padded rows', () => {
+    const same = new Skyline(wide, high), long = wide * 2 + 32
+    for (const from of [0, 50, 100, 150]) {
+      const strip = new Float32Array(long * 100).fill(-99)
+      for (let j = 0; j < 100; j++) for (let i = 0; i < wide * 2; i++) strip[j * long + i] = map[(from + (j >> 1)) * wide + (i >> 1)]
+      same.lay(strip, from, 50, 2)
+    }
+    for (const [x, z, r, top] of [[100, 20, 5, 12], [305, 20, 5, 12], [100, 10, 5, 80], [200, 25, 3, 18]]) {
+      const [a, b] = at(x, z), e = eye(x, 100)
+      expect(same.hides(e, a, b, r, top, [])).toBe(city.hides(e, a, b, r, top, []))
+    }
+  })
+})
+
+describe('Hiding', () => {
+  const parts = Array.from({ length: 30 }, (_, i) => ({ what: new THREE.Object3D(), x: i, z: 0, r: 1, top: 10 }))
+  const all = { hides: () => true }, seen = () => parts.filter((p) => p.what.visible).length
+  it('looks at everything at once after a jump, then at a few a picture', () => {
+    const h = new Hiding(parts, all, [])
+    h.look(new THREE.Vector3(0, 2, 0), 2)
+    expect(seen()).toBe(0)
+    parts.forEach((p) => (p.what.visible = true))
+    h.look(new THREE.Vector3(0.1, 2, 0), 2)
+    expect(seen()).toBeGreaterThan(20)
+    for (let i = 0; i < 12; i++) h.look(new THREE.Vector3(0.1, 2, 0), 2)
+    expect(seen()).toBe(0)
+  })
+  it('shows everything from above', () => {
+    new Hiding(parts, all, []).look(new THREE.Vector3(0, 40, 0), 38)
+    expect(seen()).toBe(30)
+  })
+})
