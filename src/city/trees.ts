@@ -5,7 +5,7 @@ import { picture } from '../core/load'
 import { Herd, reader, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
-import { attribute, cameraPosition, cos, dot, finding, flat, float, floor as whole, Fn, fract, If, mix, normalGeometry, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, sin, smoothstep, step, texture, time, uv, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
+import { attribute, cameraPosition, cos, deltaTime, dot, finding, flat, float, floor as whole, Fn, fract, If, mix, normalGeometry, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, sin, smoothstep, step, texture, time, uv, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
 import { H, W, type City } from './data'
 import type { Floor } from './floor'
 import { dice as hash, noise, strewn } from './ground'
@@ -180,8 +180,8 @@ export function grow(seed: number, s: Spec) {
     }
   }
   dress(forms[0], twigs, s.sprays, 1, () => (r.next() < 0.5 ? 0 : 1))
-  dress(forms[1], twigs, Math.max(Math.round(s.sprays * 0.38), 1), 1.4, () => (r.next() < 0.7 ? 2 : 0))
-  dress(forms[2], boughs, Math.max(Math.round(s.sprays * 0.55), 1), 1.95, () => 2)
+  dress(forms[1], twigs, Math.max(Math.round(s.sprays * 0.56), 1), 1.16, () => (r.next() < 0.6 ? 2 : 1))
+  dress(forms[2], boughs, Math.max(Math.round(s.sprays * 0.8), 1), 1.6, () => 2)
 
   // The square of earth in the pavement, with its iron edge.
   const flatPart = (x0: number, z0: number, x1: number, z1: number, y: number, shade: number) => {
@@ -224,7 +224,7 @@ export async function buildTrees(city: City, floor: Floor, light: Light) {
   sheet.minFilter = THREE.LinearMipmapLinearFilter
   sheet.needsUpdate = true
 
-  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: [30, 92, 5000], shadow: 1 }))
+  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: [38, 92, 5000], shadow: 1 }))
 
   const avenue = new Set<string>()
   for (const s of city.town.streets) if (AVENUES.includes(city.town.names[s.n])) for (const [x, z] of s.c) avenue.add(`${Math.round(x / 40)},${Math.round(z / 40)}`)
@@ -256,12 +256,15 @@ export async function buildTrees(city: City, floor: Floor, light: Light) {
       // The square of earth lies on the street, however that slopes.
       const lies = light.bake.ground(p.xz).sub(light.bake.ground(place.xz))
       p.y.addAssign(lies.mul(isPit))
-      const gust = sin(time.mul(1.1).add(p.x.mul(0.11)).add(p.z.mul(0.07))).mul(0.5).add(0.6)
-      const sway = vec3(sin(time.mul(1.7).add(place.x)), 0, cos(time.mul(1.3).add(place.z))).mul(0.05)
-      const flutter = vec3(sin(time.mul(3.9).add(p.y.mul(2.1)).add(p.z.mul(1.7))), sin(time.mul(4.7).add(p.x.mul(2.3))), sin(time.mul(4.3).add(p.y.mul(1.9)))).mul(0.022)
-      p.addAssign(sway.mul(own.z).add(flutter.mul(isLeaf)).mul(gust))
-      positionPrevious.assign(p)
-      return p
+      const blown = (time: Node) => {
+        const gust = sin(time.mul(1.1).add(p.x.mul(0.11)).add(p.z.mul(0.07))).mul(0.5).add(0.6)
+        const sway = vec3(sin(time.mul(1.7).add(place.x)), 0, cos(time.mul(1.3).add(place.z))).mul(0.05)
+        const flutter = vec3(sin(time.mul(3.9).add(p.y.mul(2.1)).add(p.z.mul(1.7))), sin(time.mul(4.7).add(p.x.mul(2.3))), sin(time.mul(4.3).add(p.y.mul(1.9)))).mul(0.022)
+        return p.add(sway.mul(own.z).add(flutter.mul(isLeaf)).mul(gust))
+      }
+      // Told where it was a picture ago, or the leaves would smear.
+      positionPrevious.assign(blown(time.sub(deltaTime)))
+      return blown(time)
     })()
     const face = normalize(varying(turned(normalGeometry)))
     const part = flat(own.x), shade = varying(own.y), seed = flat(more.y), chance = flat(own.w)
@@ -269,7 +272,8 @@ export async function buildTrees(city: City, floor: Floor, light: Light) {
     const far = positionWorld.sub(cameraPosition).length()
     // Small copies of the picture thin out: far away less is enough to count as leaf.
     // Broken up leaf by leaf, or whole boughs would close into one large leaf.
-    const bit = hash(whole(uv().mul(vec2(3, 5)).mul(26)))
+    const cells = far.lessThan(48).select(26, far.lessThan(92).select(17, 12)), spot = whole(uv().mul(vec2(3, 5)).mul(cells)).toVar()
+    const bit = hash(spot), other = hash(spot.add(71.3))
     const broken = smoothstep(16, 60, far)
     m.maskNode = part.lessThan(0.5).or(part.greaterThan(1.5)).or(leaf.a.greaterThan(mix(float(0.5), bit.mul(0.62).add(0.16), broken)))
     const f = finding(() => {
@@ -283,7 +287,9 @@ export async function buildTrees(city: City, floor: Floor, light: Light) {
         const turned_ = saturate(seed.mul(1.25).sub(0.12).add(chance.sub(0.5).mul(0.42)).add(shade.sub(0.7).mul(0.3))).toVar()
         const green = vec3(0.34, 0.6, 0.3), gold = vec3(1.12, 0.98, 0.42), ochre = vec3(1.08, 0.74, 0.32), russet = vec3(0.88, 0.5, 0.26)
         const tone = mix(mix(mix(green, vec3(0.78, 0.88, 0.4), smoothstep(0.08, 0.34, turned_)), gold, smoothstep(0.32, 0.55, turned_)), mix(ochre, russet, smoothstep(0.86, 1, turned_)), smoothstep(0.68, 0.92, turned_))
-        const own_ = leaf.rgb.mul(mix(1, bit.mul(0.5).add(0.76), broken)).mul(mix(tone, mix(vec3(0.5, 0.62, 0.5), vec3(0.72, 0.8, 0.6), chance), sort.z)).toVar()
+        const own_ = leaf.rgb.mul(mix(1, bit.mul(0.95).add(0.5), broken)).mul(mix(tone, mix(vec3(0.5, 0.62, 0.5), vec3(0.72, 0.8, 0.6), chance), sort.z)).toVar()
+        // Every leaf hangs its own way.
+        slope.assign(vec2(bit, other).sub(0.5).mul(mix(0.5, 1.5, broken)))
         colour.assign(own_.mul(mix(0.78, 1.08, fract(chance.mul(7.7)))))
         rough.assign(0.58)
         crease.assign(shade)
