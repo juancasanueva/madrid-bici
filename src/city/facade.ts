@@ -227,8 +227,8 @@ export function buildFacades(city: City, light: Light) {
         const bay = vec2(floor(shelfAt.div(each)), floor(q.y.div(storey)))
         const v = dice(bay.add(floor(own.mul(400)))), inBay = fract(shelfAt.div(each)), over = fract(q.y.div(storey))
         // One range of colours a shop, now and then something bright.
-        const vivid = mix(0.1, 0.34, step(0.86, fract(v.mul(37.1)))).add(wear.mul(0.14)).add(chemist.mul(0.05))
-        const hue = cos(vec3(0, 2.1, 4.2).add(v.mul(wear.mul(5).add(1.4))).add(cell3.z.mul(1.7))).mul(vivid).add(0.42).add(chemist.mul(0.22))
+        const vivid = mix(0.1, 0.34, step(0.86, fract(v.mul(37.1)))).mul(float(1).sub(wear.mul(0.35))).add(chemist.mul(0.05))
+        const hue = cos(vec3(0, 2.1, 4.2).add(v.mul(wear.mul(1.6).add(1.4))).add(cell3.z.mul(1.7))).mul(vivid).add(0.42).add(chemist.mul(0.22))
         const tops = fract(v.mul(19.7)).mul(0.5).add(0.42)
         const filled = mix(mix(0.16, 1, step(over, tops)), step(0.16, over).mul(step(over, 0.86)), wear)
         const ware = mix(vec3(0.28, 0.2, 0.13), hue.mul(v.mul(0.8).add(0.25)), step(0.08, over)).mul(mix(1, filled, step(0.08, over))).mul(sin(inBay.mul(3.1416)).mul(0.75).add(0.3)).mul(step(q.y, 2.3))

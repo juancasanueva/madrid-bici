@@ -80,6 +80,10 @@ export class Hud {
       this.toggle(false)
     }
     make('p', 'tip', this.large, 'Pick a street to ride from there.')
+    const source = make('p', 'source', this.large, 'Map data © OpenStreetMap contributors. ')
+    const credits = make('a', '', source, 'Credits')
+    credits.href = './credits.html'
+    credits.target = '_blank'
     const close = make('button', 'close', this.large, 'Close')
     close.onclick = () => this.toggle(false)
     addEventListener('keydown', (e) => { if (e.code === 'Escape') this.toggle(false) })
@@ -104,6 +108,22 @@ export class Hud {
       this.me.style.left = `${((this.last.x + W / 2) / W) * 100}%`
       this.me.style.top = `${((this.last.z + H / 2) / H) * 100}%`
       this.me.style.transform = `rotate(${this.last.heading}rad)`
+      this.spread()
+    }
+  }
+  /** Names on the map go left where the right is taken, and wait for the pointer where both are. */
+  private spread() {
+    const taken: DOMRect[] = [], pins = [...this.pins.values()]
+    const free = (b: DOMRect) => !taken.some((o) => b.left < o.right + 3 && b.right > o.left - 3 && b.top < o.bottom && b.bottom > o.top)
+    taken.push(...pins.map((p) => p.getBoundingClientRect()))
+    const paper = pins[0]?.parentElement!.getBoundingClientRect()
+    for (const pin of pins) {
+      const name = pin.firstElementChild as HTMLElement
+      pin.classList.remove('left', 'mute')
+      const fits = () => { const b = name.getBoundingClientRect(); if (b.right > paper.right || b.left < paper.left || !free(b)) return false; taken.push(b); return true }
+      if (fits()) continue
+      pin.classList.add('left')
+      if (!fits()) pin.classList.add('mute')
     }
   }
   show(on: boolean) { this.root.classList.toggle('riding', on) }

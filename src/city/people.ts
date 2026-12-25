@@ -119,6 +119,8 @@ export class People {
     }, true)
   }
 
+  /** Nobody stands where a rider lands. */
+  makeRoom(at: { x: number; z: number }) { this.crowd.makeRoom(at) }
   start(focus: { x: number; z: number }) { this.crowd.settle(focus); this.write(); this.write() }
 
   step(dt: number, clock: number, rider: Rider, focus: { x: number; z: number }, driving: Driving) {

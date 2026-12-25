@@ -1,0 +1,70 @@
+# Ride a bike through Madrid
+
+A bicycle ride through the centre of Madrid in the browser. You fly in over the Puerta de Alcalá, land on a bike on the Calle de Alcalá and ride wherever you like, from the Plaza de España to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights and people who wait at the zebras.
+
+Needs a browser with WebGPU (current Chrome, Edge or Safari) and a real graphics card.
+
+## Run it
+
+```sh
+npm install
+npm run dev      # http://localhost:5199
+npm test         # physics, traffic, crowd and city data
+npm run build    # static files in dist/, ready for any web host
+```
+
+| Ride | Keys |
+| --- | --- |
+| Pedal, steer, brake | W, A D, S or the arrows |
+| Sprint, bell | Shift, Space |
+| Map, and jump to any street | M |
+| Look around | Mouse |
+
+On a phone the left thumb rides and steers, the right side looks around.
+
+## How it works
+
+| Where | What |
+| --- | --- |
+| `src/city` | Façades, ground, trees, street furniture, landmarks, traffic, people and the city beyond the edge |
+| `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
+| `src/light` | The sun stands still, so house shadows and open sky are worked out once on loading; one sharp shadow map follows the rider |
+| `src/look` | Materials, the one way everything takes its light, and the final picture |
+| `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
+| `src/ui` | Map, street names, speed and sights |
+| `tools/city` | Python: open data in, compact files in `public/city` out |
+| `tools/assets` | Python: surfaces, leaves, vehicles and people |
+| `models` | Blender files of the bicycle, street furniture, vehicles and landmarks |
+
+Coordinates are metres: x to the east, z to the south, y up from 640 m above sea level, with the origin in the middle of the 2400 × 1500 m area (EPSG:25830).
+
+## Build the city again
+
+The finished files are in the repository. To make them from the sources, with [uv](https://docs.astral.sh/uv/):
+
+```sh
+uv run --with pyproj tools/city/fetch.py                                             # about 250 MB into data/raw
+uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/build.py    # the area
+uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/rim.py      # what lies around it
+```
+
+`tools/city/area.py` holds the borders of the area. Moving them is the first step towards more of Madrid; buildings with a known style are listed in `src/city/layout.ts`, landmarks in `src/city/landmarks.ts`.
+
+## Look at it without riding
+
+Put these behind the address, and join them with `&`:
+
+| Query | Effect |
+| --- | --- |
+| `ride` | Skips the flight |
+| `on=Gran_Vía` | Starts on that street |
+| `at=x,z,degrees` | Starts at that spot |
+| `view=x,y,z,tx,ty,tz` | Holds the camera still |
+| `cars=0`, `people=0` | Empties the streets |
+| `scale=1` | Fixed resolution, no automatic steps |
+
+`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium.
+
+## Sources
+
+Map data © OpenStreetMap contributors (ODbL), Dirección General del Catastro, and PNOA and MDT of the Sistema Cartográfico Nacional (CC BY 4.0). Models, surfaces and people are listed with their authors and licences in [credits.html](credits.html).

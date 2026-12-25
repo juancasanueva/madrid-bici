@@ -40,8 +40,12 @@ kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; bac
 .pin { position: absolute; width: 13px; height: 13px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #0007; }
 .pin.found { background: #f6c65b; }
 .pin span { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 12.5px; font-weight: 600; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 2px #000; }
+.pin.left span { left: auto; right: 18px; }
+.pin.mute:not(:hover, :focus-visible) span { opacity: 0; }
 .pin:hover { z-index: 2; box-shadow: 0 0 0 4px #ffffff66; }
 .tip { margin: 0; font-size: 14.5px; color: #cfd6db; }
+.source { margin: 0; font-size: 13px; color: #9fa9b1; pointer-events: auto; }
+.source a { color: #f6c65b; text-underline-offset: 3px; }
 .close { position: absolute; top: 18px; right: 20px; padding: 8px 15px; border-radius: 9px; background: #ffffff1f; }
 
 .stick { position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; box-shadow: inset 0 0 0 2px #ffffff55; background: #0002; opacity: 0; transition: opacity .2s; }
@@ -60,5 +64,8 @@ kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; bac
   .names { max-width: 42vw; }
   .pace b { font-size: 36px; }
   .pin span { display: none; }
+}
+@media (max-height: 520px) {
+  .hint { bottom: auto; top: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }

@@ -93,6 +93,9 @@ export class Crowd {
   /** Puts everybody around a place at once. */
   settle(at: { x: number; z: number }) { for (const w of this.walkers) this.bring(w, at, 3) }
 
+  /** Makes room where a rider lands. */
+  makeRoom(at: { x: number; z: number }, room = 8) { for (const w of this.walkers) if (Math.hypot(w.x - at.x, w.z - at.z) < room) this.bring(w, at, room * 2) }
+
   /** Gives somebody a new place in the ring around the rider. */
   private bring(w: Walker, at: { x: number; z: number }, near: number) {
     const { rnd, paths } = this, { ground } = paths

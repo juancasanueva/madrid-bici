@@ -18,6 +18,7 @@ import { json, picture } from './core/load'
 import { SunShadow } from './light/shadow'
 import { Bake, SUN } from './light/bake'
 import { Light } from './look/lit'
+import { Ease, STEPS } from './look/ease'
 import { Post } from './look/post'
 import { Look } from './look/surfaces'
 import { normalize, normalWorldGeometry } from './look/tsl'
@@ -99,9 +100,11 @@ export async function start() {
 
   await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
-  const post = new Post(renderer, scene, camera, Number(query.get('scale') ?? 0.7), query.get('ao') !== '0')
+  const post = new Post(renderer, scene, camera, Number(query.get('scale') ?? STEPS[0].scale), query.get('ao') !== '0')
+  const ease = query.has('scale') ? null : new Ease()
+  let most = STEPS[0].ratio
   const size = () => {
-    const ratio = Math.min(devicePixelRatio, 1.5)
+    const ratio = Math.min(devicePixelRatio, most)
     renderer.setPixelRatio(ratio)
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
@@ -117,6 +120,7 @@ export async function start() {
     const spot = streets.near(x, z, (s) => s.w > 3)
     if (spot) bike.place(spot.x, spot.z, spot.heading)
     else bike.place(START.x, START.z, START.heading)
+    people.makeRoom(bike)
   }
   hud.onGoTo = land
   const wake = () => sound.wake()
@@ -170,12 +174,13 @@ export async function start() {
   around()
   driving.start({ ...focus, heading: 0, speed: 0 })
   people.start(focus)
+  if (mode === 'ride') people.makeRoom(bike)
   document.getElementById('cover')!.classList.add('gone')
   let frames = 0, before = performance.now(), rough = 0, green = 0
   const demo = query.get('demo')?.split(',').map(Number)
   renderer.setAnimationLoop(() => {
     const now = performance.now()
-    const dt = Math.min((now - before) / 1000, 0.1)
+    const last = before, dt = Math.min((now - before) / 1000, 0.1)
     before = now
     if (mode === 'fly' && flight) { if (flight.step(dt, camera)) { flight = null; begin() } } else if (mode === 'ride') {
       const input = hud.open ? { go: 0, brake: 0.6, steer: 0, sprint: false } : controls.read(dt)
@@ -189,6 +194,8 @@ export async function start() {
       hud.update(dt, bike.x, bike.z, bike.heading, bike.speed)
       post.speed.value = Math.max(0, Math.abs(bike.speed) - 5) / 9
       if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35; green = trees.crowns.reduce((n, t) => n + (Math.abs(t.x - bike.x) < 25 && Math.abs(t.z - bike.z) < 25 ? 1 : 0), 0) / 14 }
+      const step = ease?.feel((now - last) / 1000) ?? null
+      if (step !== null) { most = STEPS[step].ratio; post.resolution(STEPS[step].scale); size() }
       sound.update(dt, { speed: bike.speed, pedalling: input.go > 0, rolled: bike.rolled, rough: rough + bike.jolt, green: Math.min(green, 1), car: driving.heard(bike) })
     }
     around()
