@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { SHADOW_LAYER } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
-import { abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, positionWorld, select, smoothstep, step, varying, vec2, vec3 } from '../look/tsl'
+import { abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, positionWorld, select, smoothstep, step, uniform, varying, vec2, vec3 } from '../look/tsl'
 import { BLOCK, KERB, type City } from './data'
 import { noise, ripples } from './ground'
 import { GLASS, lay, lumps, PART, shaded, stand, straightened, wanted, type Dressed, type Piece } from './kits'
@@ -12,7 +12,7 @@ import { Faces } from './models'
 import type { Pole } from './props'
 
 /** Without more it stands on the ground; or at the height `up`, on the roof of a house or level with its floor, or on the ground so many metres in front of it. */
-interface Spot { name: string; x: number; z: number; turn: number; up?: number; roof?: number; floor?: number; before?: number; size?: number; /** Its wall has no bays as near to it as this. */ clear?: number }
+interface Spot { name: string; x: number; z: number; turn: number; up?: number; roof?: number; floor?: number; before?: number; size?: number; /** Its wall has no bays as near to it as this. */ clear?: number; /** Doors and loggias cut so deep into the house. */ deep?: number }
 /** The turn that makes a thing look along (dx, dz). */
 const facing = (dx: number, dz: number) => Math.atan2(-dx, dz)
 /** Places drawn as seen from the front of a house, as in tools/city/marks.py: x to the right, o towards the eye. */
@@ -40,14 +40,14 @@ export const SPOTS: Spot[] = [
   { name: 'debod', x: -1284.6, z: -669.9, turn: facing(0.966, -0.26) },
   { name: 'cervantes', x: -851, z: -571.5, turn: facing(-0.81, 0.59) },
   { name: 'oriente', x: -820.2, z: -33, turn: facing(0.99, -0.1), size: 0.8 },
-  { name: 'cib_front', ...POST(0, 0), floor: PART.cibWing }, { name: 'cib_turret', x: 891.7, z: -119.3, turn: facing(-0.782, -0.624), floor: PART.cibWing }, { name: 'cib_turret', x: 857, z: -76.4, turn: facing(-0.782, -0.624), floor: PART.cibWing },
+  { name: 'cib_front', ...POST(0, 0), floor: PART.cibWing, deep: 4.5 }, { name: 'cib_turret', x: 891.7, z: -119.3, turn: facing(-0.782, -0.624), floor: PART.cibWing }, { name: 'cib_turret', x: 857, z: -76.4, turn: facing(-0.782, -0.624), floor: PART.cibWing },
   { name: 'cib_corner', x: 896.1, z: -127.5, turn: facing(-0.1, -0.995), floor: PART.cibWing }, { name: 'cib_corner', x: 850.2, z: -70.1, turn: facing(-0.12, -0.993), floor: PART.cibWing }, { name: 'cib_corner', x: 845, z: -23.6, turn: facing(-0.995, 0.1), floor: PART.cibWing },
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
   { name: 'tor_mast', x: -818, z: -711, turn: 0.5, roof: PART.torreTop }, { name: 'capitol', x: -331, z: -248.4, turn: facing(1, 0), roof: PART.capitolTop },
-  { name: 'ban_corner', ...before(725.2, -88.7, 0.69, -0.72)(0, 0.75), clear: 6.2, floor: HOUSE.banco }, { name: 'ban_corner', ...before(583.1, -56.4, -0.81, -0.58)(0, 0.75), clear: 6.2, floor: HOUSE.banco },
-  { name: 'met_drum', x: 444, z: -77.2, turn: facing(1, 0.1), floor: HOUSE.metropolis }, { name: 'cor_front', ...before(-109.8, 168.7, -0.115, -0.993)(0, 0.45), clear: 2.4, floor: HOUSE.correos },
+  { name: 'ban_corner', ...before(725.2, -88.7, 0.69, -0.72)(0, 0.75), clear: 6.2, floor: HOUSE.banco, deep: 3 }, { name: 'ban_corner', ...before(583.1, -56.4, -0.81, -0.58)(0, 0.75), clear: 6.2, floor: HOUSE.banco, deep: 3 },
+  { name: 'met_drum', x: 444, z: -77.2, turn: facing(1, 0.1), floor: HOUSE.metropolis }, { name: 'cor_front', ...before(-109.8, 168.7, -0.115, -0.993)(0, 0.45), clear: 2.4, floor: HOUSE.correos, deep: 2.5 },
   { name: 'bel_tower', ...ARTS(8.9, -16.25), roof: PART.bellas }, { name: 'bel_minerva', ...ARTS(-10.4, -9.4), roof: PART.bellasStep },
-  { name: 'cer_corner', ...before(580.5, -118.1, 0.8, 0.6)(0, 0.75), clear: 3.6, floor: PART.cerLow }, { name: 'bib_front', ...before(1055.8, -618.6, -0.942, -0.336)(0, 0.1), floor: PART.bibWing },
+  { name: 'cer_corner', ...before(580.5, -118.1, 0.8, 0.6)(0, 0.75), clear: 3.6, floor: PART.cerLow, deep: 3 }, { name: 'bib_front', ...before(1055.8, -618.6, -0.942, -0.336)(0, 0.1), floor: PART.bibWing, deep: 5 },
   { name: 'esp_portal', ...SPAIN(0, 0.2) }, { name: 'esp_crown', ...SPAIN(0, -6), roof: PART.espanaTop },
 ]
 /** Stone points on the corners of roofs: which roof, and where. */
@@ -137,6 +137,8 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
   return f.build()
 }
 
+const NONE = new THREE.Vector4()
+
 export async function buildLandmarks(city: City, light: Light, made: Layout) {
   const shapes = await shaded('models/landmarks.glb.gz', (m) => TEXTURE[m] ?? 0), group = new THREE.Group(), poles: Pole[] = [], look = light.look
   const feel = varying(attribute('feel', 'vec4')), tone = varying(attribute('tone', 'vec3')), at = positionWorld, n = normalWorldGeometry
@@ -181,7 +183,11 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     const worn = vec2(smoothstep(0.485, 0.5, edge.x).mul(e.x.sign()).mul(0.5), smoothstep(0.47, 0.5, edge.y).mul(e.y.sign()).mul(0.5)).mul(stone).mul(upright).mul(sharp)
     return { colour, rough: mix(feel.x, 0.07, pane), slope: wave.add(relief).add(worn), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
   })
-  const material = light.dress(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), { albedo: f.colour, rough: f.rough, metal: f.metal, normal: bend(n, f.slope), face: n, crease: f.crease, glow: f.glow, shine: mix(0.04, 0.09, is(GLASS)), glass: true })
+  // The air inside a house has no light, and a deep doorway lies inside: such places take theirs from the street before the front.
+  // Which way the front looks, where it stands along that way, and how deep it goes.
+  const recess = uniform(new THREE.Vector4()).onObjectUpdate(({ object }: { object: THREE.Object3D }) => object.userData.recess ?? NONE)
+  const back = recess.z.sub(at.xz.dot(recess.xy)), out = max(back.add(2.5), 0).mul(step(back, recess.w)).mul(step(0.01, recess.w)), airy = at.add(vec3(recess.x, 0, recess.y).mul(out))
+  const material = light.dress(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), { at: airy, albedo: f.colour, rough: f.rough, metal: f.metal, normal: bend(n, f.slope), face: n, crease: f.crease.mul(mix(1, 0.6, smoothstep(0, max(recess.w, 0.1), back).mul(step(back, recess.w)))), glow: f.glow, shine: mix(0.04, 0.09, is(GLASS)), glass: true })
   const roofs = new Map<number, number>(), floors = new Map<number, number>()
   for (let b = 0; b < city.blocks.length; b += BLOCK.width) { const house = city.blocks[b + BLOCK.flags] >> 3; if (house) { roofs.set(house, Math.max(roofs.get(house) ?? -1e3, city.blocks[b + BLOCK.foot] + city.blocks[b + BLOCK.high])); floors.set(house, city.blocks[b + BLOCK.foot]) } }
   const add = (shape: THREE.BufferGeometry, shadow: boolean) => {
@@ -193,7 +199,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
   }
   const still = (o: THREE.Object3D) => { o.updateMatrixWorld(true); o.traverse((c) => (c.matrixAutoUpdate = false)); group.add(o) }
   const block = (name: string, x: number, z: number, turn: number) => { const c = Math.cos(turn), s = Math.sin(turn); for (const p of outline(name)) poles.push({ x: x + p.x * c - p.z * s, z: z + p.x * s + p.z * c, r: p.r }) }
-  for (const { name, x, z, turn, up, roof, floor, before = 0, size = 1 } of SPOTS) {
+  for (const { name, x, z, turn, up, roof, floor, before = 0, size = 1, deep } of SPOTS) {
     const y = up ?? (floor ? floors.get(floor)! : roof ? roofs.get(roof)! : city.land.at(x - Math.sin(turn) * before, z + Math.cos(turn) * before) + KERB)
     for (const shadow of [false, true]) {
       const mesh = add(shapes.get(name)!, shadow)
@@ -202,6 +208,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
       mesh.rotation.y = -turn
       mesh.scale.setScalar(size)
       mesh.name = name
+      if (deep) mesh.userData.recess = new THREE.Vector4(-Math.sin(turn), Math.cos(turn), z * Math.cos(turn) - x * Math.sin(turn), deep)
       still(mesh)
     }
     block(name, x, z, turn)
