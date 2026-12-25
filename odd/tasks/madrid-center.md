@@ -38,7 +38,7 @@ Stack: three.js `WebGPURenderer` + TSL, Vite, TypeScript; Python (uv) data pipel
 - [x] T11 (S6) Bring all together; vehicles and street clutter; frame rate; final pictures. Route: inline. Commits: 966cadb (vehicles, lamps), fb6861e (street furniture), de06145 (roofs), 4e6cd75 (frame rate, sharpness), 2de400a (posters, bright walls), 1d9c3b2 (water), caeb6df (shop names).
 - [x] T12 (S7.1, S7.2, S7.5; commits 0fabbad and those after it up to the blades of grass) Light, sky, wet streets with reflections, ground, trees, effects. Route: inline (src/look, src/light, ground, paint, litter, trees, leaves, post).
 - [x] T13 (S7.3; merge 0bd4586) Modern façades, shop fronts, signs. Route: delegated in its own worktree (parallel unit: facade, modules, layout, signs, rooftops).
-- [ ] T14 (S7.4) Cars and people. Route: delegated in its own worktree (parallel unit: fleet, parked, driving, people, crowd, their models and pictures).
+- [x] T14 (S7.4; merge 12f3fb6) Cars and people. Route: delegated in its own worktree (parallel unit: fleet, parked, driving, people, crowd, their models and pictures).
 - [ ] T15 (S7.4) Great buildings. Route: delegated in its own worktree (parallel unit: landmarks, kits, tools/blender, marks.py, build.py, city data).
 - [ ] T16 (S7) Bring together, frame rate, final pictures. Route: inline.
 
