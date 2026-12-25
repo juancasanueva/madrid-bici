@@ -176,7 +176,9 @@ export const office = (at: Node, own: Node, eye: Node, tall: Node, storey: Node)
   const on = step(0.42, fract(storey.mul(0.618).add(own.mul(0.35)))), fade = float(1).div(p.y.mul(0.12).add(1))
   const q = p.div(1.2), board = fract(q).sub(0.5), lamp = step(max(abs(board.x), abs(board.y)), 0.26).mul(step(0.5, fract(floor(q.x).mul(0.5)))).mul(step(0.5, fract(floor(q.y).mul(0.5).add(0.25))))
   const top_ = mix(vec3(0.2, 0.205, 0.21), vec3(1.5, 1.42, 1.25), lamp.mul(on)).mul(step(0.47, max(abs(board.x), abs(board.y))).mul(-0.4).add(1))
-  const things = dice(floor(vec2(p.x.mul(1.7), at.y.add(dy.mul(t)).mul(2.4)))), wall_ = mix(vec3(0.13, 0.13, 0.135), vec3(0.24, 0.22, 0.19), things.mul(step(0.35, things)))
+  // Along the back wall desks and screens, over them a shelf here, a picture there.
+  const y = at.y.add(dy.mul(t)), things = dice(floor(vec2(p.x.mul(1.7), y.mul(2.4)))), hung = dice(floor(vec2(p.x.div(1.3), 5))), frame = step(abs(fract(p.x.div(1.3)).sub(0.5)), hung.mul(0.25).add(0.1)).mul(step(abs(y.sub(1.65)), 0.3)).mul(step(0.45, hung))
+  const wall_ = mix(mix(vec3(0.27, 0.26, 0.24), vec3(0.1, 0.13, 0.17), frame), vec3(0.09, 0.09, 0.095).mul(things.mul(0.9).add(0.7)), step(y, 0.95).mul(step(0.25, things).mul(0.5).add(0.5)))
   const room = select(over.lessThan(min(back, under)), top_, wall_).mul(mix(0.16, 0.62, on)).mul(fade)
   const shade = smoothstep(-0.01, 0.01, at.y.sub(tall.mul(float(1).sub(fract(own.mul(5.3)).mul(1.5).sub(0.6).clamp(0, 0.85)))))
   return { colour: vec3(0.36, 0.36, 0.35).mul(shade), glow: room.mul(float(1).sub(shade.mul(0.86))) }
