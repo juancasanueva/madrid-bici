@@ -4,6 +4,7 @@ import { buildFacades } from './city/facade'
 import { Floor } from './city/floor'
 import { buildGround, buildRoofs } from './city/ground'
 import { buildPaint } from './city/paint'
+import { buildProps } from './city/props'
 import { Streets, type Places } from './city/streets'
 import { buildTrees, leafShade } from './city/trees'
 import { json, picture } from './core/load'
@@ -57,9 +58,9 @@ export async function start() {
 
   scene.add(buildGround(city, light), buildRoofs(city, light, air))
   const floor = new Floor(city.ground, city.land)
-  const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = await buildTrees(city, floor, light)
+  const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = await buildTrees(city, floor, light), props = await buildProps(city, floor, light, facades.made)
   bake.leaves.value = leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z))
-  scene.add(facades.group, paint, trees.herd.group)
+  scene.add(facades.group, paint, trees.herd.group, props.herd.group)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -69,6 +70,7 @@ export async function start() {
     poles.get(key)!.push({ x, z, r })
   }
   for (const [x, z] of city.town.trees) stand(x, z, 0.24)
+  for (const p of props.poles) stand(p.x, p.z, p.r)
   const bike = new Bike({
     floor: (x, z) => floor.at(x, z), wall: (x, z) => city.field.wall(x, z), road: (x, z) => city.field.road(x, z),
     posts: (x, z) => {
@@ -82,7 +84,7 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  await bake.run(renderer, scene, [facades.group, paint, trees.herd.group], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
+  await bake.run(renderer, scene, [facades.group, paint, trees.herd.group, props.herd.group], (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`))
 
   const post = new Post(renderer, scene, camera, Number(query.get('scale') ?? 0.7), query.get('ao') !== '0')
   const size = () => {
@@ -148,7 +150,7 @@ export async function start() {
     for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true })
   }
 
-  const herds = [facades.herd, trees.herd]
+  const herds = [facades.herd, trees.herd, props.herd]
   document.getElementById('cover')!.classList.add('gone')
   let frames = 0, before = performance.now(), rough = 0, green = 0
   const demo = query.get('demo')?.split(',').map(Number)
