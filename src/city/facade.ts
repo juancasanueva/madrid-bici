@@ -24,6 +24,8 @@ const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45
   [C.garland]: [30, 90, 0], [C.shield]: [38, 130, 0], [C.urn]: [30, 100, 1200], [C.pinnacle]: [40, 120, 3000], [C.tfoot]: [40, 130, 2500], [C.tring]: [45, 140, 5000], [C.dome]: [60, 200, 5000], [C.spire]: [60, 200, 5000], [C.tflat]: [50, 160, 5000] }
 /** Whose shadow is cast by the coarsest copy. */
 const COARSE = new Set<number>([C.cornice, C.string, C.eaves, C.balus, C.oriel, C.bay])
+/** Cast none: too flat to be missed, or their shade is worked out by the shader. */
+const NONE = new Set<number>([C.blank, C.belt, C.pane, C.note, C.cable, C.lamp, C.noble, C.arched, C.triple, C.gallery, C.band])
 /** Pieces drawn by the shader for shops and small things, the rest is the house itself. */
 const STREET = new Set<number>([C.shop, C.entry, C.arcade, C.plants, C.toldo, C.cool, C.board, C.roller, C.blade, C.lamp, C.note, C.cable, C.canopy])
 /** What each shader can paint: the shorter the list, the faster it runs. */
@@ -479,7 +481,7 @@ export function buildFacades(city: City, light: Light) {
   const shapes = pieces()
   const kinds: Kind[] = shapes.map(([name, forms], k) => ({
     name, shapes: forms,
-    until: UNTIL[k] ?? [38, 125, 5000], shadow: k === C.blank || k === C.belt || k === C.pane || k === C.note || k === C.cable || k === C.lamp ? -1 : COARSE.has(k) ? 2 : 1,
+    until: UNTIL[k] ?? [38, 125, 5000], shadow: NONE.has(k) ? -1 : COARSE.has(k) ? 2 : 1,
   }))
   const herd = new Herd(kinds, made.cells, made.kinds, CELL / 4, (r) => {
     const a = r(0), b = r(1)
