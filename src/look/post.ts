@@ -162,7 +162,7 @@ export class Post {
         const near = this.sharp.sample(vec2(spot.x, float(1).sub(spot.y))).compare(spot.z).r
         // Beyond the sharp shadows the crowns' shade on the ground is followed up towards the sun.
         const foot = p.xz.sub(bake.sun.xz.div(bake.sun.y).mul(high))
-        const crowns = mix(1, bake.leaves.sample(bake.spread(foot)).r, smoothstep(10, 5, high))
+        const crowns = mix(1, bake.marks.sample(bake.spread(foot)).r, smoothstep(10, 5, high))
         const lit = bake.sunlit(p, 0.8).mul(inside.select(near, crowns))
         sum.addAssign(lit.mul(t.sub(last)).mul(exp(max(high, 0).mul(-0.035))))
         last.assign(t)
@@ -170,7 +170,7 @@ export class Post {
       // Mostly forward: strong towards the sun, faint away from it.
       const c = dot(way, bake.sun)
       const phase = float(0.055).add(float(0.115).div(pow(float(1.36).sub(c.mul(1.2)), 1.5)))
-      return vec4(vec3(1.0, 0.8, 0.55).mul(sum.mul(phase).mul(0.0034).mul(this.haze)), 1)
+      return vec4(vec3(1.0, 0.8, 0.55).mul(sum.mul(phase).mul(0.0023).mul(this.haze)), 1)
     })()
   }
 

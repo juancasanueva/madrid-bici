@@ -1,10 +1,22 @@
 import * as THREE from 'three/webgpu'
 import { H, W, type City, type Mesh } from './data'
+import { dice as chance } from '../core/dice'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
 import {
   Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, time, saturate, length, type Node, normalLocal, flat, finding, cameraPosition, clamp, cos, dFdx, dFdy, mod,
 } from '../look/tsl'
+
+const CHANCES = 256
+/** Chance in a picture: far cheaper to look up than to work out at every point. */
+const chances = (() => {
+  const r = chance(7), data = Uint8Array.from({ length: CHANCES * CHANCES }, () => r.next() * 255.99)
+  const t = new THREE.DataTexture(data, CHANCES, CHANCES, THREE.RedFormat, THREE.UnsignedByteType)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.minFilter = t.magFilter = THREE.LinearFilter
+  t.needsUpdate = true
+  return t
+})()
 
 /** Splits a mesh into its squares, so that only those in view are drawn. */
 export function squares(mesh: Mesh, normals: boolean, material: THREE.Material, extra?: (g: THREE.BufferGeometry) => void) {
@@ -34,12 +46,11 @@ export function squares(mesh: Mesh, normals: boolean, material: THREE.Material, 
   return group
 }
 
-export const noise = Fn(([p]: any) => {
+export const noise = (p: Node): Node => {
+  // The corners of a square lie side by side in the picture: the sampler blends them, and the curve makes it smooth.
   const i = floor(p), f = fract(p)
-  const u = f.mul(f).mul(vec2(3).sub(f.mul(2)))
-  const h = (x: number, y: number) => fract(sin(dot(i.add(vec2(x, y)), vec2(127.1, 311.7))).mul(43758.5453))
-  return mix(mix(h(0, 0), h(1, 0), u.x), mix(h(0, 1), h(1, 1), u.x), u.y)
-})
+  return texture(chances, i.add(f.mul(f).mul(f.mul(-2).add(3))).add(0.5).div(CHANCES)).level(0).r
+}
 export const dice = (p: Node) => fract(sin(dot(p, vec2(41.3, 289.1))).mul(26737.13))
 
 /** Laid stones: x how much of a joint, yz the stone's own number. */
@@ -70,7 +81,7 @@ const spots = (at: Node, cell: number, small: number, large: number, share: Node
 export const strewn = (light: Light, at: Node) => {
   const { look, bake } = light
   const colour = vec3(0).toVar(), slope = vec2(0).toVar(), cover = float(0).toVar()
-  const fall = bake.fall.sample(bake.spread(at)).rg.toVar()
+  const fall = bake.marks.sample(bake.spread(at)).gb.toVar()
   const amount = float(0).toVar()
   If(fall.g.greaterThan(0.01), () => {
     const d = bake.distances(at).toVar()

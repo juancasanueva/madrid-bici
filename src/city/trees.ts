@@ -290,13 +290,13 @@ export async function buildTrees(city: City, floor: Floor, light: Light) {
         glow.assign(own_.mul(own_.add(0.25)).mul(vec3(1.35, 1.15, 0.55)).mul(through).mul(light.bake.sunlit(positionWorld, 2)).mul(shade.mul(shade)).mul(mix(2.7, 0.7, sort.z)))
       }).Else(() => {
         const thick = float(1).sub(saturate(own.z.mul(2)))
-        const at = vec2(uv().x.mul(2), uv().y.mul(0.7)), wide_ = vec2(uv().x, uv().y.mul(0.55).add(seed.mul(3)))
+        const at = vec2(uv().x.mul(2), uv().y.mul(1.15)), wide_ = vec2(uv().x, uv().y.mul(0.55).add(seed.mul(3)))
         If(sort.y.greaterThan(0.5), () => {
           // Planes shed their bark in pale plates.
           colour.assign(light.look.tint(S.plane, wide_).mul(vec3(0.5, 0.475, 0.42)).mul(noise(vec2(uv().x.mul(4), uv().y.mul(1.1)).add(seed.mul(9))).mul(0.4).add(0.68)))
           slope.assign(light.look.rough(S.plane, wide_).xy.mul(0.9))
         }).Else(() => {
-          colour.assign(light.look.grain(S.bark, at).mul(mix(vec3(0.115, 0.096, 0.078), vec3(0.17, 0.152, 0.13), seed)))
+          colour.assign(mix(vec3(1), light.look.grain(S.bark, at).dot(vec3(0.33)).mul(vec3(1.02, 1, 0.97)), 0.92).mul(mix(vec3(0.115, 0.096, 0.078), vec3(0.17, 0.152, 0.13), seed)))
           slope.assign(light.look.rough(S.bark, at).xy.mul(1.2))
         })
         // Green and damp near the ground; thin wood is darker.
@@ -344,10 +344,7 @@ export function leafShade(crowns: Crown[], sun: THREE.Vector3, ground: (x: numbe
   }
   const rgba = pen.getImageData(0, 0, W, H).data, data = new Uint8Array(W * H)
   for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4]
-  const t = new THREE.DataTexture(data, W, H, THREE.RedFormat, THREE.UnsignedByteType)
-  t.minFilter = t.magFilter = THREE.LinearFilter
-  t.needsUpdate = true
-  return t
+  return data
 }
 
 /** Where leaves come to lie, seen from above. First colour: under the crowns; second: as far as the wind takes them. */
@@ -366,9 +363,5 @@ export function leafFall(crowns: Crown[]) {
     pen.fillRect(x - r, z - r, r * 2, r * 2)
   }
   for (const t of crowns) if (!t.evergreen) { blob(t.x, t.z, t.r * 1.5 + 0.8, 'rgb(190,0,0)'); blob(t.x, t.z, t.r * 2 + 13, 'rgb(0,120,0)') }
-  const data = new Uint8Array(pen.getImageData(0, 0, W, H).data.buffer)
-  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType)
-  t.minFilter = t.magFilter = THREE.LinearFilter
-  t.needsUpdate = true
-  return t
+  return new Uint8Array(pen.getImageData(0, 0, W, H).data.buffer)
 }

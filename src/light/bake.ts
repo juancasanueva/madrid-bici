@@ -23,12 +23,12 @@ export class Bake {
   readonly shade = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false })
   readonly sight = store(THREE.HalfFloatType)
   readonly bounce = store(THREE.HalfFloatType)
-  /** Shade of the trees on the ground; white until they are planted. */
-  readonly leaves = texture(white())
-  /** Where leaves come down. x: right under the crowns, y: within reach of the wind. */
-  readonly fall = texture(white(0))
-  /** Pools of light under lamps and before shop windows, see look/glow.ts. */
-  readonly pools = texture(white(0))
+  /**
+   * What is known of every metre of ground, in one picture because a material may only use sixteen.
+   * r: shade of the trees; g: leaves that come down right under the crowns, b: as far as the wind takes them;
+   * a: pools of light under lamps and before shop windows, see look/glow.ts.
+   */
+  readonly marks = texture(white())
   /** Middle and reach of the sharp shadows near the rider. */
   readonly near = uniform(new THREE.Vector4(0, 0, 0, 46))
   readonly land: THREE.DataTexture
@@ -56,6 +56,8 @@ export class Bake {
   }
   /** From a place on the map to its spot in the pictures of the whole map. */
   spread(xz: Node): Node { return xz.div(vec2(W, H)).add(0.5) }
+  /** Roofs and streets as seen from above. */
+  top(xz: Node): Node { return textureLoad(this.height.texture, ivec2(clamp(xz.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))).r }
   /** 0 in the shadow of a house, 1 in the sun. */
   sunlit(at: Node, soft: Node | number = 0.35): Node {
     const high = texture(this.shade.texture, at.xz.div(vec2(W, H)).add(0.5)).r
@@ -67,7 +69,7 @@ export class Bake {
     const side = from.sub(this.sun.mul(dot(from, this.sun))).length()
     const low = smoothstep(4.5, 0.8, at.y.sub(this.ground(at.xz)))
     const far = smoothstep(this.near.w.mul(0.72), this.near.w.mul(0.98), side).mul(low)
-    return this.sunlit(at).mul(mix(1, this.leaves.sample(at.xz.div(vec2(W, H)).add(0.5)).r, far))
+    return this.sunlit(at).mul(mix(1, this.marks.sample(at.xz.div(vec2(W, H)).add(0.5)).r, far))
   }
   /** Light from the sky and from around. sky: share of open sky for this normal, glow: light from sunny surfaces, open: mean openness with direction. */
   around(at: Node, normal: Node) {
@@ -81,7 +83,7 @@ export class Bake {
     const sky = clamp(open.x.add(dot(open.yzw, normal).mul(2)), 0.015, 1)
     const facing = clamp(float(1).sub(dot(normal, normalize(open.yzw.add(vec3(0, 1e-4, 0)))).mul(0.45)), 0.4, 1.5)
     // Lamps and shop windows light the lowest metres of the street.
-    const warm = this.pools.sample(at.xz.div(vec2(W, H)).add(0.5)).r.mul(smoothstep(3.4, 0.3, lift)).mul(normal.y.mul(0.3).add(0.7))
+    const warm = this.marks.sample(at.xz.div(vec2(W, H)).add(0.5)).a.mul(smoothstep(3.4, 0.3, lift)).mul(normal.y.mul(0.3).add(0.7))
     return { sky, glow: b.rgb.div(share).mul(facing).add(vec3(0.62, 0.41, 0.21).mul(warm)), open }
   }
 
@@ -210,8 +212,18 @@ function store(type: THREE.TextureDataType) {
   t.generateMipmaps = false
   return t as THREE.Texture
 }
-function white(level = 255) {
-  const t = new THREE.DataTexture(new Uint8Array([level, level, level, 255]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType)
+/** Before anything is known: full sun, no leaves, no lamps. */
+function white() {
+  const t = new THREE.DataTexture(new Uint8Array([255, 0, 0, 0]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType)
+  t.needsUpdate = true
+  return t
+}
+/** Puts the three pictures of the ground into one, a point a metre. */
+export function marksOf(shade: Uint8Array, fall: Uint8Array, pools: Uint8Array) {
+  const data = new Uint8Array(shade.length * 4)
+  for (let i = 0; i < shade.length; i++) { data[i * 4] = shade[i]; data[i * 4 + 1] = fall[i * 4]; data[i * 4 + 2] = fall[i * 4 + 1]; data[i * 4 + 3] = pools[i] }
+  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType)
+  t.minFilter = t.magFilter = THREE.LinearFilter
   t.needsUpdate = true
   return t
 }

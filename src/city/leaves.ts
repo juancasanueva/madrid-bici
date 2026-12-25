@@ -95,7 +95,7 @@ export class Leaves {
               xz.assign(s.xy.add(way.mul(dice(13).mul(16).add(3))).add(vec2(way.y.negate(), way.x).mul(dice(14).sub(0.5).mul(1.9))))
             })
             // Only where leaves lie, and never inside a house.
-            If(bake.fall.sample(bake.spread(xz)).level(0).g.greaterThan(dice(3).mul(0.6).add(0.03)).and(bake.distances(xz).y.greaterThan(0.4)), () => {
+            If(bake.marks.sample(bake.spread(xz)).level(0).b.greaterThan(dice(3).mul(0.6).add(0.03)).and(bake.distances(xz).y.greaterThan(0.4)), () => {
               p.assign(vec4(xz.x, ground(xz).add(0.02), xz.y, dice(4).mul(50)))
               v.assign(vec4(0, 0, 0, dice(5).mul(3).add(1.5)))
               more.assign(vec4(0.001, mix(0.07, 0.12, dice(6)), 0, 0))

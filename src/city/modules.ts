@@ -3,9 +3,10 @@
  * sits in, so that one piece fits every width and storey height; the graphics card does the stretching.
  */
 import * as THREE from 'three/webgpu'
+import { dice } from '../core/dice'
 
 /** What a face is made of. */
-export const P = { wall: 0, trim: 1, frame: 2, glass: 3, iron: 4, louvre: 5, slab: 6, door: 7, awning: 8, shop: 9, sign: 10, dark: 11, base: 12, blind: 13 }
+export const P = { wall: 0, trim: 1, frame: 2, glass: 3, iron: 4, louvre: 5, slab: 6, door: 7, awning: 8, shop: 9, sign: 10, dark: 11, base: 12, blind: 13, leaf: 14, pot: 15, vent: 16, zinc: 17 }
 
 /** Along the façade: share of half the opening, share of half the cell, metres. */
 type X = [number, number, number]
@@ -163,7 +164,7 @@ const flatWall = () => new Piece().quad([c(-1), f(0), z()], [c(1), f(0), z()], [
 const three = (make: (p: Piece, fine: boolean) => void) => [true, false].map((fine) => { const p = new Piece(); make(p, fine); return p.build() })
 
 /** The order is that of `C` below. */
-export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12 }
+export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12, grille: 13, simple: 14, plants: 15, toldo: 16, cool: 17, pipe: 18 }
 
 export function pieces() {
   const far = flatWall()
@@ -224,6 +225,44 @@ export function pieces() {
     }
     for (const s of [l, r]) p.box([s[0], 0, s[2] - 0.02], [s[0], 0, s[2] + 0.02], f(0, 0.2), f(1, -0.28), z(-0.03, 0, 0.62), z(0.03, 0, 0.62), P.frame, 'flr')
   }
+  /** Pots along the rail, green spilling over them. */
+  const plants = (p: Piece, fine: boolean) => {
+    const r = dice(41)
+    for (const t of [-0.82, -0.3, 0.22, 0.74]) {
+      if (t === -0.3) continue
+      p.box(o(t, -0.15), o(t, 0.15), h(0, 0.72), h(0, 0.92), z(0, 0, 1), z(0.17, 0, 1), P.pot, fine ? 'flrb' : 'f')
+      for (let i = 0; i < (fine ? 46 : 12); i++) {
+        const a = r.next() * 6.283, d = Math.sqrt(r.next()), x = Math.cos(a) * d * 0.27, deep = 0.08 + Math.sin(a) * d * 0.17, hang = r.next() ** 2
+        const y = 0.95 + (1 - d) * 0.2 * r.next() - hang * d * 0.55, s = (fine ? 0.055 : 0.11) * r.range(0.7, 1.3), q = r.next() * 6.283, n = [x * 1.6, 0.55 - hang * 0.4, 0.75]
+        const at = (u: number, w: number): [X, Y, Z] => [o(t, x + (Math.cos(q) * u - Math.sin(q) * w) * s), h(0, y + (Math.sin(q) * u + Math.cos(q) * w) * s), z(deep + (hang > 0.3 ? 0.1 : 0) + u * s * 0.5, 0, 1)]
+        p.quad(at(-1, 0), at(0, -0.6), at(1, 0), at(0, 0.6), n, P.leaf)
+      }
+    }
+  }
+  /** A sunblind let out over the balcony, with a loose hem. */
+  const toldo = (p: Piece) => {
+    const l = o(-1, -0.2), r = o(1, 0.2), top = h(1, 0.1), low = h(1, -0.62), hem = h(1, -0.82), out = z(0.2, 0, 1), wall = z(0.05)
+    p.quad([l, low, out], [r, low, out], [r, top, wall], [l, top, wall], [0, 0.8, 0.6], P.awning)
+    p.quad([r, low, out], [l, low, out], [l, top, wall], [r, top, wall], [0, -0.8, -0.6], P.awning)
+    p.quad([l, hem, out], [r, hem, out], [r, low, out], [l, low, out], [0, 0, 1], P.awning)
+    p.quad([r, hem, out], [l, hem, out], [l, low, out], [r, low, out], [0, 0, -1], P.awning)
+    p.box(o(-1, -0.2), o(1, 0.2), h(1, 0.06), h(1, 0.2), z(), z(0.13), P.awning, 'ftblr')
+  }
+  /** The outside half of a cooler on its brackets. */
+  const cool = (p: Piece, fine: boolean) => {
+    p.box(c(1, -0.38), c(1, 0.38), h(1, -0.62), h(1, -0.08), z(0.05), z(0.33), P.vent, 'flrtb')
+    if (fine) for (const x of [-0.3, 0.26]) p.box(c(1, x), c(1, x + 0.04), h(1, -0.67), h(1, -0.62), z(), z(0.36), P.iron, 'flrb')
+  }
+  const pipe = (p: Piece, fine: boolean) => {
+    const n = fine ? 7 : 4, r = 0.048
+    for (let i = 0; i < n; i++) {
+      const u = Math.PI * (i / n), w = Math.PI * ((i + 1) / n), m = (u + w) / 2
+      const pt = (a: number, y: Y): [X, Y, Z] => [c(-1, 0.17 + Math.cos(a) * r), y, z(0.06 + Math.sin(a) * r)]
+      p.quad(pt(u, f(0)), pt(u, f(1, -0.4)), pt(w, f(1, -0.4)), pt(w, f(0)), [Math.cos(m), 0, Math.sin(m)], P.zinc)
+    }
+    p.box(c(-1, 0.09), c(-1, 0.25), f(1, -0.5), f(1, -0.25), z(), z(0.16), P.zinc, 'flrb')
+    if (fine) for (let i = 1; i < 9; i++) p.box(c(-1, 0.105), c(-1, 0.235), f(i / 9, 0), f(i / 9, 0.05), z(), z(0.122), P.zinc, 'flrtb')
+  }
   // A way through the house: the opening alone, framed in granite.
   const gate = new Piece()
   hole(gate, P.base)
@@ -244,6 +283,16 @@ export function pieces() {
     ['crown', [...three(crown), three(crown)[1]]],
     ['belt', [...three(belt), null]],
     ['gate', [through, through, through]],
+    ['grille', lined((p, q) => {
+      hole(p, P.trim); window(p, q, [0.72], 2); surround(p, q, false); p.box(o(-1, -0.2), o(1, 0.2), h(0, -0.14), h(0, 0), z(), z(0.16), P.trim, 'ftblr')
+      for (let i = 0; i <= 8; i++) p.box(o(-0.96 + i * 0.24, -0.009), o(-0.96 + i * 0.24, 0.009), h(0, 0.02), h(1, 0.02), z(0.07), z(0.088), P.iron, q ? 'flr' : 'f')
+      for (const y of [0.06, 0.36, 0.66, 0.95]) p.box(o(-1, -0.06), o(1, 0.06), h(y, -0.014), h(y, 0.014), z(0.062), z(0.08), P.iron, q ? 'ftb' : 'f')
+    })],
+    ['simple', lined((p, q) => { hole(p, P.trim); window(p, q, q ? [0.5] : []); p.box(o(-1, -0.12), L, B, h(1, 0.12), z(), z(0.025), P.trim, 'fl').box(R, o(1, 0.12), B, h(1, 0.12), z(), z(0.025), P.trim, 'fr').box(L, R, T, h(1, 0.12), z(), z(0.025), P.trim, 'ft'); balcony(p, q, false) })],
+    ['plants', [...three(plants), null]],
+    ['toldo', [...three(toldo), null]],
+    ['cool', [...three(cool), null]],
+    ['pipe', [...three(pipe), null]],
   ]
   return list
 }
