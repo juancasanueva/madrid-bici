@@ -6,7 +6,7 @@ import { fine, type Step } from './ease'
 import type { Bake } from '../light/bake'
 import { Steady } from './steady'
 import {
-  Fn, If, Loop, abs, clamp, dot, exp, float, fract, instanceIndex, interleavedGradientNoise, log2, luminance, max, min, mix, mod, mrt, output, pass, pow, renderOutput, rtt, screenCoordinate, screenUV, sin, smoothstep,
+  Fn, If, Loop, abs, clamp, dot, exp, float, fract, instanceIndex, interleavedGradientNoise, log2, luminance, max, min, mix, mod, mrt, output, pass, pow, rtt, screenCoordinate, screenUV, sin, smoothstep, step,
   storage, texture, time, uint, uniform, vec2, vec3, vec4, velocity, type Node,
 } from './tsl'
 
@@ -14,6 +14,14 @@ import {
 const ROOM = 5
 const squeeze = (c: Node): Node => c.div(max(c.r, max(c.g, c.b)).div(ROOM).add(1))
 const release = (c: Node): Node => c.div(max(float(1).sub(max(c.r, max(c.g, c.b)).div(ROOM)), 0.03))
+
+/** Film as in the cinema (the ACES curve as fitted by Stephen Hill): deep shade, full colour, lights that roll off softly. */
+const film = (c: Node): Node => {
+  const row = (v: Node, m: number[][]) => vec3(dot(v, vec3(...(m[0] as [number, number, number]))), dot(v, vec3(...(m[1] as [number, number, number]))), dot(v, vec3(...(m[2] as [number, number, number]))))
+  const a = row(c, [[0.59719, 0.35458, 0.04823], [0.076, 0.90834, 0.01566], [0.0284, 0.13383, 0.83777]]).toVar()
+  const b = a.mul(a.add(0.0245786)).sub(0.000090537).div(a.mul(a.mul(0.983729).add(0.432951)).add(0.238081))
+  return clamp(row(b, [[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]]), 0, 1)
+}
 
 const size = new THREE.Vector2()
 
@@ -29,6 +37,8 @@ export class Post {
   private readonly eye = uniform(new THREE.Vector3())
   private readonly turnSun = uniform(new THREE.Matrix4())
   private readonly tick = uniform(0)
+  /** How the picture is developed: exposure, share of the local exposure, fullness of colour, blur by motion. */
+  readonly grade = uniform(new THREE.Vector4(1, 0.34, 1.06, 0.9))
   private readonly pace = uniform(1)
   private readonly gain = new THREE.StorageBufferAttribute(new Float32Array([1]), 1)
   private readonly sharp: any
@@ -114,9 +124,20 @@ export class Post {
     steady.depthThreshold = 0.35 / this.camera.far
     steady.edgeDepthDiff = 0.7 / this.camera.far
     steady.currentFrameWeight = 0.045
-    const glow = (bloom as any)(steady, 0.16, 0.62, 1.55)
+    const glow = (bloom as any)(steady, 0.13, 0.7, 1.2)
     const gain = storage(this.gain, 'float', 1).toReadOnly()
     const point = vec2(1).div(vec2(steady.getTextureNode().size()))
+    // How bright each part of the view is, very soft: the eye opens for a dark street under a bright sky.
+    const part = (from: Node, step_: Node, first: boolean) => rtt(Fn(() => {
+      const sum = float(0).toVar(), all = float(0).toVar()
+      for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+        const w = Math.exp(-(x * x + y * y) / 4), c = from.sample(screenUV.add(vec2(x, y).mul(step_)))
+        sum.addAssign((first ? log2(clamp(luminance(release(c.rgb)), 0.015, 6)) : c.r).mul(w)); all.addAssign(w)
+      }
+      return vec4(sum.div(all), 0, 0, 1)
+    })(), null, null, { depthBuffer: false })
+    const wide = part(steady.getTextureNode(), vec2(0.008, 0.014), true), soft = part(wide, vec2(0.036, 0.06), false)
+    wide.setResolutionScale(0.05); soft.setResolutionScale(0.03)
     this.pipeline.outputNode = Fn(() => {
       const from = screenUV.sub(0.5).toVar()
       const image = steady.getTextureNode()
@@ -126,26 +147,31 @@ export class Post {
       const low = min(middle, min(min(n, s), min(e, w))), high = max(middle, max(max(n, s), max(e, w)))
       // Crisp again after the blending, never beyond what lies around.
       const c = clamp(middle.add(middle.mul(4).sub(n).sub(s).sub(e).sub(w).mul(0.17)), low, high).toVar()
-      // The edges of the view run past when riding fast.
-      const pull = this.speed.mul(dot(from, from)).mul(0.05).toVar()
-      If(pull.greaterThan(0.0012), () => {
-        c.assign(0)
-        Loop(6, ({ i }: any) => { c.addAssign(image.sample(screenUV.sub(from.mul(pull).mul(float(i).sub(2.5).div(2.5)))).rgb) })
-        c.divAssign(6)
+      // What moves in the view runs a little, as on film; the bicycle and one's hands move along and stay sharp.
+      const run = moved.sample(screenUV).xy.mul(vec2(0.5, -0.5)).mul(this.grade.w).toVar(), long = run.length().toVar()
+      run.mulAssign(min(float(0.03).div(max(long, 1e-5)), 1))
+      If(long.greaterThan(0.0012), () => {
+        const sum = c.toVar(), all = float(1).toVar(), jitter = interleavedGradientNoise(screenCoordinate.xy).toVar()
+        Loop(7, ({ i }: any) => {
+          const spot = screenUV.add(run.mul(float(i).add(jitter).div(7).sub(0.5))).toVar()
+          const w_ = smoothstep(0.15, 0.6, moved.sample(spot).xy.length().mul(0.5).mul(this.grade.w).div(long))
+          sum.addAssign(image.sample(spot).rgb.mul(w_)); all.addAssign(w_)
+        })
+        c.assign(sum.div(all))
       })
       c.assign(release(c))
       c.addAssign(glow.rgb)
-      c.mulAssign(gain.element(0))
-      c.mulAssign(float(1).sub(dot(from, from).mul(0.42)))
-      const shown = clamp(renderOutput(vec4(max(c, 0), 1)).rgb, 0, 1).toVar()
-      // Film: a little more contrast about the middle, fuller colour, warm lights over neutral shade.
-      // Bright walls keep their grain: the curve is let go of towards white.
-      shown.assign(mix(shown, smoothstep(0, 1, shown), smoothstep(1.02, 0.5, shown).mul(0.6)))
-      const grey = luminance(shown)
-      shown.assign(mix(vec3(grey), shown, 1.24))
-      shown.mulAssign(mix(vec3(1.0, 0.995, 1.012), vec3(1.022, 1.0, 0.965), smoothstep(0.15, 0.75, grey)))
+      const here = soft.sample(screenUV).r, eye = gain.element(0)
+      // Around the middle grey of the whole view, part of the way only: day stays day and shade stays shade.
+      c.mulAssign(eye.mul(this.grade.x).mul(pow(2, clamp(log2(float(0.3).div(eye)).sub(here).mul(this.grade.y), -0.9, 0.9))))
+      c.mulAssign(float(1).sub(dot(from, from).mul(0.45)))
+      const shown = film(max(c, 0)).toVar(), grey = luminance(shown).toVar()
+      shown.assign(max(mix(vec3(grey), shown, this.grade.z), 0))
+      // Cool shade against warm lights.
+      shown.mulAssign(mix(vec3(0.97, 1.0, 1.05), vec3(1.02, 1.0, 0.975), smoothstep(0.02, 0.45, grey)))
+      shown.assign(mix(shown.mul(12.92), pow(max(shown, 0.0031308), vec3(1 / 2.4)).mul(1.055).sub(0.055), step(0.0031308, shown)))
       const grain = fract(sin(dot(screenUV.add(fract(time)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5)
-      shown.addAssign(grain.mul(0.014))
+      shown.addAssign(grain.mul(0.013))
       return vec4(clamp(shown.mul(float(1).sub(this.dark)), 0, 1), 1)
     })()
     return { lit, net, hollow }
