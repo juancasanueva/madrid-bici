@@ -64,7 +64,9 @@ Put these behind the address, and join them with `&`:
 | `cars=0`, `people=0` | Empties the streets |
 | `scale=1` | Fixed resolution, no automatic steps |
 
-`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium.
+`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window). Measure with no other browser drawing: they share the graphics card.
+
+`node tools/assets/posters.mjs` prints the street posters from photographs taken in the game.
 
 ## Sources
 
