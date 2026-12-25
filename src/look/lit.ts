@@ -1,9 +1,9 @@
 /** The one way everything in the city takes its light: sun with shadows, sky by openness, light from sunny walls. */
 import * as THREE from 'three/webgpu'
-import type { Bake } from '../light/bake'
+import { SUN, type Bake } from '../light/bake'
 import { HORIZON, type Look } from './surfaces'
 import {
-  Fn, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, type Node,
+  Fn, If, uniform, abs, floor, fract, sin, float, vec2, vec3, vec4, cameraPosition, cameraViewMatrix, positionWorld, normalWorldGeometry, max, min, mix, clamp, pow, dot, normalize, reflect, exp, smoothstep, pmremTexture, saturate, type Node,
 } from './tsl'
 
 export interface Skin {
@@ -20,31 +20,70 @@ export interface Skin {
   glow?: Node
   /** Strength of mirror-like reflection at right angles. */
   shine?: Node | number
+  /** Has panes that show what stands opposite: costs two textures of the sixteen a material may use. */
+  glass?: boolean
   at?: Node
 }
 
 export class Light {
   constructor(readonly bake: Bake, readonly look: Look) {}
+  /** Surfaces smoother than this show the houses opposite; 0 switches that off. */
+  readonly sharp = uniform(0.1)
   readonly far = new THREE.Color(0.62, 0.72, 0.86)
 
   /** What a mirror would show at this place: sky where it is open, sunny walls where it is not. */
-  mirror(at: Node, normal: Node, rough: Node, around: { glow: Node; open: Node }) {
+  mirror(at: Node, normal: Node, rough: Node, around: { glow: Node; open: Node }, glass = false) {
     const eye = normalize(at.sub(cameraPosition))
     const r = reflect(eye, normal).toVar()
     const open = around.open
     const seen = clamp(open.x.add(dot(open.yzw, r).mul(3)), 0, 1)
     const sky = pmremTexture(this.look.light, this.look.turn(r), rough).rgb.mul(1.7)
     const s = smoothstep(0.22, 0.62, seen).mul(smoothstep(-0.12, 0.06, r.y).mul(0.9).add(0.1))
-    return mix(around.glow.mul(1.15), sky, s)
+    const shown = mix(around.glow.mul(1.15), sky, s).toVar()
+    // Glass is sharp enough to show the houses opposite against the sky, and the sun itself.
+    if (glass) If(rough.lessThan(this.sharp), () => { shown.assign(this.opposite(at.add(normal.mul(0.9)), r, around.glow)) })
+    return shown
+  }
+
+  /** Follows a ray over the roofs of the city: a house with its windows, the street, or the sky with its sun. */
+  private opposite(from: Node, r: Node, glow: Node) {
+    const { bake } = this
+    const flatly = r.xz.length().max(0.05)
+    const hit = float(0).toVar(), last = float(0).toVar(), p = vec3(0).toVar()
+    for (const step_ of [3, 6, 10, 15, 22, 32, 45, 64, 90]) {
+      If(hit.lessThan(0.5), () => {
+        const t = float(step_).div(flatly)
+        p.assign(from.add(r.mul(t)))
+        If(p.y.lessThan(bake.top(p.xz)), () => { hit.assign(1) }).Else(() => { last.assign(t) })
+      })
+    }
+    const colour = vec3(0).toVar()
+    If(hit.greaterThan(0.5), () => {
+      // Halving the last step puts the wall in its place.
+      const lo = last.toVar(), hi = p.sub(from).length().toVar()
+      for (let i = 0; i < 7; i++) { const m = lo.add(hi).mul(0.5), q = from.add(r.mul(m)); const inside = q.y.lessThan(bake.top(q.xz)); hi.assign(inside.select(m, hi)); lo.assign(inside.select(lo, m)) }
+      p.assign(from.add(r.mul(lo)))
+      const wall = normalize(vec3(r.x.negate(), 0.12, r.z.negate())), lit = bake.sunlit(p, 1).mul(saturate(dot(wall, bake.sun).mul(1.2)))
+      const up = p.y.sub(bake.ground(p.xz)), house = fract(sin(dot(floor(p.xz.div(17)), vec2(12.99, 78.2))).mul(4375.5))
+      const tone = mix(vec3(0.5, 0.4, 0.3), vec3(0.62, 0.55, 0.45), house)
+      const along = dot(p.xz, normalize(vec2(r.z.negate(), r.x)))
+      const hole = smoothstep(0.3, 0.24, abs(fract(along.div(2.9)).sub(0.5))).mul(smoothstep(0.42, 0.36, abs(fract(up.div(3.4)).sub(0.5)))).mul(smoothstep(0.5, 1.5, up))
+      const face = tone.mul(float(1).sub(hole.mul(0.72))).mul(smoothstep(0, 1.2, up).mul(0.5).add(0.5))
+      colour.assign(face.mul(bake.sunColour.mul(lit.mul(SUN)).add(bake.skyColour.mul(0.34)).add(glow.mul(0.8))))
+    }).Else(() => {
+      const spark = pow(saturate(dot(r, bake.sun)), 1400).mul(150).add(pow(saturate(dot(r, bake.sun)), 60).mul(1.2))
+      colour.assign(this.look.skyAt(vec3(r.x, abs(r.y).max(0.02), r.z)).add(bake.sunColour.mul(spark).mul(bake.sunlit(from, 0.5))))
+    })
+    return colour
   }
 
   /** Haze in the distance, bluer up high and warmer towards the sun. */
   air(colour: Node, at: Node) {
     const way = at.sub(cameraPosition).toVar()
     const far = way.length()
-    const thick = float(1).sub(exp(far.mul(-0.00013).mul(exp(max(at.y.add(cameraPosition.y).mul(0.5), 0).mul(-0.004)))))
-    const warm = pow(saturate(dot(way.div(far), this.bake.sun)), 6).mul(0.5)
-    return mix(colour, mix(HORIZON, vec3(2.0, 1.62, 1.15), warm), thick)
+    const thick = float(1).sub(exp(far.mul(-0.00011).mul(exp(max(at.y.add(cameraPosition.y).mul(0.5), 0).mul(-0.004)))))
+    const warm = pow(saturate(dot(way.div(far), this.bake.sun)), 6).mul(0.42)
+    return mix(colour, mix(HORIZON, vec3(1.7, 1.42, 1.08), warm), thick)
   }
 
   dress<M extends THREE.MeshStandardNodeMaterial>(material: M, skin: Skin): M {
@@ -66,7 +105,7 @@ export class Light {
       const facing = saturate(dot(normal, normalize(cameraPosition.sub(at))))
       const f0 = mix(vec3(shine), skin.albedo, metal)
       const edge = f0.add(max(vec3(float(1).sub(rough)), f0).sub(f0).mul(pow(float(1).sub(facing), 5)))
-      const gloss = this.mirror(at, normal, rough, around).mul(edge).mul(mix(1, 0.45, rough.mul(float(1).sub(metal)))).mul(crease)
+      const gloss = this.mirror(at, normal, rough, around, skin.glass).mul(edge).mul(mix(1, 0.45, rough.mul(float(1).sub(metal)))).mul(crease)
       return diffuse.add(gloss).add(skin.glow ?? vec3(0))
     })()
     const light = this

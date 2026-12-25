@@ -26,14 +26,6 @@ export function spread(pools: Pool[], wide: number, deep: number): Uint8Array {
 export const shopPools = (shops: { x: number; z: number; nx: number; nz: number; trade: number; wide: number }[]): Pool[] =>
   shops.map((s) => ({ x: s.x + s.nx * 1.3, z: s.z + s.nz * 1.3, r: 2.2 + s.wide * 0.35, power: s.trade === 6 ? 0.35 : 0.6 }))
 
-/** The pools as a picture for `Bake.pools`. */
-export function poolSheet(pools: Pool[], wide: number, deep: number) {
-  const t = new THREE.DataTexture(spread(pools, wide, deep) as any, wide, deep, THREE.RedFormat, THREE.UnsignedByteType)
-  t.minFilter = t.magFilter = THREE.LinearFilter
-  t.needsUpdate = true
-  return t
-}
-
 /** How bright a halo is at a point of its picture: a small hot middle and a wide faint skirt. */
 export const halo = (at: Node = uv()): Node => {
   const d = at.sub(0.5).length().mul(2)
