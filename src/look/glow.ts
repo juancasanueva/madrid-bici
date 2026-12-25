@@ -124,7 +124,8 @@ export class Beams {
     const p = varying(vec3(side.mul(2), on, size.z))
     // Two lamps side by side whose cones melt into one, bright close by and thinning out.
     const cone = exp(p.x.mul(p.x).mul(-3.4)).mul(smoothstep(1, 0.7, p.x.abs())), way = smoothstep(0, 0.22, p.y).mul(float(1).sub(p.y)).div(p.y.mul(p.y).mul(6).add(0.6))
-    const place = varying(flat), around = bake.around(place.add(vec3(0, 1.8, 0)), vec3(0, 1, 0)), there = bake.skyColour.mul(around.sky).add(around.glow)
+    // The light of the street changes slowly along it: once a corner is enough.
+    const around = bake.around(flat.add(vec3(0, 1.8, 0)), vec3(0, 1, 0)), there = varying(bake.skyColour.mul(around.sky).add(around.glow))
     m.colorNode = vec4(vec3(1, 0.93, 0.8).mul(cone.mul(way).mul(p.z)).div(max(there, 0.05)), 1)
     m.mrtNode = mrt({ velocity: vec2(0) })
     this.mesh = new THREE.Mesh(shape, m)
