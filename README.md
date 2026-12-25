@@ -27,6 +27,7 @@ npm run dev      # then open http://localhost:5199
 | Pedal, steer, brake | W, A D, S or the arrows |
 | Sprint, bell | Shift, Space |
 | Map, and jump to any street | M |
+| Evening or afternoon | T |
 | Look around | Mouse |
 
 On a phone the left thumb rides and steers, the right side looks around. Phones and Safari have not been tried yet.
@@ -56,7 +57,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/city` | Façades, ground, trees, street furniture, landmarks, traffic, people, rain on the streets, fountains and the city beyond the edge |
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
 | `src/core/skyline.ts` | Knows the roofs, so that great buildings behind other houses are not drawn |
-| `src/light` | The sun stands still, so house shadows and open sky are worked out once on loading; one sharp shadow map follows the rider |
+| `src/light` | It is afternoon or evening, and neither the sun nor the lamps move: house shadows, open sky and the light of every street lamp are worked out once on loading; one sharp shadow map follows the rider |
 | `src/look` | Materials, the one way everything takes its light, mirrors on wet ground, and the final picture |
 | `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
 | `src/ui` | Map, street names, speed and sights |
@@ -86,6 +87,7 @@ Put these behind the address, and join them with `&`:
 | Query | Effect |
 | --- | --- |
 | `ride` | Skips the flight |
+| `hour=afternoon` | Starts in the sun; without it the ride begins in the evening |
 | `on=Gran_Vía` | Starts on that street |
 | `at=x,z,degrees` | Starts at that spot |
 | `view=x,y,z,tx,ty,tz` | Holds the camera still |
