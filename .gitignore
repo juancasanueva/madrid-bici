@@ -6,5 +6,6 @@ shots/
 .codegraph/
 .atl/
 *.blend1
+models/workshop.blend
 __pycache__/
 .vitest/
