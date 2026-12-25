@@ -55,7 +55,7 @@ describe('easing the picture', () => {
 
   it('draws small windows as they are and large ones within what a card can do', () => {
     expect(fine(STEPS[0], 1280, 720)).toBe(1)
-    expect(fine(STEPS[0], 1920, 1080)).toBeGreaterThan(0.9)
+    expect(fine(STEPS[0], 1920, 1080)).toBeGreaterThan(0.85)
     const scale = fine(STEPS[0], 3440, 1440)
     expect(scale).toBeLessThan(0.7)
     expect(3440 * 1440 * scale * scale).toBeCloseTo(STEPS[0].points * 1e6, 0)

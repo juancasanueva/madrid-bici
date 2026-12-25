@@ -16,9 +16,9 @@ export interface Step {
   leaves: number
 }
 export const STEPS: Step[] = [
-  { scale: 1, points: 1.9, ratio: 1.5, shafts: true, hollows: true, mirrors: true, leaves: 1 },
-  { scale: 0.85, points: 1.7, ratio: 1.25, shafts: false, hollows: true, mirrors: true, leaves: 0.6 },
-  { scale: 0.72, points: 1.25, ratio: 1, shafts: false, hollows: true, mirrors: false, leaves: 0.45 },
+  { scale: 1, points: 1.55, ratio: 1.5, shafts: true, hollows: true, mirrors: true, leaves: 1 },
+  { scale: 0.85, points: 1.35, ratio: 1.25, shafts: false, hollows: true, mirrors: true, leaves: 0.6 },
+  { scale: 0.72, points: 1.1, ratio: 1, shafts: false, hollows: true, mirrors: false, leaves: 0.45 },
   { scale: 0.6, points: 0.9, ratio: 1, shafts: false, hollows: false, mirrors: false, leaves: 0.3 },
   { scale: 0.48, points: 0.6, ratio: 1, shafts: false, hollows: false, mirrors: false, leaves: 0.2 },
 ]
