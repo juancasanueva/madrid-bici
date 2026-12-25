@@ -1,7 +1,7 @@
 /** Light that lamps and shop windows give: warm pools on the ground, and the soft bloom of a lamp seen in the haze. */
 import * as THREE from 'three/webgpu'
 import { evening } from '../light/hour'
-import { cameraPosition, cameraViewMatrix, exp, float, instancedBufferAttribute, mix, mrt, normalize, positionGeometry, smoothstep, uv, varying, vec2, vec3, vec4, type Node } from './tsl'
+import { cameraPosition, cameraViewMatrix, exp, float, instancedBufferAttribute, max, mix, mrt, normalize, positionGeometry, smoothstep, uv, varying, vec2, vec3, vec4, type Node } from './tsl'
 import type { Light } from './lit'
 
 /** A place that is lit from close by: r is how far the light reaches, power 1 a bright shop window. */
@@ -109,7 +109,13 @@ export class Beams {
     this.from.setUsage(THREE.DynamicDrawUsage)
     this.size.setUsage(THREE.DynamicDrawUsage)
     // Enough corners to follow the rise and fall of a street.
-    const shape = new THREE.PlaneGeometry(1, 1, 4, 8), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+    const shape = new THREE.PlaneGeometry(1, 1, 4, 8), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    // Multiplies what lies there: asphalt, leaves and paint stand out as under any other lamp, instead of a sheet of light over them.
+    m.blending = THREE.CustomBlending
+    m.blendSrc = THREE.DstColorFactor
+    m.blendDst = THREE.OneFactor
+    m.blendSrcAlpha = THREE.ZeroFactor
+    m.blendDstAlpha = THREE.OneFactor
     const from = instancedBufferAttribute(this.from), size = instancedBufferAttribute(this.size), side = positionGeometry.x, on = positionGeometry.y.add(0.5)
     const at = from.xy.add(from.zw.mul(on.mul(size.x))).add(vec2(from.w.negate(), from.z).mul(side.mul(size.y).mul(on.mul(0.7).add(0.3))))
     // Nearer to the eye than the street by a hair, or its bumps would show through.
@@ -118,7 +124,8 @@ export class Beams {
     const p = varying(vec3(side.mul(2), on, size.z))
     // Two lamps side by side whose cones melt into one, bright close by and thinning out.
     const cone = exp(p.x.mul(p.x).mul(-3.4)).mul(smoothstep(1, 0.7, p.x.abs())), way = smoothstep(0, 0.22, p.y).mul(float(1).sub(p.y)).div(p.y.mul(p.y).mul(6).add(0.6))
-    m.colorNode = vec4(vec3(1, 0.93, 0.8).mul(cone.mul(way).mul(p.z).mul(0.11)), 1)
+    const place = varying(flat), around = bake.around(place.add(vec3(0, 1.8, 0)), vec3(0, 1, 0)), there = bake.skyColour.mul(around.sky).add(around.glow)
+    m.colorNode = vec4(vec3(1, 0.93, 0.8).mul(cone.mul(way).mul(p.z)).div(max(there, 0.05)), 1)
     m.mrtNode = mrt({ velocity: vec2(0) })
     this.mesh = new THREE.Mesh(shape, m)
     this.mesh.count = 1

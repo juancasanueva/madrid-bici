@@ -1,4 +1,4 @@
-import { float } from 'three/tsl'
+import { float, vec3 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { bulbs } from '../src/city/props'
@@ -51,7 +51,7 @@ describe('halos of moving lamps', () => {
 })
 
 describe('light of head lamps on the road', () => {
-  const light: any = { bake: { ground: () => float(0) } }
+  const light: any = { bake: { ground: () => float(0), skyColour: vec3(1), around: () => ({ sky: float(1), glow: vec3(0) }) } }
   it('is gathered for the cars close by', () => {
     const b = new Beams(light, 3)
     b.begin(new THREE.Vector3(0, 1.6, 0))
