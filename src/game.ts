@@ -12,6 +12,7 @@ import { buildParked } from './city/parked'
 import { buildLandmarks, Hiding } from './city/landmarks'
 import { lively } from './city/lively'
 import { pierced } from './city/hole'
+import { mayor } from './city/mayor'
 import { asThing, mouthsOf } from './city/mouths'
 import { People } from './city/people'
 import { buildProps, clock, passer } from './city/props'
@@ -91,7 +92,7 @@ export async function start(title: Title) {
   const bake = new Bake(city)
   bake.sun.value.copy(look.sun)
   const light = new Light(bake, look)
-  Herd.roofs = (xz) => bake.top(xz)
+  Herd.roofs = (xz) => bake.hiding(xz)
   const sun = new THREE.DirectionalLight(bake.sunColour.value as THREE.Color, SUN * Math.PI)
   sun.position.copy(look.sun).multiplyScalar(300)
   scene.add(sun, sun.target)
@@ -100,8 +101,8 @@ export async function start(title: Title) {
   // Under the horizon it is dark, or the sky would shine through the finest cracks between kerb and pavement.
   ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))
 
-  // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol.
-  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls)]
+  // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol and the Plaza Mayor.
+  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls)]
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
   // Only scenery: without it one can still ride.
   const around_ = buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })

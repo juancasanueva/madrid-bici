@@ -197,7 +197,7 @@ function stout(p: Float32Array, a: number, b: number, c: number) {
 }
 
 /** Parts of great houses drawn by hand in tools/city/marks.py: the numbers build.py gives them, in the order of PARTS there. */
-export const PART = { espanaWing: 40, espanaSide: 41, espana: 42, espanaTop: 43, torre: 44, torreTop: 45, torreWing: 46, capitol: 47, capitolProw: 48, capitolTop: 49, telefonica: 50, bellas: 51, bellasStep: 52, bellasTower: 53, cibWing: 54, cibAttic: 55, cibModel: 56, cerLow: 57, cerTop: 58, bibWing: 59, bibPavilion: 60, bibMiddle: 61 }
+export const PART = { espanaWing: 40, espanaSide: 41, espana: 42, espanaTop: 43, torre: 44, torreTop: 45, torreWing: 46, capitol: 47, capitolProw: 48, capitolTop: 49, telefonica: 50, bellas: 51, bellasStep: 52, bellasTower: 53, cibWing: 54, cibAttic: 55, cibModel: 56, cerLow: 57, cerTop: 58, bibWing: 59, bibPavilion: 60, bibMiddle: 61, mayor: 62, panaderia: 63 }
 const one = (bay: string, high: number, ends?: string, few?: number): Tier => ({ bays: [bay], high, ends, few })
 const spain = (few: number, head: Tier, brick = 'esp_brick'): Kit[] => [{ over: 0, bays: [], high: 0, wide: 3.55, odd: true, pier: ['esp_white', 3.55], stack: { foot: [one('esp_shop', 8.4), { bays: ['esp_noble_a', 'esp_noble_b'], high: 6.2 }], body: [one(brick, 3.75, 'esp_white', few)], head: [head] } }]
 const storeys = (wide: number, foot: Tier[], body: Tier[], head: Tier[], more: Partial<Kit> = {}): Kit[] => [{ over: 0, bays: [], high: 0, wide, stack: { foot, body, head }, ...more }]

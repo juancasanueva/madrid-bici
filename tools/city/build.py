@@ -23,6 +23,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
 from area import CX, CY, H, OUT, RAW, W, WORK, X0, X1, Y0, Y1, local
+import mayor
 from crowns import crowns
 sys.path.append(str(OUT.parents[1] / "tools/assets"))
 import pack
@@ -47,7 +48,7 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
 STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "teatro": (5, 9.1, 9.1, 20, 20, 20, 29), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,), "banco": (5, 7.5, 12, 14, 20.5, 20.5, 24)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
-PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle"]
+PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia"]
 FIRST_PART = 40
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
@@ -413,6 +414,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
     land = terrain()
+    row, col = np.indices(land.shape)
+    land = mayor.levelled(land, (col * 5.0 - HALF_W, row * 5.0 - HALF_H))
     ground = Ground(land)
     # Not rounded, as little as the walls are.
     pack.save(OUT / "terrain.bin.gz", dict(high=land.astype(np.float32).ravel()))
@@ -451,9 +454,11 @@ def main():
                 if shape.area > 1:
                     own.append((l, [plot, max(2, round(l["high"] / 3.6)), shape]))
             higher = higher.union(Polygon(l["ring"]).buffer(0.01))
-    drawn = {len(blocks) + i: l for i, (l, _) in enumerate(own)}
+    # Counted before anything is taken away: by its number a house gets its looks.
+    plots = sorted({b[0] for b in blocks + [b for _, b in own]})
+    blocks, drawn = mayor.drawn(blocks)
+    drawn |= {len(blocks) + i: l for i, (l, _) in enumerate(own)}
     blocks += [b for _, b in own]
-    plots = sorted({b[0] for b in blocks})
     index = {p: i for i, p in enumerate(plots)}
     say("parts", len(parts), "blocks", len(blocks), "plots", len(plots))
 
@@ -465,7 +470,8 @@ def main():
 
     def tall(plot, floors, n):
         if n in drawn:
-            return drawn[n]["high"], 5, (drawn[n]["high"] - 5) / max(floors - 1, 1)
+            low = drawn[n].get("low", 5)
+            return drawn[n]["high"], low, (drawn[n]["high"] - low) / max(floors - 1, 1)
         name = KNOWN[known[plot] - 1][0] if plot in known else ""
         if name in STOREYS:
             high = STOREYS[name][min(floors, len(STOREYS[name])) - 1]
@@ -474,7 +480,9 @@ def main():
         low, up = (4.6, 3.45) if year < 1960 else (4.2, 3.05)
         if "office" in use or "public" in use:
             up += 0.25
-        return low + (floors - 1) * up if floors > 1 else (4.4 if year < 1960 else 3.6), low, up
+        high = low + (floors - 1) * up if floors > 1 else (4.4 if year < 1960 else 3.6)
+        spot = blocks[n][2].representative_point()
+        return mayor.lowered(blocks[n][2], float(ground.at([spot.x], [spot.y])[0]) + KERB, high), low, up
 
     # Which block stands where, a quarter of a metre a cell.
     RES = 4
@@ -578,7 +586,6 @@ def main():
     grand = unary_union([LineString([streets.at[n] for n in w["nodes"]]) for w in ways
                          if w["name"] in ("Gran Vía", "Calle de Alcalá", "Paseo del Prado", "Paseo de Recoletos", "Plaza de Cibeles", "Calle Mayor", "Calle de Serrano")
                          or w["name"].startswith("Plaza de Cánovas")]).buffer(32)
-    mayor = max((p for p, t in streets.areas(lambda t: t.get("name") == "Plaza Mayor")), key=lambda p: p.area, default=Point(0, 0)).buffer(14)
 
     table = np.zeros((len(blocks), 12), np.float32)
     roof = Mesh()
@@ -593,8 +600,8 @@ def main():
         colour = np.median(np.concatenate([air[b - 3:b + 4, a - 3:a + 4].reshape(-1, 3) for a, b in zip(c, r)]), 0)
         tiled = n not in drawn and colour[0] > colour[2] * 1.28 and shape.area > 25 and floors < 9
         kind = 0 if "residential" in use else 1 if "office" in use else 2 if "retail" in use else 3
-        flags = (1 if grand.intersects(shape) else 0) + (2 if mayor.intersects(shape) else 0) + (4 if tiled else 0) + 8 * (FIRST_PART + PARTS.index(drawn[n]["part"]) if n in drawn else known.get(plot, 0))
-        y = foot[plot]
+        flags = (1 if grand.intersects(shape) else 0) + (2 if n in drawn and drawn[n]["part"] in ("mayor", "panaderia") else 0) + (4 if tiled else 0) + 8 * (FIRST_PART + PARTS.index(drawn[n]["part"]) if n in drawn else known.get(plot, 0))
+        y = drawn[n]["foot"] if "foot" in drawn.get(n, {}) else foot[plot]
         table[n] = [index[plot], floors, year, kind, flags, y, high, low, up, *(colour / 255)]
         top = y + high + (0.35 if tiled else 0)
         inside = [q for q in polygons(shape.buffer(-2.6, join_style=2)) if q.area > 3] if tiled else []
@@ -619,7 +626,10 @@ def main():
     solid = unary_union([b[2] for b in blocks] + [g for g, l in zip(gone, skip) if l.get("solid", True)]).buffer(0)
     gates = passages(streets, solid)
     solid = solid.difference(unary_union([LineString([g[:2], g[2:4]]).buffer(g[4] / 2, cap_style=3) for g in gates])).buffer(0)
-    say("passages", len(gates))
+    # Round the Plaza Mayor one walks under the houses.
+    gates, arches = mayor.ways(gates)
+    solid = solid.difference(unary_union([mayor.WALK] + [mayor.opening(*a) for a in arches])).buffer(0)
+    say("passages", len(gates), "into the Plaza Mayor", len(arches))
     line = lambda w: LineString([streets.at[n] for n in w["nodes"]])
     bays(ways, streets, solid)
     say("bays", sum(1 for w in ways if w["parking"]))
@@ -641,6 +651,7 @@ def main():
     plaza = unary_union([p for p, t in streets.areas(lambda t: t.get("highway") == "pedestrian" or t.get("place") == "square")]
                         + [line(dict(nodes=[n for n in w["nodes"] if n in streets.at])).buffer(5) for w in streets.ways.values()
                            if w.get("tags", {}).get("highway") == "pedestrian" and w.get("tags", {}).get("area") != "yes" and w.get("tags", {}).get("layer", "0") in ("0", "1") and len([n for n in w["nodes"] if n in streets.at]) > 1])
+    plaza = unary_union([plaza, mayor.SQUARE.buffer(mayor.DEEP, join_style=2)])
     # In the great parks one walks on earth where the picture from the air shows it and on the paths, and on green elsewhere.
     great = unary_union([p for p in polygons(park) if p.area > 40000]).intersection(AREA)
     walks = unary_union([LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1])
@@ -717,7 +728,7 @@ def main():
     pack.save(OUT / "field.bin.gz", dict(near=(field.reshape(-1, 2), dict(row=field.shape[1]))))
 
     say('field')
-    town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates)
+    town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arches, sky)
     meta.update(width=W, height=H, base=BASE, kerb=KERB, plots=len(plots))
     (OUT / "meta.json").write_text(json.dumps(meta))
     print({p.name: p.stat().st_size // 1024 for p in sorted(OUT.iterdir())})
@@ -773,7 +784,7 @@ def zebras(found):
     return out
 
 
-def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
+def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arches, sky):
     """Everything that is a list: streets, markings, trees, lamps, shops, walks."""
     r2 = lambda v: round(float(v), 2)
     inside = lambda x, z, pad=0: abs(x) < HALF_W - pad and abs(z) < HALF_H - pad
@@ -1001,7 +1012,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
                             walks.append(c)
     ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0])]
     data = dict(names=names, streets=lines, trees=trees, lamps=lamps, signals=signals, benches=benches, bins=bins, stops=stops, metro=metro,
-                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates)
+                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates, arches=[[side, r2(u), wide] for side, u, wide in arches])
     say({k: len(v) for k, v in data.items()})
     (OUT / "town.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 

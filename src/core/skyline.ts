@@ -34,6 +34,9 @@ export class Skyline {
     return this
   }
 
+  /** A place where one sees through under a roof. */
+  open(x: number, z: number) { this.low[Math.floor((z + this.high / 2) / CELL) * this.cols + Math.floor((x + this.wide / 2) / CELL)] = -Infinity }
+
   /** Whether a house stands in the way from the eye to a place, that many metres before it at the latest. */
   private blocked(eye: { x: number; y: number; z: number }, x: number, y: number, z: number, before: number) {
     const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, long = Math.hypot(dx, dz), { low, cols, rows } = this

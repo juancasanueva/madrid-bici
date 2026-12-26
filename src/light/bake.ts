@@ -8,8 +8,10 @@
  */
 import * as THREE from 'three/webgpu'
 import { H, W, type City } from '../city/data'
+import { FLOOR } from '../city/mayor/places'
 import { unsettle } from '../core/herd'
 import { json, picture } from '../core/load'
+import { CEILING, clear, roofed, under } from '../city/mayor/under'
 import { Skyline } from '../core/skyline'
 import type { Lit } from './aside'
 import { DRAW, file, NX, NY, NZ, RANGE, REACH, stampOf } from './air'
@@ -76,6 +78,8 @@ export class Bake {
   spread(xz: Node): Node { return xz.div(vec2(W, H)).add(0.5) }
   /** Roofs and streets as seen from above. */
   top(xz: Node): Node { return textureLoad(this.height.texture, ivec2(clamp(xz.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))).r }
+  /** The same for what stands on the ground: where one can go under a house there is none. */
+  hiding(xz: Node): Node { return select(clear(xz), -100, this.top(xz)) }
   /** The same without steps: roofs slope evenly from one point of the picture to the next. */
   roof(xz: Node): Node {
     const p = xz.add(vec2(W / 2, H / 2)).mul(RES).sub(0.5).toVar(), i = floor(p).toVar(), f = p.sub(i).toVar()
@@ -147,6 +151,7 @@ export class Bake {
   async skyline(renderer: THREE.WebGPURenderer) {
     const out = new Skyline(W, H), deep = 200
     for (let from = 0; from < H; from += deep) out.lay((await renderer.readRenderTargetPixelsAsync(this.height, 0, from * RES, W * RES, deep * RES)) as Float32Array, from, deep, RES)
+    for (const [x, z] of roofed()) out.open(x, z)
     return out
   }
 
@@ -228,12 +233,14 @@ export class Bake {
     shadow.fragmentNode = Fn(() => {
       const here = screenCoordinate.xy.toVar()
       const best = float(-100).toVar()
+      const map = (p: Node) => p.div(RES).sub(vec2(W / 2, H / 2)), low = under(map(here)).toVar()
       Loop({ start: int(1), end: int(270), type: 'int', condition: '<' }, ({ i }: any) => {
         // Finer near by; far enough for a tower under a low sun.
         const t = float(i).mul(0.5).add(float(i).mul(float(i)).mul(0.0021)).add(0.3)
         const q = ivec2(here.add(way.mul(t).mul(RES)))
         If(q.x.lessThan(0).or(q.y.lessThan(0)).or(q.x.greaterThanEqual(W * RES)).or(q.y.greaterThanEqual(H * RES)), () => { Break() })
-        best.assign(max(best, textureLoad(top, q).r.sub(t.mul(rise))))
+        // Under an arcade the pavement sees the sun out between the pillars, if at all.
+        If(low.and(t.mul(rise).lessThan(CEILING - FLOOR - 0.5)).and(under(map(here.add(way.mul(t).mul(RES))))).not(), () => { best.assign(max(best, textureLoad(top, q).r.sub(t.mul(rise)))) })
       })
       return vec4(best, 0, 0, 1)
     })()
@@ -264,8 +271,10 @@ export class Bake {
     const y = this.ground(xz).add(0.4).add(share.mul(share).mul(REACH)).toVar()
     const cell = (p: Node) => ivec2(clamp(p.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))
     const tall = (p: Node) => textureLoad(top, cell(p)).r
-    const w = float(1).sub(step(y, tall(xz))).add(0.0005).toVar()
-    return { xz, y, tall, w }
+    /** Under an arcade, between its pavement and its ceiling. */
+    const airy = (p: Node, h: Node) => h.lessThan(CEILING).and(h.greaterThan(FLOOR)).and(under(p))
+    const w = select(airy(xz, y), 1, float(1).sub(step(y, tall(xz)))).add(0.0005).toVar()
+    return { xz, y, tall, airy, w }
   }
 
   /** Reads the light of an hour out of its picture, see air.ts. */
@@ -296,7 +305,7 @@ export class Bake {
     const RAYS = 56
     const fill = Fn(() => {
       const me = instanceIndex.add(from), ix = me.mod(NX), iz = me.div(NX)
-      const { xz, y, tall, w } = this.spot(ix, iz, level)
+      const { xz, y, tall, airy, w } = this.spot(ix, iz, level)
       const open = vec4(0).toVar()
       const glow = vec3(0).toVar(), late = vec3(0).toVar()
       const turn = fract(sin(dot(xz, vec2(12.9898, 78.233)).add(float(level).mul(3.7))).mul(43758.5453)).add(round * 0.61803399).toVar()
@@ -309,7 +318,7 @@ export class Bake {
         const q = vec3(0).toVar()
         Loop(26, () => {
           q.assign(vec3(xz.x, y, xz.y).add(d.mul(t)))
-          If(tall(q.xz).greaterThan(q.y), () => { hit.assign(1); Break() })
+          If(tall(q.xz).greaterThan(q.y), () => { If(airy(q.xz, q.y).not(), () => { hit.assign(1); Break() }) })
           last.assign(t)
           t.assign(t.mul(1.17).add(0.35))
         })
@@ -318,7 +327,8 @@ export class Bake {
         }).Else(() => {
           const p = vec3(xz.x, y, xz.y).add(d.mul(last)).toVar()
           const slope = vec2(tall(p.xz.sub(vec2(2, 0))).sub(tall(p.xz.add(vec2(2, 0)))), tall(p.xz.sub(vec2(0, 2))).sub(tall(p.xz.add(vec2(0, 2))))).toVar()
-          const upright = step(p.y.add(0.7), tall(q.xz))
+          // The pavement under an arcade is no wall, whatever stands over it.
+          const upright = step(p.y.add(0.7), tall(q.xz)).mul(select(q.y.lessThan(FLOOR).and(under(q.xz)), 0, 1)).toVar()
           const wall = normalize(vec3(slope.x, 0.001, slope.y))
           const n = mix(vec3(0, 1, 0), wall, upright)
           const lit = this.unshaded(shade, p.add(n.mul(0.6)), 0.8).mul(max(dot(n, sun), 0))
