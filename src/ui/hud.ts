@@ -153,10 +153,9 @@ export class Hud {
     this.slow -= dt
     if (this.slow > 0) return
     this.slow = 0.25
-    const here = this.streets.near(x, z)
-    const cross = this.streets.cross(x, z, heading)
+    const [here, cross] = this.streets.label(x, z, heading)
     const quarter = this.places.quarters.find((q) => inside(q.ring, x, z))?.name ?? ''
-    if (here) this.street.textContent = here.name
+    if (here) this.street.textContent = here
     this.place.textContent = [cross && `at ${cross}`, quarter].filter(Boolean).join(', ')
     for (const s of this.places.sights) if (!this.found.has(s.name) && Math.hypot(s.x - x, s.z - z) < s.near) { this.meet(s); break }
     if (this.until && performance.now() > this.until) { this.card.classList.remove('on'); this.until = 0 }

@@ -1,5 +1,6 @@
 /** Names of places: which street this is, what it crosses next, which quarter it lies in. */
 import type { Street } from './data'
+import { inMayor } from './mayor/places'
 
 const CELL = 40
 export interface Spot { street: number; part: number; name: string; away: number; x: number; z: number; heading: number }
@@ -50,6 +51,11 @@ export class Streets {
       }
     }
     return ''
+  }
+
+  /** What stands under the round map: where one is, and what it crosses next. The Plaza Mayor has no street of its own. */
+  label(x: number, z: number, heading: number): [here: string, cross: string] {
+    return inMayor(x, z) ? ['Plaza Mayor', ''] : [this.near(x, z)?.name ?? '', this.cross(x, z, heading)]
   }
 }
 
