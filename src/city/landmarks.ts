@@ -13,7 +13,10 @@ import { fountains, without } from './jets'
 import { GLASS, lay, lumps, PART, shaded, stand, straightened, wanted, type Dressed, type Piece } from './kits'
 import { cupolas, HOUSE, type Layout } from './layout'
 import { Faces } from './models'
+import { clear, panes } from './panes'
 import type { Pole } from './props'
+import { FREE, Shape, STUFF, type P3 } from './shape'
+import type { Thing } from './thing'
 
 /** Without more it stands on the ground; or at the height `up`, on the roof of a house or level with its floor, or on the ground so many metres in front of it. */
 interface Spot { name: string; x: number; z: number; turn: number; up?: number; roof?: number; floor?: number; before?: number; size?: number; /** Its wall has no bays as near to it as this. */ clear?: number; /** Doors and loggias cut so deep into the house. */ deep?: number }
@@ -168,13 +171,13 @@ export class Hiding {
   }
 }
 
-export async function buildLandmarks(city: City, light: Light, made: Layout) {
+export async function buildLandmarks(city: City, light: Light, made: Layout, things: Thing[] = [], pavement = (x: number, z: number) => city.land.at(x, z) + KERB) {
   const shapes = await shaded('models/landmarks.bin.gz', (m) => TEXTURE[m] ?? 0)
   // The water of the great fountains flies (see jets.ts); in the models it stands still.
   for (const name of ['cibeles', 'neptuno']) shapes.set(name, without(shapes.get(name)!, TEXTURE.jet))
   const group = new THREE.Group(), poles: Pole[] = [], look = light.look
   const feel = varying(attribute('feel', 'vec4')), tone = varying(attribute('tone', 'vec3')), at = positionWorld, n = normalWorldGeometry
-  const is = (k: number) => step(abs(feel.w.sub(k)), 0.5)
+  const free = step(FREE - 0.5, feel.w), kind = feel.w.sub(free.mul(FREE)), is = (k: number) => step(abs(kind.sub(k)), 0.5)
   const f = finding(() => {
     // Laid on from the side the surface looks to.
     const a = abs(n), flat_ = select(a.y.greaterThan(0.7), at.xz, select(a.x.greaterThan(a.z), at.zy, at.xy)).toVar(), upright = step(a.y, 0.7)
@@ -200,6 +203,9 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     const scale = fract(vec2(flat_.x.div(0.32).add(down(flat_.y.div(0.22)).mul(0.5)), flat_.y.div(0.22)))
     colour.mulAssign(mix(1, smoothstep(0, 0.16, scale.y).mul(0.4).add(0.68).mul(noise(down(flat_.div(vec2(0.32, 0.22))).mul(1.7)).mul(0.35).add(0.8)), slate))
     colour.assign(mix(colour, tone.mul(look.grain(S.brick, flat_.div(1.1))).mul(mix(vec3(1), vec3(0.6, 0.55, 0.5), soot)), brick))
+    // White tiles in the stairs of the Metro, glazed, each a little out of line, their joints grey.
+    const tile = is(STUFF.tile), t = vec2(flat_.x.div(0.2).add(down(flat_.y.div(0.1)).mul(0.5)), flat_.y.div(0.1)), rim = abs(fract(t).sub(0.5)), grout = max(smoothstep(0.455, 0.49, rim.y), smoothstep(0.478, 0.495, rim.x)).mul(smoothstep(0.09, 0.02, fwidth(flat_.y)))
+    colour.mulAssign(mix(vec3(1), mix(vec3(noise(down(t).mul(2.3)).mul(0.2).add(0.86)), vec3(0.42, 0.4, 0.37), grout).mul(coarse.mul(0.25).add(0.82)), tile))
     // Rain leaves the bronze green where it runs.
     const metal = step(0.3, feel.y).mul(step(feel.y, 0.9))
     colour.assign(mix(colour, vec3(0.11, 0.17, 0.13), metal.mul(smoothstep(0.45, 0.85, fine)).mul(smoothstep(-0.2, 0.7, n.y)).mul(0.6)))
@@ -218,8 +224,8 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     // Joints and worn blocks stand out in light that comes from below.
     const under = saturate(float(0.5).sub(n.y.mul(0.95)).sub(relief.y.add(worn.y).mul(0.9)))
     const strong = exp(over.mul(-0.12)).mul(0.85).add(exp(over.mul(-0.03)).mul(0.34)).add(0.06)
-    const flood = mix(vec3(1, 0.62, 0.29), vec3(1, 0.76, 0.48), smoothstep(3, 30, over)).mul(evening).mul(under).mul(strong).mul(cones).mul(pow(saturate(float(1).sub(shut)), 1.6)).mul(float(1).sub(water))
-    return { colour, rough: mix(feel.x, 0.07, pane), slope: wave.add(relief).add(worn), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).add(colour.mul(flood)), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
+    const flood = mix(vec3(1, 0.62, 0.29), vec3(1, 0.76, 0.48), smoothstep(3, 30, over)).mul(evening).mul(under).mul(strong).mul(cones).mul(pow(saturate(float(1).sub(shut)), 1.6)).mul(float(1).sub(water)).mul(float(1).sub(free))
+    return { colour, rough: mix(feel.x.add(grout.mul(tile).mul(0.5)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), is(STUFF.lamp))).add(colour.mul(flood)), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
   })
   // The air inside a house has no light, and a deep doorway lies inside: such places take theirs from the street before the front.
   // Which way the front looks, where it stands along that way, and how deep it goes.
@@ -289,11 +295,17 @@ export async function buildLandmarks(city: City, light: Light, made: Layout) {
     for (const o of [lod, shade]) { o.position.set(lump.x, 0, lump.z); still(o) }
     hideable(lod, lump.near)
   }
+  // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
+  const placed = (shape: THREE.BufferGeometry, name: string) => { for (const shadow of [false, true]) { const mesh = add(shape, shadow); mesh.name = name; still(mesh); if (!shadow) hideable(mesh, shape) } }
+  const glass: P3[][] = []
+  for (const thing of things) { const s = new Shape(); glass.push(...thing.build(s, pavement) ?? []); placed(s.build(), thing.name); poles.push(...thing.posts) }
+  if (glass.length) { const mesh = new THREE.Mesh(panes(glass), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }
   const works = new THREE.Mesh(masonry(city, made.gates, fronts, bare, poles), material)
   works.receiveShadow = true
   works.matrixAutoUpdate = false
   group.add(works)
   group.name = 'landmarks'
   const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
+  shining.push(...things.flatMap((t) => t.lamps))
   return { group, poles, parts, lanterns, shining, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
 }

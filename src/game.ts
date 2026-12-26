@@ -11,9 +11,12 @@ import { Fleet } from './city/fleet'
 import { buildParked } from './city/parked'
 import { buildLandmarks, Hiding } from './city/landmarks'
 import { lively } from './city/lively'
+import { pierced } from './city/hole'
+import { asThing, mouthsOf } from './city/mouths'
 import { People } from './city/people'
 import { buildProps, clock, passer } from './city/props'
 import { Roads } from './city/roads'
+import { sol } from './city/sol'
 import { Streets, type Places } from './city/streets'
 import { buildTrees } from './city/trees'
 import { bounded } from './core/bounds'
@@ -93,14 +96,16 @@ export async function start(title: Title) {
   // Under the horizon it is dark, or the sky would shine through the finest cracks between kerb and pavement.
   ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))
 
-  scene.add(buildGround(city, light), buildRoofs(city, light, air))
+  // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol.
+  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol]
+  scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
   // Only scenery: without it one can still ride.
   const around_ = buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
   const floor = new Floor(city.ground, city.land)
-  const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads)
+  const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads, things.flatMap((t) => t.room))
   const marks = aside.marks(trees.crowns, look.sun.toArray(), [...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], (x, z) => city.land.at(x, z))
   const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 260), { lively: lively(city.town), stops: city.town.stops })
-  const landmarks = await buildLandmarks(city, light, facades.made), beyond = await around_
+  const landmarks = await buildLandmarks(city, light, facades.made, things, (x, z) => floor.at(x, z)), beyond = await around_
   const lamps = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], props.seats, Number(query.get('people') ?? 1000))
   const wear = buildWear(city, floor, light)

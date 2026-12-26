@@ -1,0 +1,88 @@
+/** Building in code: boxes, bars, tubes and things turned on a lathe, each put where the thing stands. */
+import { geometry } from './models'
+
+export type P3 = readonly [number, number, number]
+/** Rough, metal, light of its own (less than none is shade), and what it is made of, as the landmarks know it. */
+export type Feel = readonly [number, number, number, number]
+export interface Paint { tone: readonly number[]; feel: Feel }
+
+const sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+export const unit = (a: P3): P3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+
+export class Shape {
+  pos: number[] = []; nor: number[] = []; tone: number[] = []; feel: number[] = []; idx: number[] = []
+  private x = 0; private y = 0; private z = 0; private c = 1; private s = 0
+
+  /** What follows is built from here: u to the right, up, and out to the front; turn as in the façades. */
+  stand(x: number, y: number, z: number, turn = 0) { this.x = x; this.y = y; this.z = z; this.c = Math.cos(turn); this.s = Math.sin(turn); return this }
+  place([u, v, w]: P3): P3 { return [this.x + u * this.c - w * this.s, this.y + v, this.z + u * this.s + w * this.c] }
+  private way([u, v, w]: P3): P3 { return [u * this.c - w * this.s, v, u * this.s + w * this.c] }
+
+  corner(p: P3, n: P3, { tone, feel }: Paint) { this.pos.push(...this.place(p)); this.nor.push(...this.way(n)); this.tone.push(tone[0], tone[1], tone[2]); this.feel.push(...feel); return this.pos.length / 3 - 1 }
+  /** Corners against the clock as seen from its front; both: seen from behind, too. */
+  flat(points: P3[], paint: Paint, both = false) {
+    const n = unit(cross(sub(points[1], points[0]), sub(points[points.length - 1], points[0])))
+    for (const side of both ? [1, -1] : [1]) {
+      const k = points.map((p) => this.corner(p, [n[0] * side, n[1] * side, n[2] * side], paint))
+      for (let i = 1; i + 1 < k.length; i++) this.idx.push(k[0], ...(side > 0 ? [k[i], k[i + 1]] : [k[i + 1], k[i]]))
+    }
+    return this
+  }
+  /** skip: faces nobody sees: f front, k back, l left, r right, t top, b bottom. */
+  box(u0: number, v0: number, w0: number, u1: number, v1: number, w1: number, paint: Paint, skip = '') {
+    if (!skip.includes('f')) this.flat([[u0, v0, w1], [u1, v0, w1], [u1, v1, w1], [u0, v1, w1]], paint)
+    if (!skip.includes('k')) this.flat([[u1, v0, w0], [u0, v0, w0], [u0, v1, w0], [u1, v1, w0]], paint)
+    if (!skip.includes('r')) this.flat([[u1, v0, w1], [u1, v0, w0], [u1, v1, w0], [u1, v1, w1]], paint)
+    if (!skip.includes('l')) this.flat([[u0, v0, w0], [u0, v0, w1], [u0, v1, w1], [u0, v1, w0]], paint)
+    if (!skip.includes('t')) this.flat([[u0, v1, w1], [u1, v1, w1], [u1, v1, w0], [u0, v1, w0]], paint)
+    if (!skip.includes('b')) this.flat([[u0, v0, w0], [u1, v0, w0], [u1, v0, w1], [u0, v0, w1]], paint)
+    return this
+  }
+  /** A beam from a to b; high along `up`, wide across it. */
+  bar(a: P3, b: P3, wide: number, high: number, paint: Paint, up: P3 = [0, 1, 0], ends = false) {
+    const on = unit(sub(b, a)), side0 = cross(on, up), side = unit(Math.hypot(...side0) < 1e-4 ? cross(on, [1, 0, 0.01]) : side0), top = cross(side, on)
+    const at = (p: P3, i: number, j: number): P3 => [0, 1, 2].map((k) => p[k] + side[k] * i * wide * 0.5 + top[k] * j * high * 0.5) as unknown as P3
+    for (const [i0, j0, i1, j1] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) this.flat([at(a, i0, j0), at(a, i1, j1), at(b, i1, j1), at(b, i0, j0)], paint)
+    if (ends) this.flat([at(a, -1, -1), at(a, 1, -1), at(a, 1, 1), at(a, -1, 1)], paint).flat([at(b, 1, -1), at(b, -1, -1), at(b, -1, 1), at(b, 1, 1)], paint)
+    return this
+  }
+  /** A round tube along points. */
+  tube(points: P3[], r: number, paint: Paint, n = 6) {
+    let side: P3 = [0, 0, 0]
+    const rings = points.map((p, i) => {
+      const a = points[Math.max(i - 1, 0)], b = points[Math.min(i + 1, points.length - 1)], on = unit(sub(b, a)), d = side[0] * on[0] + side[1] * on[1] + side[2] * on[2]
+      // The next ring turns with the last one, or the tube would be wrung where it stands upright.
+      side = i ? unit([side[0] - on[0] * d, side[1] - on[1] * d, side[2] - on[2] * d]) : unit(Math.abs(on[1]) > 0.98 ? cross(on, [1, 0, 0]) : cross(on, [0, 1, 0]))
+      const top = cross(side, on), across = side
+      return Array.from({ length: n }, (_, k) => {
+        const t = (k / n) * Math.PI * 2, out = [0, 1, 2].map((j) => across[j] * Math.cos(t) + top[j] * Math.sin(t)) as unknown as P3
+        return this.corner([p[0] + out[0] * r, p[1] + out[1] * r, p[2] + out[2] * r], out, paint)
+      })
+    })
+    for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < n; k++) { const j = (k + 1) % n, [a, b, c, d] = [rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k]]; this.idx.push(a, c, b, a, d, c) }
+    return this
+  }
+  /** Turned on a lathe: [metres from the axis, height] from below upwards; stretched to an oval by `deep`. */
+  lathe(line: readonly (readonly [number, number])[], n: number, paint: Paint, u = 0, w = 0, deep = 1) {
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [r0, y0] = line[i], [r1, y1] = line[i + 1], l = Math.hypot(r1 - r0, y1 - y0)
+      if (l < 1e-6) continue
+      const row = [line[i], line[i + 1]].map(([r, y]) => Array.from({ length: n + 1 }, (_, k) => { const t = (k / n) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return this.corner([u + c * r, y, w - s * r * deep], unit([(c * (y1 - y0)) / l, (r0 - r1) / l, (-s * (y1 - y0)) / l / deep]), paint) }))
+      for (let k = 0; k < n; k++) {
+        if (r0 > 1e-6) this.idx.push(row[0][k], row[0][k + 1], row[1][k + 1])
+        if (r1 > 1e-6) this.idx.push(row[0][k], row[1][k + 1], row[1][k])
+      }
+    }
+    return this
+  }
+  get corners() { return this.pos.length / 3 }
+  build() { return geometry(this.pos, this.nor, this.tone, this.feel, this.idx) }
+}
+
+/** What the shader of the landmarks knows by number, see landmarks.ts. */
+export const STUFF = { plain: 0, blocks: 1, slate: 2, water: 3, brick: 4, stone: 5, glass: 6, tile: 8, cloth: 9, lamp: 10 } as const
+/** Added where a thing stands free in a square: no lamps at its foot shine up at it, as they do at the great houses. */
+export const FREE = 32
+/** glow: light of its own; shade: 0 to 1, how much is kept from it by what stands around. */
+export const paint = (tone: readonly number[], of: keyof typeof STUFF = 'plain', { rough = 0.7, metal = 0, glow = 0, shade = 0 } = {}): Paint => ({ tone, feel: [rough, metal, glow || -shade, STUFF[of] + FREE] })
