@@ -51,9 +51,9 @@ export class Title {
       const wall = new Worker(new URL('./mural-worker.ts', import.meta.url), { type: 'module' }), given = canvas.transferControlToOffscreen()
       const flat = () => this.page.classList.add('flat')
       wall.onerror = flat
-      wall.onmessage = ({ data }) => { if (data === 'flat') flat(); if (data === 'there') { performance.mark('the wall is there'); this.page.classList.add('there') } if (data === 'fallen') this.end() }
+      wall.onmessage = ({ data }) => { if (data === 'drawn') this.tell({ seen: true }); if (data === 'flat') flat(); if (data === 'there') { performance.mark('the wall is there'); this.page.classList.add('there') } if (data === 'fallen') this.end() }
       const file = (name: string) => new URL(`title/${name}.avif`, document.baseURI).href
-      wall.postMessage({ canvas: given, painting: file('painting'), pieces: file('pieces'), size: this.size(), still: this.still, share: 0.2 } satisfies First, [given])
+      wall.postMessage({ canvas: given, painting: file('painting'), pieces: file('pieces'), size: this.size(), still: this.still, share: 0.2, paced: navigator.vendor?.startsWith('Apple') ?? false } satisfies First, [given])
       return wall
     } catch (error) {
       console.warn('The wall of tiles is missing:', error)
