@@ -12,7 +12,8 @@ A bicycle ride through the centre of Madrid in the browser. It begins before a w
 | ![Sunset over the Casa de Campo from the railing of the Royal Palace](docs/palace.webp) | ![The Gran Vía and the Telefónica tower in the evening](docs/telefonica.webp) |
 | ![Great houses of the 1920s on the Gran Vía](docs/houses.webp) | ![Riding down the Calle de la Cava Baja after a shower](docs/cava-baja.webp) |
 | ![People at a café table and out for a walk on the Gran Vía](docs/terrace.webp) | ![The Gran Vía in the afternoon, a bus coming up the street](docs/afternoon.webp) |
-| ![The Metrópolis building at dusk, a table outside a restaurant and pigeons around a bench](docs/metropolis.webp) | ![The Plaza Mayor in the afternoon with its terraces and arcades](docs/plaza-mayor.webp) |
+| ![The Metrópolis building at dusk, a table outside a restaurant and pigeons around a bench](docs/metropolis.webp) | ![The Casa de la Panadería with its painted front on the Plaza Mayor](docs/panaderia.webp) |
+| ![The Plaza Mayor in the evening: people on the bench round one of the great lamps](docs/plaza-mayor.webp) | ![Under the arcades of the Plaza Mayor](docs/arcades.webp) |
 | ![The Puerta del Sol at dusk: the glass dome over the way down to the trains, benches and awnings](docs/sol.webp) | ![The neon sign over the Puerta del Sol, mirrored in the puddles](docs/sol-sign.webp) |
 | ![The Palacio de Cibeles behind a zebra crossing](docs/cibeles.webp) | ![The crowd on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
 
@@ -70,6 +71,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/city/thing.ts`, `shape.ts` | Things built in code. Each one says which holes it cuts into the pavement, where nobody can ride or walk, where people sit, which lamps it brings, and how it is built |
 | `src/city/mouths.ts` | The ways down to the Metro, all over the city: a hole in the pavement, steps, a railing and an arch |
 | `src/city/sol` | The Puerta del Sol: the station under its glass dome, long benches, awnings, the Mariblanca, kiosks, kilometre zero, the lights in the basin and the neon sign. The places are those of the street map |
+| `src/city/mayor` | The Plaza Mayor: one house round the whole square on open arcades, the ways in under their arches, the painted Casa de la Panadería and the Casa de la Carnicería, slate roofs, the four great lamps with their benches, and the net of bands in the paving. `tools/city/mayor.py` cuts the houses of the cadastre to fit |
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
 | `src/core/load.ts`, `loader.ts`, `src/needs.ts` | Every file of the first picture is asked for at once; workers fetch, unpack and decode it beside the main thread while the city is built |
 | `src/core/pack.ts` | Reads what `tools/assets/pack.py` writes: numbers as small steps from one to the next, which weigh a fraction of plain ones |

@@ -18,10 +18,10 @@ Places come from `data/raw/osm.json` and the cadastre, shapes from photographs (
 
 - [x] T1 (S2, S4, S7) The ring: one height, front line, open arcades and nine ways in the city data; roofs with dormers. Inline.
 - [x] T2 (S3, S4, S7) Arcades and arches: pillars, vaults, lanterns, shops behind, light under the roof, nothing hidden from in there. Inline. T1 and T2: `cdd99f8`.
-- [x] T3 (S1, S7) Casa de la Panadería with its paintings. Inline.
+- [x] T3 (S1, S7) Casa de la Panadería with its paintings. Inline. T3 and T4: `1cdc89b`.
 - [x] T4 (S5) Casa de la Carnicería. Inline.
-- [ ] T5 (S6, S7) Lamps with benches, paving, parasols. Inline.
-- [ ] T6 (S7) Light, people, pace, comparison with photographs, README. Inline.
+- [x] T5 (S6, S7) Lamps with benches, paving, parasols. Inline. `9c4ab11`.
+- [x] T6 (S7) Light, people, pace, comparison with photographs, README. Inline. `3c84bc5`, `bdcf669`, pictures and text in the commit after them.
 
 ## Log
 
@@ -33,3 +33,7 @@ Places come from `data/raw/osm.json` and the cadastre, shapes from photographs (
 - L6 T1, T2: the tests of the ring were red with the old data and are green with the new; pictures of all ten ways from both sides, the walk by day and in the evening. Found on the way: a light shaft of the cadastre stood as a post in one passage, thin tails of neighbouring houses walled up two others; both are cut in the builder. The light is baked anew at the end (T6), until then the game works it out by itself.
 - L7 T3: the paintings come from pictures in the public domain (Burne-Jones, De Morgan and their time, on Wikimedia Commons), graded and brushed to look like frescoes.
 - L8 T3, T4: `tests/mayor.test.ts` asserts that no painting covers one of the 31 windows, that eighteen figures hang once each and that the sheet is cut where the script paints it. Compared with photographs from the square, at eye level before the arms, by day and in the evening. Added while looking: two-leaf white shutters and evening floodlight on the fronts of the square (facade.ts), one floodlight formula for all (light/flood.ts).
+- L9 T5: the tests of floor, lamps, benches and terraces were written first. The paving is measured in the picture from the air (PNOA): dark bands every 16.3 m along the north front and every 11 m before it, light ones between them, four lamps on crossings of dark ones, grates. The setts are the size of those in the photographs. No bar puts out tables before the two great houses, as in the picture from the air, so that the painted front is free to look at.
+- L10 T6: "Casa de la Panadería" is a sight to find, as was done with the station and the Mariblanca at the Puerta del Sol.
+- L11 T6: light baked anew, `tools/light.mjs check` says it belongs to the city; the game is ready in 8 s instead of 19 s with the old files. 60 pictures a second on a ride across the square in the evening and under the north arcade by day (1280x720), 54 at worst in the last second of the latter. Found while looking: puddles under the arcades (now dry), and "Calle de Toledo" under the map while standing in the square (now "Plaza Mayor").
+- L12 Checks at the end: the whole test suite, types, build, the production build opened with its title page and a ride in the square without an error. Not built: the painters' stands before the Carnicería, not asked for.
