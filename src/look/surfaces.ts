@@ -1,5 +1,6 @@
 /** Photographed surfaces in layers of one texture, and the sky. */
 import * as THREE from 'three/webgpu'
+import { handOver } from '../core/lean'
 import { bytes, json, picture, squares } from '../core/load'
 import { heaven } from '../needs'
 import { horizon, level, mist, type Hour } from '../light/hour'
@@ -23,7 +24,7 @@ function stack(size: number, deep: number, count: number, colour: boolean) {
   t.anisotropy = 8
   return t
 }
-const fill = (t: THREE.DataArrayTexture, data: Uint8Array) => { (t.image as any).data = data; t.needsUpdate = true }
+const fill = (t: THREE.DataArrayTexture, data: Uint8Array) => { (t.image as any).data = data; handOver(t).needsUpdate = true }
 
 /** A direction from its bearing and its height, both in degrees. */
 const toward = (bearing: number, high: number) => { const b = (bearing * Math.PI) / 180, h = (high * Math.PI) / 180; return new THREE.Vector3(Math.sin(b) * Math.cos(h), Math.sin(h), -Math.cos(b) * Math.cos(h)) }
@@ -52,9 +53,9 @@ export class Look {
 
   /** The city can be built with it from now on; its pictures follow. */
   async load(hour: Hour) {
-    const info = (this.info = await json<any>('look/look.json'))
-    this.colour = stack(info.size, info.size, info.layers.length, true)
-    this.relief = stack(info.size, info.size, info.layers.length, false)
+    const info = (this.info = await json<any>('look/look.json')), size = info.size
+    this.colour = stack(size, size, info.layers.length, true)
+    this.relief = stack(size, size, info.layers.length, false)
     this.rooms = stack(1024, 512, ROOMS, true)
     this.rooms.wrapS = this.rooms.wrapT = THREE.ClampToEdgeWrapping
     this.mean = info.mean.map((m: number[]) => m.map((c) => Math.pow(c, 2.2)))
@@ -78,9 +79,9 @@ export class Look {
     return this
   }
   private async surfaces(info: any) {
-    const [colour, relief] = await Promise.all([squares('look/surface-colour.avif', info.size), squares('look/surface-relief.avif', info.size)])
+    const size = info.size, [colour, relief] = await Promise.all([squares('look/surface-colour.avif', size), squares('look/surface-relief.avif', size)])
     // Cut-out layers bring what they cover along with their relief; the colour is where it is asked for.
-    const each = info.size * info.size
+    const each = size * size
     for (const layer of info.cut) for (let i = layer * each; i < (layer + 1) * each; i++) colour.data[i * 4 + 3] = relief.data[i * 4 + 2]
     fill(this.colour, colour.data)
     fill(this.relief, relief.data)
@@ -99,9 +100,11 @@ export class Look {
     this.hang(sky)
     this.spin(hour)
   }
+  /** The next time this hour comes its sky is fetched again: it goes once it hangs. */
   private hang({ sky, light }: { sky: ImageBitmap; light: Uint16Array }) {
+    const { hour } = this
     this.sky.image = sky as any
-    this.sky.needsUpdate = true
+    handOver(this.sky, () => { delete this.skies[hour] }).needsUpdate = true
     ;(this.light.image as any).data = light
     this.light.needsUpdate = true
     this.light.needsPMREMUpdate = true

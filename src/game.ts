@@ -23,7 +23,8 @@ import { Streets, type Places } from './city/streets'
 import { buildTrees } from './city/trees'
 import { bounded } from './core/bounds'
 import { all, hung } from './core/hung'
-import { json, line as files } from './core/load'
+import { sparing, unburden } from './core/lean'
+import { json, line as files, loaded } from './core/load'
 import { needs } from './needs'
 import { SunShadow } from './light/shadow'
 import { Aside } from './light/aside'
@@ -75,6 +76,7 @@ export async function start(title: Title) {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   await renderer.init()
   bundlesFirst(renderer)
+  sparing(renderer)
   // The picture is developed in look/post.ts.
   renderer.toneMapping = THREE.NoToneMapping
   renderer.shadowMap.enabled = true
@@ -247,11 +249,14 @@ export async function start(title: Title) {
   // Shaders are made while the last pictures are still on their way.
   title.say('streets', 'opening the streets')
   await post.compile()
+  unburden(renderer, scene)
   if (files().share < 1) title.fetched(files().share)
   await Promise.all([look.ready, facades.ready, all()])
+  loaded()
   files().onCome = () => {}
   title.say('streets', 'opening the streets')
   await post.warm()
+  unburden(renderer, scene)
   rider.bicycle.visible = mode === 'ride'
   // The city moves behind the title page until somebody wants to ride.
   void title.ready().then((from) => {

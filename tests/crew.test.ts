@@ -38,4 +38,10 @@ describe('a crew of workers', () => {
     crew(hands).dismiss()
     expect(hands.every((h) => h.gone)).toBe(true)
   })
+  it('does what still comes itself once it has sent its workers home, also what they had begun', async () => {
+    const here: number[] = [], c = crew([new Hand(), new Hand()], here), begun = c.do(3)
+    c.dismiss()
+    expect([await begun, await c.do(4)]).toEqual([6, 8])
+    expect(here).toEqual([3, 4])
+  })
 })
