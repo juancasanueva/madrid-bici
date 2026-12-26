@@ -1,8 +1,8 @@
 /** The front of the bicycle as its rider sees it, with the hands on it, from tools/assets/cockpit.py and hands.py. */
 import * as THREE from 'three/webgpu'
 import * as TSL from 'three/tsl'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { bytes } from '../core/load'
+import { hung } from '../core/hung'
+import { packed, type Pack } from '../core/load'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
 import { cameraPosition, clamp, cross, dFdx, dFdy, float, max, mix, normalGeometry, normalWorldGeometry, normalize, positionLocal, positionWorld, reflect, smoothstep, texture, uv, vec3, type Node } from '../look/tsl'
@@ -12,6 +12,36 @@ const { modelWorldMatrix, vertexColor } = TSL as any
 /** The steering axis passes here; the wheel turns about its axle. Both as in tools/assets/cockpit.py. */
 export const PIVOT = new THREE.Vector3(0, 0, -0.55)
 export const AXLE = new THREE.Vector3(0, 0.335, -0.8)
+
+/** Its pictures: the wear of all parts, the glove and the bare arm. */
+export const PAGES = { bake: 'look/cockpit-bake.webp', glove: 'look/cockpit-glove.webp', gloveRelief: 'look/cockpit-glove-n.webp', skin: 'look/cockpit-skin.webp', skinRelief: 'look/cockpit-skin-n.webp' }
+type Pages = Record<keyof typeof PAGES, THREE.Texture>
+
+function page(path: string, colour: boolean) {
+  const t = hung(path)
+  if (colour) t.colorSpace = THREE.SRGBColorSpace
+  t.flipY = false
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+
+interface Part { name: string; material: string; geometry: THREE.BufferGeometry }
+/** What tools/assets/pack.py has packed: a part for every material of everything that moves on its own. */
+export function parts({ of, about }: Pack): Part[] {
+  return (about.things as { name: string; material: string; corners: [number, number]; faces: [number, number] }[]).map(({ name, material, corners: [first, many], faces: [from, long] }) => {
+    const geometry = new THREE.BufferGeometry(), normal = new Int8Array(many * 4), color = new Uint8Array(many * 4)
+    for (let i = 0; i < many; i++) {
+      for (let k = 0; k < 3; k++) { normal[i * 4 + k] = of.normal[(first + i) * 3 + k]; color[i * 4 + k] = of.shade[first + i] }
+      color[i * 4 + 3] = 255
+    }
+    geometry.setAttribute('position', new THREE.BufferAttribute(of.at.slice(first * 3, (first + many) * 3), 3))
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true))
+    geometry.setAttribute('uv', new THREE.BufferAttribute(of.spot.slice(first * 2, (first + many) * 2), 2, true))
+    geometry.setAttribute('color', new THREE.BufferAttribute(color, 4, true))
+    geometry.setIndex(new THREE.BufferAttribute(of.faces.slice(from, from + long), 1))
+    return { name, material, geometry }
+  })
+}
 
 interface Finish { albedo: Node; rough: Node | number; metal?: Node | number; crease?: Node; glow?: Node; shine?: Node | number; normal?: Node }
 
@@ -83,27 +113,25 @@ export class Cockpit {
 
   static async load(rider: Rider, light: Light) {
     const cockpit = new Cockpit()
-    const file = await new GLTFLoader().parseAsync(await bytes('models/cockpit.glb'), '')
-    file.scene.updateMatrixWorld(true)
-    const made = new Map<string, THREE.Material>()
-    file.scene.traverse((o) => {
-      const mesh = o as THREE.Mesh
-      if (!mesh.isMesh) return
-      const old = mesh.material as THREE.MeshStandardMaterial
-      if (!made.has(old.name)) {
-        const leather = old.name === 'glove'
-        made.set(old.name, light.dress(new THREE.MeshStandardNodeMaterial({ side: leather ? THREE.DoubleSide : THREE.FrontSide }), { normal: normalWorldGeometry, ...cockpit.finish(old, light) }))
+    const pages = Object.fromEntries(Object.entries(PAGES).map(([name, path]) => [name, page(path, name === 'glove' || name === 'skin')])) as Pages
+    const made = new Map<string, THREE.Material>(), groups = new Map<string, THREE.Group>()
+    for (const { name, material, geometry } of parts(await packed('models/cockpit.bin.gz'))) {
+      if (!made.has(material)) {
+        const leather = material === 'glove'
+        made.set(material, light.dress(new THREE.MeshStandardNodeMaterial({ side: leather ? THREE.DoubleSide : THREE.FrontSide }), { normal: normalWorldGeometry, ...cockpit.finish(material, pages, light) }))
       }
-      mesh.material = made.get(old.name)!
+      const mesh = new THREE.Mesh(geometry, made.get(material)!)
       mesh.receiveShadow = true
       mesh.castShadow = true
       mesh.layers.enable(1)
       mesh.frustumCulled = false
-    })
+      if (!groups.has(name)) groups.set(name, new THREE.Group())
+      groups.get(name)!.add(mesh)
+    }
     rider.bar.position.copy(PIVOT)
-    for (const part of [...file.scene.children]) {
-      if (part.name.startsWith('frame')) { rider.bicycle.add(part); continue }
-      if (part.name.startsWith('wheel')) {
+    for (const [name, part] of groups) {
+      if (name === 'frame') { rider.bicycle.add(part); continue }
+      if (name === 'wheel') {
         // The wheel turns about its own axle.
         cockpit.wheel.position.copy(AXLE).sub(PIVOT)
         part.position.copy(AXLE).negate()
@@ -118,21 +146,21 @@ export class Cockpit {
   }
 
   /** How each part takes the light: worn edges, dust where it settles, hands that have held many bars. */
-  private finish(old: THREE.MeshStandardMaterial, light: Light): Finish {
+  private finish(name: string, pages: Pages, light: Light): Finish {
     const look = light.look, at = positionLocal.xy.add(positionLocal.zx)
     const c = (r: number, g: number, b: number): Node => vec3(r, g, b)
-    if (old.name === 'glove' || old.name === 'skin') {
-      const leather = old.name === 'glove', albedo = texture(old.map!, uv()).rgb, shade = vertexColor().rgb
-      const normal = relief(old.normalMap!, leather ? 1.15 : 0.8)
+    if (name === 'glove' || name === 'skin') {
+      const leather = name === 'glove', albedo = texture(pages[name], uv()).rgb, shade = vertexColor().rgb
+      const normal = relief(leather ? pages.gloveRelief : pages.skinRelief, leather ? 1.15 : 0.8)
       // Between skin and skin the shade is red, not grey.
       const crease = shade.r
       return leather
         ? { albedo, rough: clamp(float(0.7).sub(albedo.r.mul(0.35)), 0.45, 0.8), normal, crease, shine: 0.035, glow: strip(light, 0.45).sky.mul(crease).mul(0.03) }
         : { albedo: albedo.mul(mix(vec3(1.06, 0.86, 0.8), vec3(1), crease)), rough: 0.5, normal, crease, shine: 0.028 }
     }
-    if (old.name === 'screen') return { albedo: c(0.006, 0.007, 0.008), rough: 0.09, glow: texture(this.screen, uv()).rgb.mul(1.9) }
-    if (old.name === 'label') return { albedo: texture(plates(), uv()).rgb.mul(look.grain(S.plaster, at.mul(5)).g.mul(0.25).add(0.75)), rough: 0.34, shine: 0.05 }
-    const baked = texture(old.aoMap!, uv())
+    if (name === 'screen') return { albedo: c(0.006, 0.007, 0.008), rough: 0.09, glow: texture(this.screen, uv()).rgb.mul(1.9) }
+    if (name === 'label') return { albedo: texture(plates(), uv()).rgb.mul(look.grain(S.plaster, at.mul(5)).g.mul(0.25).add(0.75)), rough: 0.34, shine: 0.05 }
+    const baked = texture(pages.bake, uv())
     const crease = baked.r.mul(0.85).add(0.15), edge = baked.g.mul(smoothstep(0.35, 0.85, baked.b)).toVar(), hollow = baked.b.oneMinus()
     const fine = look.grain(S.concrete, at.mul(7)).g, broad = look.grain(S.plaster, at.mul(1.7)).g
     const smudge = smoothstep(0.8, 1.3, broad.mul(0.6).add(fine.mul(0.4)))
@@ -146,7 +174,7 @@ export class Cockpit {
     }
     // Lacquer and mouldings show the same strip faintly.
     const coat = (soft: number, strength: number) => strip(light, soft).sky.mul(strength).mul(crease)
-    switch (old.name) {
+    switch (name) {
       case 'metal': return { ...shiny(dusty(c(0.36, 0.375, 0.4).mul(fine.mul(0.3).add(0.72)), 0.25), 0.3, 1.5), rough: float(0.3).add(smudge.mul(0.2)).add(dust.mul(0.2)), metal: float(1).sub(dust.mul(0.4)), crease }
       case 'steel': return { ...shiny(c(0.42, 0.425, 0.44).mul(fine.mul(0.3).add(0.72)), 0.25, 1.5), rough: float(0.34).add(smudge.mul(0.25)), metal: 1, crease }
       case 'brass': return { ...shiny(mix(c(0.6, 0.43, 0.18), c(0.34, 0.24, 0.12), smudge.mul(0.55)), 0.16, 1.8), rough: float(0.2).add(smudge.mul(0.28)), metal: 1, crease }

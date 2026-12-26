@@ -1,13 +1,10 @@
-import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { STAY } from '../src/city/crowd'
-import { opened, PIECE, STAYS, type Head } from '../src/city/people'
+import { PIECE, STAYS, type Head } from '../src/city/people'
+import { moved } from '../src/core/moves'
+import { pack as packed } from './files'
 
-const head: Head = JSON.parse(readFileSync('public/models/people.json', 'utf8'))
-const raw = gunzipSync(readFileSync('public/models/people.bin.gz'))
-const body = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer
-const pack = opened(head, body)
+const { of: pack, about } = moved(packed('models/people.bin.gz')), head = about as Head
 const { bones, walk, stay, pictures } = head, WALKS = 3
 /** A place on a bone in some picture of a person's movements. */
 const at = (who: number, frame: number, bone: number, p: number[]) => {
@@ -55,10 +52,6 @@ describe('the pack of people', () => {
       return high.map((h, k) => h - low[k])
     }
     for (const p of head.people) { const fine = size(p, 0), far = size(p, 3); expect(Math.abs(far[1] - fine[1]), p.name).toBeLessThan(0.06); expect(Math.abs(far[0] - fine[0]), p.name).toBeLessThan(0.08) }
-  })
-  it('is refused when it does not belong to its list, as after half a download', () => {
-    expect(() => opened(head, body.slice(0, body.byteLength - 1000))).toThrow(/people/)
-    expect(() => opened({ ...head, index: head.index - 3 }, body)).toThrow(/people/)
   })
   it('gives everybody a scarf, a pack, a telephone and a glass to carry or leave at home', () => {
     head.people.forEach((p) => {

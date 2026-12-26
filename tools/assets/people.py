@@ -4,12 +4,11 @@ Sources, as published by Microsoft (MIT), under data/raw/rocketbox:
   fbx/<Name>.fbx                        the avatar at rest
   tex/<Name>__<id>_<part>_<kind>.png    its pictures, 1024 wide: body, head, opacity; color, normal, specular
   clips/<clip>.fbx                      the movements
-uv run --with ufbx,numpy,scipy,pillow,meshoptimizer python -I tools/assets/people.py [read] [pack] [picture]
+uv run --with ufbx,numpy,scipy,pillow,meshoptimizer,zopfli python -I tools/assets/people.py [read] [pack] [picture]
 """
 import ctypes
 import itertools
 import gc
-import gzip
 import json
 import os
 import subprocess
@@ -18,6 +17,9 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+
+sys.path.append(str(Path(__file__).resolve().parent))
+from moves import save as save_people
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW, WORK = ROOT / "data/raw/rocketbox", ROOT / "data/work/people"
@@ -780,19 +782,13 @@ def stretches():
     return out
 
 
-def planes(a, bytes_):
-    """Numbers as steps from one to the next, low bytes first, high bytes after: that packs well."""
-    d = np.diff(a.astype(np.int64), prepend=0)
-    return b"".join(((d >> (8 * k)) & 255).astype(np.uint8).tobytes() for k in range(bytes_))
-
-
 def pack():
     with ProcessPoolExecutor(6) as pool:
         return list(pool.map(one_person, range(len(WHO))))
 
 
 def write(made):
-    people, corner, index, parts = [], 0, 0, []
+    people, corner, index = [], 0, 0
     for about, v, lods, _ in made:
         about["lods"] = []
         about["first"], about["corners"] = corner, len(v["pos"])
@@ -803,27 +799,12 @@ def write(made):
         people.append(about)
         print(about["name"], "corners", about["corners"], "triangles", [x[1] // 3 for x in about["lods"]], "paces", about["paces"], "soles", about["lows"], "seat", about["seat"], "hand", BONES[about["hand"]])
     whole = {k: np.concatenate([m[1][k] for m in made]) for k in made[0][1]}
-    small = lambda a, s, k: (np.clip(a, -s, s) / s * k).round()
-    for column in small(whole["pos"], 2.2, 32767).T:
-        parts.append(planes(column, 2))
-    for column in small(whole["nor"], 1, 127).T:
-        parts.append(planes(column, 1))
-    for column in (whole["uv"] * 65535).round().T:
-        parts.append(planes(column, 2))
-    for column in np.column_stack([whole["joints"], whole["weights"]]).T:
-        parts.append(planes(column, 1))
-    parts.append(planes(np.concatenate([t for m in made for t in m[2]]), 2))
-    # The movements of a bone one after the other in time.
     f = np.stack([m[3] for m in made])
-    many = f.shape[1]
-    q = (f.transpose(0, 2, 3, 4, 1).reshape(-1) * 6000).round()
-    assert np.abs(q).max() < 32767
-    parts.append(planes(q, 2))
-    head = dict(people=people, bones=BONES, walk=WALK, stay=STAY, rate=RATE, pictures=many, corners=corner, index=index)
-    (ROOT / "public/models/people.json").write_text(json.dumps(head, separators=(",", ":")))
-    path = ROOT / "public/models/people.bin.gz"
-    path.write_bytes(gzip.compress(b"".join(parts), 9, mtime=0))
-    print("corners", corner, "triangles", index // 3, "movements", len(q) * 2 // 1024, "KB; packed", path.stat().st_size // 1024, "KB; movements alone", len(gzip.compress(parts[-1], 9)) // 1024, "KB")
+    head = dict(people=people, bones=BONES, walk=WALK, stay=STAY, rate=RATE, pictures=f.shape[1], corners=corner, index=index)
+    # Corners are counted through all people.
+    faces = np.concatenate([t.reshape(-1) + about["first"] for about, _, lods, _ in made for t in lods])
+    save_people(ROOT / "public/models/people.bin.gz", head, whole["pos"], (np.clip(whole["nor"], -1, 1) * 127).round(), (whole["uv"] * 65535).round(), whole["joints"], whole["weights"], faces, f)
+    print("corners", corner, "triangles", index // 3)
 
 
 # ---- pictures

@@ -1,7 +1,7 @@
 /** The people as they are drawn: two dozen bodies, their bones moved on the card, clothes dyed anew for everybody. */
 import * as THREE from 'three/webgpu'
 import { hung } from '../core/hung'
-import { bytes, json } from '../core/load'
+import { moving, type Pack } from '../core/load'
 import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
 import { SUN } from '../light/bake'
@@ -38,37 +38,6 @@ const LIGHT = new Set(['Female_Adult_08', 'Male_Adult_16', 'Female_Adult_01', 'F
 /** No room for a scarf under a hood. */
 const HOOD = new Set(['Male_Adult_18', 'Male_Adult_04'])
 
-/** Takes the pack apart: numbers are kept as steps from one to the next, low bytes first. A pack that does not belong to its list is refused. */
-export function opened(head: Head, body: ArrayBuffer) {
-  const raw = new Uint8Array(body), n = head.corners
-  let at = 0
-  const row = (out: { [i: number]: number }, long: number, size: 1 | 2, each = 1, first = 0, factor = 1, signed = false) => {
-    let v = 0
-    const most = size === 1 ? 0xff : 0xffff, half = (most + 1) / 2
-    for (let i = 0; i < long; i++) {
-      v = (v + raw[at + i] + (size === 2 ? raw[at + long + i] << 8 : 0)) & most
-      out[i * each + first] = (signed && v >= half ? v - most - 1 : v) * factor
-    }
-    at += long * size
-  }
-  const position = new Float32Array(n * 3), normal = new Int8Array(n * 4), uv = new Uint16Array(n * 2), joints = new Uint8Array(n * 4), weights = new Uint8Array(n * 4), index = new Uint32Array(head.index)
-  for (let k = 0; k < 3; k++) row(position, n, 2, 3, k, 2.2 / 32767, true)
-  for (let k = 0; k < 3; k++) row(normal, n, 1, 4, k, 1, true)
-  for (let k = 0; k < 2; k++) row(uv, n, 2, 2, k)
-  for (let k = 0; k < 4; k++) row(joints, n, 1, 4, k)
-  for (let k = 0; k < 4; k++) row(weights, n, 1, 4, k)
-  row(index, head.index, 2)
-  let from = 0
-  // Corners are counted person by person.
-  for (const p of head.people) for (const [, long] of p.lods) { for (let i = from; i < from + long; i++) index[i] += p.first; from += long }
-  // Movements lie in the order of time, and are asked for picture by picture.
-  const b = head.bones.length * 12, many = head.people.length * b * head.pictures, line = new Int16Array(many), frames = new Float32Array(many)
-  row(line, many, 2, 1, 0, 1, true)
-  if (at !== raw.length) throw new Error(`The people pack holds ${raw.length} bytes, but its list asks for ${at}`)
-  for (let p = 0, i = 0; p < head.people.length; p++) for (let k = 0; k < b; k++) for (let f = 0; f < head.pictures; f++, i++) frames[(p * head.pictures + f) * b + k] = line[i] / 6000
-  return { position, normal, uv, joints, weights, index, frames }
-}
-
 export class People {
   readonly herd: Herd
   readonly crowd: Crowd
@@ -82,12 +51,11 @@ export class People {
   private time = 0
 
   static async load(city: City, floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number) {
-    const [head, body] = await Promise.all([json<Head>('models/people.json'), bytes('models/people.bin.gz')])
-    return new People(city, floor, light, roads, poles, seats, count, head, body)
+    const { of, about } = await moving('models/people.bin.gz')
+    return new People(city, floor, light, roads, poles, seats, count, about, of)
   }
 
-  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, body: ArrayBuffer) {
-    const pack = opened(head, body)
+  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, pack: Pack['of']) {
     const given: Record<string, THREE.BufferAttribute> = {
       position: new THREE.BufferAttribute(pack.position, 3), normal: new THREE.BufferAttribute(pack.normal, 4, true), uv: new THREE.BufferAttribute(pack.uv, 2, true),
       joints: new THREE.BufferAttribute(pack.joints, 4), weights: new THREE.BufferAttribute(pack.weights, 4, true),

@@ -84,6 +84,8 @@ export const bytes = (path: string): Promise<ArrayBuffer> => line().get({ path, 
 export const floats = async (path: string) => new Float32Array(await bytes(path))
 export const json = async <T>(path: string): Promise<T> => JSON.parse(new TextDecoder().decode(await bytes(path)))
 export const packed = (path: string): Promise<Pack> => line().get({ path, kind: 'pack' })
+/** A pack of people with the movements of their bones. */
+export const moving = (path: string): Promise<Pack> => line().get({ path, kind: 'moves' })
 export const picture = (path: string, later = false): Promise<ImageBitmap> => line().get({ path, kind: 'picture' }, later)
 /** For surfaces that are painted while the city is built: they let what it is built from pass. */
 export const squares = (path: string, wide: number, deep = wide, woven = 0): Promise<Squares> => line().get({ path, kind: 'squares', wide, deep, woven }, true)

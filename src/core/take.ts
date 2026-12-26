@@ -1,3 +1,4 @@
+import { moved } from './moves'
 import { opened, type Pack } from './pack'
 
 /** Fetches a file and makes of it what the game wants, beside the main thread: see loader.ts. */
@@ -6,6 +7,8 @@ export type Job =
   | { path: string; kind: 'bytes' }
   /** Lists of numbers, see pack.ts. */
   | { path: string; kind: 'pack' }
+  /** The same with movements in it, see moves.ts. */
+  | { path: string; kind: 'moves' }
   /** A picture ready for the graphics card. */
   | { path: string; kind: 'picture' }
   /** The points of a picture that holds smaller ones in rows, one of these after the other. woven: so many times four grey ones at its head become the four channels of one. */
@@ -21,8 +24,8 @@ export async function take(job: Job, base: string): Promise<{ out: ArrayBuffer |
     const out = await unpacked(await answer.arrayBuffer())
     return { out, give: [out] }
   }
-  if (job.kind === 'pack') {
-    const out = opened(await unpacked(await answer.arrayBuffer()))
+  if (job.kind === 'pack' || job.kind === 'moves') {
+    const pack = opened(await unpacked(await answer.arrayBuffer())), out = job.kind === 'moves' ? moved(pack) : pack
     return { out, give: Object.values(out.of).map((l) => l.buffer) }
   }
   const image = await createImageBitmap(await answer.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
