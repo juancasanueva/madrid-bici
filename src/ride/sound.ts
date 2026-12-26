@@ -1,6 +1,7 @@
 /** Plays what the ears hear: recordings of the city, the few vehicles near by, and the bicycle itself. */
 import { dice } from '../core/dice'
 import { TOWERS } from '../city/towers'
+import { clatter } from './clatter'
 import { Ears, hear, reaches, side, Voices, type Ear, type Happening, type World } from './ears'
 
 type Cut = [from: number, to: number]
@@ -9,7 +10,7 @@ interface Table { beds: Record<Bed, Cut>; loops: Record<'fountain' | 'bus' | 'mo
 type Bed = (typeof BEDS)[number]
 const BEDS = ['people', 'terrace', 'traffic', 'sparrows'] as const
 /** How loud each is at its loudest. The loops all come at the same level. */
-const MIX = { people: 1.15, terrace: 1.4, traffic: 0.7, sparrows: 0.45, fountain: 0.9, motor: 1, roll: 1.3, single: 1.2, bicycle: 2.4, walls: 1, main: 0.5 }
+const MIX = { people: 1.15, terrace: 1.4, traffic: 0.7, sparrows: 0.45, fountain: 0.9, motor: 1, roll: 1.3, single: 1.2, bicycle: 2.4, walls: 1, shards: 0.26, main: 0.5 }
 /** So many vehicles near by sound for themselves. */
 const ENGINES = 5
 /** How often a recording is asked for, and the seconds between. */
@@ -243,6 +244,17 @@ export class Sound {
     s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 150; f.Q.value = 5
     g.gain.setValueAtTime(Math.min(hard, 1) * 1.1, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11)
     s.connect(f).connect(g).connect(this.main); s.start(t, Math.random() * 3, 0.12)
+  }
+  /** The tiles of the title page fall. */
+  shards() {
+    if (!this.on) return
+    this.wake()
+    const ctx = this.ctx!, fall = clatter(ctx.sampleRate), sound = ctx.createBuffer(2, fall[0].length, ctx.sampleRate), s = ctx.createBufferSource(), g = ctx.createGain()
+    fall.forEach((side, i) => sound.copyToChannel(side, i))
+    s.buffer = sound; g.gain.value = this.mix.shards
+    s.connect(g).connect(this.main)
+    g.connect(this.walls)
+    s.start()
   }
   bell() {
     this.wake()

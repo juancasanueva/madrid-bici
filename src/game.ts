@@ -241,6 +241,7 @@ export async function start(title: Title) {
     if (!from) return
     mode = 'fly'
     hud.toggle(false)
+    sound.shards()
     // Not at once: the key or the finger that started it would end the flight, too.
     setTimeout(() => { for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true }) }, 400)
   })
