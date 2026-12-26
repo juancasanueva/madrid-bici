@@ -7,6 +7,7 @@ import { GREAT, mitre, type Dressed, type Kit } from './kits'
 import { C } from './modules'
 import { BLADE, designShop, FRONT, HOMES, KIND, ROOMS, type Shop } from './shops'
 import { CARDS, SIGNS_A_TRADE } from './signs'
+import { inSquare } from './sol/places'
 import { Streets } from './streets'
 import { fronts, type Front } from './walls'
 
@@ -18,7 +19,9 @@ export const WAYS = ['none', 'brick', 'terrace', 'office', 'curtain', 'panel', '
 export type Way = (typeof WAYS)[number]
 export interface Style { manner: Manner; way: Way; wall: number; layer: number; trim: number; frame: number; slats: number; bay: number; wide: number; seed: number
   /** How a great house of 1900 to 1950 is put together, see great.ts. */
-  order: Order }
+  order: Order
+  /** One of a row that was drawn as one: no turret on it, no letters on its roof. */
+  plain?: boolean }
 /** What a wall is finished with; the shaders know them by these numbers. */
 export const FINISH = { plaster: 4, concrete: 5, brick: 6, stone: 8, slabs: 9, panels: 10, later: 11, mosaic: 12 }
 /** Height of the storeys between the shops and the first floor, metres. */
@@ -91,8 +94,12 @@ function recent(r: ReturnType<typeof dice>, seed: number, year: number, works: b
   return { ...base, wall: r.pick([0xe3ded3, 0xd9d2c4, 0xc9c3b8, 0xdcc9ae]), layer: r.pick([FINISH.plaster, FINISH.slabs]), trim: r.pick([0xe6e3dc, 0x4a4846, 0x8b6b4c]), frame: r.pick([BLACK, BLACK, ALUMINIUM]), bay: r.range(3.3, 4.2), wide: r.range(2.2, 2.9) }
 }
 
+/** The houses of the Puerta del Sol were drawn by one hand in 1857: pale plaster, white trim, balconies in rows. */
+const PALE = [0xeae2cf, 0xe5dac2, 0xeee9dc, 0xe7d6c2, 0xe2dccb]
+const ofSol = (plot: number, near: Style[]): Partial<Style> => { const r = dice(plot + 1857), free = PALE.filter((c) => near.every((o) => o.wall !== c)); return { manner: 'stone', way: 'none', order: 'palace', wall: r.pick(free.length ? free : PALE), trim: 0xf0ece1, frame: 0xefece2, slats: r.pick([0xbfae92, 0xcfc8b8]), layer: FINISH.plaster, bay: r.range(3.1, 3.4), wide: r.range(1.35, 1.5), plain: true } }
+
 /** The look of every house. Who stands wall to wall never gets the same colour, nor the same way of building in a like tone. */
-function stylesOf(blocks: Float32Array, walls: Float32Array) {
+export function stylesOf(blocks: Float32Array, walls: Float32Array) {
   const count = blocks.length / BLOCK.width, plot = (b: number) => blocks[b * BLOCK.width + BLOCK.plot]
   const beside = new Map<number, Set<number>>(), at = new Cells<number>(1, 0.5)
   const meet = (a: number, b: number) => { if (!beside.has(a)) beside.set(a, new Set()); beside.get(a)!.add(b) }
@@ -101,6 +108,8 @@ function stylesOf(blocks: Float32Array, walls: Float32Array) {
     at.each(x, z, (q) => { if (q !== p) { meet(p, q); meet(q, p) } })
     at.add(x, z, p)
   }
+  const square = new Set<number>(), pale = new Map<number, Style>()
+  for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 0 && inSquare((walls[i + 1] + walls[i + 3]) / 2, (walls[i + 2] + walls[i + 4]) / 2)) square.add(plot(walls[i]))
   const done = new Map<number, Style>(), out: Style[] = []
   for (let b = 0; b < count; b++) {
     const t = blocks.subarray(b * BLOCK.width, (b + 1) * BLOCK.width), id = t[BLOCK.plot]
@@ -109,6 +118,8 @@ function stylesOf(blocks: Float32Array, walls: Float32Array) {
     // The parts of one house may differ in height; what the first of them got holds for all.
     if (first && first.manner === st.manner && (first.order === 'none') === (st.order === 'none')) st = { ...first }
     else for (let go = 1; go < 9 && near.some((o) => o.wall === st.wall || (o.way !== 'none' && o.way === st.way && alike(o.wall, st.wall))); go++) st = styleOf(id, t[BLOCK.year], t[BLOCK.use], t[BLOCK.floors], t[BLOCK.flags], go, orders)
+    // Every part of them, however low the first one is.
+    if (square.has(id) && !(t[BLOCK.flags] >> 3)) { st = { ...st, ...(pale.get(id) ?? ofSol(id, near)) }; pale.set(id, st); if (t[BLOCK.floors] < 3) st = { ...st, order: 'none' } }
     if (!first) done.set(id, st)
     out.push(st)
   }

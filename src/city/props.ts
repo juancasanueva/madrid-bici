@@ -1,4 +1,4 @@
-/** Everything that stands in the streets: lamps, lights, benches, bins, stops, stairs to the metro, terraces. */
+/** Everything that stands in the streets: lamps, lights, benches, bins, stops, terraces. */
 import * as THREE from 'three/webgpu'
 import { Cells } from '../core/cells'
 import { dice } from '../core/dice'
@@ -45,7 +45,7 @@ export function bulbs(shape: THREE.BufferGeometry, part = PART.milk) {
 export interface Pole { x: number; z: number; r: number }
 /** What else gives light: metres before the thing, height over the street, light below it, colour, reach. */
 const GLEAMS: Record<string, [number, number, number, [number, number, number], number]> = {
-  cross: [0.7, 3.6, 0.2, [0.12, 1, 0.38], 9], mupi: [0, 1.6, 0.3, [0.92, 0.97, 1], 7], shelter: [0.4, 2.2, 0.42, [0.92, 0.97, 1], 8], kiosk: [1.4, 2.1, 0.5, [1, 0.88, 0.7], 8], booth: [1.1, 2, 0.4, [1, 0.88, 0.7], 6], metro: [0, 2.2, 0.35, [1, 0.94, 0.84], 8],
+  cross: [0.7, 3.6, 0.2, [0.12, 1, 0.38], 9], mupi: [0, 1.6, 0.3, [0.92, 0.97, 1], 7], shelter: [0.4, 2.2, 0.42, [0.92, 0.97, 1], 8], kiosk: [1.4, 2.1, 0.5, [1, 0.88, 0.7], 8], booth: [1.1, 2, 0.4, [1, 0.88, 0.7], 6],
 }
 const SIGNAL = [[1, 0.08, 0.04], [1, 0.5, 0.06], [0.08, 1, 0.45]]
 const CANVAS = [0x7a2a24, 0x2f4a3a, 0xc9bfa8, 0x23405e, 0x8a7a56, 0x3a3a3c, 0xb5532f, 0xd8d0bc].map((h) => new THREE.Color(h))
@@ -74,7 +74,8 @@ const poster = (sheet: THREE.Texture, at: Node, way: Node, seed: Node): Node => 
 
 const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Independencia|Cánovas|España|Colón|la Lealtad)|Calle Mayor|Calle del Arenal|Plaza de (Oriente|Isabel II)|Plaza Mayor)/
 
-export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
+/** kept: places that belong to something else already. */
+export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads, kept: Pole[] = []) {
   const shapes = await models('models/street.bin.gz', (m) => PART[m] ?? 0), prints = hung('look/posters.webp')
   prints.colorSpace = THREE.SRGBColorSpace
   prints.flipY = false
@@ -83,8 +84,8 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   for (const [name, shape] of await models('models/clutter.bin.gz', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
   for (const [name, shape] of roofShapes()) shapes.set(name, shape)
   shapes.set('cross', cross())
-  const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, dock: 170, cross: 260, kiosk: 340, booth: 260, mupi: 300, pot: 130, jar: 90, planter: 150, kick: 120, meter: 110, menu: 90, pigeon: 48, chimney: 420, stack: 420, hut: 700, aerial: 190, cooler: 200, skylight: 320 }
-  const names = [...shapes.keys()].filter((n) => !n.endsWith('__far') && n !== 'tub')
+  const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, shade: 300, dock: 170, cross: 260, kiosk: 340, booth: 260, mupi: 300, pot: 130, jar: 90, planter: 150, kick: 120, meter: 110, menu: 90, pigeon: 48, chimney: 420, stack: 420, hut: 700, aerial: 190, cooler: 200, skylight: 320 }
+  const names = [...shapes.keys()].filter((n) => !n.endsWith('__far') && n !== 'tub' && n !== 'metro')
   const kinds: Kind[] = names.map((name) => {
     const far = shapes.get(`${name}__far`)
     return { name, shapes: far ? [shapes.get(name)!, far] : [shapes.get(name)!], until: far ? [24, ends[name] ?? 150] : [ends[name] ?? 150], shadow: far ? 1 : 0 }
@@ -114,10 +115,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   const { town } = city
 
   // Stairs and stops first, they need the most room.
-  for (const [x, z, a] of town.metro) if (wall(x, z) > 2.6 && road(x, z) < -1.6) {
-    const t = facing(a + Math.PI / 2)
-    if (put('metro', x, z, t, 0, { pad: 2.6 })) for (const [u, v] of [[-1.7, -1.9], [-1.7, 0], [-1.7, 1.9], [1.7, -1.9], [1.7, 0], [1.7, 1.9], [0, -2.3], [-0.9, -2.3], [0.9, -2.3]]) poles.push({ x: x + u * Math.cos(t) - v * Math.sin(t), z: z + u * Math.sin(t) + v * Math.cos(t), r: 0.45 })
-  }
+  for (const p of kept) claim(p.x, p.z, p.r)
   for (const [x, z, a] of town.stops) {
     const bx = x - Math.cos(a) * 0.5, bz = z - Math.sin(a) * 0.5
     if (wall(bx, bz) > 1.9 && put('shelter', bx, bz, facing(a), 0, { pad: 1.9, tint: CANVAS[Math.floor(Math.abs(x)) % 8] })) for (const u of [-1.7, 0, 1.7]) poles.push({ x: bx - Math.sin(a) * u, z: bz + Math.cos(a) * u, r: 0.5 })

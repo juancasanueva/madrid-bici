@@ -397,6 +397,8 @@ export class Crowd {
       const a = w.heading + this.rnd.range(-1.3, 1.3) * (1 + tries * 0.25), far = this.rnd.range(12, 34), dx = Math.sin(a), dz = -Math.cos(a)
       let free = true
       for (let d = 1.5; d < far && free; d += 1.5) { const x = w.x + dx * d, z = w.z + dz * d; free = ground.wall(x, z) > 1.2 && ground.road(x, z) < -0.8 && ground.firm(x, z) }
+      // Nor through a bench, or a kiosk.
+      for (let d = 0.8; d < far && free; d += 0.6) { const x = w.x + dx * d, z = w.z + dz * d; for (const p of this.around(this.posts, x, z, 4, this.obstacles)) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + 0.25) ** 2) { free = false; break } }
       if (!free) continue
       w.doing = 'roam'; w.since = 0; w.goal = [w.x + dx * far, w.z + dz * far]
       return true

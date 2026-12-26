@@ -1,0 +1,35 @@
+/** Things built in code that stand free in the streets, each with all that the rest of the city has to know of it. */
+import type { Lamp } from '../light/lamps'
+import type { Hole } from './hole'
+import type { Pole } from './props'
+import type { Seat } from './seats'
+import type { P3, Shape } from './shape'
+
+export interface Thing {
+  name: string
+  /** Where the pavement is open. */
+  holes: Hole[]
+  /** What wheels and feet keep out of. */
+  posts: Pole[]
+  /** What it takes from other things of the street. */
+  room: Pole[]
+  lamps: Lamp[]
+  seats?: (ground: (x: number, z: number) => number) => Seat[]
+  /** Puts it together, where it belongs on the map; gives back its panes of clear glass. ground: how high the pavement lies at a place. */
+  build(s: Shape, ground: (x: number, z: number) => number): P3[][] | void
+}
+
+export type Spot = [number, number]
+/** A place u to the right of a thing and w before it, on the map. */
+export const turned = (m: { x: number; z: number; turn: number }, u: number, w: number): Spot => [m.x + u * Math.cos(m.turn) - w * Math.sin(m.turn), m.z + u * Math.sin(m.turn) + w * Math.cos(m.turn)]
+
+/** Posts of radius r along a line of places, so close that no wheel fits between two. */
+export function fence(line: Spot[], r: number, closed = false): Pole[] {
+  const out: Pole[] = [], step = r * 1.7
+  for (let i = 0; i + (closed ? 0 : 1) < line.length; i++) {
+    const [ax, az] = line[i], [bx, bz] = line[(i + 1) % line.length], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step))
+    for (let k = 0; k < n; k++) out.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, r })
+  }
+  if (!closed) out.push({ x: line[line.length - 1][0], z: line[line.length - 1][1], r })
+  return out
+}
