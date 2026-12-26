@@ -68,5 +68,8 @@ export function bays(side: number, ways: Way[]): Bay[] {
   return out
 }
 
+/** The four great lamps with their round benches, from the picture from the air. */
+export const LAMPS = [{ x: -440.9, z: 279.1 }, { x: -390.3, z: 276.4 }, { x: -388.2, z: 310.8 }, { x: -439.1, z: 314.1 }]
+
 /** Whether a place lies in the square or under the houses round it, or right behind them. */
 export const inMayor = (x: number, z: number) => SIDES.every((_, k) => on(k, x, z)[1] > -DEEP - 1.3)

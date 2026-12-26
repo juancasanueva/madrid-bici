@@ -55,9 +55,9 @@ export function compose(f: Front, ways: Way[]): Item[] {
   return [...under, ...(long / n < 2 ? [blank(LOW, HIGH - LOW)] : floors(Array.from({ length: n }, (_, i) => ({ u0: (long * i) / n, u1: (long * (i + 1)) / n, make: 'lintel' as const })), Math.round(f.x0 * 3 + f.z0)))]
 }
 
-/** The middle of every bay of the arcades that is not a way in, one after the other: before them stand the tables of the bars. */
+/** The middle of every bay of the arcades before which the tables of the bars may stand, one after the other: not in the ways, and not before the two great houses. */
 export function arcades(ways: Way[]) {
-  return SIDES.flatMap((s, k) => bays(k, ways).filter((b) => b.make !== 'great').map((b) => { const [x, z] = s.at((b.u0 + b.u1) / 2, 0); return { x, z, nx: -Math.sin(s.turn), nz: Math.cos(s.turn) } }))
+  return SIDES.flatMap((s, k) => bays(k, ways).filter((b) => b.make !== 'great' && !b.house).map((b) => { const [x, z] = s.at((b.u0 + b.u1) / 2, 0); return { x, z, nx: -Math.sin(s.turn), nz: Math.cos(s.turn) } }))
 }
 
 /** How high the wall of the shops is, over the pavement: up to where the vault begins. */

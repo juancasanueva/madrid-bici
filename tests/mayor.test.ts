@@ -2,12 +2,15 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BLOCK, KERB, wallTable } from '../src/city/data'
 import { PART } from '../src/city/kits'
-import { bays, CORNERS, corner, FLOOR, HIGH, LOW, OPEN, SIDES } from '../src/city/mayor/places'
-import { compose } from '../src/city/mayor/fronts'
+import { bays, CORNERS, corner, FLOOR, HIGH, LAMPS, LOW, on, OPEN, SIDES } from '../src/city/mayor/places'
+import { arcades, compose } from '../src/city/mayor/fronts'
+import { lamps } from '../src/city/mayor/lamps'
+import { GRATES, GRID, off } from '../src/city/mayor/paving'
 import { panaderia } from '../src/city/mayor/bakery'
 import { BROAD, FIGURES, PLATE, RIBBONS, ROSES, SKY, SLIM } from '../src/city/mayor/fresco'
 import { C } from '../src/city/modules'
 import { Shape } from '../src/city/shape'
+import { terraces } from '../src/city/terraces'
 import { fronts } from '../src/city/walls'
 import { pack, unpacked } from './files'
 import { land, road, town, wall } from './town'
@@ -92,5 +95,58 @@ describe('the paintings on the Casa de la Panadería', () => {
     cuts.forEach(([x, y, w, h], i) => { expect(x + w).toBeLessThanOrEqual(2048); expect(y + h).toBeLessThanOrEqual(2048); for (const [a, b, c, d] of cuts.slice(i + 1)) expect(x + w <= a || a + c <= x || y + h <= b || b + d <= y).toBe(true) })
     expect(py).toContain('CELL, PITCH = (224, 560), 227'); expect(py).toContain('BROAD, SLIM = (135, 6), (100, 6)')
     expect(Math.min(...s.tone)).toBeGreaterThanOrEqual(0); expect(Math.max(...s.tone)).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('the floor of the Plaza Mayor', () => {
+  it('has a lamp at four crossings of its dark bands, two by two', () => {
+    for (const { x, z } of LAMPS) { const [u, w] = on(0, x, z); expect(off(u, GRID.u)).toBeLessThan(1.85); expect(off(w, GRID.w)).toBeLessThan(1.85) }
+    expect(LAMPS.map(({ x, z }) => on(0, x, z).map((v, i) => Math.round((v - [GRID.u, GRID.w][i].first) / [GRID.u, GRID.w][i].next))).sort()).toEqual([[1, 1], [1, 4], [4, 1], [4, 4]])
+  })
+  it('has no grate under a lamp or a house', () => {
+    for (const [u, w, long, deep] of GRATES) {
+      for (const { x, z } of LAMPS) { const [a, b] = on(0, x, z); expect(Math.hypot(Math.max(Math.abs(a - u) - long / 2, 0), Math.max(Math.abs(b - w) - deep / 2, 0))).toBeGreaterThan(1.9) }
+      for (const s of [-1, 1]) for (const t of [-1, 1]) expect(wall(...SIDES[0].at(u + (s * long) / 2, w + (t * deep) / 2))).toBeGreaterThan(1)
+    }
+  })
+})
+
+describe('the great lamps of the Plaza Mayor', () => {
+  const ground = () => FLOOR, seats = lamps.seats!(ground)
+  it('stand in place of ordinary ones, out of the way of wheels', () => {
+    for (const l of LAMPS) {
+      expect(town.lamps.some(([x, z]) => Math.hypot(x - l.x, z - l.z) < 1)).toBe(true); expect(lamps.room.some((r) => Math.hypot(r.x - l.x, r.z - l.z) < 0.1 && r.r > 2)).toBe(true)
+      for (let a = 0; a < 6.28; a += 0.2) expect(lamps.posts.some((p) => Math.hypot(p.x - l.x - Math.cos(a) * 1.8, p.z - l.z - Math.sin(a) * 1.8) < p.r)).toBe(true)
+    }
+  })
+  it('have a round bench each, where all look away from the lamp and nobody sits on another', () => {
+    expect(seats.length).toBeGreaterThanOrEqual(48)
+    for (const s of seats) {
+      const l = LAMPS.reduce((a, b) => (Math.hypot(a.x - s.x, a.z - s.z) < Math.hypot(b.x - s.x, b.z - s.z) ? a : b)), r = Math.hypot(s.x - l.x, s.z - l.z)
+      expect(r).toBeGreaterThan(1.45); expect(r).toBeLessThan(1.85); expect(s.high - FLOOR).toBeCloseTo(0.45, 2)
+      expect(Math.sin(s.look) * (s.x - l.x) - Math.cos(s.look) * (s.z - l.z)).toBeCloseTo(r, 5)
+      for (const o of seats) if (o !== s) expect(Math.hypot(o.x - s.x, o.z - s.z)).toBeGreaterThan(0.65)
+    }
+  })
+  it('burn in five lanterns, one over the other four, high over everybody', () => {
+    expect(lamps.halos).toHaveLength(20)
+    for (const l of LAMPS) {
+      const own = lamps.halos!.filter((h) => Math.hypot(h.x - l.x, h.z - l.z) < 1.5).map((h) => h.y - FLOOR).sort()
+      expect(own).toHaveLength(5); expect(own[0]).toBeGreaterThan(6.5); expect(own[4]).toBeGreaterThan(own[3] + 0.4); expect(own[3] - own[0]).toBeLessThan(0.01)
+      expect(lamps.lamps.some((p) => Math.hypot(p.x - l.x, p.z - l.z) < 0.1 && p.power > 0.7)).toBe(true)
+    }
+  })
+  it('are built where they stand, faces turned out, and stay within their round', () => {
+    const s = new Shape(); lamps.build(s, ground)
+    expect(s.corners / 4).toBeLessThan(22000)
+    for (let i = 0; i < s.pos.length; i += 3) { const [x, y, z] = s.pos.slice(i, i + 3); expect(LAMPS.some((l) => Math.hypot(l.x - x, l.z - z) < 2)).toBe(true); expect(y).toBeGreaterThan(FLOOR - 0.5); expect(y).toBeLessThan(FLOOR + 9.5) }
+  })
+})
+
+describe('the terraces of the Plaza Mayor', () => {
+  const list = terraces([], arcades(town.arches), { wall, road, firm: () => true })
+  it('leave the view of the two great houses free and have one cloth, cream', () => {
+    expect(list.length).toBeGreaterThan(40); expect(new Set(list.map((t) => t.colour))).toEqual(new Set([7]))
+    for (const t of list) SIDES.forEach((_, k) => { const [u, w] = on(k, t.x, t.z), house = all[k].filter((b) => b.house); if (house.length && w < 14) expect(u < house[0].u0 + 5 || u > house[10].u1 - 5, `${k} ${u}`).toBe(true) })
   })
 })

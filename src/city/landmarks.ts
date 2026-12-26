@@ -19,7 +19,7 @@ import { clear, panes } from './panes'
 import type { Pole } from './props'
 import { FREE, Shape, STUFF, type P3 } from './shape'
 import { BASIN } from './sol/places'
-import type { Thing } from './thing'
+import type { Halo, Thing } from './thing'
 
 /** Without more it stands on the ground; or at the height `up`, on the roof of a house or level with its floor, or on the ground so many metres in front of it. */
 interface Spot { name: string; x: number; z: number; turn: number; up?: number; roof?: number; floor?: number; before?: number; size?: number; /** Its wall has no bays as near to it as this. */ clear?: number; /** Doors and loggias cut so deep into the house. */ deep?: number }
@@ -280,7 +280,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   // A model before a wall is open where its doors are: no bay behind it.
   const pieces = laid.pieces.filter((p) => !SPOTS.some((s) => s.clear && Math.hypot(s.x - p.x, s.z - p.z) < s.clear))
   /** The lanterns on the pillars of the railings, one at the far end of every piece. */
-  const lanterns: { x: number; y: number; z: number; r: number; tone: [number, number, number] }[] = []
+  const lanterns: Halo[] = []
   for (const [x0, z0, x1, z1] of RAILS) {
     const long = Math.hypot(x1 - x0, z1 - z0), n = Math.round(long / 5)
     for (let i = 0; i < n; i++) { const x = x0 + ((x1 - x0) * (i + 0.5)) / n, z = z0 + ((z1 - z0) * (i + 0.5)) / n; small.push(stand(shapes.get('rail')!, x, city.land.at(x, z) + KERB, z, Math.atan2(-(z1 - z0), -(x1 - x0)))) }
@@ -314,5 +314,6 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   group.name = 'landmarks'
   const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
   shining.push(...things.flatMap((t) => t.lamps))
+  lanterns.push(...things.flatMap((t) => t.halos ?? []))
   return { group, poles, parts, lanterns, shining, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
 }
