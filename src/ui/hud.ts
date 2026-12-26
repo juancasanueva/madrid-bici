@@ -1,26 +1,18 @@
-/** What lies over the picture: round map with the street's name, speed, sights found, the large map and a few hints. */
+/** What lies over the picture: round map with the street's name, speed, sights found, the large map, the settings and a few hints. */
 import type { Controls } from '../ride/controls'
 import type { City } from '../city/data'
 import { inside, Streets, type Places, type Sight } from '../city/streets'
 import { H, W } from '../city/data'
-import { other, type Hour } from '../light/hour'
+import { make } from './make'
 import { Round, sheet } from './map'
-
-const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, into: HTMLElement, text = '') => {
-  const e = document.createElement(tag)
-  e.className = name
-  e.textContent = text
-  into.append(e)
-  return e
-}
+import { Panel } from './panel'
 
 export class Hud {
   readonly root = document.getElementById('ui')!
   readonly found = new Set<string>(remembered())
   /** Asked for from the large map. */
   onGoTo: (x: number, z: number) => void = () => {}
-  onSound: () => void = () => {}
-  onHour: () => void = () => {}
+  readonly panel: Panel
   private readonly map: HTMLCanvasElement
   private readonly round: Round
   private readonly street: HTMLElement
@@ -32,8 +24,6 @@ export class Hud {
   private readonly me: HTMLElement
   private readonly pins = new Map<string, HTMLElement>()
   private readonly count: HTMLElement
-  private readonly soundButton: HTMLButtonElement
-  private readonly hourButton: HTMLButtonElement
   private until = 0
   private slow = 0
   private last = { x: 0, z: 0, heading: 0 }
@@ -56,10 +46,7 @@ export class Hud {
     this.card.setAttribute('role', 'status')
     this.hint = make('div', 'hint', this.root)
     const tools = make('div', 'tools', this.root)
-    this.soundButton = make('button', 'tool', tools, 'Sound on')
-    this.soundButton.onclick = () => this.onSound()
-    this.hourButton = make('button', 'tool', tools)
-    this.hourButton.onclick = () => this.onHour()
+    this.panel = new Panel(this.root, tools)
     this.count = make('button', 'tool', tools)
     this.count.onclick = () => this.toggle()
 
@@ -91,7 +78,7 @@ export class Hud {
     credits.target = '_blank'
     const close = make('button', 'close', this.large, 'Close')
     close.onclick = () => this.toggle(false)
-    addEventListener('keydown', (e) => { if (e.code === 'Escape') this.toggle(false) })
+    addEventListener('keydown', (e) => { if (e.code === 'Escape') { this.toggle(false); this.panel.toggle(false) } })
     controls.on((a) => { if (a === 'map') this.toggle() })
 
     if (controls.touch) {
@@ -110,6 +97,7 @@ export class Hud {
   toggle(on = !this.open) {
     this.large.classList.toggle('on', on)
     if (on) {
+      this.panel.toggle(false)
       this.me.style.left = `${((this.last.x + W / 2) / W) * 100}%`
       this.me.style.top = `${((this.last.z + H / 2) / H) * 100}%`
       this.me.style.transform = `rotate(${this.last.heading}rad)`
@@ -132,9 +120,6 @@ export class Hud {
     }
   }
   show(on: boolean) { this.root.classList.toggle('riding', on) }
-  sound(on: boolean) { this.soundButton.textContent = on ? 'Sound on' : 'Sound off' }
-
-  hour(now: Hour) { this.hourButton.textContent = now === 'evening' ? 'Evening' : 'Afternoon'; this.hourButton.title = `Change to the ${other(now)}` }
 
   help(touch: boolean) {
     this.hint.replaceChildren()

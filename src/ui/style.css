@@ -35,6 +35,27 @@ kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; bac
 .tool { padding: 7px 13px; border-radius: 9px; background: #14181c99; font-size: 13.5px; }
 .tool:hover, .close:hover { background: #14181cdd; }
 
+.panel { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 42px); right: max(18px, env(safe-area-inset-right)); width: min(300px, calc(100vw - 36px)); box-sizing: border-box; padding: 12px 8px 8px; border-radius: 14px; background: #14181ce8; box-shadow: 0 6px 26px #0006; visibility: hidden; opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .2s, visibility .2s; }
+/* Visible at once, or it could not take the focus. */
+.riding .panel.on { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition: opacity .2s, transform .2s, visibility 0s; }
+/* The keys wait until the settings are closed. */
+#ui:has(.panel.on) .hint { opacity: 0; }
+.head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 6px 10px; }
+.head h2 { margin: 0; font-size: 17px; font-weight: 750; }
+.shut { width: 32px; height: 32px; border-radius: 8px; font-size: 22px; line-height: 32px; text-align: center; color: #cfd6db; }
+.row { width: 100%; box-sizing: border-box; min-height: 48px; padding: 8px 10px; border-radius: 9px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.shut:hover, button.row:hover { background: #ffffff14; }
+.row b { font-weight: 600; white-space: nowrap; }
+.row small { display: block; font-size: 13px; color: #aeb7be; }
+.row i { position: relative; flex: none; width: 42px; height: 24px; border-radius: 12px; background: #ffffff38; transition: background .2s; }
+.row i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s, background .2s; }
+.row[aria-checked=true] i { background: #f6c65b; }
+.row[aria-checked=true] i::after { transform: translateX(18px); background: #14181c; }
+.either { display: flex; padding: 3px; border-radius: 9px; background: #ffffff1c; }
+.either button { padding: 6px 10px; border-radius: 7px; font-size: 13.5px; color: #dfe4e8; }
+.either button:hover { color: #fff; }
+.either [aria-pressed=true] { background: #f6c65b; color: #14181c; font-weight: 650; }
+
 .large { position: absolute; inset: 0; background: #0c0f12e6; display: grid; place-content: center; justify-items: center; gap: 12px; visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s; }
 .riding .large.on { visibility: visible; opacity: 1; pointer-events: auto; }
 .paper { position: relative; width: min(94vw, calc((100vh - 120px) * 1.6)); aspect-ratio: 1.6; border-radius: 10px; overflow: hidden; cursor: crosshair; pointer-events: auto; }
@@ -93,6 +114,7 @@ kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; bac
   .names { max-width: 42vw; }
   .pace b { font-size: 36px; }
   .pin span { display: none; }
+  #ui:has(.panel.on) .card { opacity: 0; }
   /* Below the two buttons. */
   .card { top: 62px; }
   .card.on ~ .hint { top: max(9%, 196px); }

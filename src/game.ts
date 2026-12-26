@@ -45,6 +45,7 @@ import { Herd } from './core/herd'
 import { bundlesFirst } from './core/order'
 import { Grass } from './city/grass'
 import { Jets } from './city/jets'
+import { drying, puddles } from './city/rain'
 import { Spray } from './city/spray'
 import { Leaves } from './city/leaves'
 import { Focus } from './ride/focus'
@@ -55,6 +56,7 @@ import { Sound, type Riding } from './ride/sound'
 import { straight, type Title } from './title/title'
 import { pane } from './title/wall'
 import { Hud } from './ui/hud'
+import { Settings } from './ui/settings'
 
 /** Where the ride begins: on the Gran Vía a little east of Callao, in the middle of the right lane, the Telefónica ahead. */
 const START = { x: -205, z: -236.5, heading: 1.67 }
@@ -63,7 +65,8 @@ const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
 
 export async function start(title: Title) {
   const query = new URLSearchParams(location.search)
-  const hour = hourOf(query.get('hour')), beat = listen()
+  const settings = new Settings(), hour = hourOf(query.get('hour') ?? settings.get('hour')), beat = listen()
+  puddles(settings.get('puddles'), true)
   if (!navigator.gpu) throw new Error('This browser has no WebGPU yet. Try a current Chrome, Edge or Safari.')
   files().onCome = (s) => title.fetched(s)
   files().ahead(needs(hour))
@@ -177,13 +180,20 @@ export async function start(title: Title) {
   const wake = () => sound.wake()
   addEventListener('pointerdown', wake)
   addEventListener('keydown', wake)
-  hud.onSound = () => hud.sound(sound.toggle())
-  day.onHour = (now) => { hud.hour(now); post.blink() }
-  hud.onHour = () => void day.turn()
-  hud.hour(hour)
+  const { panel } = hud
+  /** By the switch or by its key. */
+  const mute = () => { const on = sound.toggle(); settings.set('sound', on); panel.sound(on) }
+  sound.on = settings.get('sound')
+  panel.sound(sound.on)
+  panel.onSound = mute
+  panel.hour(hour)
+  day.onHour = (now) => { settings.set('hour', now); panel.hour(now); post.blink() }
+  panel.onHour = () => void day.turn()
+  panel.puddles(settings.get('puddles'))
+  panel.onPuddles = (on) => { settings.set('puddles', on); panel.puddles(on); puddles(on) }
   controls.on((a) => {
     if (a === 'bell') sound.bell()
-    if (a === 'sound') hud.sound(sound.toggle())
+    if (a === 'sound') mute()
     if (a === 'reset') land(bike.x, bike.z)
     if (a === 'hour') void day.turn()
   })
@@ -289,6 +299,7 @@ export async function start(title: Title) {
     if (focus.follow(middle())) fill()
     grass.follow(middle())
     clock.value += dt
+    drying(dt)
     const rider_ = mode === 'ride' || flight?.landing ? bike : nobody
     passer.value.set(rider_.x, 0, rider_.z)
     driving.step(dt, clock.value, [rider_, ...people.crossing()], focus)
