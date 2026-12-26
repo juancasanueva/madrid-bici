@@ -18,5 +18,8 @@ export const small = typeof document !== 'undefined' && typeof matchMedia !== 'u
 /** Points along the side of a halved picture. */
 export const dots = (whole: number) => (small ? whole / 2 : whole)
 
+/** So many steps sooner a halved picture is as coarse as the whole one. */
+export const sooner = small ? 1 : 0
+
 /** The same file for a small city. */
 export const lesser = (job: Job, on = small): Job => (on && HALVED.includes(job.path) ? { ...job, path: `small/${job.path}` } : job)

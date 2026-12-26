@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { evening } from '../light/hour'
 import { handOver } from '../core/lean'
 import { squares } from '../core/load'
-import { dots } from '../core/small'
+import { dots, sooner } from '../core/small'
 import { S, type Look } from '../look/surfaces'
 import { If, Fn, abs, atan, clamp, float, floor, fract, max, min, mix, normalize, pow, saturate, select, sin, smoothstep, step, texture, vec2, vec3, type Node } from '../look/tsl'
 import * as TSL from 'three/tsl'
@@ -137,7 +137,7 @@ export const seenRoom = (look: Look, layer: Node, at: Node, way: Node, half: Nod
   const fine = blur.mul(t.mul(0.25).add(1)).mul(dots(1024) / Math.PI).div(to.length()).log2().clamp(0, 7)
   // Further in, towards the middle of the rays, the colours of the whole ring are one.
   const lost = smoothstep(-0.02, 0.22, beyond), in_ = float(0.05).add(lost.mul(0.09))
-  return texture(look.rooms, vec2(mix(u, 0.5, smoothstep(0.1, 0.5, beyond).mul(0.8)).clamp(0.002, 0.998), v.clamp(in_, float(1).sub(in_)))).depth(layer).level(max(fine, lost.mul(3).add(smoothstep(-0.02, 0.03, beyond).mul(3.5)))).rgb
+  return texture(look.rooms, vec2(mix(u, 0.5, smoothstep(0.1, 0.5, beyond).mul(0.8)).clamp(0.002, 0.998), v.clamp(in_, float(1).sub(in_)))).depth(layer).level(max(fine, lost.mul(3).add(smoothstep(-0.02, 0.03, beyond).mul(3.5)).sub(sooner))).rgb
 }
 
 /** A window pane: the room behind, its curtains and the day's light falling in. */

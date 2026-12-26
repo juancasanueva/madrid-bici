@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { settled } from '../core/herd'
-import { small } from '../core/small'
+import { sooner } from '../core/small'
 import { BLOCK, H, W, type City, type Mesh } from './data'
 import { paving } from './mayor/paving'
 import { hollows, onTar, soak } from './rain'
@@ -296,7 +296,7 @@ export function buildRoofs(city: City, light: Light, air: THREE.Texture) {
   const lay = varying(attribute('lay', 'vec3')), at = positionWorld.xz, tiled = lay.z
   const near = positionWorld.sub(cameraPosition).length(), close = smoothstep(260, 60, near)
   // Close by the picture is too coarse: only its colours are kept.
-  const photo = texture(air, at.div(vec2(W, H)).add(0.5)), sharp = photo.rgb, soft = photo.level(small ? 2.2 : 3.2).rgb
+  const photo = texture(air, at.div(vec2(W, H)).add(0.5)), sharp = photo.rgb, soft = photo.level(3.2 - sooner).rgb
   const seen = mix(sharp, soft, close.mul(0.85))
   const f = finding(() => {
     // The picture was taken with sun and shade in it: lift the shade a little.
