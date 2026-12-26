@@ -143,6 +143,7 @@ The code, and what was made for this game (bicycle, street furniture, façades, 
 | Vehicles and the rider's gloves | CC BY 4.0: name the authors |
 | People and their movements, Microsoft Rocketbox | MIT |
 | Surfaces, rooms and sky, from ambientCG and Poly Haven | CC0 |
+| Paintings on the Casa de la Panadería, after Edward Burne-Jones, Evelyn De Morgan and Walter Crane | Public domain |
 | Typefaces Figtree and Berkshire Swash | SIL Open Font Licence 1.1 |
 | Sounds, from the sound map radio aporee and the collection FSD50K | CC BY 3.0: name the authors; some CC0 or public domain |
 

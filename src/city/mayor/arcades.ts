@@ -35,7 +35,7 @@ function arch(s: Shape, a: { c: number; r: number; from: number; rise?: number; 
   s.flat([[c - r, 0, w1], [c - r, 0, w0], [c - r, from, w0], [c - r, from, w1]], paint_).flat([[c + r, 0, w0], [c + r, 0, w1], [c + r, from, w1], [c + r, from, w0]], paint_)
 }
 /** The moulded ring of an arch, so wide, standing out from w. */
-function ring(s: Shape, c: number, r: number, from: number, wide: number, w: number, out: number, paint_: Paint, n: number, rise = r) {
+export function ring(s: Shape, c: number, r: number, from: number, wide: number, w: number, out: number, paint_: Paint, n: number, rise = r) {
   for (let i = 0; i < n; i++) {
     const [a, b] = [i / n, (i + 1) / n], [p, q] = [bend(c, r, from, rise, a), bend(c, r, from, rise, b)], [P, Q] = [bend(c, r + wide, from, rise + wide, a), bend(c, r + wide, from, rise + wide, b)]
     s.flat([[...p, w + out], [...P, w + out], [...Q, w + out], [...q, w + out]], paint_).flat([[...P, w + out], [...P, w], [...Q, w], [...Q, w + out]], paint_).flat([[...p, w], [...p, w + out], [...q, w + out], [...q, w]], paint_)
@@ -77,8 +77,10 @@ function build(s: Shape, k: number, list: Bay[], ways: Way[], backs: { side: num
     if (list.some((b) => b.make === 'great' && (Math.abs(b.u0 - u) < 0.9 || Math.abs(b.u1 - u) < 0.9))) continue
     s.box(u - h - 0.07, 0, -THICK - 0.07, u + h + 0.07, foot, 0.07, SMOOTH, 'b')
     if (p.round) {
-      // The wall goes on over the arches; before it stands a flat pillar.
-      s.box(u - 0.3, foot, 0, u + 0.3, BEAM - 0.24, 0.13, SMOOTH, 'kb').box(u - 0.36, BEAM - 0.24, 0, u + 0.36, BEAM, 0.19, SMOOTH, 'k').box(u - h - 0.05, ROUND.from - 0.16, -THICK - 0.05, u + h + 0.05, ROUND.from, 0.05, SMOOTH)
+      // The wall goes on over the arches; before it stands a flat pillar, at the Panadería half a round one.
+      if (list.some((b) => b.house === 'panaderia' && b.u0 <= u && b.u1 >= u)) s.lathe([[0.36, foot], [0.38, foot + 0.1], [0.31, foot + 0.2], [0.3, foot + 1.6], [0.265, BEAM - 0.4], [0.3, BEAM - 0.34], [0.36, BEAM - 0.24]], 16, SMOOTH, u, 0.02)
+      else s.box(u - 0.3, foot, 0, u + 0.3, BEAM - 0.24, 0.13, SMOOTH, 'kb')
+      s.box(u - 0.36, BEAM - 0.24, 0, u + 0.36, BEAM, 0.19, SMOOTH, 'k').box(u - h - 0.05, ROUND.from - 0.16, -THICK - 0.05, u + h + 0.05, ROUND.from, 0.05, SMOOTH)
       continue
     }
     s.box(u - h, foot, -THICK, u + h, HEAD - 0.34, 0, GRANITE, 'tb').box(u - h - 0.05, HEAD - 0.34, -THICK - 0.05, u + h + 0.05, HEAD - 0.16, 0.05, SMOOTH).box(u - h - 0.1, HEAD - 0.16, -THICK - 0.1, u + h + 0.1, HEAD, 0.1, SMOOTH, 't')

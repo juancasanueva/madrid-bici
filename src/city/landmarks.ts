@@ -1,17 +1,19 @@
 /** What everybody knows Madrid by: gates, fountains, riders of bronze, and the tops of the great houses. */
 import * as THREE from 'three/webgpu'
+import { flood } from '../light/flood'
 import { evening } from '../light/hour'
 import type { Lamp } from '../light/lamps'
 import { settled, SHADOW_LAYER } from '../core/herd'
 import type { Skyline } from '../core/skyline'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
-import { dot, abs, attribute, cameraPosition, cos, exp, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, pow, positionWorld, saturate, select, smoothstep, step, time, uniform, varying, vec2, vec3 } from '../look/tsl'
+import { dot, abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, pow, positionWorld, saturate, select, smoothstep, step, time, uniform, varying, vec2, vec3 } from '../look/tsl'
 import { BLOCK, KERB, type City } from './data'
 import { noise, ripples } from './ground'
 import { fountains, without } from './jets'
 import { GLASS, lay, lumps, PART, shaded, stand, straightened, wanted, type Dressed, type Piece } from './kits'
 import { cupolas, HOUSE, type Layout } from './layout'
+import { frescoed } from './mayor/fresco'
 import { Faces } from './models'
 import { clear, panes } from './panes'
 import type { Pole } from './props'
@@ -220,16 +222,15 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
     const wave = ripples(at.xz, cameraPosition.sub(at).length()).mul(water)
     const relief = look.rough(S.concrete, flat_.div(1.9)).xy.mul(solid).mul(0.35)
     const worn = vec2(smoothstep(0.485, 0.5, edge.x).mul(e.x.sign()).mul(0.5), smoothstep(0.47, 0.5, edge.y).mul(e.y.sign()).mul(0.5)).mul(stone).mul(upright).mul(sharp)
-    // After sunset lamps at the foot of the walls shine up: strongest near them, in cones that run into each other, and never on what looks to the sky.
-    const over = max(at.y.sub(light.bake.ground(at.xz)), 0).toVar(), cones = mix(1, cos(flat_.x.mul(1.05)).mul(0.5).add(0.5).pow(2).mul(1.5).add(0.2), exp(over.mul(-0.11)).mul(upright))
+    // After sunset lamps at the foot of the walls shine up: never on what looks to the sky.
+    const over = max(at.y.sub(light.bake.ground(at.xz)), 0).toVar()
     // Joints and worn blocks stand out in light that comes from below.
     const under = saturate(float(0.5).sub(n.y.mul(0.95)).sub(relief.y.add(worn.y).mul(0.9)))
-    const strong = exp(over.mul(-0.12)).mul(0.85).add(exp(over.mul(-0.03)).mul(0.34)).add(0.06)
-    const flood = mix(vec3(1, 0.62, 0.29), vec3(1, 0.76, 0.48), smoothstep(3, 30, over)).mul(evening).mul(under).mul(strong).mul(cones).mul(pow(saturate(float(1).sub(shut)), 1.6)).mul(float(1).sub(water)).mul(float(1).sub(free))
+    const lit = flood(over, flat_.x, upright).mul(under).mul(pow(saturate(float(1).sub(shut)), 1.6)).mul(float(1).sub(water)).mul(float(1).sub(free))
     const turning = is(STUFF.turning)
     // Cloth lets a third of the sun through that falls on its other side.
     const { sun, sunColour, skyColour } = light.bake, through = colour.mul(sunColour.mul(saturate(dot(n.negate(), sun))).mul(light.bake.shaded(at.add(vec3(0, 0.5, 0)))).mul(1.1).add(skyColour.mul(0.16))).mul(is(STUFF.cloth))
-    return { colour, rough: mix(feel.x.add(grout.mul(tile).mul(0.5)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning)).add(colour.mul(flood)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
+    return { colour, rough: mix(feel.x.add(grout.mul(tile).mul(0.5)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning)).add(colour.mul(lit)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
   })
   // The air inside a house has no light, and a deep doorway lies inside: such places take theirs from the street before the front.
   // Which way the front looks, where it stands along that way, and how deep it goes.
@@ -301,7 +302,9 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   }
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
   const placed = (shape: THREE.BufferGeometry, name: string) => { for (const shadow of [false, true]) { const mesh = add(shape, shadow); mesh.name = name; still(mesh); if (!shadow) hideable(mesh, shape) } }
-  const glass: P3[][] = []
+  const glass: P3[][] = [], pictures = new Shape()
+  for (const thing of things) thing.painted?.(pictures)
+  if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }
   for (const thing of things) { const s = new Shape(); glass.push(...thing.build(s, pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
   if (glass.length) { const mesh = new THREE.Mesh(panes(glass), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }
   const works = new THREE.Mesh(masonry(city, made.gates, fronts, bare, poles), material)

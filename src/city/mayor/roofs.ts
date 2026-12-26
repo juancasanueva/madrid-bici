@@ -7,7 +7,7 @@ import { bays, DEEP, FLOOR, HIGH, reach, RIDGE, SIDES, type Bay, type Way } from
 
 const SLATE = paint([0.075, 0.082, 0.095], 'slate', { rough: 0.5 }), LEAD = paint([0.3, 0.31, 0.32], 'plain', { rough: 0.55, metal: 0.2 }), WHITE = paint([0.72, 0.71, 0.67], 'plain', { rough: 0.6 }), IRON = paint([0.02, 0.021, 0.022], 'plain', { rough: 0.5 })
 const OCHRE = paint([0.52, 0.4, 0.25], 'plain', { rough: 0.9 }), CLAY = paint([0.42, 0.2, 0.13], 'brick', { rough: 0.9 }), GOLD = paint([0.85, 0.6, 0.22], 'plain', { rough: 0.25, metal: 0.95 })
-export const RED = lit(paint([0.38, 0.122, 0.095], 'plain', { rough: 0.9 }))
+export const RED = lit(paint([0.38, 0.122, 0.095], 'plain', { rough: 0.9, shade: 0.3 }))
 /** The eaves and the ridge: metres before the front, and over the cornice. */
 const EAVES: [number, number] = [0.12, 0.17], TOP: [number, number] = [-DEEP - 0.3, RIDGE]
 /** How high the slope lies over the cornice, so far before (or behind) the front. */

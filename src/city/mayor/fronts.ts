@@ -3,13 +3,12 @@ import { dice } from '../../core/dice'
 import type { Style } from '../layout'
 import { C } from '../modules'
 import type { Front } from '../walls'
+import { OPENING, TALL, TALLER } from './windows'
 import { bays, DEEP, half, HIGH, LOW, on, OPEN, reach, SIDES, UP, type Bay, type Way } from './places'
 
 /** One piece: u metres to the right along the front to its middle, y over the pavement; `own` tells it from the others. */
 export interface Item { kind: number; u: number; wide: number; y: number; high: number; openW: number; openH: number; sill: number; depth: number; reach: number; own: number }
 
-/** The first floor has the tallest windows, the third the lowest. */
-const TALL = [2.95, 2.75, 2.35], OPENING = 1.3
 /** So many of a hundred windows have their white shutters closed. */
 const SHUT = 0.68
 /** The shaders let the blind of a window down by its own number (see facade.ts): this one all the way, this one not at all. */
@@ -21,7 +20,7 @@ function floors(list: Pick<Bay, 'u0' | 'u1' | 'make' | 'house' | 'middle'>[], se
   for (const b of list) {
     const wide = b.u1 - b.u0, two = b.make === 'great' ? 2 : 1, w = wide / two
     for (let i = 0; i < two; i++) {
-      const u = b.u0 + w * (i + 0.5), at = (kind: number, s: number, reach: number): Item => ({ kind, u, wide: w, y: LOW + s * UP, high: UP, openW: Math.min(OPENING, w - 0.9), openH: TALL[s], sill: 0.1, depth: 0.28, reach, own: own(r) })
+      const u = b.u0 + w * (i + 0.5), at = (kind: number, s: number, reach: number): Item => ({ kind, u, wide: w, y: LOW + s * UP, high: UP, openW: Math.min(OPENING, w - 0.9), openH: (b.house === 'panaderia' ? TALLER : TALL)[s], sill: 0.1, depth: 0.28, reach, own: own(r) })
       for (let s = 0; s < 3; s++) {
         // The great arches reach up to the second floor; in the middle of the Panadería hang the arms of the king.
         if (two === 2 && s === 0) continue

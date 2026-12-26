@@ -17,6 +17,8 @@ export interface Thing {
   seats?: (ground: (x: number, z: number) => number) => Seat[]
   /** Puts it together, where it belongs on the map; gives back its panes of clear glass. ground: how high the pavement lies at a place. */
   build(s: Shape, ground: (x: number, z: number) => number): P3[][] | void
+  /** What is painted on its walls: corners that carry their place in the sheet of frescoes, see mayor/fresco.ts. */
+  painted?(s: Shape): void
 }
 
 export type Spot = [number, number]

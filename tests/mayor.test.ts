@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { BLOCK, KERB, wallTable } from '../src/city/data'
 import { PART } from '../src/city/kits'
 import { bays, CORNERS, corner, FLOOR, HIGH, LOW, OPEN, SIDES } from '../src/city/mayor/places'
+import { compose } from '../src/city/mayor/fronts'
+import { panaderia } from '../src/city/mayor/bakery'
+import { BROAD, FIGURES, PLATE, RIBBONS, ROSES, SKY, SLIM } from '../src/city/mayor/fresco'
+import { C } from '../src/city/modules'
+import { Shape } from '../src/city/shape'
 import { fronts } from '../src/city/walls'
 import { pack, unpacked } from './files'
 import { land, road, town, wall } from './town'
@@ -59,4 +64,33 @@ describe('the houses round the Plaza Mayor', () => {
 it('the same numbers stand in the builder of the city', () => {
   const py = readFileSync('tools/city/mayor.py', 'utf8')
   for (const [x, z] of CORNERS) expect(py).toContain(`(${x}, ${z})`)
+})
+
+describe('the paintings on the Casa de la Panadería', () => {
+  const s = new Shape()
+  panaderia(town.arches).painted!(s)
+  /** The first 72 are flat pieces of four corners: 30 ribbons, 24 narrow ones, 18 figures; those in the middle and on the towers follow. */
+  const quads = Array.from({ length: 72 }, (_, i) => [0, 1, 2, 3].map((k) => { const p = (i * 4 + k) * 3, [x, y, z] = s.pos.slice(p, p + 3), dx = x - SIDES[0].x, dz = z - SIDES[0].z, c = Math.cos(SIDES[0].turn), n = Math.sin(SIDES[0].turn); return { u: dx * c + dz * n, v: y - FLOOR, w: dz * c - dx * n } }))
+  const boxes = quads.map((q) => ({ u0: Math.min(...q.map((p) => p.u)), u1: Math.max(...q.map((p) => p.u)), v0: Math.min(...q.map((p) => p.v)), v1: Math.max(...q.map((p) => p.v)), w: q[0].w }))
+  it('lie before the wall and leave every window open', () => {
+    const front = fronts(walls).find((f) => blocks[f.block * BLOCK.width + BLOCK.flags] >> 3 === PART.panaderia)!, from = 39.6
+    const windows = compose(front, town.arches).filter((i) => i.kind === C.wide)
+    expect(windows).toHaveLength(31)
+    for (const b of boxes) { expect(b.w).toBeGreaterThan(0.02); expect(b.v0).toBeGreaterThanOrEqual(LOW - 0.01); expect(b.v1).toBeLessThan(HIGH) }
+    for (const { u, y, openW, openH, sill } of windows) for (const b of boxes) {
+      const a = from + u, apart = b.u1 <= a - openW / 2 || b.u0 >= a + openW / 2 || b.v1 <= y + sill || b.v0 >= y + sill + openH
+      expect(apart, `window at ${u.toFixed(1)}, ${y.toFixed(1)}; painting ${JSON.stringify(b)}`).toBe(true)
+    }
+  })
+  it('are eighteen figures, each once on the front, no two over each other', () => {
+    const tall = boxes.filter((b) => b.u1 - b.u0 > 1.3 && b.v1 - b.v0 > 3)
+    expect(tall).toHaveLength(18)
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => { const wide = Math.min(a.u1, b.u1) - Math.max(a.u0, b.u0), high = Math.min(a.v1, b.v1) - Math.max(a.v0, b.v0); expect(Math.min(wide, high)).toBeLessThan(0.07) }))
+  })
+  it('lie side by side in their sheet, where the script that paints it puts them', () => {
+    const cuts = [...FIGURES, ...BROAD, ...SLIM, ...RIBBONS, ROSES, PLATE, SKY], py = readFileSync('tools/assets/fresco.py', 'utf8')
+    cuts.forEach(([x, y, w, h], i) => { expect(x + w).toBeLessThanOrEqual(2048); expect(y + h).toBeLessThanOrEqual(2048); for (const [a, b, c, d] of cuts.slice(i + 1)) expect(x + w <= a || a + c <= x || y + h <= b || b + d <= y).toBe(true) })
+    expect(py).toContain('CELL, PITCH = (224, 560), 227'); expect(py).toContain('BROAD, SLIM = (135, 6), (100, 6)')
+    expect(Math.min(...s.tone)).toBeGreaterThanOrEqual(0); expect(Math.max(...s.tone)).toBeLessThanOrEqual(1)
+  })
 })

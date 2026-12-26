@@ -3,7 +3,7 @@ import { Cells } from '../core/cells'
 import { dice } from '../core/dice'
 import { BLOCK, KERB, WALL, type City } from './data'
 import { compose, EXTRA, LOOKS, orderOf, roofSigns, towerItems, towersOf, type End, type Order } from './great'
-import { GREAT, mitre, type Dressed, type Kit } from './kits'
+import { GREAT, mitre, PART, type Dressed, type Kit } from './kits'
 import { arcades as arcadesOf, compose as composeMayor, INSIDE, shopFronts, SHOPS } from './mayor/fronts'
 import { FLOOR, inMayor } from './mayor/places'
 import { C } from './modules'
@@ -23,7 +23,9 @@ export interface Style { manner: Manner; way: Way; wall: number; layer: number; 
   /** How a great house of 1900 to 1950 is put together, see great.ts. */
   order: Order
   /** One of a row that was drawn as one: no turret on it, no letters on its roof. */
-  plain?: boolean }
+  plain?: boolean
+  /** Round the Plaza Mayor: how strongly the front is lit up in the evening, 1 or 2. */
+  shone?: number }
 /** What a wall is finished with; the shaders know them by these numbers. */
 export const FINISH = { plaster: 4, concrete: 5, brick: 6, stone: 8, slabs: 9, panels: 10, later: 11, mosaic: 12 }
 /** Height of the storeys between the shops and the first floor, metres. */
@@ -74,7 +76,7 @@ export function styleOf(plot: number, year: number, use: number, floors: number,
 function guess(plot: number, year: number, use: number, floors: number, flags: number, go: number): Omit<Style, 'order'> {
   const r = dice(plot + 11 + go * 100003)
   const seed = r.next()
-  if (flags & 2) return { manner: 'mayor', way: 'none', wall: 0xa66257, layer: 4, trim: 0xb9b2a5, frame: 0xf1efe8, slats: 0xefede6, bay: 3.3, wide: 1.3, seed: 0.2 }
+  if (flags & 2) return { manner: 'mayor', way: 'none', wall: flags >> 3 === PART.panaderia ? 0xaaa396 : 0xa66257, layer: 4, trim: 0xb9b2a5, frame: 0xf1efe8, slats: 0xf4f2ea, bay: 3.3, wide: 1.3, seed: 0.18, shone: flags >> 3 === PART.panaderia ? 2 : 1 }
   if (year >= 1955 && !(flags & 1 && floors > 6 && r.chance(0.5))) return recent(r, seed, year, use !== 0 && floors >= 3)
   if (flags & 1 || (use !== 0 && floors >= 5) || r.chance(0.08)) {
     return { manner: 'stone', way: 'none', wall: r.pick(STONE), layer: r.chance(0.7) ? 8 : 5, trim: r.pick([0xdcd4c4, 0xcfc6b4, 0xe3ddd0]), frame: r.pick([0x3c3a37, 0xe6e0d2, 0x5a3b26, 0x2d3b35]), slats: r.pick(SLATS), bay: r.range(3.0, 3.7), wide: r.range(1.45, 1.8), seed }
