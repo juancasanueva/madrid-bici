@@ -14,7 +14,7 @@ export interface Thing {
   /** What it takes from other things of the street. */
   room: Pole[]
   lamps: Lamp[]
-  seats?: Seat[]
+  seats?: (ground: (x: number, z: number) => number) => Seat[]
   /** Puts it together, where it belongs on the map; gives back its panes of clear glass. ground: how high the pavement lies at a place. */
   build(s: Shape, ground: (x: number, z: number) => number): P3[][] | void
 }

@@ -4,7 +4,7 @@ import type { Walker } from './crowd'
 export interface Seat {
   /** Where the hips are, how high the seat lies, and the way one looks. */
   x: number; z: number; high: number; look: number
-  of: 'table' | 'bench' | 'shelter'
+  of: 'table' | 'bench' | 'ledge' | 'shelter'
   /** All seats of the same table or bench, this one too. */
   with: Seat[]
   taken: Walker | null
@@ -14,7 +14,7 @@ const CHAIRS = [[-0.18, -0.59], [-0.585, 0.205], [0.22, 0.58], [0.595, -0.18]], 
 const ROWS = { bench: { at: [-0.6, 0, 0.6], z: -0.1, high: 0.45 }, shelter: { at: [-1.25, -0.6, 0.05], z: -0.4, high: 0.482 } }
 
 /** The seats of a thing that stands at a place; turn as in the façades: x' = x cos - z sin. */
-export function seatsOf(of: Seat['of'], x: number, y: number, z: number, turn: number): Seat[] {
+export function seatsOf(of: 'table' | 'bench' | 'shelter', x: number, y: number, z: number, turn: number): Seat[] {
   const c = Math.cos(turn), s = Math.sin(turn)
   const seat = (u: number, v: number, fu: number, fv: number, high: number): Seat => ({ x: x + u * c - v * s, z: z + u * s + v * c, high: y + high, look: Math.atan2(fu * c - fv * s, -(fu * s + fv * c)), of, with: [], taken: null })
   const list = of === 'table'
@@ -24,4 +24,4 @@ export function seatsOf(of: Seat['of'], x: number, y: number, z: number, turn: n
   return list
 }
 /** How much of the seats is taken, where a street is as busy as that. */
-export const filled = (of: Seat['of'], much: number) => (of === 'table' ? 0.32 + 0.4 * Math.min(much * 1.6, 1) : of === 'bench' ? 0.08 + 0.42 * much : 0.12 + 0.4 * much)
+export const filled = (of: Seat['of'], much: number) => (of === 'table' ? 0.32 + 0.4 * Math.min(much * 1.6, 1) : of === 'ledge' ? 0.2 + 0.5 * much : of === 'bench' ? 0.08 + 0.42 * much : 0.12 + 0.4 * much)

@@ -70,15 +70,14 @@ export function band(all: Line, wide: number): [[number, number], [number, numbe
   })
 }
 
-/** Flat letters on a face that looks to the front. */
-export function write(s: Shape, text: string, u: number, v: number, w: number, high: number, thick: number, what: Paint, deep = 0.006, back = false) {
-  const { wide, lines } = strokes(text), d = back ? -1 : 1
+/** Letters of flat bands, wherever `at` puts a place u to the right of the middle of the word and v over its foot. */
+export function letter(s: Shape, text: string, high: number, thick: number, what: Paint, at: (u: number, v: number) => P3) {
+  const { wide, lines } = strokes(text)
   for (const line of lines) {
     const pairs = band(line.map(([a, b]) => [(a - wide / 2) * high, b * high]), thick)
-    for (let i = 0; i + 1 < pairs.length; i++) {
-      const at = ([a, b]: [number, number]): P3 => [u + a * d, v + b, w + deep * d], [l0, r0] = pairs[i], [l1, r1] = pairs[i + 1]
-      s.flat([at(r0), at(r1), at(l1), at(l0)], what)
-    }
+    for (let i = 0; i + 1 < pairs.length; i++) { const [l0, r0] = pairs[i], [l1, r1] = pairs[i + 1]; s.flat([at(...r0), at(...r1), at(...l1), at(...l0)], what) }
   }
   return wide * high
 }
+/** On a face that looks to the front, or on the back of it. */
+export const write = (s: Shape, text: string, u: number, v: number, w: number, high: number, thick: number, what: Paint, deep = 0.006, back = false) => { const d = back ? -1 : 1; return letter(s, text, high, thick, what, (a, b) => [u + a * d, v + b, w + deep * d]) }

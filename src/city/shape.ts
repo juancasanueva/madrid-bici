@@ -1,5 +1,6 @@
 /** Building in code: boxes, bars, tubes and things turned on a lathe, each put where the thing stands. */
 import { geometry } from './models'
+import { band } from './strokes'
 
 export type P3 = readonly [number, number, number]
 /** Rough, metal, light of its own (less than none is shade), and what it is made of, as the landmarks know it. */
@@ -47,14 +48,19 @@ export class Shape {
     if (ends) this.flat([at(a, -1, -1), at(a, 1, -1), at(a, 1, 1), at(a, -1, 1)], paint).flat([at(b, 1, -1), at(b, -1, -1), at(b, -1, 1), at(b, 1, 1)], paint)
     return this
   }
-  /** A round tube along points. */
-  tube(points: P3[], r: number, paint: Paint, n = 6) {
+  /** A round tube along points, as thick all along or so thick at each. */
+  tube(points: P3[], thick: number | number[], paint: Paint, n = 6): this {
+    // At a sharp corner one tube ends and the next one begins.
+    for (let i = 1; i + 1 < points.length; i++) {
+      const u = unit(sub(points[i], points[i - 1])), v = unit(sub(points[i + 1], points[i]))
+      if (u[0] * v[0] + u[1] * v[1] + u[2] * v[2] < 0.6) { const own = (a: number, b?: number) => (typeof thick === 'number' ? thick : thick.slice(a, b)); return this.tube(points.slice(0, i + 1), own(0, i + 1), paint, n).tube(points.slice(i), own(i), paint, n) }
+    }
     let side: P3 = [0, 0, 0]
     const rings = points.map((p, i) => {
       const a = points[Math.max(i - 1, 0)], b = points[Math.min(i + 1, points.length - 1)], on = unit(sub(b, a)), d = side[0] * on[0] + side[1] * on[1] + side[2] * on[2]
       // The next ring turns with the last one, or the tube would be wrung where it stands upright.
       side = i ? unit([side[0] - on[0] * d, side[1] - on[1] * d, side[2] - on[2] * d]) : unit(Math.abs(on[1]) > 0.98 ? cross(on, [1, 0, 0]) : cross(on, [0, 1, 0]))
-      const top = cross(side, on), across = side
+      const top = cross(side, on), across = side, r = typeof thick === 'number' ? thick : thick[i]
       return Array.from({ length: n }, (_, k) => {
         const t = (k / n) * Math.PI * 2, out = [0, 1, 2].map((j) => across[j] * Math.cos(t) + top[j] * Math.sin(t)) as unknown as P3
         return this.corner([p[0] + out[0] * r, p[1] + out[1] * r, p[2] + out[2] * r], out, paint)
@@ -76,12 +82,34 @@ export class Shape {
     }
     return this
   }
+  /** A thin sheet over a grid of places, with an upper and a lower face; `points[j][i]` runs to the right with i and towards the eye above it with j. */
+  sheet(points: P3[][], paint: Paint) {
+    const rows = points.length, cols = points[0].length, at = (j: number, i: number) => points[Math.min(Math.max(j, 0), rows - 1)][Math.min(Math.max(i, 0), cols - 1)]
+    for (const side of [1, -1]) {
+      const k = points.map((row, j) => row.map((p, i) => { const n = unit(cross(sub(at(j + 1, i), at(j - 1, i)), sub(at(j, i + 1), at(j, i - 1)))), h = side * 0.014; return this.corner([p[0] + n[0] * h, p[1] + n[1] * h, p[2] + n[2] * h], [n[0] * side, n[1] * side, n[2] * side], paint) }))
+      for (let j = 0; j + 1 < rows; j++) for (let i = 0; i + 1 < cols; i++) { const [a, b, c, d] = [k[j][i], k[j][i + 1], k[j + 1][i + 1], k[j + 1][i]]; this.idx.push(...(side > 0 ? [a, c, b, a, d, c] : [a, b, c, a, c, d])) }
+    }
+    return this
+  }
+  /** A skin over rings of as many places each, from below upwards, against the clock as seen from above; closed at the top. */
+  skin(rings: P3[][], paint: Paint) {
+    const n = rings[0].length, at = (j: number, i: number) => rings[Math.min(Math.max(j, 0), rings.length - 1)][(i + n) % n]
+    const k = rings.map((ring, j) => ring.map((p, i) => this.corner(p, unit(cross(sub(at(j, i + 1), at(j, i - 1)), sub(at(j + 1, i), at(j - 1, i)))), paint)))
+    for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < n; i++) { const h = (i + 1) % n; this.idx.push(k[j][i], k[j][h], k[j + 1][h], k[j][i], k[j + 1][h], k[j + 1][i]) }
+    return this
+  }
+  /** Drawn along a line on the ground, corners cut to fit: `form` goes round the section, metres to the left of the line and up; low: how high the ground lies at each point. */
+  drawn(line: [number, number][], low: number[], form: (readonly [number, number])[], paint: Paint) {
+    const across = band(line, 1).map(([a, b]) => [a[0] - b[0], a[1] - b[1]]), at = (i: number, [off, up]: readonly [number, number]): P3 => [line[i][0] + across[i][0] * off, low[i] + up, line[i][1] + across[i][1] * off]
+    for (let k = 0; k + 1 < form.length; k++) for (let i = 0; i + 1 < line.length; i++) this.flat([at(i, form[k]), at(i, form[k + 1]), at(i + 1, form[k + 1]), at(i + 1, form[k])], paint)
+    return this
+  }
   get corners() { return this.pos.length / 3 }
   build() { return geometry(this.pos, this.nor, this.tone, this.feel, this.idx) }
 }
 
-/** What the shader of the landmarks knows by number, see landmarks.ts. */
-export const STUFF = { plain: 0, blocks: 1, slate: 2, water: 3, brick: 4, stone: 5, glass: 6, tile: 8, cloth: 9, lamp: 10 } as const
+/** What the shader of the landmarks knows by number, see landmarks.ts; of what is turning, rough says when in the round it lights up. */
+export const STUFF = { plain: 0, blocks: 1, slate: 2, water: 3, brick: 4, stone: 5, glass: 6, tile: 8, cloth: 9, lamp: 10, turning: 11 } as const
 /** Added where a thing stands free in a square: no lamps at its foot shine up at it, as they do at the great houses. */
 export const FREE = 32
 /** glow: light of its own; shade: 0 to 1, how much is kept from it by what stands around. */

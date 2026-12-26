@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { KERB } from '../src/city/data'
 import { pierced } from '../src/city/hole'
 import { asThing, mouthsOf } from '../src/city/mouths'
-import { Shape } from '../src/city/shape'
+import { FREE, Shape, STUFF } from '../src/city/shape'
 import { sol } from '../src/city/sol'
 import { STATION } from '../src/city/sol/places'
 import { BASE, net, SHELLS } from '../src/city/sol/station'
@@ -62,5 +62,38 @@ describe('the station under the dome', () => {
     const { thing } = built('station'), cut = pierced(ground(), thing.holes)
     expect(thing.holes.length).toBe(2)
     expect(cut.idx.length).not.toBe(ground().idx.length)
+  })
+})
+
+describe('the benches', () => {
+  const thing = sol.find((t) => t.name === 'benches')!, seats = thing.seats!(high)
+  it('have seats for many, on the slab, looking away from it', () => {
+    expect(seats.length).toBeGreaterThan(100)
+    for (const s of seats) {
+      expect(s.high - high(s.x, s.z)).toBeCloseTo(0.45, 5)
+      const near = (x: number, z: number) => Math.min(...thing.posts.map((p) => Math.hypot(p.x - x, p.z - z)))
+      expect(near(s.x, s.z)).toBeLessThan(0.45)
+      // The knees are farther from the middle of the bench than the hips; at the inner corner of a bench the other arm is near.
+      expect(near(s.x + Math.sin(s.look) * 0.6, s.z - Math.cos(s.look) * 0.6), `${s.x} ${s.z}`).toBeGreaterThan(near(s.x, s.z))
+    }
+  })
+  it('leave everybody his place', () => { seats.forEach((a, i) => seats.forEach((b, k) => { if (i < k) expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.x} ${a.z}`).toBeGreaterThan(0.38) })) })
+})
+
+describe('the awnings', () => {
+  const { s } = built('awnings')
+  it('hang higher than anybody reaches and lower than the balconies, clear of every house', () => {
+    let cloth = 0
+    for (let i = 0; i < s.pos.length / 3; i++) if (s.feel[i * 4 + 3] === STUFF.cloth + FREE) {
+      const [x, y, z] = [s.pos[i * 3], s.pos[i * 3 + 1], s.pos[i * 3 + 2]], up = y - high(x, z)
+      cloth++
+      expect(up).toBeGreaterThan(4); expect(up).toBeLessThan(6.2); expect(wall(x, z), `${x} ${z}`).toBeGreaterThan(0.3)
+    }
+    expect(cloth).toBeGreaterThan(1000)
+  })
+  it('have an upper and a lower face', () => {
+    let up = 0, down = 0
+    for (let i = 0; i < s.pos.length / 3; i++) if (s.feel[i * 4 + 3] === STUFF.cloth + FREE && Math.abs(s.nor[i * 3 + 1]) > 0.9) s.nor[i * 3 + 1] > 0 ? up++ : down++
+    expect(up).toBeGreaterThan(500); expect(Math.abs(up - down) / up).toBeLessThan(0.2)
   })
 })

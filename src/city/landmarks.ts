@@ -6,7 +6,7 @@ import { settled, SHADOW_LAYER } from '../core/herd'
 import type { Skyline } from '../core/skyline'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
-import { abs, attribute, cameraPosition, cos, exp, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, pow, positionWorld, saturate, select, smoothstep, step, uniform, varying, vec2, vec3 } from '../look/tsl'
+import { dot, abs, attribute, cameraPosition, cos, exp, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, pow, positionWorld, saturate, select, smoothstep, step, time, uniform, varying, vec2, vec3 } from '../look/tsl'
 import { BLOCK, KERB, type City } from './data'
 import { noise, ripples } from './ground'
 import { fountains, without } from './jets'
@@ -16,6 +16,7 @@ import { Faces } from './models'
 import { clear, panes } from './panes'
 import type { Pole } from './props'
 import { FREE, Shape, STUFF, type P3 } from './shape'
+import { BASIN } from './sol/places'
 import type { Thing } from './thing'
 
 /** Without more it stands on the ground; or at the height `up`, on the roof of a house or level with its floor, or on the ground so many metres in front of it. */
@@ -108,7 +109,7 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
     if (SPOTS.some((s) => FEET[s.name] && Math.hypot(s.x - mx, s.z - mz) < 9 && ring.every((p) => Math.hypot(p[0] - s.x, p[1] - s.z) < 8.5))) continue
     const pts = ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring
     if (pts.length < 3) continue
-    const area = pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p[0] * q[1] - q[0] * p[1] }, 0), way = area > 0 ? 1 : -1
+    const area = pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p[0] * q[1] - q[0] * p[1] }, 0), way = area > 0 ? 1 : -1, thin = Math.hypot(BASIN.x - mx, BASIN.z - mz) < 6
     const out = pts.map((p, i) => {
       const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length], la = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1
       const nx = (p[1] - a[1]) / la + (b[1] - p[1]) / lb, nz = -(p[0] - a[0]) / la - (b[0] - p[0]) / lb, l = Math.hypot(nx, nz) || 1
@@ -118,7 +119,9 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
     for (let i = 0; i < pts.length; i++) {
       const j = (i + 1) % pts.length
       const strip = (b0: number, u0: number, b1: number, u1: number) => { const q = [at(i, b0, u0), at(j, b0, u0), at(j, b1, u1), at(i, b1, u1)]; f.quad(...(way > 0 ? [q[1], q[0], q[3], q[2]] : q) as [number[], number[], number[], number[]], GRANITE, stone) }
-      strip(0.42, -0.4, 0.42, 0.5); strip(0.42, 0.5, -0.12, 0.5); strip(-0.12, 0.5, -0.12, -0.2)
+      // In the Puerta del Sol the rim is a thin disc that seems to float, the water a finger below it.
+      if (thin) { strip(0.22, -0.4, 0.22, 0.26); strip(0.22, 0.26, 0.42, 0.29); strip(0.42, 0.29, 0.42, 0.41); strip(0.42, 0.41, -0.18, 0.41); strip(-0.18, 0.41, -0.18, -0.2) }
+      else { strip(0.42, -0.4, 0.42, 0.5); strip(0.42, 0.5, -0.12, 0.5); strip(-0.12, 0.5, -0.12, -0.2) }
       const long = Math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]), n = Math.max(1, Math.ceil(long / 0.8))
       for (let k = 0; k < n; k++) poles.push({ x: pts[i][0] + ((pts[j][0] - pts[i][0]) * k) / n, z: pts[i][1] + ((pts[j][1] - pts[i][1]) * k) / n, r: 0.42 })
     }
@@ -225,7 +228,10 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
     const under = saturate(float(0.5).sub(n.y.mul(0.95)).sub(relief.y.add(worn.y).mul(0.9)))
     const strong = exp(over.mul(-0.12)).mul(0.85).add(exp(over.mul(-0.03)).mul(0.34)).add(0.06)
     const flood = mix(vec3(1, 0.62, 0.29), vec3(1, 0.76, 0.48), smoothstep(3, 30, over)).mul(evening).mul(under).mul(strong).mul(cones).mul(pow(saturate(float(1).sub(shut)), 1.6)).mul(float(1).sub(water)).mul(float(1).sub(free))
-    return { colour, rough: mix(feel.x.add(grout.mul(tile).mul(0.5)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), is(STUFF.lamp))).add(colour.mul(flood)), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
+    const turning = is(STUFF.turning)
+    // Cloth lets a third of the sun through that falls on its other side.
+    const { sun, sunColour, skyColour } = light.bake, through = colour.mul(sunColour.mul(saturate(dot(n.negate(), sun))).mul(light.bake.shaded(at.add(vec3(0, 0.5, 0)))).mul(1.1).add(skyColour.mul(0.16))).mul(is(STUFF.cloth))
+    return { colour, rough: mix(feel.x.add(grout.mul(tile).mul(0.5)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning)).add(colour.mul(flood)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
   })
   // The air inside a house has no light, and a deep doorway lies inside: such places take theirs from the street before the front.
   // Which way the front looks, where it stands along that way, and how deep it goes.
@@ -298,7 +304,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
   const placed = (shape: THREE.BufferGeometry, name: string) => { for (const shadow of [false, true]) { const mesh = add(shape, shadow); mesh.name = name; still(mesh); if (!shadow) hideable(mesh, shape) } }
   const glass: P3[][] = []
-  for (const thing of things) { const s = new Shape(); glass.push(...thing.build(s, pavement) ?? []); placed(s.build(), thing.name); poles.push(...thing.posts) }
+  for (const thing of things) { const s = new Shape(); glass.push(...thing.build(s, pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
   if (glass.length) { const mesh = new THREE.Mesh(panes(glass), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }
   const works = new THREE.Mesh(masonry(city, made.gates, fronts, bare, poles), material)
   works.receiveShadow = true

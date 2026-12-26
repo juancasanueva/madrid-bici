@@ -38,7 +38,7 @@ export function net(shell: Shell) {
   return { panes, bars: [...bars.values()] }
 }
 
-const BRONZE = paint([0.2, 0.108, 0.066], 'plain', { rough: 0.26, metal: 0.92 }), BAR = paint([0.46, 0.37, 0.26], 'plain', { rough: 0.36, metal: 0.8 }), STEEL = paint([0.56, 0.56, 0.55], 'plain', { rough: 0.25, metal: 0.9 }), GRANITE = paint([0.062, 0.06, 0.06], 'stone', { rough: 0.62, shade: 0.45 }), COPE = paint([0.1, 0.098, 0.094], 'stone', { rough: 0.45, shade: 0.3 }), JOINT = paint([0.012, 0.012, 0.012], 'plain', { rough: 0.9 }), GOLD = paint([0.85, 0.62, 0.26], 'plain', { rough: 0.25, metal: 0.9 }), RUBBER = paint([0.02, 0.02, 0.022], 'plain', { rough: 0.5 })
+const BRONZE = paint([0.235, 0.152, 0.112], 'plain', { rough: 0.3, metal: 0.92 }), BAR = paint([0.46, 0.37, 0.26], 'plain', { rough: 0.36, metal: 0.8 }), STEEL = paint([0.56, 0.56, 0.55], 'plain', { rough: 0.25, metal: 0.9 }), GRANITE = paint([0.062, 0.06, 0.06], 'stone', { rough: 0.62, shade: 0.45 }), COPE = paint([0.1, 0.098, 0.094], 'stone', { rough: 0.45, shade: 0.3 }), JOINT = paint([0.012, 0.012, 0.012], 'plain', { rough: 0.9 }), GOLD = paint([0.85, 0.62, 0.26], 'plain', { rough: 0.25, metal: 0.9 }), RUBBER = paint([0.02, 0.02, 0.022], 'plain', { rough: 0.5 })
 
 /** The way the axis runs, from the map. */
 const TURN = Math.atan2(-1, -0.036)
