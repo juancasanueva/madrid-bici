@@ -1,4 +1,5 @@
 @import '@fontsource-variable/figtree';
+@import '@fontsource/berkshire-swash/latin.css';
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; background: #9fb0c0; }
 body { user-select: none; -webkit-user-select: none; font: 500 15px/1.35 'Figtree Variable', system-ui, sans-serif; color: #fff; }
 button { all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; }
@@ -55,9 +56,35 @@ kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; bac
 .stick i { position: absolute; left: 37px; top: 37px; width: 50px; height: 50px; border-radius: 50%; background: #ffffff80; }
 .bell { position: absolute; right: 24px; bottom: 96px; width: 72px; height: 72px; border-radius: 50%; background: #14181c8c; display: grid; place-items: center; text-align: center; font-weight: 650; }
 
-#cover { position: fixed; inset: 0; display: grid; place-items: center; transition: opacity 1.2s; background: #9db4c8 center / cover no-repeat url('/look/cover.webp'); }
-#cover.gone { opacity: 0; pointer-events: none; }
-#line { padding: .5em 1.1em; border-radius: .6em; background: #0d0f12b8; font-size: clamp(20px, 4vmin, 34px); }
+/* The title page: a wall of tiles (src/title), and on its cartouche what the page has to say. Without the wall the painting itself is there. */
+#cover { position: fixed; inset: 0; overflow: hidden; background: #6f665c; color: #0d1f6e; touch-action: none; }
+#cover.flat, #cover.flat.open { background: #6f8fbf 50% 30% / cover no-repeat url('/title/painting.avif'); transition: opacity 1.2s; }
+#cover.open { background: none; }
+#cover.off { pointer-events: none; }
+#cover.flat.off, #cover.still.off { opacity: 0; transition: opacity .6s; }
+#tiles { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* A canvas that was taken away keeps its last picture. */
+#cover.flat #tiles { display: none; }
+#cover h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#cover.flat h1 { inset: 9% 0 auto; width: auto; height: auto; clip-path: none; text-align: center; font: 400 clamp(40px, 11vmin, 120px)/1 'Berkshire Swash', serif; text-shadow: 0 0 .2em #fbf3df, 0 0 .1em #fbf3df; }
+#plate { position: absolute; display: grid; place-items: center; text-align: center; font-family: 'Berkshire Swash', Georgia, serif; transition: opacity .18s; animation: come .3s 3s backwards; }
+/* What is written on the tiles waits for them, but not for ever. */
+#cover.there #plate, #cover.flat #plate { animation-delay: .35s; }
+.off #plate { opacity: 0; }
+.flat #plate { background: #f6f0de; border-radius: 14px; box-shadow: 0 0 0 5px #f0b62c, 0 0 0 7px #0d1f6e; }
+#line { margin: 0; font-size: calc(var(--tall) * .235); line-height: 1.15; text-wrap: balance; }
+/* What went wrong is told in plain letters on a plate of its own. */
+#cover.wrong #plate { left: 50% !important; width: min(440px, 84vw) !important; height: auto !important; min-height: var(--tall); box-sizing: border-box; padding: 18px 22px; transform: translateX(-50%); background: #f6f0de; border-radius: 14px; box-shadow: 0 0 0 5px #f0b62c, 0 0 0 7px #0d1f6e, 0 8px 30px #0006; }
+.wrong #line { font: 600 17px/1.35 'Figtree Variable', system-ui, sans-serif; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#go { position: absolute; inset: -24% -14%; display: grid; place-content: center; justify-items: center; font-size: calc(var(--tall) * .74); line-height: .9; color: #0d1f6e; border-radius: 14px; animation: come .5s both; }
+#go[hidden] { display: none; }
+#go small { font: 600 calc(var(--tall) * .135)/1 'Figtree Variable', system-ui, sans-serif; margin-top: .6em; color: #6b4a1d; }
+#go:hover, #go:focus-visible { color: #b4430c; }
+#go:focus-visible { outline: none; text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .12em; }
+#go:active { transform: translateY(1px); }
+@media (pointer: coarse) { #go small { display: none; } }
+@keyframes come { from { opacity: 0; } }
+#told { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
 @media (max-width: 720px) {
   .round { width: 104px; height: 104px; }

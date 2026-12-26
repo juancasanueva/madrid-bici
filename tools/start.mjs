@@ -55,9 +55,9 @@ for (let turn = 0; turn < (process.env.AGAIN ? 2 : 1); turn++) {
   await page.addInitScript(() => {
     window.said = []
     document.addEventListener('DOMContentLoaded', () => {
-      const line = document.getElementById('line'), cover = document.getElementById('cover')
+      const line = document.getElementById('line')
       new MutationObserver(() => { const t = line.textContent.replace(/ *[\d.]+ *%.*/, ''); if (window.said.at(-1)?.[1] !== t) window.said.push([performance.now(), t]) }).observe(line, { childList: true, characterData: true, subtree: true })
-      new MutationObserver(() => { if (cover.classList.contains('gone')) window.gone ??= performance.now() }).observe(cover, { attributes: true })
+      new MutationObserver(() => { if (document.documentElement.dataset.city) window.gone ??= performance.now() }).observe(document.documentElement, { attributes: true })
     })
   })
   await page.goto(url)

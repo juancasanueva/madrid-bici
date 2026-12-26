@@ -1,11 +1,14 @@
 # Ride a bike through Madrid
 
-A bicycle ride through the centre of Madrid in the browser. You fly in past the Almudena and the Royal Palace, land on a bike on the Gran Vía and ride wherever you like, from the Royal Palace to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights, buses that halt at their stops, crowds where Madrid is busy and people talking over a drink at the café tables. With the sound on you hear them all from where they are: the voices, recorded in Madrid, the buses and their doors, glasses on the terraces, church bells and birds.
+A bicycle ride through the centre of Madrid in the browser. It begins before a wall of painted tiles, like the ones that name the streets of the old town. Touch one and it opens onto the city behind it; press Ride and they all come down, you fly over the roofs along the Gran Vía into the sunset, land on a bike and ride wherever you like, from the Royal Palace to the Retiro. Real streets, real buildings with their real heights, traffic that stops at red lights, buses that halt at their stops, crowds where Madrid is busy and people talking over a drink at the café tables. With the sound on you hear them all from where they are: the voices, recorded in Madrid, the buses and their doors, glasses on the terraces, church bells and birds.
+
+![The title page: the Metrópolis building painted on glazed tiles, a few of them open onto the real street behind](docs/title.webp)
 
 ![Riding down the Gran Vía towards the Metrópolis building at dusk](docs/gran-via.webp)
 
 | | |
 | --- | --- |
+| ![The tiles fall and the city stands behind them](docs/fall.webp) | ![Flying down the Gran Vía past the Telefónica into the sunset](docs/flight.webp) |
 | ![Sunset over the Casa de Campo from the railing of the Royal Palace](docs/palace.webp) | ![The Gran Vía and the Telefónica tower in the evening](docs/telefonica.webp) |
 | ![Great houses of the 1920s on the Gran Vía](docs/houses.webp) | ![Riding down the Calle de la Cava Baja after a shower](docs/cava-baja.webp) |
 | ![People at a café table and out for a walk on the Gran Vía](docs/terrace.webp) | ![The Gran Vía in the afternoon, a bus coming up the street](docs/afternoon.webp) |
@@ -27,6 +30,7 @@ npm run dev      # then open http://localhost:5199
 
 | Ride | Keys |
 | --- | --- |
+| Start | Enter, Space or a click on Ride; any key cuts the flight short |
 | Pedal, steer, brake | W, A D, S or the arrows |
 | Sprint, bell | Shift, Space |
 | Map, and jump to any street | M |
@@ -72,9 +76,10 @@ npm run build    # static files in dist/, ready for any web host
 | `src/look` | Materials, the one way everything takes its light, mirrors on wet ground, and the final picture |
 | `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
 | `src/ride/ears.ts`, `sound.ts` | What can be heard at a place, how loud and from which side, worked out from the people, cars and tables around; and the mixer that plays it. The recordings are fetched once the city is on the screen |
+| `src/title` | The title page. `wall.ts` lays out the tiles for any window, `tiles.ts` says what each one does, `mural.ts` draws them in plain WebGL 2, in a worker, so that they move while the city is built. `spot.ts` is the place where the painting was made and where the camera waits behind it: through a shifted lens both fit together line by line |
 | `src/ui` | Map, street names, speed and sights |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
-| `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle |
+| `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle, the painting and the letters of the title page |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks, and what Blender exports from them; `tools/assets/pack.py` turns the exports into the files of the game |
 | `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file, and `tools/assets/mend.py`, run after it, puts right a few faces the export gets wrong. `clutter.py` makes the kiosks, plants and other small things |
 
@@ -101,21 +106,30 @@ Put these behind the address, and join them with `&`:
 
 | Query | Effect |
 | --- | --- |
-| `ride` | Skips the flight |
+| `ride` | Skips the title page and the flight |
 | `hour=afternoon` | Starts in the sun; without it the ride begins in the evening |
-| `on=Gran_Vía` | Starts on that street |
-| `at=x,z,degrees` | Starts at that spot |
+| `on=Gran_Vía` | Starts on that street, without title page and flight |
+| `at=x,z,degrees` | Starts at that spot, likewise |
 | `view=x,y,z,tx,ty,tz` | Holds the camera still |
+| `fly=0.4` | Holds the flight still after that share of its time |
 | `cars=0`, `people=0` | Empties the streets; the usual numbers are 260 and 1000 |
 | `scale=1` | Fixed resolution, no automatic steps |
 
 `tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window); `node tools/passes.mjs` with the same query tells what the graphics card spends its time on, pass by pass. `node tools/listen.mjs ride "on=Gran_Vía&demo=0.4" 12` records what the ride sounds like to `shots/ride.webm` and prints how loud each part is. `npm run build && node tools/start.mjs` tells how long the game takes to open and what the time goes into, `NET=100,30` the same over a line of 100 Mbit/s and 30 ms. Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
 
+The painting of the title page is made from the game itself. When the houses around the Metrópolis change, paint it again, with `npm run dev` running and any empty folder:
+
+```sh
+node tools/assets/mural.mjs /tmp/mural                                                        # photographs, distances and edges
+uv run --with numpy,pillow,opencv-python-headless python tools/assets/mural.py /tmp/mural     # the painting
+uv run --with numpy,pillow,opencv-python-headless,fonttools,brotli,cairosvg python tools/assets/pieces.py    # letters, frame and cartouche
+```
+
 `node tools/assets/posters.mjs` prints the street posters from photographs taken in the game. `uv run --with numpy python tools/assets/sound.py` fetches the recordings and cuts them into loops and single sounds; it needs ffmpeg.
 
 ## Licence
 
-The code, and what was made for this game (bicycle, street furniture, façades and landmarks), is under the [MIT licence](LICENSE). The rest keeps the licence of its authors:
+The code, and what was made for this game (bicycle, street furniture, façades, landmarks and the painted tiles), is under the [MIT licence](LICENSE). The rest keeps the licence of its authors:
 
 | What | Licence |
 | --- | --- |
@@ -124,6 +138,7 @@ The code, and what was made for this game (bicycle, street furniture, façades a
 | Vehicles and the rider's gloves | CC BY 4.0: name the authors |
 | People and their movements, Microsoft Rocketbox | MIT |
 | Surfaces, rooms and sky, from ambientCG and Poly Haven | CC0 |
+| Typefaces Figtree and Berkshire Swash | SIL Open Font Licence 1.1 |
 | Sounds, from the sound map radio aporee and the collection FSD50K | CC BY 3.0: name the authors; some CC0 or public domain |
 
 Every author is named in [credits.html](credits.html), and [public/licences.txt](public/licences.txt) holds the texts that have to be passed on.
