@@ -10,7 +10,7 @@ import { FINISH, HOMES } from './layout'
 import { FRONT, KIND } from './shops'
 import { SHEET } from './signs'
 
-/** Layers of public/look/walls-colour.webp, in the order of tools/assets/walls.py. */
+/** Layers of public/look/walls-colour.avif, in the order of tools/assets/walls.py. */
 export const WALLS = { brick: 0, dark: 1, cream: 2, wood: 3, tiles: 4, grime: 5 }
 /** Their mean colours, as in walls.json. */
 const MEAN = [[0.6168, 0.4263, 0.3339], [0.2402, 0.246, 0.243], [0.816, 0.7689, 0.6935], [0.3497, 0.2022, 0.0749], [0.7277, 0.7268, 0.8631], [0.1219, 0.1177, 0.3424]].map((m) => m.map((c) => Math.pow(c, 2.2)))
@@ -34,7 +34,7 @@ export class Walls {
   readonly map = stack(SIZE, 6, true)
   readonly ready = this.load()
   private async load() {
-    const [colour, relief] = await Promise.all([squares('look/walls-colour.webp', SIZE), squares('look/walls-relief.webp', SIZE)])
+    const [colour, relief] = await Promise.all([squares('look/walls-colour.avif', SIZE), squares('look/walls-relief.avif', SIZE)])
     for (let i = 3; i < colour.data.length; i += 4) colour.data[i] = relief.data[i - 1]
     this.map.image.data = colour.data as any
     this.map.needsUpdate = true

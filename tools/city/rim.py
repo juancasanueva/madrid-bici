@@ -17,6 +17,7 @@ from shapely.ops import unary_union
 
 import build
 import fetch
+import picture
 from area import CX, CY, FAR, H, OUT, RAW, RIM, W, X0, X1, Y0, Y1
 from crowns import crowns
 
@@ -153,8 +154,8 @@ def main():
     build.write("rim.trees", np.c_[x, height(x, z), z].astype(np.float32))
     build.say("rim trees", len(x))
 
-    blank(near.resize((WIDE, DEEP), Image.LANCZOS), WIDE, DEEP, (W - 20, H - 20)).save(OUT / "rim.webp", quality=72, method=6)
-    blank(far.resize((2048, 2048), Image.LANCZOS), 2 * FAR, 2 * FAR, (WIDE - 60, DEEP - 60)).save(OUT / "far.webp", quality=68, method=6)
+    picture.keep(blank(near.resize((WIDE, DEEP), Image.LANCZOS), WIDE, DEEP, (W - 20, H - 20)), OUT, "rim")
+    picture.keep(blank(far.resize((2048, 2048), Image.LANCZOS), 2 * FAR, 2 * FAR, (WIDE - 60, DEEP - 60)), OUT, "far")
     (OUT / "rim.json").write_text(json.dumps(dict(xs=xs.tolist(), zs=zs.tolist(), wide=WIDE, deep=DEEP, far=FAR)))
     print({p.name: p.stat().st_size // 1024 for p in sorted(OUT.glob("*")) if p.name.startswith(("rim", "far"))})
 

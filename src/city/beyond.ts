@@ -24,7 +24,7 @@ export function netting(xs: number[], zs: number[], wide = W, deep = H) {
 export async function buildBeyond(light: Light) {
   const [rim, { of: { high: land } }, { of: houses }, trees, nearImage, farImage] = await Promise.all([
     json<Rim>('city/rim.json'), packed('city/rim.land.bin.gz'), packed('city/rim.houses.bin.gz'),
-    floats('city/rim.trees.bin.gz'), picture('city/rim.webp'), picture('city/far.webp'),
+    floats('city/rim.trees.bin.gz'), picture('city/rim.avif'), picture('city/far.avif'),
   ])
   const photo = (image: unknown) => {
     const t = new THREE.Texture(image as any)

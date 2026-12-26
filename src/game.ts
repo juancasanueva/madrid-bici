@@ -74,7 +74,7 @@ export async function start() {
   const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 6000)
 
   // From here on the city is built while pictures and models are still on their way.
-  const [city, look, places] = await Promise.all([loadCity(), new Look().load(hour), json<Places>('city/places.json')]), air = hung('city/sky.webp')
+  const [city, look, places] = await Promise.all([loadCity(), new Look().load(hour), json<Places>('city/places.json')]), air = hung('city/air.avif')
   air.colorSpace = THREE.SRGBColorSpace
   air.flipY = false
   air.generateMipmaps = true

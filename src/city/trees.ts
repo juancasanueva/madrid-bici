@@ -62,7 +62,7 @@ export interface Spec {
   limbs: number; branches: number; twigs: number
   /** Sprays of leaves on a twig, and their size. */
   sprays: number; card: number
-  /** Row of public/look/leaves.webp. */
+  /** Row of public/look/leaves.avif. */
   sheet: number
   /** Where the crown is widest, as a share of its height. */
   belly: number
@@ -216,7 +216,7 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
 const AVENUES = ['Paseo del Prado', 'Paseo de Recoletos', 'Paseo de la Castellana', 'Plaza de la Lealtad', 'Plaza de Cánovas del Castillo', 'Plaza de España', 'Calle de Alfonso XII', 'Plaza de la Independencia', 'Calle de Serrano', 'Plaza de Colón', 'Plaza de Oriente']
 
 export function buildTrees(city: City, floor: Floor, light: Light) {
-  const sheet = hung('look/leaves.webp')
+  const sheet = hung('look/leaves.avif')
   sheet.colorSpace = THREE.SRGBColorSpace
   sheet.flipY = false
   sheet.anisotropy = 4

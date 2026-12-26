@@ -14,7 +14,7 @@ export const PIVOT = new THREE.Vector3(0, 0, -0.55)
 export const AXLE = new THREE.Vector3(0, 0.335, -0.8)
 
 /** Its pictures: the wear of all parts, the glove and the bare arm. */
-export const PAGES = { bake: 'look/cockpit-bake.webp', glove: 'look/cockpit-glove.webp', gloveRelief: 'look/cockpit-glove-n.webp', skin: 'look/cockpit-skin.webp', skinRelief: 'look/cockpit-skin-n.webp' }
+export const PAGES = { bake: 'look/cockpit-bake.avif', glove: 'look/cockpit-glove.avif', gloveRelief: 'look/cockpit-glove-n.avif', skin: 'look/cockpit-skin.avif', skinRelief: 'look/cockpit-skin-n.avif' }
 type Pages = Record<keyof typeof PAGES, THREE.Texture>
 
 function page(path: string, colour: boolean) {

@@ -1,4 +1,4 @@
-"""Lays photographed leaves (ambientCG, CC0) out as twigs: public/look/leaves.webp.
+"""Lays photographed leaves (ambientCG, CC0) out as twigs: public/look/leaves.avif.
 
 A row a kind of tree (plane, elm, acacia, cypress, holm oak): two twigs for close by and a whole bough for farther off.
 
@@ -13,6 +13,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
+
+from picture import keep
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW, OUT = ROOT / "data/raw/leaves", ROOT / "public/look"
@@ -172,8 +174,8 @@ if __name__ == "__main__":
         [twig(rng, oak, 9, 78, 0.125), twig(rng, oak, 8, 66, 0.13), bough(rng, oak, 460, 0.075)],
     ]
     sheet = np.concatenate([np.concatenate([grown(p) for p in r], 1) for r in rows])
-    Image.fromarray(sheet, "RGBA").save(OUT / "leaves.webp", quality=84, method=6, exact=True)
-    print((OUT / "leaves.webp").stat().st_size // 1024, "KB", "covered", [[round(float((grown(p)[..., 3] > 128).mean()), 2) for p in r] for r in rows])
+    keep(Image.fromarray(sheet, "RGBA"), OUT, "leaves")
+    print("covered", [[round(float((grown(p)[..., 3] > 128).mean()), 2) for p in r] for r in rows])
     show = Image.new("RGB", sheet.shape[1::-1], (120, 150, 200))
     show.paste(Image.fromarray(sheet, "RGBA"), mask=Image.fromarray(sheet[..., 3]))
     (ROOT / "shots").mkdir(exist_ok=True)

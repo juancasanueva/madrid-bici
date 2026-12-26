@@ -86,7 +86,7 @@ export class People {
       this.rows.set([1e5, 0, 1e5, 0, 0, 0, k, pick(TOPS.length) + pick(LEGS.length) * 16 + wears * 128 + pick(STUFF.length) * 1024 + pick(HAIRS.length) * 8192, 0, 0, size[i], 0, 1e5, 0, 1e5, 0], i * 16)
     })
     this.worn = Float32Array.from(this.of, (_, i) => this.rows[i * 16 + 7])
-    this.herd = this.draw(light, kinds, frames, sheet('look/people.webp', true), sheet('look/people-relief.webp', false))
+    this.herd = this.draw(light, kinds, frames, sheet('look/people.avif', true), sheet('look/people-relief.avif', false))
     this.herd.group.name = 'people'
   }
 

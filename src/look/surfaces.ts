@@ -70,12 +70,12 @@ export class Look {
     // South-west, as on an afternoon; the height is that of the photographed sun.
     this.sun.copy(toward(233, info.sky.elevation))
     this.spin(hour)
-    this.ready = Promise.all([this.surfaces(info), squares('look/rooms.webp', 1024, 512).then((r) => fill(this.rooms, r.data)), this.fetch(hour).then((h) => this.hang(h))])
+    this.ready = Promise.all([this.surfaces(info), squares('look/rooms.avif', 1024, 512).then((r) => fill(this.rooms, r.data)), this.fetch(hour).then((h) => this.hang(h))])
     this.ready.catch(() => {})
     return this
   }
   private async surfaces(info: any) {
-    const [colour, relief] = await Promise.all([squares('look/surface-colour.webp', info.size), squares('look/surface-relief.webp', info.size)])
+    const [colour, relief] = await Promise.all([squares('look/surface-colour.avif', info.size), squares('look/surface-relief.avif', info.size)])
     // Cut-out layers bring what they cover along with their relief; the colour is where it is asked for.
     const each = info.size * info.size
     for (const layer of info.cut) for (let i = layer * each; i < (layer + 1) * each; i++) colour.data[i * 4 + 3] = relief.data[i * 4 + 2]

@@ -1,4 +1,4 @@
-"""Surfaces of house fronts from ambientCG (CC0), packed into public/look/walls-colour.webp and walls-relief.webp.
+"""Surfaces of house fronts from ambientCG (CC0), packed into public/look/walls-colour.avif and walls-relief.avif.
 
 Six layers of 1024 points, three a row; walls.json holds the mean colour of each. The relief is a height, not a slope: it
 goes into the fourth channel of the colours when the game loads, since a front may only use sixteen pictures.
@@ -15,6 +15,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
+
+from picture import keep
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW, OUT = ROOT / "data/raw/walls", ROOT / "public/look"
@@ -68,8 +70,8 @@ if __name__ == "__main__":
         part(name, "Color", "L")
     with ThreadPoolExecutor(6) as pool:
         made = list(pool.map(layer, LAYERS))
-    Image.fromarray(sheet([m[0] for m in made])).save(OUT / "walls-colour.webp", quality=82, method=6)
-    Image.fromarray(sheet([m[1] for m in made])).save(OUT / "walls-relief.webp", quality=74, method=6)
+    for k, name in enumerate(("walls-colour", "walls-relief")):
+        keep(Image.fromarray(sheet([m[k] for m in made])), OUT, name)
     mean = [[round(float(c), 4) for c in m[0].reshape(-1, 3).mean(0) / 255] for m in made]
     (OUT / "walls.json").write_text(json.dumps({"size": SIZE, "layers": LAYERS, "mean": mean}))
-    print(mean, [(OUT / f"walls-{n}.webp").stat().st_size // 1024 for n in ("colour", "relief")], "KB")
+    print(mean)

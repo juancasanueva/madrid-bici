@@ -20,6 +20,7 @@ import numpy as np
 
 sys.path.append(str(Path(__file__).resolve().parent))
 from moves import save as save_people
+from picture import keep
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW, WORK = ROOT / "data/raw/rocketbox", ROOT / "data/work/people"
@@ -983,15 +984,8 @@ def picture():
         for part, a in under:
             x, y, w, h = (k // 2 for k in cell(n, part))
             relief[y:y + h, x:x + w] = (np.clip(a, 0, 1) * 255).round()
-    jobs = [(colour, "RGBA", "people.webp", dict(quality=88, alpha_quality=70, exact=True)), (relief, "RGB", "people-relief.webp", dict(quality=90))]
-
-    def save(job):
-        a, kind, name, how = job
-        path = ROOT / "public/look" / name
-        Image.fromarray(a, kind).save(path, method=4, **how)
-        print(name, a.shape, path.stat().st_size // 1024, "KB")
-    with ThreadPoolExecutor(2) as pool:
-        list(pool.map(save, jobs))
+    keep(Image.fromarray(colour, "RGBA"), ROOT / "public/look", "people")
+    keep(Image.fromarray(relief, "RGB"), ROOT / "public/look", "people-relief")
 
 
 if __name__ == "__main__":

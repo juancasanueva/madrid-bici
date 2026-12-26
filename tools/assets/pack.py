@@ -190,6 +190,7 @@ def cockpit(source, target, look):
     """The bicycle and the hands: parts with materials, and their pictures beside them. What cockpit.py has made small stays as it is but for the places, which are rounded to a fiftieth of a millimetre."""
     from io import BytesIO
     from PIL import Image
+    from picture import keep
     export, lists, things, first, start = Export(source), {}, [], 0, 0
     info, got = export.info, dict(at=[], normal=[], spot=[], shade=[], faces=[])
     for name, meshes in export.placed():
@@ -210,13 +211,8 @@ def cockpit(source, target, look):
                 first, start = first + len(order), start + len(faces)
     save(target, {k: (np.concatenate(v), dict(grain=1 / 51200)) if k == "at" else np.concatenate(v) for k, v in got.items()}, dict(things=things))
     for i, im in enumerate(info["images"]):
-        picture, to = Image.open(BytesIO(export.picture(i))).convert("RGB"), look / f"cockpit-{im['name'].replace('_', '-')}.webp"
-        picture.save(to, quality=QUALITY[im["name"]], method=6)
-        print(to.name, picture.size, len(export.picture(i)) // 1024, "KB before,", to.stat().st_size // 1024, "KB")
+        keep(Image.open(BytesIO(export.picture(i))).convert("RGB"), look, f"cockpit-{im['name'].replace('_', '-')}")
 
-
-# The higher where the picture tells the shape and not the colour.
-QUALITY = dict(bake=82, glove=80, glove_n=88, skin=80, skin_n=88)
 
 if __name__ == "__main__":
     for what in sys.argv[1:] or ["landmarks", "street", "clutter", "cockpit"]:

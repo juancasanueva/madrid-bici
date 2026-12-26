@@ -16,6 +16,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
+import picture
+
 ROOT = Path(__file__).resolve().parents[2]
 RAW, OUT = ROOT / "data/raw/surfaces", ROOT / "public/look"
 AGENT = {"User-Agent": "citybuild/0.1"}
@@ -234,10 +236,10 @@ if __name__ == "__main__":
         sys.exit((OUT / "look.json").write_text(json.dumps(look)) and 0)
     with ThreadPoolExecutor(4) as pool:
         made = list(pool.map(layer, LAYERS))
-    for k, name, quality in ((0, "surface-colour", 82), (1, "surface-relief", 88)):
-        # Two side by side: a picture of this kind may not be higher than 16383 points.
+    for k, name in enumerate(("surface-colour", "surface-relief")):
+        # Two side by side, as the game reads them.
         sheet = np.concatenate([np.concatenate([made[i][k], made[i + 1][k]], 1) for i in range(0, len(made), 2)])
-        Image.fromarray(sheet).save(OUT / f"{name}.webp", quality=quality, method=4)
+        picture.keep(Image.fromarray(sheet), OUT, name)
     look = dict(size=SIZE, layers=LAYERS, cut=[LAYERS.index(n) for n in CUT], mean=[[round(float(c / 255), 4) for c in m[2]] for m in made], sky=sky(), dusk=dusk())
     (OUT / "look.json").write_text(json.dumps(look))
     print({p.name: p.stat().st_size // 1024 for p in OUT.iterdir()})

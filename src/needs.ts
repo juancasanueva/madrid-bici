@@ -20,8 +20,8 @@ export const needs = (hour: Hour): Job[] => [
   ...bytes('city/rim.json', 'city/rim.trees.bin.gz'),
   ...packs('city/rim.land.bin.gz', 'city/rim.houses.bin.gz'),
   ...pictures(file('sight'), file(hour)),
-  squares('look/surface-colour.webp', 1024), squares('look/surface-relief.webp', 1024), squares('look/walls-colour.webp', 1024), squares('look/walls-relief.webp', 1024),
-  squares('look/signs.webp', SHEET.size, SHEET.size, SHEET.cards), squares('look/rooms.webp', 1024, 512),
-  ...pictures(heaven(hour).sky, 'city/sky.webp', 'look/people.webp', 'look/people-relief.webp', 'look/leaves.webp', 'look/fleet.webp', 'look/posters.webp', 'city/rim.webp', 'city/far.webp'),
+  squares('look/surface-colour.avif', 1024), squares('look/surface-relief.avif', 1024), squares('look/walls-colour.avif', 1024), squares('look/walls-relief.avif', 1024),
+  squares('look/signs.webp', SHEET.size, SHEET.size, SHEET.cards), squares('look/rooms.avif', 1024, 512),
+  ...pictures(heaven(hour).sky, 'city/air.avif', 'look/people.avif', 'look/people-relief.avif', 'look/leaves.avif', 'look/fleet.webp', 'look/posters.webp', 'city/rim.avif', 'city/far.avif'),
   ...packs('models/cockpit.bin.gz'), ...pictures(...Object.values(PAGES)),
 ]

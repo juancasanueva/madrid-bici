@@ -9,6 +9,7 @@ import re
 import sys
 import time
 from collections import defaultdict
+from io import BytesIO
 
 import mapbox_earcut as earcut
 import numpy as np
@@ -25,6 +26,7 @@ from area import CX, CY, H, OUT, RAW, W, WORK, X0, X1, Y0, Y1, local
 from crowns import crowns
 sys.path.append(str(OUT.parents[1] / "tools/assets"))
 import pack
+from picture import keep
 
 # What places are rounded to, metres: here, and beyond where one can ride.
 FINE, FAR = 1 / 512, 1 / 64
@@ -569,7 +571,7 @@ def main():
         _, x, y = path.stem.split("_")
         tile = Image.open(path).resize((300 * PIX, 300 * PIX), Image.LANCZOS)
         sky.paste(tile, ((int(x) - X0) * PIX, (Y1 - int(y) - 300) * PIX))
-    sky.save(OUT / "sky.webp", quality=78, method=6)
+    keep(sky, OUT, "air")
     air = np.asarray(sky).astype(np.float32)
 
     ways = roads(streets)
@@ -905,7 +907,10 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates):
     wood = park.intersection(AREA).difference(unary_union([solid.buffer(2.5), *paths]))
     shapely.prepare(wood)
     near = {(round(x / 5), round(z / 5)) for x, z, *_ in trees}
-    air = Image.open(OUT / "sky.webp").convert("RGB")
+    # Found in a copy a little less sharp than the picture itself: with another one other trees would come out.
+    air = BytesIO()
+    sky.save(air, "WEBP", quality=78, method=6)
+    air = Image.open(air).convert("RGB")
     cols, rows = crowns(air.resize((W * 4 // 3, H * 4 // 3), Image.LANCZOS), 4 / 3, 7.5)
     seen = np.c_[(cols + .5) * .75 - HALF_W, (rows + .5) * .75 - HALF_H]
     known = len(trees)

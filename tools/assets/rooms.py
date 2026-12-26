@@ -1,4 +1,4 @@
-"""Rooms seen through shop fronts and windows, from Poly Haven's panoramas (CC0): public/look/rooms.webp.
+"""Rooms seen through shop fronts and windows, from Poly Haven's panoramas (CC0): public/look/rooms.avif.
 
 Each picture is the half of a panorama one looks into: 180 degrees across, from 50 below to 40 above the horizon.
 
@@ -10,6 +10,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
+
+from picture import keep
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW, OUT = ROOT / "data/raw/rooms/hdr", ROOT / "public/look"
@@ -58,5 +60,4 @@ if __name__ == "__main__":
     views = [view(k, *r) for k, r in enumerate(ROOMS)]
     # Two a row, in the order the game reads them.
     sheet = np.concatenate([np.concatenate(views[i:i + 2], 1) for i in range(0, len(views), 2)])
-    Image.fromarray(sheet).save(OUT / "rooms.webp", quality=80, method=6)
-    print(sheet.shape, (OUT / "rooms.webp").stat().st_size // 1024, "KB")
+    keep(Image.fromarray(sheet), OUT, "rooms")
