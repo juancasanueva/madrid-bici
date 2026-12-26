@@ -7,9 +7,9 @@ import { FREE, Shape, STUFF } from '../src/city/shape'
 import { sol } from '../src/city/sol'
 import { lights } from '../src/city/sol/lights'
 import { inSquare, NEON, STATION } from '../src/city/sol/places'
-import { BASE, net, SHELLS } from '../src/city/sol/station'
+import { BASE, net, onShell, SHELLS } from '../src/city/sol/station'
 import { stylesOf } from '../src/city/layout'
-import { fence } from '../src/city/thing'
+import { fence, turned } from '../src/city/thing'
 import { fronts } from '../src/city/walls'
 import { pack, unpacked } from './files'
 import { ground, land, road, town, wall } from './town'
@@ -61,6 +61,13 @@ describe('the station under the dome', () => {
       for (const p of panes) p.forEach((a, i) => { const k = key(a, p[(i + 1) % 3]); count.set(k, (count.get(k) ?? 0) + 1) })
       for (const [a, b] of bars) { const n = count.get(key(a, b)); const rim = Math.max(a[1], b[1]) < BASE + 0.02 || (a[2] === b[2] && (Math.abs(a[2] + shell.from) < 0.01 || Math.abs(a[2] + shell.to) < 0.01)); expect(n).toBe(rim ? 1 : 2) }
       expect(panes.length).toBeGreaterThan(100)
+    }
+  })
+  it('has no place inside where somebody could be set down', () => {
+    const { posts } = built('station').thing
+    for (const shell of SHELLS) for (let i = 1; i < 20; i++) for (let k = -10; k <= 10; k++) {
+      const [half, , back] = onShell(shell, i / 20, 0), [x, z] = turned({ ...STATION, turn: Math.atan2(-1, -0.036) }, (half * k) / 10, back)
+      expect(posts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.35), `${k} ${back}`).toBe(true)
     }
   })
   it('opens the pavement under itself, stairs and hall', () => {

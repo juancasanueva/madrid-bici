@@ -46,11 +46,13 @@ const at = (u: number, w: number): Spot => turned({ ...STATION, turn: TURN }, u,
 /** Where the stairs begin and end, how deep the hall lies, half the width of the shaft before and behind the waist. */
 const STAIRS = { from: 2.3, to: 12.5, deep: 5.1, half: 2.42, waist: 13.4, narrow: 1.5, end: 22 }
 
+/** Half as wide as the shells are at their foot, so many metres behind the mouth. */
+const footing = (w: number) => Math.max(...SHELLS.map((c) => { const s = (w - c.from) / (c.to - c.from); return s >= 0 && s <= 1 ? onShell(c, s, 0)[0] : 0 }))
 /** The outline of the wall on the ground: down the right side, round the far end, up the left one. */
 function outline(off: number): [number, number][] {
   const right: [number, number][] = [], n = 40, end = REAR.to
   for (let i = 0; i <= n; i++) {
-    const w = 0.35 + ((end - 0.35) * i) / n, half = Math.max(...SHELLS.map((c) => { const s = (w - c.from) / (c.to - c.from); return s >= 0 && s <= 1 ? onShell(c, s, 0)[0] : 0 }))
+    const w = 0.35 + ((end - 0.35) * i) / n, half = footing(w)
     right.push([half + off, -w - (i === n ? off : 0)])
   }
   return [...right, ...right.slice().reverse().map(([u, w]) => [-u, w] as [number, number])]
@@ -60,7 +62,7 @@ export const station: Thing = {
   name: 'station',
   holes: [[STAIRS.from, STAIRS.waist, STAIRS.half], [STAIRS.waist, STAIRS.end, STAIRS.narrow]].map(([a, b, h]) => [at(-h, -a), at(h, -a), at(h, -b), at(-h, -b)]),
   // All round, the doors as well, and nobody is set down inside.
-  posts: [...fence(outline(0.1).map(([u, w]) => at(u, w)), 0.34, true), ...fence([at(0, -2.4), at(0, -12)], 2.2), ...fence([at(0, -13), at(0, -21)], 1.6)],
+  posts: [...fence(outline(0.1).map(([u, w]) => at(u, w)), 0.34, true), ...Array.from({ length: 21 }, (_, i) => { const w = i + 1.6, [x, z] = at(0, -w); return { x, z, r: Math.min(footing(w) - 0.3, w + 0.3) } })],
   room: [0, 4, 8, 12, 16, 20, 23].map((w) => { const [x, z] = at(0, -w); return { x, z, r: w < 14 ? 4.6 : 3.6 } }),
   lamps: [[1.4, 2.6, 0.5], [-4, 3.6, 0.42], [-9, 3.2, 0.36], [-18.6, 2.6, 0.36]].map(([w, high, power]) => { const [x, z] = at(0, w); return { x, z, high, power, tone: [1, 0.93, 0.8], reach: 9 } }),
   build,

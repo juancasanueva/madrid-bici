@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { Field, type Town } from '../src/city/data'
 import { Crowd, gesture, STAY, zebras, type Ground, type Walker } from '../src/city/crowd'
 import { lively } from '../src/city/lively'
+import { asThing, mouthsOf } from '../src/city/mouths'
 import { green, Roads } from '../src/city/roads'
+import { sol } from '../src/city/sol'
 import { pack, unpacked } from './files'
 
 const nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
@@ -270,6 +272,29 @@ describe('Crowd on the map of Madrid', () => {
     expect(road / all).toBeLessThan(0.01)
     const moved = crowd.walkers.filter((w, i) => w.walked - from[i] > 15).length
     expect(moved).toBeGreaterThan(130)
+  })
+  it('walks round what stands in the square, and picks ways that lead past it', () => {
+    const things = [...sol, ...mouthsOf(town, (x, z) => field.wall(x, z), (x, z) => field.road(x, z)).map(asThing)], poles = things.flatMap((t) => t.posts).filter((p) => Math.abs(p.x + 60) < 170 && Math.abs(p.z - 135) < 170), there = { x: -60, z: 135 }
+    const crowd = new Crowd({ walks: town.walks, places: [], crossings, ground: ground_, poles, lively: lively(town) }, Array.from({ length: 500 }, () => 1.3))
+    crowd.settle(there)
+    // Every quarter of a metre that lies well inside a post.
+    const full = new Set<number>(), cell = (x: number, z: number) => Math.floor(x * 4) * 4096 + Math.floor(z * 4)
+    for (const p of poles) for (let x = p.x - p.r; x <= p.x + p.r; x += 0.12) for (let z = p.z - p.r; z <= p.z + p.r; z += 0.12) if (Math.hypot(p.x - x, p.z - z) < p.r - 0.2) full.add(cell(x, z))
+    const hit = (x: number, z: number) => full.has(cell(x, z))
+    let inside = 0, seen = 0, ways = 0, barred = 0
+    for (let i = 0; i < 750; i++) {
+      crowd.step(1 / 25, i / 25, nobody, there, [])
+      for (const w of crowd.walkers) {
+        if (w.x > 9e4) continue
+        if (i % 50 === 0) { seen++; if (hit(w.x, w.z)) inside++ }
+        if (w.doing !== 'roam' || w.lead || w.since > 0.05) continue
+        const [gx, gz] = w.goal, far = Math.hypot(gx - w.x, gz - w.z)
+        ways++
+        for (let d = 2; d < far; d += 0.3) if (hit(w.x + ((gx - w.x) * d) / far, w.z + ((gz - w.z) * d) / far)) { barred++; break }
+      }
+    }
+    expect(inside / seen).toBeLessThan(0.002)
+    expect(ways).toBeGreaterThan(50); expect(barred / ways).toBeLessThan(0.03)
   })
   it('fills the Gran Vía more than the streets behind it, and keeps it so', () => {
     const much = lively(town), via = { x: 60, z: -212 }
