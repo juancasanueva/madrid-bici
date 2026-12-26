@@ -29,4 +29,11 @@ Objective: a title page that is worth looking at, before the ride begins. Branch
 - **L5** 1920x1080, headless: the wall 56 to 60 pictures a second, the city behind it 38, the flight 50, the ride 60.
 - **L6** Tried: Enter, Space, click, tap, 390x844 and 844x390 at twice the points, turning the phone, less movement, no OffscreenCanvas, no WebGPU, a missing city file, a missing painting, T and M on the page, `ride`, `on`, `at`, `fly`, `demo`. Found and mended: errors too small to read, tapped tiles that shut at once, `?demo=` alone standing still, a resize during the fall that built the wall up again (9de371a).
 - **L7** The clatter is made of tones (`src/ride/clatter.ts`), as loud as the bell (-23 LUFS); measured, not heard. Not tried: Safari, real phones, Firefox.
-- Risk: none. The worker that draws the wall can fail or stay silent and the ride begins all the same (tried without canvas, without painting; at the latest 5 s after the start the page goes).
+- **Risk**: none. The worker that draws the wall can fail or stay silent and the ride begins all the same (tried without canvas, without painting; at the latest 5 s after the start the page goes).
+- **L8** 2026-12-26, native review of `3ca76e4..1883782`, granted by the user, four lenses: approved, nothing blocking, acknowledged. Its remarks, checked one by one:
+  - A resize with the finished wall flung doors open by 64,584 radians, because the new wall was brought up to date with steps of 5 and 20 seconds: true, mended (`Tiles.resume`), RED before GREEN.
+  - A lost graphics context left an empty page: true, mended; the painting without tiles takes over (tried with `WEBGL_lose_context`).
+  - The start had no test: `tests/start.test.ts`, 10 tests.
+  - A second `dice`, a wrong type of the first message, stages told by the first word of a sentence, 1.875 without a name, the extent of the painting written down twice: mended.
+  - Picture quality might go down during the title page: no, `ease` measures only while one rides (`src/game.ts`).
+- **L9** Tests 548 of 548, types and build clean.
