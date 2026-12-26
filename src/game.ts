@@ -48,7 +48,7 @@ import { EYE, Rider } from './ride/rider'
 import type { Car } from './city/traffic'
 import { blocks, type Ear, type World } from './ride/ears'
 import { Sound, type Riding } from './ride/sound'
-import type { Title } from './title/title'
+import { straight, type Title } from './title/title'
 import { pane } from './title/wall'
 import { Hud } from './ui/hud'
 
@@ -198,7 +198,7 @@ export async function start(title: Title) {
     camera.position.set(v[0], v[1] + city.land.at(v[0], v[2]), v[2])
     camera.lookAt(v[3], v[4] + city.land.at(v[3], v[5]), v[5])
   }
-  if (query.has('view')) { mode = 'still'; lookFrom(query.get('view')!.split(',').map(Number)) } else if (query.has('ride') || query.has('on') || query.has('at')) mode = 'ride'
+  if (query.has('view')) { mode = 'still'; lookFrom(query.get('view')!.split(',').map(Number)) } else if (straight(query) && !query.has('fly')) mode = 'ride'
 
   const begin = () => {
     mode = 'ride'

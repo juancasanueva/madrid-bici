@@ -128,14 +128,14 @@ export class Title {
     return at
   }
 
-  /** Lets go of the keyboard. */
+  /** Lets go of the keyboard and of the window: a wall that is falling is not built up again for another size. */
   private free() {
+    removeEventListener('resize', this.lay)
     if (this.press) removeEventListener('keydown', this.press, true)
     for (const it of this.behind) it.inert = false
   }
   private end() {
     this.free()
-    removeEventListener('resize', this.lay)
     this.wall?.terminate()
     this.page.remove()
   }
