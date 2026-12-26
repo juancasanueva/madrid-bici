@@ -37,7 +37,7 @@ function serve(folder, speed = Infinity, delay = 0) {
   return new Promise((go) => server.listen(0, '127.0.0.1', () => go(server)))
 }
 
-const [width, height] = (process.env.SIZE ?? '1280x720').split('x').map(Number), server = process.env.URL ? null : await serve(process.env.SITE ?? 'dist', ...(process.env.NET?.split(',').map(Number) ?? []))
+const [width, height] = (process.env.SIZE ?? '1280x720').split('x').map(Number), server = process.env.URL ? null : await serve(process.env.SITE ?? 'dist', ...(process.env.NET ? process.env.NET.split(',').map(Number) : []))
 const url = `${process.env.URL ?? `http://127.0.0.1:${server.address().port}/`}?${process.argv[2] ?? ''}`
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', headless: true, ignoreDefaultArgs: ['--headless', '--headless=old', '--disable-gpu'],

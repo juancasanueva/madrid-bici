@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { Field, H, Land, W, type Mesh } from '../src/city/data'
+import { Field, H, Land, W, WALL, wallTable, type Mesh } from '../src/city/data'
 import { Floor } from '../src/city/floor'
 import { fronts } from '../src/city/layout'
 import { dice } from '../src/core/dice'
+import { pack, unpacked } from './files'
 
 const mesh = (pos: number[], tag: number[], idx: number[]): Mesh => ({ pos: new Float32Array(pos), tag: new Float32Array(tag), idx: new Uint32Array(idx), info: { points: tag.length, index: idx.length, width: 1, groups: [[0, idx.length]] } })
 
@@ -59,7 +59,7 @@ describe('fronts', () => {
 })
 
 describe('Zebras on the map of Madrid', () => {
-  const file = gunzipSync(readFileSync('public/city/paint.bin.gz')), paint = new Float32Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength))
+  const paint = new Float32Array(unpacked('city/paint.bin.gz'))
   const bars: { x: number; z: number; c: number; s: number; long: number; wide: number }[] = []
   for (let i = 0; i < paint.length; i += 6) if (paint[i] === 1) bars.push({ x: paint[i + 1], z: paint[i + 2], c: Math.cos(paint[i + 3]), s: Math.sin(paint[i + 3]), long: paint[i + 4] / 2, wide: paint[i + 5] / 2 })
   type Bar = (typeof bars)[number]
@@ -84,4 +84,14 @@ describe('dice', () => {
     expect([b.next(), b.next()]).toEqual(list)
     expect(c.next()).not.toBe(list[0])
   })
+})
+
+it('the packed ground and roofs are whole', () => {
+  const meta = JSON.parse(readFileSync('public/city/meta.json', 'utf8'))
+  for (const name of ['ground', 'roof']) {
+    const { at, tag, faces } = pack(`city/${name}.bin.gz`).of, { points, index, width } = meta[name]
+    expect([at.length, tag.length, faces.length]).toEqual([points * 3, points * width, index])
+    expect(faces.reduce((a: number, b: number) => Math.max(a, b), 0)).toBe(points - 1)
+  }
+  expect(wallTable(pack('city/walls.bin.gz')).length).toBe(meta.walls * WALL.width)
 })

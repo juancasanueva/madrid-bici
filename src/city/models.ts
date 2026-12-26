@@ -1,40 +1,30 @@
-/** Reads models made in Blender: the colour and feel of every material goes into the corners, so that one shader draws them all. */
+/** Models made in Blender and packed by tools/assets/pack.py: the colour and feel of every material goes into the corners, so that one shader draws them all. */
 import * as THREE from 'three/webgpu'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { bytes } from '../core/load'
+import { packed, type Pack } from '../core/load'
 
 /** feel: roughness, metal, glow, and 1 where the colour of the single thing comes in, 2 to 4 for the lamps of a traffic light. */
 export type Tint = (material: string) => number
 
-export async function models(path: string, tinted: Tint = () => 0) {
-  // Big ones are packed like the city itself.
-  const file = await new GLTFLoader().parseAsync(await bytes(path), '')
-  const out = new Map<string, THREE.BufferGeometry>()
-  for (const node of file.scene.children) out.set(node.name, merged(node, tinted))
-  return out
-}
+interface Thing { name: string; corners: [number, number]; faces: [number, number] }
+interface Material { name: string; colour: number[]; rough: number; metal: number; glow: number }
 
-export function merged(node: THREE.Object3D, tinted: Tint = () => 0) {
-  const pos: number[] = [], nor: number[] = [], tone: number[] = [], feel: number[] = [], idx: number[] = []
-  node.updateMatrixWorld(true)
-  const p = new THREE.Vector3(), turn = new THREE.Matrix3()
-  node.traverse((o) => {
-    const mesh = o as THREE.Mesh
-    if (!mesh.isMesh) return
-    const g = mesh.geometry, m = mesh.material as THREE.MeshStandardMaterial, first = pos.length / 3
-    turn.getNormalMatrix(mesh.matrixWorld)
-    const glow = m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0 ? m.emissiveIntensity : 0
-    for (let i = 0; i < g.attributes.position.count; i++) {
-      p.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mesh.matrixWorld)
-      pos.push(p.x, p.y, p.z)
-      p.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(turn).normalize()
-      nor.push(p.x, p.y, p.z)
-      tone.push(m.color.r, m.color.g, m.color.b)
-      feel.push(m.roughness, m.metalness, glow, tinted(m.name))
+/** Shade that was worked out in Blender goes in as less than no light of their own, for what does not glow. */
+export async function models(path: string, tinted: Tint = () => 0) {
+  return things(await packed(path), tinted)
+}
+export function things({ of, about }: Pack, tinted: Tint = () => 0) {
+  const { things, materials } = about as { things: Thing[]; materials: Material[] }, tints = materials.map((m) => tinted(m.name)), out = new Map<string, THREE.BufferGeometry>()
+  for (const { name, corners: [first, many], faces: [from, long] } of things) {
+    const tone = new Float32Array(many * 3), feel = new Float32Array(many * 4), nor = new Float32Array(many * 3)
+    for (let i = 0; i < many; i++) {
+      const k = of.material[first + i], m = materials[k], at = (first + i) * 3, x = of.normal[at], y = of.normal[at + 1], z = of.normal[at + 2], n = Math.hypot(x, y, z) || 1
+      nor[i * 3] = x / n; nor[i * 3 + 1] = y / n; nor[i * 3 + 2] = z / n
+      tone[i * 3] = m.colour[0]; tone[i * 3 + 1] = m.colour[1]; tone[i * 3 + 2] = m.colour[2]
+      feel[i * 4] = m.rough; feel[i * 4 + 1] = m.metal; feel[i * 4 + 2] = m.glow || of.shade[first + i] / 255 - 1; feel[i * 4 + 3] = tints[k]
     }
-    for (let i = 0; i < g.index!.count; i++) idx.push(first + g.index!.getX(i))
-  })
-  return geometry(pos, nor, tone, feel, idx)
+    out.set(name, geometry(of.at.slice(first * 3, (first + many) * 3), nor, tone, feel, of.faces.slice(from, from + long)))
+  }
+  return out
 }
 
 export function geometry(pos: ArrayLike<number>, nor: ArrayLike<number>, tone: ArrayLike<number>, feel: ArrayLike<number>, idx: ArrayLike<number>) {

@@ -1,11 +1,12 @@
 """Turns the raw open data into the compact files the game loads (public/city).
 
-  uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/build.py
+  uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj,zopfli tools/city/build.py
 """
 import gzip
 import json
 import math
 import re
+import sys
 import time
 from collections import defaultdict
 
@@ -22,6 +23,11 @@ from shapely.ops import linemerge, unary_union
 
 from area import CX, CY, H, OUT, RAW, W, WORK, X0, X1, Y0, Y1, local
 from crowns import crowns
+sys.path.append(str(OUT.parents[1] / "tools/assets"))
+import pack
+
+# What places are rounded to, metres: here, and beyond where one can ride.
+FINE, FAR = 1 / 512, 1 / 64
 
 START = time.time()
 
@@ -302,14 +308,19 @@ class Mesh:
         order = np.argsort(tile, kind="stable")
         tris, tile = tris[order], tile[order].astype(int)
         groups = [[int(np.searchsorted(tile, t)) * 3, int((tile == t).sum()) * 3] for t in range(across * down)]
-        write(name + ".pos", points)
-        write(name + ".tag", extra)
-        write(name + ".idx", tris)
+        pack.save(OUT / f"{name}.bin.gz", dict(at=(points.astype(np.float32), dict(grain=FINE)), tag=extra.astype(np.float32), faces=tris.astype(np.uint32)))
         return dict(points=len(points), index=int(tris.size), width=extra.shape[1], groups=groups)
 
 
 def write(name, array):
     (OUT / f"{name}.bin.gz").write_bytes(gzip.compress(np.ascontiguousarray(array).tobytes(), 9, mtime=0))
+
+
+def save_walls(walls):
+    """Where one wall ends the next begins: from point to point there is little to tell. Nothing is rounded here, for on the
+    last bit hangs how many windows and shops a front gets, and with one of them all that are drawn by lot after it."""
+    w = np.array(walls, np.float32)
+    pack.save(OUT / "walls.bin.gz", dict(block=w[:, 0].astype(np.uint32), line=w[:, 1:5].reshape(-1, 2), high=w[:, 5:7], kind=w[:, 7].astype(np.uint8)))
 
 
 def seen(high, base, kind):
@@ -401,7 +412,8 @@ def main():
     WORK.mkdir(parents=True, exist_ok=True)
     land = terrain()
     ground = Ground(land)
-    write("terrain", land.astype(np.float32))
+    # Not rounded, as little as the walls are.
+    pack.save(OUT / "terrain.bin.gz", dict(high=land.astype(np.float32).ravel()))
     say("terrain", land.shape, land.min(), land.max())
 
     # Buildings: parts of the same storeys in one plot belong together.
@@ -596,7 +608,7 @@ def main():
             p, t = triangulate(q)
             roof.add(np.column_stack([p[:, 0], np.full(len(p), top + 1.05), p[:, 1]]), t, np.full((len(p), 1), n))
     write("blocks", table)
-    write("walls", np.array(walls, np.float32))
+    save_walls(walls)
     meta = dict(blocks=len(blocks), walls=len(walls), roof=roof.save("roof"))
     say("roof", meta["roof"]["index"] // 3)
 
@@ -700,7 +712,7 @@ def main():
     house = signed(raster(solid, 2), 2)
     small = lambda a: ndimage.uniform_filter(a, 2, origin=-1)[::2, ::2]
     field = np.stack([(small(road) * 8 + 128).clip(0, 255), (128 - small(house) * 8).clip(0, 255)], -1).round().astype(np.uint8)
-    write("field", field)
+    pack.save(OUT / "field.bin.gz", dict(near=(field.reshape(-1, 2), dict(row=field.shape[1]))))
 
     say('field')
     town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates)

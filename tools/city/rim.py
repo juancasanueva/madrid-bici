@@ -1,6 +1,6 @@
 """The city around the area, seen from afar: simple blocks, crowns and pictures from the air out to the horizon.
 
-  uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/rim.py
+  uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj,zopfli tools/city/rim.py
 """
 import json
 import math
@@ -84,7 +84,8 @@ def main():
     lines = lambda half: np.r_[np.arange(-FAR, -half, COARSE), np.arange(-half, half, STEP), np.arange(half, FAR, COARSE), FAR]
     xs, zs = lines(WIDE / 2), lines(DEEP / 2)
     gx, gz = np.meshgrid(xs, zs)
-    build.write("rim.land", height(gx, gz).astype(np.float32))
+    high_land = height(gx, gz).astype(np.float32)
+    build.pack.save(OUT / "rim.land.bin.gz", dict(high=(high_land.ravel(), dict(grain=build.FAR, row=len(xs)))))
 
     # Houses.
     parts = {}
@@ -137,9 +138,11 @@ def main():
         pos.append(np.c_[flat[:, 0], np.full(len(flat), top), flat[:, 1]])
         idx.append(tri + count)
         count += len(flat)
-    build.write("rim.walls", np.array(walls, np.float32))
-    build.write("rim.roof.pos", np.vstack(pos).astype(np.float32))
-    build.write("rim.roof.idx", np.concatenate(idx).astype(np.uint32))
+    w = np.array(walls, np.float32)
+    # Where one wall ends the next begins: from point to point there is little to tell.
+    build.pack.save(OUT / "rim.houses.bin.gz", dict(
+        line=(w[:, :4].reshape(-1, 2), dict(grain=build.FAR)), high=(w[:, 4:7], dict(grain=build.FAR)), tone=(w[:, 7:], dict(grain=1 / 255)),
+        roof=(np.vstack(pos).astype(np.float32), dict(grain=build.FAR)), faces=np.concatenate(idx).astype(np.uint32)))
     build.say("rim walls", len(walls), "roof triangles", sum(map(len, idx)) // 3)
 
     # Trees, but not those that stand on roofs or in the area itself.

@@ -1,8 +1,6 @@
 /** Dresses the walls of great houses with bays made in Blender: every front gets a whole number of them, and cornices meet at the corners. */
 import * as THREE from 'three/webgpu'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { bytes } from '../core/load'
-import { geometry, merged } from './models'
+import { geometry, models } from './models'
 
 /** Bays for walls higher than `over`. `high` and `wide` are the measures they were made in, up to the edge of the roof. */
 export interface Kit { over: number; bays: string[]; high: number; wide: number; /** For faces too short for a window, and how wide that one is. */ pier?: [string, number]; /** Stands on the street in front, not on the floor of the house. */ ground?: boolean; /** Storeys one over the other instead of one bay from the street to the roof. */ stack?: Stack; /** The front has a middle: an odd number of bays. */ odd?: boolean; /** Goes round a curve in short straight pieces. */ round?: boolean }
@@ -119,20 +117,10 @@ export function stand(shape: THREE.BufferGeometry, x: number, y: number, z: numb
   return { shape, x, z, place: (a, b, d, to) => { to[0] = x + (a * c - d * s) * size; to[1] = y + b * size; to[2] = z + (a * s + d * c) * size }, turn: (a, b, d, to) => { to[0] = a * c - d * s; to[1] = b; to[2] = a * s + d * c } }
 }
 
-/** Models with the shade in their corners from tools/blender/shade.py: 1 in the open goes in as no light of their own, less as less than none. */
+/** The same models with their window panes marked. */
 export async function shaded(path: string, tint: (material: string) => number) {
-  const file = await new GLTFLoader().parseAsync(await bytes(path), ''), out = new Map<string, THREE.BufferGeometry>()
-  for (const node of file.scene.children) {
-    const shape = merged(node, tint), feel = shape.attributes.feel
-    let k = 0
-    node.traverse((o) => {
-      const g = (o as THREE.Mesh).geometry
-      if (!g) return
-      const shade = g.attributes.color
-      for (let i = 0; i < g.attributes.position.count; i++, k++) if (shade && feel.getZ(k) === 0) feel.setZ(k, shade.getX(i) - 1)
-    })
-    out.set(node.name, glazed(shape))
-  }
+  const out = await models(path, tint)
+  for (const shape of out.values()) glazed(shape)
   return out
 }
 

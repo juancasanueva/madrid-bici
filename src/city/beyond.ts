@@ -1,6 +1,6 @@
 /** The city around the area one can ride in: simple blocks and crowns, then a picture from the air fading into the haze. */
 import * as THREE from 'three/webgpu'
-import { floats, json, picture, words } from '../core/load'
+import { floats, json, packed, picture } from '../core/load'
 import { SUN } from '../light/bake'
 import type { Light } from '../look/lit'
 import { evening, horizon } from '../light/hour'
@@ -22,8 +22,8 @@ export function netting(xs: number[], zs: number[], wide = W, deep = H) {
 }
 
 export async function buildBeyond(light: Light) {
-  const [rim, land, walls, roofPos, roofIdx, trees, nearImage, farImage] = await Promise.all([
-    json<Rim>('city/rim.json'), floats('city/rim.land.bin.gz'), floats('city/rim.walls.bin.gz'), floats('city/rim.roof.pos.bin.gz'), words('city/rim.roof.idx.bin.gz'),
+  const [rim, { of: { high: land } }, { of: houses }, trees, nearImage, farImage] = await Promise.all([
+    json<Rim>('city/rim.json'), packed('city/rim.land.bin.gz'), packed('city/rim.houses.bin.gz'),
     floats('city/rim.trees.bin.gz'), picture('city/rim.webp'), picture('city/far.webp'),
   ])
   const photo = (image: unknown) => {
@@ -83,8 +83,8 @@ export async function buildBeyond(light: Light) {
   // Roofs.
   {
     const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(roofPos, 3))
-    g.setIndex(new THREE.BufferAttribute(roofIdx, 1))
+    g.setAttribute('position', new THREE.BufferAttribute(houses.roof, 3))
+    g.setIndex(new THREE.BufferAttribute(houses.faces, 1))
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
     m.outputNode = finish(lit(lift(texture(near, positionWorld.xz.div(vec2(rim.wide, rim.deep)).add(0.5)).rgb), vec3(0, 1, 0), float(0.95)))
     add(g, m)
@@ -92,10 +92,10 @@ export async function buildBeyond(light: Light) {
 
   // Walls, windows painted on; far away they melt into the plaster.
   {
-    const n = walls.length / 8
+    const n = houses.tone.length
     const pos = new Float32Array(n * 12), nor = new Float32Array(n * 12), at = new Float32Array(n * 16), idx = new Uint32Array(n * 6)
     for (let k = 0; k < n; k++) {
-      const [x0, z0, x1, z1, low, top, foot, tone] = walls.subarray(k * 8, k * 8 + 8)
+      const [x0, z0, x1, z1] = houses.line.subarray(k * 4, k * 4 + 4), [low, top, foot] = houses.high.subarray(k * 3, k * 3 + 3), tone = houses.tone[k]
       const long = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / long, nz = -(x1 - x0) / long
       pos.set([x1, low, z1, x0, low, z0, x0, top, z0, x1, top, z1], k * 12)
       for (let v = 0; v < 4; v++) nor.set([nx, 0, nz], k * 12 + v * 3)

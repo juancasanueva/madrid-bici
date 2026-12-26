@@ -169,7 +169,7 @@ export class Hiding {
 }
 
 export async function buildLandmarks(city: City, light: Light, made: Layout) {
-  const shapes = await shaded('models/landmarks.glb.gz', (m) => TEXTURE[m] ?? 0)
+  const shapes = await shaded('models/landmarks.bin.gz', (m) => TEXTURE[m] ?? 0)
   // The water of the great fountains flies (see jets.ts); in the models it stands still.
   for (const name of ['cibeles', 'neptuno']) shapes.set(name, without(shapes.get(name)!, TEXTURE.jet))
   const group = new THREE.Group(), poles: Pole[] = [], look = light.look

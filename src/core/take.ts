@@ -1,7 +1,11 @@
+import { opened, type Pack } from './pack'
+
 /** Fetches a file and makes of it what the game wants, beside the main thread: see loader.ts. */
 export type Job =
   /** The bytes, unpacked. */
   | { path: string; kind: 'bytes' }
+  /** Lists of numbers, see pack.ts. */
+  | { path: string; kind: 'pack' }
   /** A picture ready for the graphics card. */
   | { path: string; kind: 'picture' }
   /** The points of a picture that holds smaller ones in rows, one of these after the other. woven: so many times four grey ones at its head become the four channels of one. */
@@ -10,12 +14,16 @@ export type Job =
 export interface Squares { data: Uint8Array; count: number }
 
 /** What came of it, and what of that is given away instead of copied. */
-export async function take(job: Job, base: string): Promise<{ out: ArrayBuffer | ImageBitmap | Squares; give: Transferable[] }> {
+export async function take(job: Job, base: string): Promise<{ out: ArrayBuffer | ImageBitmap | Squares | Pack; give: Transferable[] }> {
   const answer = await fetch(new URL(job.path, base))
   if (!answer.ok) throw new Error(`${job.path}: ${answer.status}`)
   if (job.kind === 'bytes') {
     const out = await unpacked(await answer.arrayBuffer())
     return { out, give: [out] }
+  }
+  if (job.kind === 'pack') {
+    const out = opened(await unpacked(await answer.arrayBuffer()))
+    return { out, give: Object.values(out.of).map((l) => l.buffer) }
   }
   const image = await createImageBitmap(await answer.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   if (job.kind === 'picture') return { out: image, give: [image] }

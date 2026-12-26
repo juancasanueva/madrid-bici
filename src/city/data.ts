@@ -1,4 +1,4 @@
-import { floats, json, words, bytes } from '../core/load'
+import { floats, json, packed, type Pack } from '../core/load'
 
 export const W = 3000
 export const H = 1800
@@ -47,15 +47,27 @@ export const WALL = { block: 0, x0: 1, z0: 2, x1: 3, z1: 4, from: 5, to: 6, kind
 
 export interface City { meta: any; land: Land; field: Field; blocks: Float32Array; walls: Float32Array; paint: Float32Array; ground: Mesh; roof: Mesh; town: Town }
 
+/** The walls as one table: in the file their parts lie apart, as each packs best. */
+export function wallTable({ of: { block, line, high, kind } }: Pack) {
+  const out = new Float32Array(block.length * WALL.width)
+  for (let i = 0; i < block.length; i++) {
+    const o = i * WALL.width
+    out[o] = block[i]
+    for (let k = 0; k < 4; k++) out[o + WALL.x0 + k] = line[i * 4 + k]
+    out[o + WALL.from] = high[i * 2]; out[o + WALL.to] = high[i * 2 + 1]; out[o + WALL.kind] = kind[i]
+  }
+  return out
+}
+
 export async function loadCity(): Promise<City> {
   const meta = await json<any>('city/meta.json')
-  const mesh = async (name: string): Promise<Mesh> => {
-    const [pos, tag, idx] = await Promise.all([floats(`city/${name}.pos.bin.gz`), floats(`city/${name}.tag.bin.gz`), words(`city/${name}.idx.bin.gz`)])
-    return { pos, tag, idx, info: meta[name] }
+  const mesh = async (path: string, info: MeshInfo): Promise<Mesh> => {
+    const { at, tag, faces } = (await packed(path)).of
+    return { pos: at as Float32Array, tag: tag as Float32Array, idx: faces as Uint32Array, info }
   }
   const [land, field, blocks, walls, paint, ground, roof, town] = await Promise.all([
-    floats('city/terrain.bin.gz'), bytes('city/field.bin.gz'), floats('city/blocks.bin.gz'), floats('city/walls.bin.gz'), floats('city/paint.bin.gz'),
-    mesh('ground'), mesh('roof'), json<Town>('city/town.json'),
+    packed('city/terrain.bin.gz'), packed('city/field.bin.gz'), floats('city/blocks.bin.gz'), packed('city/walls.bin.gz'), floats('city/paint.bin.gz'),
+    mesh('city/ground.bin.gz', meta.ground), mesh('city/roof.bin.gz', meta.roof), json<Town>('city/town.json'),
   ])
-  return { meta, land: new Land(land), field: new Field(new Uint8Array(field)), blocks, walls, paint, ground, roof, town }
+  return { meta, land: new Land(land.of.high as Float32Array), field: new Field(field.of.near as Uint8Array), blocks, walls: wallTable(walls), paint, ground, roof, town }
 }

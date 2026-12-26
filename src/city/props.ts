@@ -74,12 +74,12 @@ const poster = (sheet: THREE.Texture, at: Node, way: Node, seed: Node): Node => 
 const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Independencia|Cánovas|España|Colón|la Lealtad)|Calle Mayor|Calle del Arenal|Plaza de (Oriente|Isabel II)|Plaza Mayor)/
 
 export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
-  const shapes = await models('models/street.glb', (m) => PART[m] ?? 0), prints = hung('look/posters.webp')
+  const shapes = await models('models/street.bin.gz', (m) => PART[m] ?? 0), prints = hung('look/posters.webp')
   prints.colorSpace = THREE.SRGBColorSpace
   prints.flipY = false
   prints.generateMipmaps = true
   prints.anisotropy = 8
-  for (const [name, shape] of await models('models/clutter.glb', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
+  for (const [name, shape] of await models('models/clutter.bin.gz', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
   for (const [name, shape] of roofShapes()) shapes.set(name, shape)
   shapes.set('cross', cross())
   const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, dock: 170, cross: 260, kiosk: 340, booth: 260, mupi: 300, pot: 130, jar: 90, planter: 150, kick: 120, meter: 110, menu: 90, pigeon: 48, chimney: 420, stack: 420, hut: 700, aerial: 190, cooler: 200, skylight: 320 }

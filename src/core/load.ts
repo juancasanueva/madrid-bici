@@ -1,6 +1,8 @@
 /** Files of the game. What the first picture needs is asked for ahead, all at once (see needs.ts), and lies ready when somebody wants it. */
+import type { Pack } from './pack'
 import { take, type Job, type Squares } from './take'
 
+export type { Pack } from './pack'
 export type { Job, Squares } from './take'
 
 interface Asked { job: Job; answer: Promise<any>; come: (out: any) => void; lose: (error: unknown) => void }
@@ -80,8 +82,8 @@ export const line = () => (made ??= new Line(workers(3), 10))
 
 export const bytes = (path: string): Promise<ArrayBuffer> => line().get({ path, kind: 'bytes' })
 export const floats = async (path: string) => new Float32Array(await bytes(path))
-export const words = async (path: string) => new Uint32Array(await bytes(path))
 export const json = async <T>(path: string): Promise<T> => JSON.parse(new TextDecoder().decode(await bytes(path)))
+export const packed = (path: string): Promise<Pack> => line().get({ path, kind: 'pack' })
 export const picture = (path: string, later = false): Promise<ImageBitmap> => line().get({ path, kind: 'picture' }, later)
 /** For surfaces that are painted while the city is built: they let what it is built from pass. */
 export const squares = (path: string, wide: number, deep = wide, woven = 0): Promise<Squares> => line().get({ path, kind: 'squares', wide, deep, woven }, true)

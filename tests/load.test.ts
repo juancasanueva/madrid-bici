@@ -82,6 +82,6 @@ describe('what the first picture needs', () => {
     const known = new Set([...needs('evening'), ...needs('afternoon')].map((j) => j.path))
     // Only asked for by the development server.
     known.add('look/air.json')
-    for (const f of files(join(root, 'src'))) for (const [, path] of readFileSync(f, 'utf8').matchAll(/(?:json|bytes|floats|words|picture|squares|hung)(?:<[^>]*>)?\('([a-z]+\/[^'$]+)'/g)) expect(known.has(path), `${path} in ${f}`).toBe(true)
+    for (const f of files(join(root, 'src'))) for (const [, path] of readFileSync(f, 'utf8').matchAll(/(?:json|bytes|floats|packed|moving|mesh|models|shaded|picture|squares|hung)(?:<[^>]*>)?\('([a-z]+\/[^'$]+)'/g)) expect(known.has(path), `${path} in ${f}`).toBe(true)
   })
 })

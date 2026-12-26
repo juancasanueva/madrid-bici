@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { netting } from '../src/city/beyond'
-import { BLOCK, Field, H, W, WALL, type Town } from '../src/city/data'
+import { BLOCK, Field, H, W, WALL, wallTable, type Town } from '../src/city/data'
 import { outline, SPOTS } from '../src/city/landmarks'
 import { HOUSE } from '../src/city/layout'
+import { pack, unpacked } from './files'
 
-const unpacked = (name: string) => { const b = gunzipSync(readFileSync(`public/city/${name}.bin.gz`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer }
-const field = new Field(new Uint8Array(unpacked('field')))
+const field = new Field(pack('city/field.bin.gz').of.near as Uint8Array)
 const town = JSON.parse(readFileSync('public/city/town.json', 'utf8')) as Town
 
 describe('landmarks', () => {
@@ -35,7 +34,7 @@ describe('landmarks', () => {
 
 describe('façades', () => {
   it('have no slits at short steps of the wall', () => {
-    const walls = new Float32Array(unpacked('walls')), blocks = new Float32Array(unpacked('blocks'))
+    const walls = wallTable(pack('city/walls.bin.gz')), blocks = new Float32Array(unpacked('city/blocks.bin.gz'))
     // The Casa de Correos once let the sky through beside its door.
     const own = [] as number[][]
     for (let i = 0; i < walls.length; i += WALL.width) if (blocks[walls[i] * BLOCK.width + BLOCK.flags] >> 3 === HOUSE.correos && walls[i + WALL.kind] === 0) own.push([...walls.subarray(i + 1, i + 5)])
@@ -49,7 +48,7 @@ describe('façades', () => {
 describe('fronts beside a taller neighbour', () => {
   it('reach up to it', () => {
     // Calle de Alcalá 2814: half a metre between two houses was open.
-    const walls = new Float32Array(unpacked('walls'))
+    const walls = wallTable(pack('city/walls.bin.gz'))
     let best = 9
     for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 0) for (const [x, z] of [[walls[i + 1], walls[i + 2]], [walls[i + 3], walls[i + 4]]] as const)
       if (z < -104.4 && z > -105) best = Math.min(best, Math.hypot(x - 512.43, z + 104.86))
@@ -71,7 +70,7 @@ describe('the city beyond', () => {
     expect(covered).toBeCloseTo((2 * rim.far) ** 2 - W * H, -1)
   })
   it('has a height for every crossing of its lines', () => {
-    expect(new Float32Array(unpacked('rim.land')).length).toBe(rim.xs.length * rim.zs.length)
+    expect(pack('city/rim.land.bin.gz').of.high.length).toBe(rim.xs.length * rim.zs.length)
   })
 })
 
