@@ -5,6 +5,9 @@ import type { Pole } from './props'
 import type { Seat } from './seats'
 import type { P3, Shape } from './shape'
 
+/** A lamp seen in the haze of the evening: how far its glow reaches, and its colour. */
+export interface Halo { x: number; y: number; z: number; r: number; tone: [number, number, number] }
+
 export interface Thing {
   name: string
   /** Where the pavement is open. */
@@ -14,9 +17,12 @@ export interface Thing {
   /** What it takes from other things of the street. */
   room: Pole[]
   lamps: Lamp[]
+  halos?: Halo[]
   seats?: (ground: (x: number, z: number) => number) => Seat[]
   /** Puts it together, where it belongs on the map; gives back its panes of clear glass. ground: how high the pavement lies at a place. */
   build(s: Shape, ground: (x: number, z: number) => number): P3[][] | void
+  /** What is painted on its walls: corners that carry their place in the sheet of frescoes, see mayor/fresco.ts. */
+  painted?(s: Shape): void
 }
 
 export type Spot = [number, number]

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { flood } from '../light/flood'
 import { evening } from '../light/hour'
 import { Herd, reader, settled, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
@@ -12,6 +13,7 @@ import { BLOCK, H, W, WALL, type City } from './data'
 import { EXTRA, ORDERS, planOf, roofSigns } from './great'
 import { dice, noise, stones } from './ground'
 import { CELL, FINISH, LAST, layout, NOTE, WAYS, type Layout } from './layout'
+import { FLOOR } from './mayor/places'
 import { C, P, pieces } from './modules'
 import { buildRoofSigns } from './roofsigns'
 import { SHOP, shopRow } from './shops'
@@ -46,7 +48,7 @@ function styleTable(made: Layout) {
   made.signs.forEach((s, i) => data.set(shopRow(s), made.styles.length * 16 + i * SHOP * 4))
   made.styles.forEach((st, i) => {
     const later = st.way !== 'none', wall = later ? linear(st.wall).multiplyScalar(0.86) : warmed(st.wall, 0.7), trim = later ? linear(st.trim).multiplyScalar(0.8) : warmed(st.trim, 0.7), frame = linear(st.frame), slats = linear(st.slats)
-    data.set([wall.r, wall.g, wall.b, st.layer, trim.r, trim.g, trim.b, WAYS.indexOf(st.way), frame.r, frame.g, frame.b, st.seed, slats.r, slats.g, slats.b, st.manner === 'stone' ? 1 + ORDERS.indexOf(st.order) : 0], i * 16)
+    data.set([wall.r, wall.g, wall.b, st.layer, trim.r, trim.g, trim.b, WAYS.indexOf(st.way), frame.r, frame.g, frame.b, st.seed, slats.r, slats.g, slats.b, st.manner === 'stone' ? 1 + ORDERS.indexOf(st.order) : st.manner === 'mayor' ? -(st.shone ?? 1) : 0], i * 16)
   })
   return storage(new THREE.StorageBufferAttribute(data, 4), 'vec4', data.length / 4).toReadOnly()
 }
@@ -121,7 +123,7 @@ export function buildFacades(city: City, light: Light) {
       const shops = kinds(C.shop, C.entry, C.arcade, C.board), told = (bit: number) => (part_ === 'house' || part_ === 'far' ? step(bit - 0.5, mod(cell3.z, bit * 2)).mul(part_ === 'far' ? select(shops, 0, 1) : 1) : float(0))
       const last = part_ === 'house' ? told(LAST).toVar() : select(part_ === 'far' ? shops : cell3.z.greaterThan(15.5).or(kinds(C.arcade)), 0, step(3.5, mod(cell3.z, 8))).toVar()
       // Great houses: whether this is one, a base of large blocks, a cornice above, pillars at both sides.
-      const great = step(1.5, style.slats.w).toVar(), rust = max(told(EXTRA.rust), low.mul(great)), under_ = told(EXTRA.under), pillars = told(EXTRA.pillars)
+      const square = step(style.slats.w, -0.1).toVar(), great = step(1.5, style.slats.w).toVar(), rust = max(told(EXTRA.rust), low.mul(great)), under_ = told(EXTRA.under), pillars = told(EXTRA.pillars)
       // What stands on the roof lies behind the plane of the wall and is no hole.
       sunk.mulAssign(step(kind, C.balus - 0.5))
       const round = step(C.tfoot - 0.5, kind)
@@ -318,6 +320,9 @@ export function buildFacades(city: City, light: Light) {
         [[P.blind], () => {
           const sl = slatted(mix(style.slats.rgb, vec3(0.62, 0.58, 0.5), step(0.6, fract(style.seed.mul(13)))).mul(fract(own.mul(77)).mul(0.24).add(0.8)), middle.y, 0.045, blur)
           colour.assign(sl.colour.mul(noise(at.mul(vec2(3, 0.8))).mul(0.3).add(0.76))); slope.assign(sl.slope); rough.assign(0.62)
+          // Round the Plaza Mayor two white leaves of wood: a frame round each field of slats, a gap where they meet.
+          const leaf = max(step(half.mul(0.5).sub(0.055), abs(abs(middle.x).sub(half.mul(0.5)))), max(step(tall.mul(0.5).sub(0.08), abs(middle.y.sub(tall.mul(0.5)))), step(abs(middle.y.sub(tall.mul(0.44))), 0.045))).mul(square)
+          colour.assign(mix(colour, style.slats.rgb.mul(0.88), leaf).mul(float(1).sub(step(abs(middle.x), 0.009).mul(square).mul(0.75)))); slope.mulAssign(float(1).sub(leaf))
         }],
         [[P.door], () => {
           const wood = mix(vec3(0.095, 0.05, 0.026), vec3(0.03, 0.055, 0.04), step(0.6, style.seed))
@@ -462,6 +467,8 @@ export function buildFacades(city: City, light: Light) {
       open.mulAssign(float(1).sub(shade).mul(cast))
       // So do the pillars between the bays of an office house.
       if (part_ === 'house' || part_ === 'far') open.mulAssign(float(1).sub(pillars.mul(away).mul(step(cell.x.mul(0.5).sub(0.34), sign(ray.x).mul(middle.x).add(abs(ray.x).mul(float(0.24).add(sunk)).div(facing))))))
+      // The fronts of the Plaza Mayor are lit up after sunset.
+      if (part_ === 'house' || part_ === 'far') If(square.greaterThan(0.5).and(rough.greaterThan(0.08)), () => { glow.addAssign(colour.mul(flood(max(positionWorld.y.sub(FLOOR), 0), at.x)).mul(style.slats.w.mul(-0.26)).mul(crease)) })
       const shine = select(rough.lessThan(0.08), select(kinds(C.curtain).or(kinds(C.ribbon)), 0.13, 0.07), 0.04)
       return { colour, rough, slope, crease, metal, glow, open, sunk, shine }
     })

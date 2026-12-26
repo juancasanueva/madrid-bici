@@ -27,7 +27,7 @@ describe('landmarks', () => {
     for (let t = -0.05; t <= 1.05; t += 0.02) expect(field.wall(north.x + (south.x - north.x) * t, north.z + (south.z - north.z) * t), t.toFixed(2)).toBeGreaterThan(1)
   })
   it('let a rider into the Plaza Mayor through the houses', () => {
-    expect(town.gates.length).toBeGreaterThan(10)
+    expect(town.gates.length + town.arches.length).toBeGreaterThan(18)
     for (const [x0, z0, x1, z1] of town.gates) for (const t of [0.1, 0.5, 0.9]) expect(field.wall(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)).toBeGreaterThan(0.6)
   })
 })

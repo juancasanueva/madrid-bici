@@ -166,7 +166,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   for (const [x, z] of town.bollards) put('bollard', x, z, 0, 0.1, { pad: 0.2 })
   for (const [x, z, a] of town.terraces) { const t = dice(x * 3 + z); put('table', x, z, a + t.range(-0.3, 0.3), 0.7, { pad: 0.9, tint: CANVAS[2] }) }
 
-  const seated = terraces(made.shops.filter((s) => s.trade < 2), made.arcades, { wall, road, firm: (x, z) => { floor.at(x, z); return floor.tag !== 4 && floor.tag !== 6 } })
+  const seated = terraces(made.shops.filter((s) => s.trade < 2 && !s.inside), made.arcades, { wall, road, firm: (x, z) => { floor.at(x, z); return floor.tag !== 4 && floor.tag !== 6 } })
   for (const t of seated) {
     const tint = CANVAS[t.colour]
     if (put('table', t.x, t.z, t.turn, 0.72, { pad: 1.05, tint }) && t.shade) put('shade', t.x + t.nx * 0.2, t.z + t.nz * 0.2, Math.atan2(-t.nx, t.nz), 0, { force: true, tint, size: t.shade, pad: 0.2 })

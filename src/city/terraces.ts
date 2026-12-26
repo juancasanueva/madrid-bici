@@ -17,6 +17,8 @@ const PLACES = [[0, 0], [0, 1], [1, 0], [0, -1], [1, 1], [1, -1], [2, 0], [2, 1]
 /** So many bays of an arcade are one bar, and then so many are left free. */
 const BAR = 6, FREE = 2
 const COLOURS = 8
+/** Round a square with arcades all have the same cloth, cream. */
+const CREAM = 7
 
 export function terraces(bars: Front[], arcades: Front[], room: Room): Table[] {
   const out: Table[] = []
@@ -41,7 +43,7 @@ export function terraces(bars: Front[], arcades: Front[], room: Room): Table[] {
     const r = dice(bar * 31 + 5)
     if (bay >= BAR || !r.chance(0.7)) return
     const rows = r.chance(0.35) ? 3 : 2, own = dice(i + 901), turn = Math.atan2(-f.nx, f.nz)
-    for (let d = 0; d < rows; d++) table(f, ARCADE, d, 0, bar % COLOURS, own.range(0.92, 1), turn + own.range(-0.4, 0.4))
+    for (let d = 0; d < rows; d++) table(f, ARCADE, d, 0, CREAM, own.range(0.92, 1), turn + own.range(-0.4, 0.4))
   })
   return out
 }

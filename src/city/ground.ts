@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { settled } from '../core/herd'
 import { BLOCK, H, W, type City, type Mesh } from './data'
+import { paving } from './mayor/paving'
 import { hollows, onTar, soak } from './rain'
 import { layOf } from './rooftops'
 import type { Light } from '../look/lit'
@@ -123,6 +124,7 @@ export function buildGround(city: City, light: Light) {
   const askew = vec2(at.x.mul(c).sub(at.y.mul(s)), at.x.mul(s).add(at.y.mul(c))).toVar()
 
   const made = finding(() => {
+    const square = paving(at)
     const big = noise(at.mul(0.07)).toVar(), mid = noise(at.mul(0.55)).toVar(), small = noise(at.mul(2.7)).toVar()
     const colour = vec3(0.3).toVar(), rough = float(0.9).toVar(), slope = vec2(0).toVar(), crease = float(1).toVar()
     /** How deep rain stands here, metres or so: less than nothing where it has run off. */
@@ -179,6 +181,24 @@ export function buildGround(city: City, light: Light) {
       rough.assign(r.z.mul(0.6).add(0.16))
       walked(float(0))
       stands.assign(hollow.sub(0.62).add(smoothstep(0.9, 0.4, look.grain(S.sett, p).x).mul(0.07)))
+    }).ElseIf(is(2).and(square.before.greaterThan(-6.8)), () => {
+      // The Plaza Mayor: reddish setts between bands of grey and of cream ones, broad old slabs along the houses.
+      const { p, dark, light: pale, slab, grate } = square, q = p.div(0.9), r = look.rough(S.sett, q), g = look.grain(S.sett, q)
+      const st = stones(p, 0.94, 0.62, 0.005), v = dice(st.cell).toVar(), place = p.div(0.8).add(v.mul(3)), joint = st.joint.mul(slab)
+      const setts = g.mul(mix(mix(vec3(0.268, 0.222, 0.19), vec3(0.4, 0.372, 0.318), pale), vec3(0.15, 0.158, 0.163), dark)).mul(mid.mul(0.3).add(0.82)).mul(small.mul(0.26).add(0.86))
+      const slabs = mix(vec3(0.178, 0.178, 0.176), vec3(0.262, 0.258, 0.248), v).mul(mix(vec3(1), look.grain(S.granite, place), 0.85)).mul(mix(0.86, 1.06, big))
+      colour.assign(mix(setts, slabs, slab))
+      slope.assign(mix(r.xy.mul(1.1), look.rough(S.granite, place).xy.mul(0.25).add(vec2(v, dice(st.cell.add(9.1))).sub(0.5).mul(0.04)), slab))
+      rough.assign(mix(r.z.mul(0.6).add(0.16), mix(0.52, 0.74, v), slab))
+      crease.assign(float(1).sub(joint.mul(0.45)))
+      walked(joint)
+      stands.assign(hollow.sub(0.62).add(mix(smoothstep(0.9, 0.4, g.x).mul(0.07), st.joint.mul(0.05).add(v.sub(0.5).mul(0.045)), slab)))
+      // Bars of iron over the dark below.
+      const bars = abs(fract(p.div(0.11)).sub(0.5)), open_ = step(max(bars.x, bars.y), 0.36), clear_ = smoothstep(0.06, 0.02, fwidth(p.x).add(fwidth(p.y)))
+      colour.assign(mix(colour, vec3(0.062, 0.058, 0.055).mul(mix(0.55, mix(1.1, 0.12, open_), clear_)), grate))
+      rough.assign(mix(rough, 0.5, grate)); slope.mulAssign(float(1).sub(grate)); stands.assign(mix(stands, -1, grate))
+      // Under the houses it stays dry, but for the wind that carries some in.
+      stands.subAssign(smoothstep(-0.1, -1.1, square.before))
     }).ElseIf(is(2), () => {
       // Granite slabs in running bond, no two alike.
       const st = stones(askew, 0.6, 0.4, 0.004)

@@ -11,6 +11,8 @@ export interface Town {
   bollards: number[][]; terraces: number[][]; trade: Record<string, [number, number][]>; walks: [number, number][][]; ponds: [number, number][][]
   /** Ways through houses: from face to face, and how wide. */
   gates: [number, number, number, number, number][]
+  /** Ways into the Plaza Mayor under its houses: which side, metres along it, how wide; see mayor/places.ts. */
+  arches: [side: number, u: number, wide: number][]
 }
 export interface Mesh { pos: Float32Array; tag: Float32Array; idx: Uint32Array; info: MeshInfo }
 
