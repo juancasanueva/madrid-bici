@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 
+// The window has the shape of PAINTED in src/title/wall.ts, a thousand points to a metre of the picture plane.
 const folder = process.argv[2] ?? 'data/mural', size = { width: 2900, height: 1750 }
 mkdirSync(folder, { recursive: true })
 const browser = await chromium.launch({
@@ -22,8 +23,8 @@ const wait = async (n) => ready((await page.evaluate(() => window.frames)) + n)
 await ready(3)
 const shoot = (name) => page.screenshot({ path: join(folder, `${name}.png`), timeout: 30000 })
 await page.evaluate(async () => {
-  const { stand } = await import('/src/title/spot.ts'), { game } = window
-  stand(game.camera, game.city.land, { x: 0, y: 0.225, high: 1.75 }, innerWidth / innerHeight)
+  const { stand } = await import('/src/title/spot.ts'), { PAINTED: { left, right, foot, top } } = await import('/src/title/wall.ts'), { game } = window
+  stand(game.camera, game.city.land, { x: (left + right) / 2, y: (foot + top) / 2, high: top - foot }, innerWidth / innerHeight)
   for (const part of [game.parked, game.people, game.driving]) part.herd.group.visible = false
   game.leaves.group.visible = false
   game.post.grade.value.w = 0

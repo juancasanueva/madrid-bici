@@ -71,7 +71,9 @@ def daubs(image, r):
 # One over the distance is flat on every wall: what bends it is an edge.
 near, sky = 1 / metres, soft(sky, 0.9)
 solid = 1 - sky
-ground = (Y / H * 1.75 - 1.1) * metres  # metres under the eye
+# Height and upper edge of PAINTED in src/title/wall.ts, on the picture plane one metre before the eye.
+HIGH, TOP = 1.75, 1.1
+ground = (Y / H * HIGH - TOP) * metres  # metres under the eye
 road = step(6.4, 7.3, ground) * solid
 house = solid * (1 - road)
 calm = step(300, 70, metres)
