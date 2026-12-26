@@ -90,6 +90,17 @@ describe('Sound', () => {
     sound.toggle()
     expect(rings(sound)).toEqual(['recording'])
   })
+  it('is silent from the first key on, if it was so on the last ride, until it is switched on', async () => {
+    const { sound } = await start()
+    sound.on = false
+    sound.wake()
+    await settle()
+    expect((sound as any).ctx.state).toBe('suspended')
+    expect(rings(sound)).toEqual([])
+    expect(sound.toggle()).toBe(true)
+    expect((sound as any).ctx.state).toBe('running')
+    expect(rings(sound)).toEqual(['recording'])
+  })
   it('asks again for what did not arrive, and rings on without it', async () => {
     const once = await start({ 'things.mp3': 1 })
     once.sound.wake()

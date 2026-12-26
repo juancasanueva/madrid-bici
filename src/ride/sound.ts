@@ -119,6 +119,7 @@ export class Sound {
     this.wind = layer('bandpass', 420, 0.5)
     this.tyre = layer('bandpass', 1500, 0.8)
     // A page nobody looks at is quiet.
+    if (!this.on) void ctx.suspend()
     document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else if (this.on) void ctx.resume() })
     void this.unpack()
   }

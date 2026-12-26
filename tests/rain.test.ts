@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deepAt } from '../src/city/rain'
+import { deepAt, dry, drying, puddles } from '../src/city/rain'
 import { DROPS, Splashes } from '../src/city/spray'
 
 describe('rain on the ground', () => {
@@ -11,6 +11,28 @@ describe('rain on the ground', () => {
   })
   it('gathers along the kerb', () => expect(share(0.1)).toBeGreaterThan(share(3) * 1.5))
   it('stands less on the pavement', () => expect(share(-2)).toBeLessThan(share(3)))
+  it('dries up when asked to, bit by bit, and comes back as it was', () => {
+    const was = share(0.1), wheels = (kerb: number) => places.filter(([x, z]) => deepAt(x, z, kerb) > -0.09).length
+    puddles(false)
+    drying(0.1)
+    expect(dry.value).toBeGreaterThan(0)
+    expect(share(0.1)).toBeLessThan(was)
+    expect(share(0.1)).toBeGreaterThan(0)
+    for (let i = 0; i < 300; i++) drying(1 / 60)
+    // Not even damp: nothing is thrown up any more.
+    expect(dry.value).toBe(1)
+    expect([wheels(0.05), wheels(3), wheels(-2)]).toEqual([0, 0, 0])
+    puddles(true)
+    for (let i = 0; i < 300; i++) drying(1 / 60)
+    expect(dry.value).toBe(0)
+    expect(share(0.1)).toBe(was)
+  })
+  it('is dry from the first picture on, if it was so on the last ride', () => {
+    puddles(false, true)
+    expect(dry.value).toBe(1)
+    puddles(true, true)
+    expect(dry.value).toBe(0)
+  })
 })
 
 describe('what wheels throw up', () => {

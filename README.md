@@ -35,8 +35,9 @@ npm run dev      # then open http://localhost:5199
 | Pedal, steer, brake | W, A D, S or the arrows |
 | Sprint, bell | Shift, Space |
 | Map, and jump to any street | M |
-| Evening or afternoon | T |
-| Sound on or off | N |
+| Evening or afternoon | T, or in the settings |
+| Sound on or off | N, or in the settings |
+| Puddles or dry streets | In the settings, top right |
 | Look around | Mouse |
 
 On a phone the left thumb rides and steers, the right side looks around. Phones and Safari have not been tried yet.
@@ -81,7 +82,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
 | `src/ride/ears.ts`, `sound.ts` | What can be heard at a place, how loud and from which side, worked out from the people, cars and tables around; and the mixer that plays it. The recordings are fetched once the city is on the screen |
 | `src/title` | The title page. `wall.ts` lays out the tiles for any window, `tiles.ts` says what each one does, `mural.ts` draws them in plain WebGL 2, in a worker, so that they move while the city is built. `spot.ts` is the place where the painting was made and where the camera waits behind it: through a shifted lens both fit together line by line |
-| `src/ui` | Map, street names, speed and sights |
+| `src/ui` | Map, street names, speed, sights and settings. What is set there is kept in the browser (`settings.ts`) |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
 | `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle, the painting and the letters of the title page |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks, and what Blender exports from them; `tools/assets/pack.py` turns the exports into the files of the game |
@@ -111,7 +112,7 @@ Put these behind the address, and join them with `&`:
 | Query | Effect |
 | --- | --- |
 | `ride` | Skips the title page and the flight |
-| `hour=afternoon` | Starts in the sun; without it the ride begins in the evening |
+| `hour=afternoon` | Starts in the sun; without it the ride begins at the hour of the last one, at first in the evening |
 | `on=Gran_Vía` | Starts on that street, without title page and flight |
 | `at=x,z,degrees` | Starts at that spot, likewise |
 | `view=x,y,z,tx,ty,tz` | Holds the camera still |
