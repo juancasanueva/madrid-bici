@@ -13,6 +13,7 @@ A bicycle ride through the centre of Madrid in the browser. It begins before a w
 | ![Great houses of the 1920s on the Gran Vía](docs/houses.webp) | ![Riding down the Calle de la Cava Baja after a shower](docs/cava-baja.webp) |
 | ![People at a café table and out for a walk on the Gran Vía](docs/terrace.webp) | ![The Gran Vía in the afternoon, a bus coming up the street](docs/afternoon.webp) |
 | ![The Metrópolis building at dusk, a table outside a restaurant and pigeons around a bench](docs/metropolis.webp) | ![The Plaza Mayor in the afternoon with its terraces and arcades](docs/plaza-mayor.webp) |
+| ![The Puerta del Sol at dusk: the glass dome over the way down to the trains, benches and awnings](docs/sol.webp) | ![The neon sign over the Puerta del Sol, mirrored in the puddles](docs/sol-sign.webp) |
 | ![The Palacio de Cibeles behind a zebra crossing](docs/cibeles.webp) | ![The crowd on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
 
 These are pictures of the running game.
@@ -65,6 +66,9 @@ npm run build    # static files in dist/, ready for any web host
 | `src/city` | Façades, ground, trees, street furniture, landmarks, traffic, people, rain on the streets, fountains and the city beyond the edge |
 | `src/city/great.ts`, `stonework.ts` | Great houses of 1900 to 1950: how a front is put together from base, middle, top and corner turret, and the pieces of stone, iron and glass it is made of |
 | `src/city/roofsigns.ts` | Letters on iron frames on the roofs, lit in the evening |
+| `src/city/thing.ts`, `shape.ts` | Things built in code. Each one says which holes it cuts into the pavement, where nobody can ride or walk, where people sit, which lamps it brings, and how it is built |
+| `src/city/mouths.ts` | The ways down to the Metro, all over the city: a hole in the pavement, steps, a railing and an arch |
+| `src/city/sol` | The Puerta del Sol: the station under its glass dome, long benches, awnings, the Mariblanca, kiosks, kilometre zero, the lights in the basin and the neon sign. The places are those of the street map |
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
 | `src/core/load.ts`, `loader.ts`, `src/needs.ts` | Every file of the first picture is asked for at once; workers fetch, unpack and decode it beside the main thread while the city is built |
 | `src/core/pack.ts` | Reads what `tools/assets/pack.py` writes: numbers as small steps from one to the next, which weigh a fraction of plain ones |

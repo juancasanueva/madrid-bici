@@ -25,6 +25,8 @@ SIGHTS = [
     ("Casa de Correos", -110, 180, 45, "1768", "Its clock rings in the New Year for all of Spain."),
     ("Kilómetro Cero", -110, 162, 9, "", "The stone from which Spain measures its radial roads."),
     ("El Oso y el Madroño", -9, 119, 22, "1967", "The bear and the strawberry tree, straight from the city's arms."),
+    ("La Mariblanca", -174, 136, 14, "", "A copy of the white lady who stood on the fountain of the square four hundred years ago."),
+    ("La Ballena de Sol", -34, 138, 16, "2009", "Two shells of glass over the way down to the trains. Madrid calls them the whale."),
     ("Plaza Mayor", -414, 295, 48, "1619", "Bull runs, markets and coronations have all been held between these arcades."),
     ("Mercado de San Miguel", -553, 301, 40, "1916", "A market hall of iron and glass."),
     ("Círculo de Bellas Artes", 511, -5, 32, "1926", "Antonio Palacios built it for the artists; Minerva watches from the roof."),

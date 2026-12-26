@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BLOCK, KERB, wallTable } from '../src/city/data'
 import { towersOf } from '../src/city/great'
@@ -6,7 +7,7 @@ import { asThing, mouthsOf } from '../src/city/mouths'
 import { FREE, Shape, STUFF } from '../src/city/shape'
 import { sol } from '../src/city/sol'
 import { lights } from '../src/city/sol/lights'
-import { BASIN, inSquare, NEON, STATION } from '../src/city/sol/places'
+import { BASIN, inSquare, MARIBLANCA, NEON, STATION } from '../src/city/sol/places'
 import { BASE, net, onShell, SHELLS } from '../src/city/sol/station'
 import { stylesOf } from '../src/city/layout'
 import { fence, turned } from '../src/city/thing'
@@ -140,4 +141,13 @@ it('the small lights lie in the water of the basin, between its rim and the monu
   const inside = (x: number, z: number) => ring.reduce((odd, [ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length]; return az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !odd : odd }, false)
   expect(s.pos.length).toBeGreaterThan(1000)
   for (let i = 0; i < s.pos.length; i += 3) { const [x, z] = [s.pos[i], s.pos[i + 2]]; expect(inside(x, z), `${x} ${z}`).toBe(true); expect(Math.hypot(x - king[0], z - king[1])).toBeGreaterThan(2) }
+})
+
+it('the station and the Mariblanca are sights to be found, from where one can ride', () => {
+  const sights = JSON.parse(readFileSync('public/city/places.json', 'utf8')).sights as { name: string; x: number; z: number; near: number }[]
+  for (const [name, at, room] of [['La Ballena de Sol', STATION, 8], ['La Mariblanca', MARIBLANCA, 3]] as const) {
+    const s = sights.find((s) => s.name === name)!
+    expect(Math.hypot(s.x - at.x, s.z - at.z), name).toBeLessThan(10)
+    expect(s.near).toBeGreaterThan(room)
+  }
 })
