@@ -145,15 +145,16 @@ describe('corners of great houses', () => {
     }
   })
   it('no window of the fronts is cut by one', () => {
+    const feet = cellsOf(made, C.tfoot)
     for (const c of cellsOf(made, C.noble, C.arched, C.triple, C.gallery, C.band, C.deck, C.oriel, C.stone, C.french, C.wide)) for (const t of towers) {
       const away = Math.hypot(c[0] - t.x, c[2] - t.z)
-      if (away > 9 || c[1] < cellsOf(made, C.tfoot)[0][1] - 40) continue
-      const foot = cellsOf(made, C.tfoot).find((k) => Math.hypot(k[0] - t.x, k[2] - t.z) < 0.01)!
+      if (away > 9 || c[1] < feet[0][1] - 40) continue
+      const foot = feet.find((k) => Math.hypot(k[0] - t.x, k[2] - t.z) < 0.01)!
       if (c[1] + 1 < foot[1]) continue
       const ax = Math.cos(c[3]), az = Math.sin(c[3])
       for (const s of [-1, 1]) expect(Math.hypot(c[0] + (ax * c[6] * s) / 2 - t.x, c[2] + (az * c[6] * s) / 2 - t.z)).toBeGreaterThan(t.r - 0.05)
     }
-  }, 20000)
+  })
   it('never stand on a house that has a model or bays of its own, on a low or on a late one', () => {
     for (const more of [{ flags: 1 + HOUSE.banco * 8 }, { flags: 1 + 47 * 8 }, { floors: 3, high: 11.5 }, { year: 1995, floors: 5 }]) {
       const other = town(30, more), laid = layout(other)
