@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
-import { picture } from '../core/load'
+import { hung } from '../core/hung'
 import type { Glows } from '../look/glow'
 import type { Lamp } from '../light/lamps'
 import type { Light } from '../look/lit'
@@ -74,12 +74,11 @@ const poster = (sheet: THREE.Texture, at: Node, way: Node, seed: Node): Node => 
 const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Independencia|Cánovas|España|Colón|la Lealtad)|Calle Mayor|Calle del Arenal|Plaza de (Oriente|Isabel II)|Plaza Mayor)/
 
 export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
-  const shapes = await models('models/street.glb', (m) => PART[m] ?? 0), prints = new THREE.Texture((await picture('look/posters.webp')) as any)
+  const shapes = await models('models/street.glb', (m) => PART[m] ?? 0), prints = hung('look/posters.webp')
   prints.colorSpace = THREE.SRGBColorSpace
   prints.flipY = false
   prints.generateMipmaps = true
   prints.anisotropy = 8
-  prints.needsUpdate = true
   for (const [name, shape] of await models('models/clutter.glb', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
   for (const [name, shape] of roofShapes()) shapes.set(name, shape)
   shapes.set('cross', cross())

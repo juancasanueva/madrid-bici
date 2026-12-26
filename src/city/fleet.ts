@@ -1,6 +1,7 @@
 /** Cars, vans, buses and motorbikes as they are drawn: close by with a real cabin behind real panes, far off as a painted shell. */
 import * as THREE from 'three/webgpu'
-import { bytes, picture } from '../core/load'
+import { hung } from '../core/hung'
+import { bytes } from '../core/load'
 import { Herd, reader, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
 import { abs, attribute, cameraPosition, clamp, cos, dot, finding, flat, float, floor as down, Fn, fract, frontFacing, If, instanceIndex, max, min, mix, mod, mrt, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, storage, texture, uniform, vec2, varying, vec3, vec4, velocity, type Node } from '../look/tsl'
@@ -121,14 +122,13 @@ export class Fleet {
   private readonly cars: Vehicle[] = []
   private readonly panes: (THREE.BufferGeometry | null)[] = []
 
-  private constructor(readonly light: Light, vehicles: Vehicle[], image: ImageBitmap) {
-    this.map = new THREE.Texture(image as any)
+  private constructor(readonly light: Light, vehicles: Vehicle[]) {
+    this.map = hung('look/fleet.webp')
     this.map.colorSpace = THREE.SRGBColorSpace
     this.map.flipY = false
     this.map.generateMipmaps = true
     this.map.minFilter = THREE.LinearMipmapLinearFilter
     this.map.anisotropy = 8
-    this.map.needsUpdate = true
     const built = new Map(vehicles.map((v) => [v.name, v.levels.map((l) => this.shape(l))]))
     for (const name of this.names) {
       const v = vehicles.find((o) => o.name === KINDS[name])!, shapes = built.get(v.name)!, slim = SLIM.includes(name)
@@ -156,8 +156,7 @@ export class Fleet {
   }
 
   static async load(light: Light) {
-    const [file, image] = await Promise.all([bytes('models/fleet.bin.gz'), picture('look/fleet.webp')])
-    return new Fleet(light, unpack(file), image)
+    return new Fleet(light, unpack(await bytes('models/fleet.bin.gz')))
   }
 
   /** What one sees through a pane from some way off: seats, and the street behind the pane opposite. All in the measures of the car. */

@@ -1,7 +1,7 @@
 /** Street trees: grown from a few seeds, leaved with photographed twigs, planted where the city's records have them. */
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
-import { picture } from '../core/load'
+import { hung } from '../core/hung'
 import { Herd, reader, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
@@ -215,14 +215,13 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
 
 const AVENUES = ['Paseo del Prado', 'Paseo de Recoletos', 'Paseo de la Castellana', 'Plaza de la Lealtad', 'Plaza de Cánovas del Castillo', 'Plaza de España', 'Calle de Alfonso XII', 'Plaza de la Independencia', 'Calle de Serrano', 'Plaza de Colón', 'Plaza de Oriente']
 
-export async function buildTrees(city: City, floor: Floor, light: Light) {
-  const sheet = new THREE.Texture((await picture('look/leaves.webp')) as any)
+export function buildTrees(city: City, floor: Floor, light: Light) {
+  const sheet = hung('look/leaves.webp')
   sheet.colorSpace = THREE.SRGBColorSpace
   sheet.flipY = false
   sheet.anisotropy = 4
   sheet.generateMipmaps = true
   sheet.minFilter = THREE.LinearMipmapLinearFilter
-  sheet.needsUpdate = true
 
   const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: [38, 92, 5000], shadow: 1 }))
 

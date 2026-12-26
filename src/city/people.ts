@@ -1,6 +1,7 @@
 /** The people as they are drawn: two dozen bodies, their bones moved on the card, clothes dyed anew for everybody. */
 import * as THREE from 'three/webgpu'
-import { bytes, json, picture } from '../core/load'
+import { hung } from '../core/hung'
+import { bytes, json } from '../core/load'
 import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
 import { SUN } from '../light/bake'
@@ -81,11 +82,11 @@ export class People {
   private time = 0
 
   static async load(city: City, floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number) {
-    const [head, body, image, relief] = await Promise.all([json<Head>('models/people.json'), bytes('models/people.bin.gz'), picture('look/people.webp'), picture('look/people-relief.webp')])
-    return new People(city, floor, light, roads, poles, seats, count, head, body, image, relief)
+    const [head, body] = await Promise.all([json<Head>('models/people.json'), bytes('models/people.bin.gz')])
+    return new People(city, floor, light, roads, poles, seats, count, head, body)
   }
 
-  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, body: ArrayBuffer, image: ImageBitmap, relief: ImageBitmap) {
+  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, body: ArrayBuffer) {
     const pack = opened(head, body)
     const given: Record<string, THREE.BufferAttribute> = {
       position: new THREE.BufferAttribute(pack.position, 3), normal: new THREE.BufferAttribute(pack.normal, 4, true), uv: new THREE.BufferAttribute(pack.uv, 2, true),
@@ -117,7 +118,7 @@ export class People {
       this.rows.set([1e5, 0, 1e5, 0, 0, 0, k, pick(TOPS.length) + pick(LEGS.length) * 16 + wears * 128 + pick(STUFF.length) * 1024 + pick(HAIRS.length) * 8192, 0, 0, size[i], 0, 1e5, 0, 1e5, 0], i * 16)
     })
     this.worn = Float32Array.from(this.of, (_, i) => this.rows[i * 16 + 7])
-    this.herd = this.draw(light, kinds, frames, sheet(image, true), sheet(relief, false))
+    this.herd = this.draw(light, kinds, frames, sheet('look/people.webp', true), sheet('look/people-relief.webp', false))
     this.herd.group.name = 'people'
   }
 
@@ -297,14 +298,13 @@ function meeting(city: City, much: Lively): Place[] {
   ]
 }
 /** A big picture for many small things: the near sizes sharp, the far ones calm. */
-function sheet(image: ImageBitmap, colour: boolean) {
-  const map = new THREE.Texture(image as any)
+function sheet(path: string, colour: boolean) {
+  const map = hung(path)
   if (colour) map.colorSpace = THREE.SRGBColorSpace
   map.flipY = false
   map.generateMipmaps = true
   map.minFilter = THREE.LinearMipmapLinearFilter
   map.anisotropy = 4
-  map.needsUpdate = true
   return map
 }
 /** Of a telephone only the bright glass gives light. */

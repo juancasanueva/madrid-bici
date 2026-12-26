@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu'
 import * as TSL from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { bytes } from '../core/load'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
 import { cameraPosition, clamp, cross, dFdx, dFdy, float, max, mix, normalGeometry, normalWorldGeometry, normalize, positionLocal, positionWorld, reflect, smoothstep, texture, uv, vec3, type Node } from '../look/tsl'
@@ -82,7 +83,7 @@ export class Cockpit {
 
   static async load(rider: Rider, light: Light) {
     const cockpit = new Cockpit()
-    const file = await new GLTFLoader().loadAsync('./models/cockpit.glb')
+    const file = await new GLTFLoader().parseAsync(await bytes('models/cockpit.glb'), '')
     file.scene.updateMatrixWorld(true)
     const made = new Map<string, THREE.Material>()
     file.scene.traverse((o) => {

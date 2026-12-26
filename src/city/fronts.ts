@@ -1,7 +1,7 @@
 /** What house fronts are made of, as the shaders see it: walls, panes, blinds, and the pictures they are painted with. */
 import * as THREE from 'three/webgpu'
 import { evening } from '../light/hour'
-import { picture } from '../core/load'
+import { squares } from '../core/load'
 import { S, type Look } from '../look/surfaces'
 import { If, Fn, abs, atan, clamp, float, floor, fract, max, min, mix, normalize, pow, saturate, select, sin, smoothstep, step, texture, vec2, vec3, type Node } from '../look/tsl'
 import * as TSL from 'three/tsl'
@@ -17,7 +17,7 @@ const MEAN = [[0.6168, 0.4263, 0.3339], [0.2402, 0.246, 0.243], [0.816, 0.7689, 
 
 /** Square pictures in one stack. They come while the city is being built, so nobody has to wait for them here. */
 export function stack(size: number, count: number, colour: boolean) {
-  const t = new THREE.DataArrayTexture(new Uint8Array(size * size * 4 * count).fill(128) as any, size, size, count)
+  const t = new THREE.DataArrayTexture(new Uint8Array(size * size * 4 * count) as any, size, size, count)
   t.format = THREE.RGBAFormat
   t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
@@ -28,15 +28,6 @@ export function stack(size: number, count: number, colour: boolean) {
   t.needsUpdate = true
   return t
 }
-/** The squares of a picture that holds them in rows. */
-export async function squares(path: string, size: number) {
-  const image = await picture(path), across = image.width / size, count = across * (image.height / size)
-  const pen = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })!
-  return Array.from({ length: count }, (_, i) => {
-    pen.drawImage(image, -(i % across) * size, -Math.floor(i / across) * size)
-    return pen.getImageData(0, 0, size, size).data
-  })
-}
 
 const SIZE = 1024
 export class Walls {
@@ -44,8 +35,8 @@ export class Walls {
   readonly ready = this.load()
   private async load() {
     const [colour, relief] = await Promise.all([squares('look/walls-colour.webp', SIZE), squares('look/walls-relief.webp', SIZE)])
-    const data = this.map.image.data as unknown as Uint8Array, each = SIZE * SIZE * 4
-    colour.forEach((c, k) => { data.set(c, k * each); for (let i = 3; i < each; i += 4) data[k * each + i] = relief[k][i - 1] })
+    for (let i = 3; i < colour.data.length; i += 4) colour.data[i] = relief.data[i - 1]
+    this.map.image.data = colour.data as any
     this.map.needsUpdate = true
   }
   tint(layer: number, at: Node): Node { return texture(this.map, at).depth(layer) }
@@ -214,9 +205,9 @@ export class Signs {
   readonly ready: Promise<void>
   constructor(plates: string[]) { this.ready = this.load(plates) }
   private async load(plates: string[]) {
-    const all = await squares('look/signs.webp', SHEET.size), data = this.map.image.data as unknown as Uint8Array, count = SHEET.size ** 2
-    for (let k = 0; k < SHEET.cards; k++) for (let c = 0; c < 4; c++) { const grey = all[k * 4 + c], at = k * count * 4 + c; for (let i = 0; i < count; i++) data[at + i * 4] = grey[i * 4] }
-    data.set(all[SHEET.cards * 4], SHEET.cards * count * 4)
+    const data = this.map.image.data as unknown as Uint8Array, count = SHEET.size ** 2
+    // The last row of the picture is not full.
+    data.set((await squares('look/signs.webp', SHEET.size, SHEET.size, SHEET.cards)).data.subarray(0, (SHEET.cards + 1) * count * 4))
     for (let c = 0; c < 8 && c * 64 < plates.length; c++) {
       const grey = plateSheet(plates.slice(c * 64, c * 64 + 64)), at = (SHEET.plates + (c >> 2)) * count * 4 + (c & 3)
       for (let i = 0; i < count; i++) data[at + i * 4] = grey[i * 4]
