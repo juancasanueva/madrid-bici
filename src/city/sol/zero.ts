@@ -4,7 +4,7 @@ import { letter } from '../strokes'
 import type { Thing } from '../thing'
 import { ZERO } from './places'
 
-const PINK = paint([0.36, 0.265, 0.215], 'stone', { rough: 0.62 }), GREY = paint([0.15, 0.155, 0.16], 'stone', { rough: 0.6 }), RED = paint([0.17, 0.045, 0.035], 'stone', { rough: 0.35 }), SAND = paint([0.36, 0.32, 0.26], 'stone', { rough: 0.7 }), STEEL = paint([0.3, 0.31, 0.33], 'stone', { rough: 0.5 }), JOINT = paint([0.05, 0.048, 0.045], 'plain', { rough: 0.9 }), BRASS = paint([0.8, 0.6, 0.27], 'plain', { rough: 0.25, metal: 0.92 })
+const PINK = paint([0.3, 0.235, 0.2], 'stone', { rough: 0.62 }), GREY = paint([0.15, 0.155, 0.16], 'stone', { rough: 0.6 }), RED = paint([0.1, 0.04, 0.036], 'stone', { rough: 0.35 }), SAND = paint([0.36, 0.32, 0.26], 'stone', { rough: 0.7 }), STEEL = paint([0.3, 0.31, 0.33], 'stone', { rough: 0.5 }), JOINT = paint([0.05, 0.048, 0.045], 'plain', { rough: 0.9 }), BRASS = paint([0.8, 0.6, 0.27], 'plain', { rough: 0.25, metal: 0.92 })
 /** The country, roughly, a metre from west to east; up is north. */
 const SPAIN: [number, number][] = [[-0.47, 0.33], [-0.36, 0.4], [-0.12, 0.37], [0.06, 0.36], [0.2, 0.28], [0.34, 0.24], [0.5, 0.22], [0.49, 0.13], [0.34, 0.03], [0.24, -0.1], [0.27, -0.2], [0.2, -0.32], [0.08, -0.38], [-0.1, -0.41], [-0.21, -0.49], [-0.29, -0.4], [-0.34, -0.36], [-0.3, -0.2], [-0.33, -0.06], [-0.26, 0.08], [-0.24, 0.17], [-0.43, 0.2]]
 

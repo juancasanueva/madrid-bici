@@ -6,7 +6,7 @@ import { asThing, mouthsOf } from '../src/city/mouths'
 import { FREE, Shape, STUFF } from '../src/city/shape'
 import { sol } from '../src/city/sol'
 import { lights } from '../src/city/sol/lights'
-import { inSquare, NEON, STATION } from '../src/city/sol/places'
+import { BASIN, inSquare, NEON, STATION } from '../src/city/sol/places'
 import { BASE, net, onShell, SHELLS } from '../src/city/sol/station'
 import { stylesOf } from '../src/city/layout'
 import { fence, turned } from '../src/city/thing'
@@ -133,4 +133,11 @@ it('the neon sign stands on the roof of number 11, looks to the square and is as
   // Towards the middle of the square.
   expect(-d * (-95 - NEON.x) + c * (137 - NEON.z)).toBeGreaterThan(30)
   for (let i = 0; i < s.pos.length; i += 3) { const u = (s.pos[i] - NEON.x) * c + (s.pos[i + 2] - NEON.z) * d, v = s.pos[i + 1] - NEON.roof; expect(Math.abs(u)).toBeLessThan(NEON.wide / 2 + 0.3); expect(v).toBeLessThan(NEON.high + 0.2); expect(v).toBeGreaterThan(-0.7) }
+})
+
+it('the small lights lie in the water of the basin, between its rim and the monument', () => {
+  const { s } = built('stars'), ring = town.ponds.find((r) => r.some(([x, z]) => Math.hypot(x - BASIN.x, z - BASIN.z) < 11))!, king = [-130.3, 147.8]
+  const inside = (x: number, z: number) => ring.reduce((odd, [ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length]; return az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !odd : odd }, false)
+  expect(s.pos.length).toBeGreaterThan(1000)
+  for (let i = 0; i < s.pos.length; i += 3) { const [x, z] = [s.pos[i], s.pos[i + 2]]; expect(inside(x, z), `${x} ${z}`).toBe(true); expect(Math.hypot(x - king[0], z - king[1])).toBeGreaterThan(2) }
 })
