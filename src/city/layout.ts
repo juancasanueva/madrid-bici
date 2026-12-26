@@ -1,4 +1,5 @@
 /** Works out, from the records of each house, what its street front looks like: bays, storeys, balconies, shops. */
+import { Cells } from '../core/cells'
 import { dice } from '../core/dice'
 import { BLOCK, KERB, WALL, type City } from './data'
 import { compose, EXTRA, LOOKS, orderOf, roofSigns, towerItems, towersOf, type End, type Order } from './great'
@@ -93,14 +94,12 @@ function recent(r: ReturnType<typeof dice>, seed: number, year: number, works: b
 /** The look of every house. Who stands wall to wall never gets the same colour, nor the same way of building in a like tone. */
 function stylesOf(blocks: Float32Array, walls: Float32Array) {
   const count = blocks.length / BLOCK.width, plot = (b: number) => blocks[b * BLOCK.width + BLOCK.plot]
-  const beside = new Map<number, Set<number>>(), at = new Map<string, number[]>()
+  const beside = new Map<number, Set<number>>(), at = new Cells<number>(1, 0.5)
   const meet = (a: number, b: number) => { if (!beside.has(a)) beside.set(a, new Set()); beside.get(a)!.add(b) }
   for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 0) for (const e of [1, 3]) {
-    const p = plot(walls[i]), x = Math.round(walls[i + e]), z = Math.round(walls[i + e + 1])
-    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const q of at.get(`${x + u},${z + v}`) ?? []) if (q !== p) { meet(p, q); meet(q, p) }
-    const key = `${x},${z}`
-    if (!at.has(key)) at.set(key, [])
-    at.get(key)!.push(p)
+    const p = plot(walls[i]), x = walls[i + e], z = walls[i + e + 1]
+    at.each(x, z, (q) => { if (q !== p) { meet(p, q); meet(q, p) } })
+    at.add(x, z, p)
   }
   const done = new Map<number, Style>(), out: Style[] = []
   for (let b = 0; b < count; b++) {
@@ -127,30 +126,28 @@ function terraced(way: Way, n: number, r: ReturnType<typeof dice>) {
 
 /** Tells whether the row of houses turns at the end of a front. */
 function corners(all: Front[]) {
-  const at = new Map<string, [number, number][]>()
-  for (const f of all) { const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0); if (l > 2) for (const [x, z] of [[f.x0, f.z0], [f.x1, f.z1]]) { const k = `${Math.round(x)},${Math.round(z)}`; if (!at.has(k)) at.set(k, []); at.get(k)!.push([(f.x1 - f.x0) / l, (f.z1 - f.z0) / l]) } }
-  return (x: number, z: number, ax: number, az: number) => {
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [bx, bz] of at.get(`${Math.round(x) + i},${Math.round(z) + j}`) ?? []) if (Math.abs(ax * bx + az * bz) < 0.65) return true
-    return false
-  }
+  const at = new Cells<[number, number]>(1, 0.5)
+  for (const f of all) { const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0), way: [number, number] = [(f.x1 - f.x0) / l, (f.z1 - f.z0) / l]; if (l > 2) { at.add(f.x0, f.z0, way); at.add(f.x1, f.z1, way) } }
+  return (x: number, z: number, ax: number, az: number) => at.some(x, z, (b) => Math.abs(ax * b[0] + az * b[1]) < 0.65)
 }
 
 /** Finds the front that goes on where another one ends, of the same house and as high, and how what stands out turns from one to the other. */
 function joins(all: Front[], blocks: Float32Array, lower = false) {
-  const at = new Map<string, number[]>(), key = (x: number, z: number) => `${Math.round(x)},${Math.round(z)}`
-  const add = (x: number, z: number, i: number) => { const k = key(x, z); if (!at.has(k)) at.set(k, []); at.get(k)!.push(i) }
-  all.forEach((f, i) => { add(f.x0, f.z0, i); add(f.x1, f.z1, i) })
+  const at = new Cells<number>(1, 0.5)
+  all.forEach((f, i) => { at.add(f.x0, f.z0, i); at.add(f.x1, f.z1, i) })
   const of = (f: Front, k: keyof typeof BLOCK) => blocks[f.block * BLOCK.width + (BLOCK[k] as number)]
   return (i: number, end: 'start' | 'end') => {
     const f = all[i], x = end === 'start' ? f.x0 : f.x1, z = end === 'start' ? f.z0 : f.z1
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of at.get(key(x + a, z + b)) ?? []) {
+    let turn: number | undefined
+    at.some(x, z, (j) => {
       const o = all[j], near = end === 'start' ? Math.hypot(o.x1 - x, o.z1 - z) : Math.hypot(o.x0 - x, o.z0 - z)
-      if (j === i || near > 0.3 || of(f, 'plot') !== of(o, 'plot')) continue
-      if (lower) { if (of(f, 'foot') + of(f, 'high') - of(o, 'foot') - of(o, 'high') > 1) return 1; continue }
-      if (Math.abs(of(f, 'foot') + of(f, 'high') - of(o, 'foot') - of(o, 'high')) > 0.05 || of(f, 'floors') !== of(o, 'floors')) continue
-      return end === 'start' ? mitre(o, f) : mitre(f, o)
-    }
-    return undefined
+      if (j === i || near > 0.3 || of(f, 'plot') !== of(o, 'plot')) return false
+      if (lower) { if (of(f, 'foot') + of(f, 'high') - of(o, 'foot') - of(o, 'high') <= 1) return false; turn = 1; return true }
+      if (Math.abs(of(f, 'foot') + of(f, 'high') - of(o, 'foot') - of(o, 'high')) > 0.05 || of(f, 'floors') !== of(o, 'floors')) return false
+      turn = end === 'start' ? mitre(o, f) : mitre(f, o)
+      return true
+    })
+    return turn
   }
 }
 
@@ -185,22 +182,19 @@ export interface Layout { cells: Float32Array; kinds: Uint32Array; styles: Style
 export function layout(city: City): Layout {
   const { blocks, walls, land, town } = city
   const styles = stylesOf(blocks, walls)
-  const trades = new Map<string, [number, number, number][]>()
-  for (const [name, spots] of Object.entries(town.trade)) for (const [x, z] of spots) {
-    const key = `${Math.floor(x / 16)},${Math.floor(z / 16)}`
-    if (!trades.has(key)) trades.set(key, [])
-    trades.get(key)!.push([x, z, TRADE_OF[name] ?? 8])
-  }
+  const trades = new Cells<[number, number, number]>(16)
+  for (const [name, spots] of Object.entries(town.trade)) for (const [x, z] of spots) trades.add(x, z, [x, z, TRADE_OF[name] ?? 8])
   const tradeNear = (x: number, z: number) => {
     let best = 13, found = -1
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [a, b, t] of trades.get(`${Math.floor(x / 16) + i},${Math.floor(z / 16) + j}`) ?? []) {
+    trades.each(x, z, ([a, b, t]) => {
       const d = Math.hypot(a - x, b - z)
       if (d < best) { best = d; found = t }
-    }
+    })
     return found
   }
 
   const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = [], arcades: Layout['arcades'] = [], signs: Shop[] = [], plates: string[] = [], dressed: Dressed[] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
+  const mouths = gates.flatMap((g) => [[g, g.x0, g.z0], [g, g.x1, g.z1]] as const)
   const kitOf = (t: Float32Array) => KITS[t[BLOCK.flags] >> 3]?.find((k) => t[BLOCK.high] > k.over)
   const clothed = new Set<number>()
   for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 2 && walls[i + WALL.to] - walls[i + WALL.from] > 5) {
@@ -254,10 +248,11 @@ export function layout(city: City): Layout {
     const manner = st.manner
     // Where a way leads through the house its ground floor stays open.
     const open = new Set<number>()
-    for (const g of gates) for (const [ex, ez] of [[g.x0, g.z0], [g.x1, g.z1]]) {
-      const u = (ex - front.x0) * ax + (ez - front.z0) * az, off = Math.abs((ex - front.x0) * nx + (ez - front.z0) * nz)
-      const wide = g.wide / Math.max(Math.abs(((g.x1 - g.x0) * nx + (g.z1 - g.z0) * nz) / Math.hypot(g.x1 - g.x0, g.z1 - g.z0)), 0.6)
-      if (off > 0.9 || u < wide / 2 - 0.4 || u > long - wide / 2 + 0.4) continue
+    for (const [g, ex, ez] of mouths) {
+      const off = Math.abs((ex - front.x0) * nx + (ez - front.z0) * nz)
+      if (off > 0.9) continue
+      const u = (ex - front.x0) * ax + (ez - front.z0) * az, wide = g.wide / Math.max(Math.abs(((g.x1 - g.x0) * nx + (g.z1 - g.z0) * nz) / Math.hypot(g.x1 - g.x0, g.z1 - g.z0)), 0.6)
+      if (u < wide / 2 - 0.4 || u > long - wide / 2 + 0.4) continue
       const lo = Math.max(Math.floor((u - wide / 2 - 0.5) / w), 0), hi = Math.min(Math.ceil((u + wide / 2 + 0.5) / w), n)
       for (let i = lo; i < hi; i++) open.add(i)
       const here = land.at(ex + nx * 0.6, ez + nz * 0.6) + KERB, high = foot + low - here, tall = Math.min(high - 0.75, 4.1)

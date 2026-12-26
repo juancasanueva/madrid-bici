@@ -1,8 +1,7 @@
 /** Dresses the walls of great houses with bays made in Blender: every front gets a whole number of them, and cornices meet at the corners. */
 import * as THREE from 'three/webgpu'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { bytes } from '../core/load'
-import { geometry, merged } from './models'
+import { bounded } from '../core/bounds'
+import { geometry, models } from './models'
 
 /** Bays for walls higher than `over`. `high` and `wide` are the measures they were made in, up to the edge of the roof. */
 export interface Kit { over: number; bays: string[]; high: number; wide: number; /** For faces too short for a window, and how wide that one is. */ pier?: [string, number]; /** Stands on the street in front, not on the floor of the house. */ ground?: boolean; /** Storeys one over the other instead of one bay from the street to the roof. */ stack?: Stack; /** The front has a middle: an odd number of bays. */ odd?: boolean; /** Goes round a curve in short straight pieces. */ round?: boolean }
@@ -104,7 +103,7 @@ export function lay(fronts: Dressed[], shapes: Map<string, THREE.BufferGeometry>
           to[0] = mx - ax * u + nx * z; to[1] = foot + y * sy; to[2] = mz - az * u + nz * z
         },
         turn: (x, y, z, to) => {
-          const u = x / sx, v = y / sy, d = Math.hypot(u, v, z) || 1
+          const u = x / sx, v = y / sy, d = Math.sqrt(u * u + v * v + z * z) || 1
           to[0] = (-ax * u + nx * z) / d; to[1] = v / d; to[2] = (-az * u + nz * z) / d
         },
       })
@@ -119,20 +118,10 @@ export function stand(shape: THREE.BufferGeometry, x: number, y: number, z: numb
   return { shape, x, z, place: (a, b, d, to) => { to[0] = x + (a * c - d * s) * size; to[1] = y + b * size; to[2] = z + (a * s + d * c) * size }, turn: (a, b, d, to) => { to[0] = a * c - d * s; to[1] = b; to[2] = a * s + d * c } }
 }
 
-/** Models with the shade in their corners from tools/blender/shade.py: 1 in the open goes in as no light of their own, less as less than none. */
+/** The same models with their window panes marked. */
 export async function shaded(path: string, tint: (material: string) => number) {
-  const file = await new GLTFLoader().parseAsync(await bytes(path), ''), out = new Map<string, THREE.BufferGeometry>()
-  for (const node of file.scene.children) {
-    const shape = merged(node, tint), feel = shape.attributes.feel
-    let k = 0
-    node.traverse((o) => {
-      const g = (o as THREE.Mesh).geometry
-      if (!g) return
-      const shade = g.attributes.color
-      for (let i = 0; i < g.attributes.position.count; i++, k++) if (shade && feel.getZ(k) === 0) feel.setZ(k, shade.getX(i) - 1)
-    })
-    out.set(node.name, glazed(shape))
-  }
+  const out = await models(path, tint)
+  for (const shape of out.values()) glazed(shape)
   return out
 }
 
@@ -173,8 +162,9 @@ export function lumps(pieces: Piece[], cell = 44): Lump[] {
     for (const p of list) {
       const g = p.shape.attributes, P = g.position.array, N = g.normal.array, I = p.shape.index!.array, count = g.position.count
       for (let i = 0; i < count; i++) {
-        p.place(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], v); pos[(at + i) * 3] = v[0] - x; pos[(at + i) * 3 + 1] = v[1]; pos[(at + i) * 3 + 2] = v[2] - z
-        p.turn(N[i * 3], N[i * 3 + 1], N[i * 3 + 2], v); nor.set(v, (at + i) * 3)
+        const o = (at + i) * 3
+        p.place(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], v); pos[o] = v[0] - x; pos[o + 1] = v[1]; pos[o + 2] = v[2] - z
+        p.turn(N[i * 3], N[i * 3 + 1], N[i * 3 + 2], v); nor[o] = v[0]; nor[o + 1] = v[1]; nor[o + 2] = v[2]
       }
       tone.set(g.tone.array, at * 3); feel.set(g.feel.array, at * 4)
       // No two windows alike: the number of a pane changes with the place of its bay.
@@ -191,7 +181,7 @@ export function lumps(pieces: Piece[], cell = 44): Lump[] {
     const near = geometry(pos, nor, tone, feel, idx), far = new THREE.BufferGeometry()
     for (const name of ['position', 'normal', 'tone', 'feel']) far.setAttribute(name, near.attributes[name])
     far.setIndex(new THREE.BufferAttribute(new Uint32Array(rough), 1))
-    near.computeBoundingSphere(); far.boundingSphere = near.boundingSphere
+    bounded(near); far.boundingSphere = near.boundingSphere
     return { x, z, near, far }
   })
 }
@@ -200,8 +190,10 @@ export function lumps(pieces: Piece[], cell = 44): Lump[] {
 function stout(p: Float32Array, a: number, b: number, c: number) {
   a *= 3; b *= 3; c *= 3
   const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2]
-  const twice = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), long = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(vx - ux, vy - uy, vz - uz))
-  return twice > 0.06 && twice / long > 0.09
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, twice = Math.sqrt(nx * nx + ny * ny + nz * nz)
+  if (twice <= 0.06) return false
+  const wx = vx - ux, wy = vy - uy, wz = vz - uz, long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, wx * wx + wy * wy + wz * wz))
+  return twice / long > 0.09
 }
 
 /** Parts of great houses drawn by hand in tools/city/marks.py: the numbers build.py gives them, in the order of PARTS there. */

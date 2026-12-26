@@ -1,12 +1,12 @@
 """Builds the front of the bicycle: bar, stem, display, levers, cables, carrier, fork, wheel. Own design.
 
-Metres; x to the right, y ahead, z up, the bike stands at the origin. From the scanned glove to public/models/cockpit.glb,
+Metres; x to the right, y ahead, z up, the bike stands at the origin. From the scanned glove to models/cockpit.glb,
 with W a work folder (data/work/cockpit) given in full:
     cockpit.py blender W SCAN      prints the scripts for Blender: "glove" and "bake"; run "glove" there
     hands.py SCAN W                the hands round the grips, leather and skin
     cockpit.py build W             the bicycle, W/bike.glb
                                    run "bake" in Blender: contact shade and worn edges
-    cockpit.py pack W              public/models/cockpit.glb
+    cockpit.py pack W              models/cockpit.glb, which pack.py turns into what the game loads
 A third script, "save", writes the scene alone to models/cockpit.blend; the add-on's safe mode refuses it, so it is run
 from Blender's own text editor. Nothing here reads that file.
 All with: uv run --with numpy,pillow python -I tools/assets/cockpit.py ...
@@ -933,4 +933,4 @@ if __name__ == "__main__":
         for name, text in BLENDER.items():
             print(f"# --- {name}" + text.replace("WORK", str(work)).replace("SCAN", sys.argv[3]).replace("ROOT", str(ROOT)))
     elif step == "pack":
-        pack(work, ROOT / "public/models/cockpit.glb")
+        pack(work, ROOT / "models/cockpit.glb")

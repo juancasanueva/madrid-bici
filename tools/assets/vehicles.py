@@ -6,10 +6,9 @@ badges and lettering go, what nobody can see goes, the shade in creases is worke
 The models lie in data/raw/objaverse/glb, named by the first six letters of their number in the Objaverse collection
 (credits.html names their authors). A name as argument makes that vehicle only, with data/work/vehicles/<name>0.glb to look at; "pack" then puts all
 vehicles made so far into public/models/fleet.bin.gz, "picture" makes public/look/fleet.webp, no argument does it all.
-uv run --with numpy,numba,scipy,meshoptimizer,pillow python -I tools/assets/vehicles.py [name...]
+uv run --with numpy,numba,scipy,meshoptimizer,pillow,zopfli python -I tools/assets/vehicles.py [name...]
 """
 import ctypes
-import gzip
 import io
 import json
 import random
@@ -25,6 +24,9 @@ from numba import njit
 from PIL import Image, ImageDraw, ImageFont
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pack
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW, WORK = ROOT / "data/raw/objaverse/glb", ROOT / "data/work/vehicles"
@@ -1184,21 +1186,12 @@ def make(name):
     WORK.mkdir(parents=True, exist_ok=True)
     for k in range(3):
         peek(name, k)
-    (WORK / f"{name}.pack").write_bytes(packed(lods, about))
+    kept(WORK / f"{name}.npz", lods, about)
 
 
-def packed(lods, about):
-    """One vehicle as bytes: a line that tells what is there, and after it like things together, which squeezes best."""
-    blob, levels = [], []
-
-    def small(a):
-        blob.append(np.ascontiguousarray(a).astype(np.uint8).tobytes())
-
-    def halves(a, bytes_=2):
-        """Differences from one to the next, low bytes and high bytes apart."""
-        d = np.diff(a.astype(np.int64), prepend=0)
-        for k in range(bytes_):
-            small((d >> (8 * k)) & 255)
+def kept(path, lods, about):
+    """One vehicle as it goes into the pack: solid triangles before clear ones, corners in the order they come."""
+    out, levels = {}, []
     for v, i, pv, pi in lods:
         if len(pi):
             i = np.concatenate([i, pi + len(v["pos"])])
@@ -1219,40 +1212,39 @@ def packed(lods, about):
         order_ = used[np.argsort(at)]
         first[order_] = np.arange(len(order_))
         v, i = {key: a[order_] for key, a in v.items()}, first[i]
-        lo = v["pos"].min(0)
-        span = float((v["pos"].max(0) - lo).max())
-        q = ((v["pos"] - lo) / span * 65535).round().astype(np.int64)
-        for k in range(3):
-            halves(q[:, k])
         nor = v["nor"] / (np.linalg.norm(v["nor"], axis=1, keepdims=True) + 1e-9)
-        for k in range(3):
-            small((nor[:, k] * 127).round().astype(np.int8).view(np.uint8))
-        small((np.sqrt(v["light"].clip(0, 1)) * 127).round())
-        tone = (encoded(v["tone"].clip(0, 1)) * 255).round()
-        for k in range(3):
-            small(tone[:, k])
-        small(v["rough"].clip(0, 1) * 255)
-        small(v["part"])
-        small(v["metal"].clip(0, 1) * 255)
-        small(v["wheel"] + 4 * v["inside"])
-        small(v["cell"])
         uv = np.where((v["part"] == SHADE)[:, None], v["uv"], 0.0)
         for cell, (x, y, w, h) in SPOTS.items():
             own = v["cell"] == cell
             f = v["uv"][own]
             f = f - np.floor(f + (f == 1) * -1e-6) if len(f) else f
             uv[own] = (np.array([x, y]) + 1 + f * (np.array([w, h]) - 2)) / [WIDE_, HIGH_]
-        for k in range(2):
-            halves((uv[:, k] * 65535).round().astype(np.int64))
-        halves(i, 3)
-        levels.append(dict(corners=len(q), solid=len(i) - clear, clear=clear, low=[round(float(x), 5) for x in lo], span=span))
-    head = json.dumps(about | dict(levels=levels)).encode()
-    return struct.pack("<I", len(head)) + head + b"".join(blob)
+        small = lambda *rows: np.stack([np.asarray(r) for r in rows], 1).astype(np.uint8)
+        k = len(levels)
+        out |= {
+            f"pos{k}": v["pos"].astype(np.float32),
+            f"nor{k}": np.c_[nor * 127, np.sqrt(v["light"].clip(0, 1)) * 127].round().astype(np.int8),
+            f"tone{k}": small(*(encoded(v["tone"].clip(0, 1)) * 255).round().T, v["rough"].clip(0, 1) * 255),
+            f"feel{k}": small(v["part"], v["metal"].clip(0, 1) * 255, v["wheel"] + 4 * v["inside"], v["cell"]),
+            f"uv{k}": (uv * 65535).round().astype(np.uint16), f"faces{k}": i.astype(np.uint32)}
+        levels.append([len(v["pos"]), len(i) - clear, clear])
+    np.savez(path, about=json.dumps(about | dict(levels=levels)), **out)
 
 
-# ---- the picture
-
-FONTS = ["/usr/share/fonts/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf"]
+def fleet(path):
+    """All vehicles in one file, places to half a millimetre; src/city/fleet.ts takes it apart."""
+    lists, cars, first, start = {}, [], 0, 0
+    for name in CARS:
+        with np.load(WORK / f"{name}.npz") as got:
+            about = json.loads(str(got["about"]))
+            for k, (corners, solid, clear) in enumerate(about["levels"]):
+                about["levels"][k] = dict(corners=[first, corners], solid=[start, solid], clear=[start + solid, clear])
+                first, start = first + corners, start + solid + clear
+                for key in ("pos", "nor", "tone", "feel", "uv", "faces"):
+                    lists.setdefault(key, []).append(got[f"{key}{k}"])
+            cars.append(about)
+    whole = {key: np.concatenate(a) for key, a in lists.items()}
+    pack.save(path, whole | dict(pos=(whole["pos"], dict(grain=1 / 2048))), dict(cars=cars))
 
 
 def font(size):
@@ -1348,10 +1340,7 @@ def main():
     if len(sys.argv) == 1:
         pictures()
     if len(sys.argv) == 1 or names == ["pack"]:
-        whole = b"".join((WORK / f"{name}.pack").read_bytes() for name in CARS)
-        path = ROOT / "public/models/fleet.bin.gz"
-        path.write_bytes(gzip.compress(whole, 9, mtime=0))
-        print("pack", len(whole) // 1024, "KB, packed", path.stat().st_size // 1024, "KB")
+        fleet(ROOT / "public/models/fleet.bin.gz")
 
 
 if __name__ == "__main__":

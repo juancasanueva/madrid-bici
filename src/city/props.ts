@@ -1,8 +1,9 @@
 /** Everything that stands in the streets: lamps, lights, benches, bins, stops, stairs to the metro, terraces. */
 import * as THREE from 'three/webgpu'
+import { Cells } from '../core/cells'
 import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
-import { picture } from '../core/load'
+import { hung } from '../core/hung'
 import type { Glows } from '../look/glow'
 import type { Lamp } from '../light/lamps'
 import type { Light } from '../look/lit'
@@ -74,13 +75,12 @@ const poster = (sheet: THREE.Texture, at: Node, way: Node, seed: Node): Node => 
 const AVENUE = /^(Gran Vía|Calle de Alcalá|Paseo|Plaza de (la Cibeles|la Independencia|Cánovas|España|Colón|la Lealtad)|Calle Mayor|Calle del Arenal|Plaza de (Oriente|Isabel II)|Plaza Mayor)/
 
 export async function buildProps(city: City, floor: Floor, light: Light, made: Layout, roads: Roads) {
-  const shapes = await models('models/street.glb', (m) => PART[m] ?? 0), prints = new THREE.Texture((await picture('look/posters.webp')) as any)
+  const shapes = await models('models/street.bin.gz', (m) => PART[m] ?? 0), prints = hung('look/posters.webp')
   prints.colorSpace = THREE.SRGBColorSpace
   prints.flipY = false
   prints.generateMipmaps = true
   prints.anisotropy = 8
-  prints.needsUpdate = true
-  for (const [name, shape] of await models('models/clutter.glb', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
+  for (const [name, shape] of await models('models/clutter.bin.gz', (m) => ({ c_milk: PART.milk, c_ad: PART.ad })[m] ?? 0)) shapes.set(name, shape)
   for (const [name, shape] of roofShapes()) shapes.set(name, shape)
   shapes.set('cross', cross())
   const ends: Record<string, number> = { lamp: 260, lamptall: 520, lampsteel: 520, lampwall: 170, signal: 300, shelter: 340, metro: 300, shade: 300, dock: 170, cross: 260, kiosk: 340, booth: 260, mupi: 300, pot: 130, jar: 90, planter: 150, kick: 120, meter: 110, menu: 90, pigeon: 48, chimney: 420, stack: 420, hut: 700, aerial: 190, cooler: 200, skylight: 320 }
@@ -91,13 +91,9 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   })
 
   const rows: number[] = [], of: number[] = [], poles: Pole[] = [], seats: Seat[] = []
-  const taken = new Map<string, Pole[]>()
-  const key = (x: number, z: number) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`
-  const claim = (x: number, z: number, r: number) => { const k = key(x, z); if (!taken.has(k)) taken.set(k, []); taken.get(k)!.push({ x, z, r }) }
-  const free = (x: number, z: number, r: number) => {
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of taken.get(key(x + i * 6, z + j * 6)) ?? []) if (Math.hypot(p.x - x, p.z - z) < p.r + r) return false
-    return true
-  }
+  const taken = new Cells<Pole>(6)
+  const claim = (x: number, z: number, r: number) => taken.add(x, z, { x, z, r })
+  const free = (x: number, z: number, r: number) => !taken.some(x, z, (p) => Math.hypot(p.x - x, p.z - z) < p.r + r)
   for (const [x, z] of city.town.trees) claim(x, z, 0.75)
   const white = new THREE.Color(1, 1, 1)
   /** turn as in the façades: x' = x cos - z sin. hard: how thick it is for a bicycle, 0 for not at all. */
@@ -261,13 +257,15 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   })
   // Lanterns on the walls of narrow streets.
   let run = 0, cables = 0
+  const doors = new Cells<{ x: number; z: number }>(3)
+  for (const s of made.shops) doors.add(s.x, s.z, s)
   for (const f of fronts(city.walls)) {
     const long = Math.hypot(f.x1 - f.x0, f.z1 - f.z0)
     run += long
     cables += long
     if (cables > 190 && long > 5) {
       const ax = (f.x1 - f.x0) / long, az = (f.z1 - f.z0) / long, x = f.x0 + ax * 1.2 + az * 0.27, z = f.z0 + az * 1.2 - ax * 0.27
-      if (wall(x + az * 2, z - ax * 2) > 1.8 && road(x + az, z - ax) < -0.6 && !made.shops.some((s) => Math.abs(s.x - x) < 3 && Math.abs(s.z - z) < 3) && put('cabinet', x, z, Math.atan2(-az, -ax), 0.5, { pad: 0.6 })) cables = 0
+      if (wall(x + az * 2, z - ax * 2) > 1.8 && road(x + az, z - ax) < -0.6 && !doors.some(x, z, (s) => Math.abs(s.x - x) < 3 && Math.abs(s.z - z) < 3) && put('cabinet', x, z, Math.atan2(-az, -ax), 0.5, { pad: 0.6 })) cables = 0
     }
     if (run < 21 || long < 4) continue
     const ax = (f.x1 - f.x0) / long, az = (f.z1 - f.z0) / long, nx = az, nz = -ax

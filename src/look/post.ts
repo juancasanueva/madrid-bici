@@ -233,12 +233,15 @@ export class Post {
     })()
   }
 
-  /** Makes every shader before the ride begins, also for what is not in view yet: made on the way each would halt it. */
-  async warm() {
+  /** Makes every shader before the ride begins, also for what is not in view yet: made on the way each would halt it. Pictures may still be on their way. */
+  async compile() {
     const culled: THREE.Object3D[] = []
     this.scene.scene.traverse((o: THREE.Object3D) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o) } })
     await this.scene.compileAsync(this.renderer)
     for (const o of culled) o.frustumCulled = true
+  }
+  /** The first picture, and with it all that is made only while one is drawn. */
+  async warm() {
     this.render()
     await (this.renderer.backend as any).device.queue.onSubmittedWorkDone()
   }

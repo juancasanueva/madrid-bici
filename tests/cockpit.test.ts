@@ -1,19 +1,20 @@
-import { readFileSync, statSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { AXLE } from '../src/ride/cockpit'
+import { AXLE, PAGES, parts } from '../src/ride/cockpit'
+import { pack } from './files'
 
-const path = 'public/models/cockpit.glb'
-const file = readFileSync(path)
-const long = file.readUInt32LE(12)
-const model = JSON.parse(file.subarray(20, 20 + long).toString())
-const parts = Object.fromEntries(model.nodes.map((n: any) => [n.name, model.meshes[n.mesh].primitives]))
+const all = parts(pack('models/cockpit.bin.gz')), names = [...new Set(all.map((p) => p.name))]
 const box = (name: string) => {
-  const all = parts[name].map((p: any) => model.accessors[p.attributes.POSITION])
-  return { min: [0, 1, 2].map((i) => Math.min(...all.map((a: any) => a.min[i]))), max: [0, 1, 2].map((i) => Math.max(...all.map((a: any) => a.max[i]))) }
+  const min = [9, 9, 9], max = [-9, -9, -9]
+  for (const { geometry } of all.filter((p) => p.name === name)) {
+    const at = geometry.attributes.position.array
+    for (let i = 0; i < at.length; i++) { min[i % 3] = Math.min(min[i % 3], at[i]); max[i % 3] = Math.max(max[i % 3], at[i]) }
+  }
+  return { min, max }
 }
 
 test('the cockpit has every part the ride moves on its own', () => {
-  expect(Object.keys(parts).sort()).toEqual(['armL', 'armR', 'bar', 'frame', 'handL', 'handR', 'wheel'])
+  expect(names.sort()).toEqual(['armL', 'armR', 'bar', 'frame', 'handL', 'handR', 'wheel'])
 })
 
 test('the wheel is centred on the axle it turns about', () => {
@@ -33,19 +34,25 @@ test('there is a hand on each side of the bar, about its height', () => {
   expect(bar.max[0]).toBeGreaterThan(right.min[0])
 })
 
-test('materials carry the pictures their finish reads', () => {
-  for (const m of model.materials) {
-    if (m.name === 'glove' || m.name === 'skin') {
-      expect(m.pbrMetallicRoughness.baseColorTexture, m.name).toBeDefined()
-      expect(m.normalTexture, m.name).toBeDefined()
-    } else if (m.name !== 'screen' && m.name !== 'label') expect(m.occlusionTexture, m.name).toBeDefined()
+test('every part points at its own corners, with normals of one length and a place in its picture', () => {
+  for (const { name, material, geometry: { attributes, index } } of all) {
+    const many = attributes.position.count, what = `${name} ${material}`
+    expect(Math.max(...index!.array), what).toBe(many - 1)
+    for (const key of ['normal', 'uv', 'color']) expect(attributes[key].count, what).toBe(many)
+    let off = 0
+    for (let i = 0; i < many; i++) if (Math.abs(Math.hypot(attributes.normal.getX(i), attributes.normal.getY(i), attributes.normal.getZ(i)) - 1) > 0.02) off++
+    expect(off, what).toBe(0)
   }
-  expect(model.materials.map((m: any) => m.name)).toEqual(expect.arrayContaining(['screen', 'label', 'metal', 'paint', 'rubber', 'brass', 'glove', 'skin']))
-  for (const name of ['handL', 'handR', 'armL', 'armR']) for (const p of parts[name]) expect(p.attributes.COLOR_0, name).toBeDefined()
+})
+
+test('it is made of the materials its finish knows, and its pictures are there', () => {
+  expect([...new Set(all.map((p) => p.material))]).toEqual(expect.arrayContaining(['screen', 'label', 'metal', 'paint', 'rubber', 'brass', 'glove', 'skin']))
+  for (const path of Object.values(PAGES)) expect(statSync(`public/${path}`).size, path).toBeGreaterThan(20_000)
+  // Hands and arms are darker where they are closed in.
+  for (const { material, geometry } of all) if (material === 'glove' || material === 'skin') expect(Math.min(...geometry.attributes.color.array), material).toBeLessThan(160)
 })
 
 test('it stays light', () => {
-  const count = Object.values(parts).flat().reduce((sum: number, p: any) => sum + model.accessors[p.indices].count / 3, 0)
-  expect(count).toBeLessThan(125_000)
-  expect(statSync(path).size).toBeLessThan(6 * 1024 * 1024)
+  expect(all.reduce((sum, p) => sum + p.geometry.index!.count / 3, 0)).toBeLessThan(125_000)
+  expect(['models/cockpit.bin.gz', ...Object.values(PAGES)].reduce((sum, path) => sum + statSync(`public/${path}`).size, 0)).toBeLessThan(2.5 * 1024 * 1024)
 })

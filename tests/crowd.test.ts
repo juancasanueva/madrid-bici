@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { Field, type Town } from '../src/city/data'
 import { Crowd, gesture, STAY, zebras, type Ground, type Walker } from '../src/city/crowd'
 import { lively } from '../src/city/lively'
 import { green, Roads } from '../src/city/roads'
+import { pack, unpacked } from './files'
 
 const nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
 /** A street from west to east, eight metres wide, with pavements of four metres and a zebra in the middle. */
@@ -252,10 +252,9 @@ describe('people who have met', () => {
 
 describe('Crowd on the map of Madrid', () => {
   const town: Town = JSON.parse(readFileSync('public/city/town.json', 'utf8'))
-  const open = (name: string) => { const b = gunzipSync(readFileSync(`public/city/${name}.bin.gz`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer }
-  const field = new Field(new Uint8Array(open('field'))), roads = new Roads(town.streets, town.signals)
+  const field = new Field(pack('city/field.bin.gz').of.near as Uint8Array), roads = new Roads(town.streets, town.signals)
   const ground_: Ground = { wall: (x, z) => field.wall(x, z), road: (x, z) => field.road(x, z), firm: () => true }
-  const crossings = zebras(new Float32Array(open('paint')), ground_, (x, z) => roads.lightAt(x, z, -1))
+  const crossings = zebras(new Float32Array(unpacked('city/paint.bin.gz')), ground_, (x, z) => roads.lightAt(x, z, -1))
 
   it('knows the zebras of the town', () => { expect(crossings.length).toBeGreaterThan(200) })
   it('fills the Puerta del Sol, keeps people out of the houses and moving', () => {

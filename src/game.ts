@@ -15,13 +15,18 @@ import { People } from './city/people'
 import { buildProps, clock, passer } from './city/props'
 import { Roads } from './city/roads'
 import { Streets, type Places } from './city/streets'
-import { buildTrees, leafFall, leafShade } from './city/trees'
-import { json, picture } from './core/load'
+import { buildTrees } from './city/trees'
+import { bounded } from './core/bounds'
+import { all, hung } from './core/hung'
+import { json, line as files } from './core/load'
+import { needs } from './needs'
 import { SunShadow } from './light/shadow'
+import { Aside } from './light/aside'
 import { Bake, marksOf, SUN } from './light/bake'
 import { Day } from './light/day'
 import { hourOf } from './light/hour'
-import { Lamplight, shopLamps } from './light/lamps'
+import { shopLamps } from './light/lamps'
+import { shopPools } from './light/marks'
 import { Light } from './look/lit'
 import { Ease, STEPS, listen } from './look/ease'
 import { Post } from './look/post'
@@ -31,7 +36,7 @@ import { Bike, type Post as Pole } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
-import { Beams, buildHalos, Glows, shopPools, spread } from './look/glow'
+import { Beams, buildHalos, Glows } from './look/glow'
 import { Herd } from './core/herd'
 import { bundlesFirst } from './core/order'
 import { Grass } from './city/grass'
@@ -43,6 +48,7 @@ import { EYE, Rider } from './ride/rider'
 import type { Car } from './city/traffic'
 import { blocks, type Ear, type World } from './ride/ears'
 import { Sound, type Riding } from './ride/sound'
+import type { Cover } from './ui/cover'
 import { Hud } from './ui/hud'
 
 /** Where the ride begins: on the Gran Vía a little east of Callao, in the middle of the right lane, the Telefónica ahead. */
@@ -50,11 +56,14 @@ const START = { x: -205, z: -236.5, heading: 1.67 }
 /** How far one can ride. */
 const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
 
-export async function start() {
+export async function start(cover: Cover) {
   const query = new URLSearchParams(location.search)
-  const hour = hourOf(query.get('hour')), line = document.getElementById('line')!, beat = listen()
+  const hour = hourOf(query.get('hour')), beat = listen()
+  const fetching = (s: number) => cover.say(`fetching the city ${Math.round(s * 100)}%`)
   if (!navigator.gpu) throw new Error('This browser has no WebGPU yet. Try a current Chrome, Edge or Safari.')
-  const canvas = document.getElementById('view') as HTMLCanvasElement
+  files().onCome = fetching
+  files().ahead(needs(hour))
+  const aside = new Aside(), canvas = document.getElementById('view') as HTMLCanvasElement
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   await renderer.init()
   bundlesFirst(renderer)
@@ -65,13 +74,12 @@ export async function start() {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 6000)
 
-  const [city, look, places, airImage] = await Promise.all([loadCity(), new Look().load(hour), json<Places>('city/places.json'), picture('city/sky.webp')])
-  const air = new THREE.Texture(airImage as any)
+  // From here on the city is built while pictures and models are still on their way.
+  const [city, look, places] = await Promise.all([loadCity(), new Look().load(hour), json<Places>('city/places.json')]), air = hung('city/air.avif')
   air.colorSpace = THREE.SRGBColorSpace
   air.flipY = false
   air.generateMipmaps = true
   air.anisotropy = 8
-  air.needsUpdate = true
 
   const bake = new Bake(city)
   bake.sun.value.copy(look.sun)
@@ -86,14 +94,15 @@ export async function start() {
   ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))
 
   scene.add(buildGround(city, light), buildRoofs(city, light, air))
-  const floor = new Floor(city.ground, city.land)
-  const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = await buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads)
-  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 260), { lively: lively(city.town), stops: city.town.stops })
   // Only scenery: without it one can still ride.
-  const beyond = await buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
-  const landmarks = await buildLandmarks(city, light, facades.made)
+  const around_ = buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
+  const floor = new Floor(city.ground, city.land)
+  const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads)
+  const marks = aside.marks(trees.crowns, look.sun.toArray(), [...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], (x, z) => city.land.at(x, z))
+  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 260), { lively: lively(city.town), stops: city.town.stops })
+  const landmarks = await buildLandmarks(city, light, facades.made), beyond = await around_
+  const lamps = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], props.seats, Number(query.get('people') ?? 1000))
-  bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
@@ -124,10 +133,13 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  await facades.ready
+  scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) bounded((o as THREE.Mesh).geometry) })
   bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
-  const day = new Day(hour, bake, look, sun), lamps = new Lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], W, H, (x, z) => city.field.wall(x, z))
-  await day.begin(renderer, lamps, (s) => (line.textContent = `${s < 0.2 ? 'lighting the lamps' : 'getting the light right'} ${Math.round(s * 100)}%`))
+  const day = new Day(hour, renderer, bake, look, sun)
+  cover.say('lighting the lamps')
+  bake.marks.value = marksOf(await marks)
+  await day.begin(await lamps, (s) => cover.say(`getting the light right ${Math.round(s * 100)}%`), query.get('light') === 'anew')
+  aside.dismiss()
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })
@@ -201,7 +213,6 @@ export async function start() {
     flight = new Flight(camera.position.clone(), camera.quaternion.clone())
     flight.step(0, camera)
     if (query.has('fly')) { flight.at(Number(query.get('fly')), camera); flight = null; mode = 'still' }
-    for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true })
   }
 
   const herds = [facades.herd, trees.herd, props.herd, parked.herd, driving.herd, people.herd]
@@ -213,13 +224,21 @@ export async function start() {
     clear()
   }
   fill()
-  line.textContent = 'opening the streets'
   rider.bicycle.visible = true
   camera.updateMatrixWorld()
   shadow.follow(camera)
+  // Shaders are made while the last pictures are still on their way.
+  cover.say('opening the streets')
+  await post.compile()
+  if (files().share < 1) fetching(files().share)
+  await Promise.all([look.ready, facades.ready, all()])
+  files().onCome = () => {}
+  cover.say('opening the streets')
   await post.warm()
   rider.bicycle.visible = mode === 'ride'
   document.getElementById('cover')!.classList.add('gone')
+  // Not before: who taps on the cover out of impatience would miss the flight.
+  if (flight) for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true })
   let frames = 0, before = performance.now(), rough = 0
   /** Who listens: the rider, or on the way in whoever looks down on the city. */
   const ear: Ear = { x: 0, z: 0, up: 0, heading: 0, speed: 0 }

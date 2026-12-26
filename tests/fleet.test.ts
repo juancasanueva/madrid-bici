@@ -1,13 +1,11 @@
-import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { turning } from '../src/city/driving'
 import { PART, unpack, words } from '../src/city/fleet'
 import { alike, anyCar, paintOf } from '../src/city/parked'
 import { dice } from '../src/core/dice'
+import { pack } from './files'
 
-const packed = gunzipSync(readFileSync('public/models/fleet.bin.gz'))
-const fleet = unpack(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength) as ArrayBuffer)
+const fleet = unpack(pack('models/fleet.bin.gz'))
 const slim = ['scooter', 'motorbike']
 /** The solid parts only: the darkness under a car reaches further. */
 const box = ({ pos, solid }: { pos: Float32Array; solid: Uint32Array }) => {

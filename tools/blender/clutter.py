@@ -1,5 +1,5 @@
 """Smaller things of the streets: kiosk, lottery booth, lit poster, planters, menu board, electric scooter, parking meter, cabinet, pigeon.
-Runs inside Blender in the scene "Scene"; writes public/models/clutter.glb. Set ROOT to the folder of the repository."""
+Runs inside Blender in the scene "Scene"; writes models/clutter.glb, which tools/assets/pack.py turns into what the game loads. Set ROOT to the folder of the repository."""
 import bpy, math
 from mathutils import Vector
 ROOT='/path/to/madrid-bike'
@@ -176,4 +176,4 @@ face([(-.03,.125,-.09),(.03,.125,-.09),(.035,.115,-.2),(-.035,.115,-.2)],'wing')
 
 with bpy.context.temp_override(scene=SC,view_layer=SC.view_layers[0]):
     SC.view_layers[0].update()
-    bpy.ops.export_scene.gltf(filepath=ROOT+'/public/models/clutter.glb',collection='clutter',export_format='GLB',export_texcoords=False,export_animations=False,export_yup=True,export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=ROOT+'/models/clutter.glb',collection='clutter',export_format='GLB',export_texcoords=False,export_animations=False,export_yup=True,export_apply=True)

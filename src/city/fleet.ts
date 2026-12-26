@@ -1,6 +1,7 @@
 /** Cars, vans, buses and motorbikes as they are drawn: close by with a real cabin behind real panes, far off as a painted shell. */
 import * as THREE from 'three/webgpu'
-import { bytes, picture } from '../core/load'
+import { hung } from '../core/hung'
+import { packed, type Pack } from '../core/load'
 import { Herd, reader, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
 import { abs, attribute, cameraPosition, clamp, cos, dot, finding, flat, float, floor as down, Fn, fract, frontFacing, If, instanceIndex, max, min, mix, mod, mrt, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, storage, texture, uniform, vec2, varying, vec3, vec4, velocity, type Node } from '../look/tsl'
@@ -30,33 +31,13 @@ export interface Vehicle {
   levels: Level[]
 }
 
-/** Reads the pack: numbers of a kind lie together, places and corners as differences from one to the next. */
-export function unpack(file: ArrayBuffer): Vehicle[] {
-  const all = new Uint8Array(file), out: Vehicle[] = []
-  let at = 0
-  const small = (n: number) => all.subarray(at, (at += n))
-  const whole = (n: number, wide: number) => {
-    const parts = Array.from({ length: wide }, () => small(n)), v = new Uint32Array(n), room = wide === 3 ? 0xffffff : 0xffff
-    for (let i = 0, last = 0; i < n; i++) { let d = 0; for (let k = 0; k < wide; k++) d |= parts[k][i] << (8 * k); last = (last + d) & room; v[i] = last }
-    return v
-  }
-  while (at < all.length) {
-    const long = new DataView(file, at, 4).getUint32(0, true)
-    at += 4
-    const { levels, ...about } = JSON.parse(new TextDecoder().decode(small(long)))
-    out.push({ ...about, levels: levels.map((l: { corners: number; solid: number; clear: number; low: number[]; span: number }): Level => {
-      const n = l.corners, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), tone = new Uint8Array(n * 4), feel = new Uint8Array(n * 4), uv = new Uint16Array(n * 2)
-      const lay = (to: Uint8Array | Int8Array | Uint16Array, k: number, wide: number, from: ArrayLike<number>) => { for (let i = 0; i < n; i++) to[i * wide + k] = from[i] }
-      for (let k = 0; k < 3; k++) { const v = whole(n, 2); for (let i = 0; i < n; i++) pos[i * 3 + k] = l.low[k] + (v[i] / 65535) * l.span }
-      for (let k = 0; k < 4; k++) lay(nor, k, 4, small(n))
-      for (let k = 0; k < 4; k++) lay(tone, k, 4, small(n))
-      for (let k = 0; k < 4; k++) lay(feel, k, 4, small(n))
-      for (let k = 0; k < 2; k++) lay(uv, k, 2, whole(n, 2))
-      const idx = whole(l.solid + l.clear, 3)
-      return { pos, nor, tone, feel, uv, solid: idx.slice(0, l.solid), clear: idx.slice(l.solid) }
-    }) })
-  }
-  return out
+/** The vehicles in a pack of tools/assets/vehicles.py, which holds the corners of all, one after the other. */
+export function unpack({ of, about }: Pack): Vehicle[] {
+  type Span = [from: number, long: number]
+  const cut = (name: string, [from, long]: Span, wide = 1): any => of[name].slice(from * wide, (from + long) * wide)
+  return about.cars.map(({ levels, ...car }: any) => ({ ...car, levels: levels.map(({ corners, solid, clear }: Record<string, Span>): Level => ({
+    pos: cut('pos', corners, 3), nor: cut('nor', corners, 4), tone: cut('tone', corners, 4), feel: cut('feel', corners, 4), uv: cut('uv', corners, 2), solid: cut('faces', solid), clear: cut('faces', clear),
+  })) }))
 }
 
 /** Half a turn of the steering to either side is 0.6 rad. */
@@ -121,14 +102,13 @@ export class Fleet {
   private readonly cars: Vehicle[] = []
   private readonly panes: (THREE.BufferGeometry | null)[] = []
 
-  private constructor(readonly light: Light, vehicles: Vehicle[], image: ImageBitmap) {
-    this.map = new THREE.Texture(image as any)
+  private constructor(readonly light: Light, vehicles: Vehicle[]) {
+    this.map = hung('look/fleet.webp')
     this.map.colorSpace = THREE.SRGBColorSpace
     this.map.flipY = false
     this.map.generateMipmaps = true
     this.map.minFilter = THREE.LinearMipmapLinearFilter
     this.map.anisotropy = 8
-    this.map.needsUpdate = true
     const built = new Map(vehicles.map((v) => [v.name, v.levels.map((l) => this.shape(l))]))
     for (const name of this.names) {
       const v = vehicles.find((o) => o.name === KINDS[name])!, shapes = built.get(v.name)!, slim = SLIM.includes(name)
@@ -156,8 +136,7 @@ export class Fleet {
   }
 
   static async load(light: Light) {
-    const [file, image] = await Promise.all([bytes('models/fleet.bin.gz'), picture('look/fleet.webp')])
-    return new Fleet(light, unpack(file), image)
+    return new Fleet(light, unpack(await packed('models/fleet.bin.gz')))
   }
 
   /** What one sees through a pane from some way off: seats, and the street behind the pane opposite. All in the measures of the car. */

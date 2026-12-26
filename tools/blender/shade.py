@@ -1,8 +1,8 @@
-"""The last step after the building scripts: how much every corner of a model is closed in by what stands around it, kept as its colour for stains and dark recesses; then every landmark into one file, and the models set out in rows to be looked at. A model that is finished is not shaded twice (unless named in AGAIN), and no more than BATCH corners go in one run, or Blender stands still for too long: run it until it says what it wrote. Set OUT to the place of the file, then: gzip -9 public/models/landmarks.glb"""
+"""The last step after the building scripts: how much every corner of a model is closed in by what stands around it, kept as its colour for stains and dark recesses; then every landmark into one file, and the models set out in rows to be looked at. A model that is finished is not shaded twice (unless named in AGAIN), and no more than BATCH corners go in one run, or Blender stands still for too long: run it until it says what it wrote. Set OUT to the place of the file, then: gzip -9 models/landmarks.glb, tools/assets/mend.py, tools/assets/pack.py landmarks"""
 import bpy, math
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-OUT = bpy.path.abspath("//../public/models/landmarks.glb")
+OUT = bpy.path.abspath("//../models/landmarks.glb")
 REACH, BATCH, AGAIN, N = 2.2, 760000, [], 14
 DIRS = []
 for i in range(N):

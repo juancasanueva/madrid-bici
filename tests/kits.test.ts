@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { GLASS, glazed, GREAT, lay, lumps, mitre, straightened, wanted, type Dressed, type Kit } from '../src/city/kits'
 import { KINGS, SPOTS } from '../src/city/landmarks'
 import { BLOCK, WALL, type City } from '../src/city/data'
 import { cupolas, KITS, type Style } from '../src/city/layout'
-import { Faces } from '../src/city/models'
+import { Faces, things } from '../src/city/models'
+import { pack } from './files'
 
 const kit: Kit = { over: 1, bays: ['bay'], high: 10, wide: 5 }
 // A bay with a cornice one metre deep.
@@ -99,7 +98,7 @@ describe('window panes', () => {
 
 describe('the models file', () => {
   it('has every landmark, king and bay that is asked for', () => {
-    const file = gunzipSync(readFileSync('public/models/landmarks.glb.gz')), names = new Set(JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()).nodes.map((n: { name: string }) => n.name))
+    const names = new Set(things(pack('models/landmarks.bin.gz')).keys())
     const asked = [...SPOTS.map((s) => s.name), 'rail', 'king', ...[...Object.values(KITS), ...Object.values(GREAT)].flat().flatMap(wanted)]
     expect(asked.filter((n) => !names.has(n))).toEqual([])
     expect(KINGS.length).toBeGreaterThan(20)

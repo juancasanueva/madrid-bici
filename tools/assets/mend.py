@@ -4,7 +4,7 @@ In the turned copies of a tower's sides two corners of a part stayed behind on a
 through the clocks of the Telefónica and of the Casa de Correos. And half the faces of the red ring, marks and hands of
 the Telefónica's clocks were filed under stone.
 
-Run it once after every new export; it changes nothing where all is well.
+Run it once after every new export and pack.py after it; it changes nothing where all is well.
 
   uv run --with numpy tools/assets/mend.py [--dry]
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-FILE = Path(__file__).resolve().parents[2] / "public/models/landmarks.glb.gz"
+FILE = Path(__file__).resolve().parents[2] / "models/landmarks.glb.gz"
 # The corners that stayed behind, by tower and by what the part is made of. On the side they come from they are right.
 STRAYS = {
     ("telefonica", "stone"): [(-3.7, 10, 5), (-4.75, 10, 5)],

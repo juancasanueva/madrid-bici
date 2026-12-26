@@ -1,27 +1,19 @@
 /** Photographed surfaces in layers of one texture, and the sky. */
 import * as THREE from 'three/webgpu'
-import { bytes, json, picture } from '../core/load'
+import { bytes, json, picture, squares } from '../core/load'
+import { heaven } from '../needs'
 import { horizon, level, mist, type Hour } from '../light/hour'
 import { Fn, float, texture, vec2, vec3, cos, sin, atan, clamp, cross, dot, normalize, saturate, shared, sqrt, max, mix, pow, smoothstep, type Node } from './tsl'
 
 /** Layer numbers; the order is that of tools/assets/surfaces.py. */
 export const S = { asphalt: 0, smooth: 1, sett: 2, slab: 3, plaster: 4, concrete: 5, brick: 6, granite: 7, limestone: 8, grass: 9, sand: 10, bark: 11, cracked: 12, plane: 13, fallen: 14, covers: 15 }
 
-/** The layers of a picture that holds them in rows, one after the other. */
-async function layers(path: string, size: number, deep = size) {
-  const image = await picture(path)
-  const across = image.width / size, count = across * (image.height / deep)
-  const canvas = new OffscreenCanvas(size, deep)
-  const pen = canvas.getContext('2d', { willReadFrequently: true })!
-  const data = new Uint8Array(size * deep * 4 * count)
-  for (let i = 0; i < count; i++) {
-    pen.drawImage(image, -(i % across) * size, -Math.floor(i / across) * deep)
-    data.set(pen.getImageData(0, 0, size, deep).data, i * size * deep * 4)
-  }
-  return { data, size, deep, count }
-}
-function stack({ data, size, deep, count }: { data: Uint8Array; size: number; deep: number; count: number }, colour: boolean) {
-  const t = new THREE.DataArrayTexture(data as any, size, deep, count)
+/** Rooms in the picture of tools/assets/rooms.py. */
+const ROOMS = 24
+
+/** Layers of one size, still empty. */
+function stack(size: number, deep: number, count: number, colour: boolean) {
+  const t = new THREE.DataArrayTexture(null, size, deep, count)
   t.format = THREE.RGBAFormat
   t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
@@ -29,9 +21,9 @@ function stack({ data, size, deep, count }: { data: Uint8Array; size: number; de
   t.magFilter = THREE.LinearFilter
   t.generateMipmaps = true
   t.anisotropy = 8
-  t.needsUpdate = true
   return t
 }
+const fill = (t: THREE.DataArrayTexture, data: Uint8Array) => { (t.image as any).data = data; t.needsUpdate = true }
 
 /** A direction from its bearing and its height, both in degrees. */
 const toward = (bearing: number, high: number) => { const b = (bearing * Math.PI) / 180, h = (high * Math.PI) / 180; return new THREE.Vector3(Math.sin(b) * Math.cos(h), Math.sin(h), -Math.cos(b) * Math.cos(h)) }
@@ -50,56 +42,69 @@ export class Look {
   /** From the world's directions to those of the photographed sky: cosine and sine. */
   private readonly spun = shared(new THREE.Vector2(1, 0))
   private rows = 0.5
+  /** Whose sky hangs there, or will as soon as it has come. */
+  private hour!: Hour
   private info: any
   private readonly skies: Partial<Record<Hour, Promise<{ sky: ImageBitmap; light: Uint16Array }>>> = {}
 
+  /** All pictures hang. */
+  ready!: Promise<unknown>
+
+  /** The city can be built with it from now on; its pictures follow. */
   async load(hour: Hour) {
     const info = (this.info = await json<any>('look/look.json'))
-    const [colour, relief, first, rooms] = await Promise.all([
-      layers('look/surface-colour.webp', info.size), layers('look/surface-relief.webp', info.size), this.fetch(hour), layers('look/rooms.webp', 1024, 512),
-    ])
-    // Cut-out layers bring what they cover along with their relief; the colour is where it is asked for.
-    const each = info.size * info.size
-    for (const layer of info.cut) for (let i = layer * each; i < (layer + 1) * each; i++) colour.data[i * 4 + 3] = relief.data[i * 4 + 2]
-    this.colour = stack(colour, true)
-    this.relief = stack(relief, false)
-    this.rooms = stack(rooms, true)
+    this.colour = stack(info.size, info.size, info.layers.length, true)
+    this.relief = stack(info.size, info.size, info.layers.length, false)
+    this.rooms = stack(1024, 512, ROOMS, true)
     this.rooms.wrapS = this.rooms.wrapT = THREE.ClampToEdgeWrapping
     this.mean = info.mean.map((m: number[]) => m.map((c) => Math.pow(c, 2.2)))
-    this.light = new THREE.DataTexture(first.light as Uint16Array<ArrayBuffer>, 512, 256, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping)
+    this.light = new THREE.DataTexture(null, 512, 256, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping)
     this.light.minFilter = this.light.magFilter = THREE.LinearFilter
     // Rows run from the zenith down in the file.
     this.light.flipY = false
-    this.light.needsUpdate = true
-    const t = new THREE.Texture(first.sky as any)
+    const t = new THREE.Texture()
     t.wrapS = THREE.RepeatWrapping
     t.minFilter = THREE.LinearFilter
     t.generateMipmaps = false
     t.flipY = false
-    t.needsUpdate = true
     this.sky = t
     this.rows = info.sky.rows / info.sky.height
     // South-west, as on an afternoon; the height is that of the photographed sun.
     this.sun.copy(toward(233, info.sky.elevation))
+    this.hour = hour
     this.spin(hour)
+    this.ready = Promise.all([this.surfaces(info), squares('look/rooms.avif', 1024, 512).then((r) => fill(this.rooms, r.data)), this.fetch(hour).then((h) => { if (this.hour === hour) this.hang(h) })])
+    this.ready.catch(() => {})
     return this
+  }
+  private async surfaces(info: any) {
+    const [colour, relief] = await Promise.all([squares('look/surface-colour.avif', info.size), squares('look/surface-relief.avif', info.size)])
+    // Cut-out layers bring what they cover along with their relief; the colour is where it is asked for.
+    const each = info.size * info.size
+    for (const layer of info.cut) for (let i = layer * each; i < (layer + 1) * each; i++) colour.data[i * 4 + 3] = relief.data[i * 4 + 2]
+    fill(this.colour, colour.data)
+    fill(this.relief, relief.data)
   }
 
   private fetch(hour: Hour) {
-    const name = hour === 'evening' ? '-evening' : ''
-    return (this.skies[hour] ??= Promise.all([picture(`look/sky${name}.webp`), bytes(`look/light${name}.bin.gz`)]).then(([sky, light]) => ({ sky: sky as ImageBitmap, light: new Uint16Array(light) }), (error) => { delete this.skies[hour]; throw error }))
+    const file = heaven(hour)
+    return (this.skies[hour] ??= Promise.all([picture(file.sky, true), bytes(file.light)]).then(([sky, light]) => ({ sky: sky as ImageBitmap, light: new Uint16Array(light) }), (error) => { delete this.skies[hour]; throw error }))
   }
   /** Gets the other sky ready; `dawn` puts it up. */
   async prepare(hour: Hour) { await this.fetch(hour) }
   /** Puts up the sky of another hour in the place of the one that hangs there. */
   async dawn(hour: Hour) {
-    const { sky, light } = await this.fetch(hour)
+    const sky = await this.fetch(hour)
+    this.hour = hour
+    this.hang(sky)
+    this.spin(hour)
+  }
+  private hang({ sky, light }: { sky: ImageBitmap; light: Uint16Array }) {
     this.sky.image = sky as any
     this.sky.needsUpdate = true
     ;(this.light.image as any).data = light
     this.light.needsUpdate = true
     this.light.needsPMREMUpdate = true
-    this.spin(hour)
   }
   /** Turns the picture so that its brightest part stands where the sun does, or where it went down. */
   private spin(hour: Hour) {
