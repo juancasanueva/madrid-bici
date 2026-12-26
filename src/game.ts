@@ -224,13 +224,16 @@ export async function start() {
     clear()
   }
   fill()
-  fetching(files().share)
-  await Promise.all([look.ready, facades.ready, all()])
-  files().onCome = () => {}
-  line.textContent = 'opening the streets'
   rider.bicycle.visible = true
   camera.updateMatrixWorld()
   shadow.follow(camera)
+  // Shaders are made while the last pictures are still on their way.
+  line.textContent = 'opening the streets'
+  await post.compile()
+  if (files().share < 1) fetching(files().share)
+  await Promise.all([look.ready, facades.ready, all()])
+  files().onCome = () => {}
+  line.textContent = 'opening the streets'
   await post.warm()
   rider.bicycle.visible = mode === 'ride'
   document.getElementById('cover')!.classList.add('gone')
