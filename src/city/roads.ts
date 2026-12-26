@@ -1,5 +1,6 @@
 /** The streets as cars see them: lanes from crossing to crossing, the curves that join them, and the clock of the lights. */
 import type { Street } from './data'
+import { H, W } from './map'
 
 const DRIVE: Record<string, number> = { trunk: 3.2, primary: 3.2, secondary: 3.1, tertiary: 3.0, residential: 3.2, living_street: 3.4, service: 3.0 }
 export const BAY = 2.05
@@ -30,11 +31,15 @@ export interface Crossing { x: number; z: number; wide: number; ends: number; ou
 /** place: from 0 to 1, where in the round a light turns green. */
 export const phase = (place: number, clock: number) => (((clock / ROUND - place) % 1) + 1) % 1
 export const green = (place: number, clock: number) => phase(place, clock) < GREEN
+/** Streets that end this near to the border of the map only look as if they ended. */
+const BORDER = 60
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 export class Roads {
   readonly lanes: Lane[] = []
   readonly nodes = new Map<number, Crossing>()
+  /** Lanes from which every way ends inside the city, where the real one dives into a tunnel or belongs to walkers. Nobody drives into them. */
+  readonly shut = new Set<Lane>()
   private readonly links = new Map<Lane, Lane[]>()
 
   constructor(streets: Street[], signals: number[][]) {
@@ -69,6 +74,7 @@ export class Roads {
       }
     }
     for (const l of this.lanes) this.nodes.get(l.from)!.out.push(l)
+    this.close()
   }
 
   /** Crossings with lights: those that lie near to each other share a clock. */
@@ -113,12 +119,29 @@ export class Roads {
     return light
   }
 
+  /** Shuts what leads nowhere, then what leads only there, and so on. Streets that are cut off by the border of the map go on. */
+  private close() {
+    const cut = (n: Crossing) => !n.out.length && (Math.abs(n.x) > W / 2 - BORDER || Math.abs(n.z) > H / 2 - BORDER)
+    for (let look = this.lanes; look.length;) {
+      const nowhere = look.filter((l) => !this.shut.has(l) && !cut(this.nodes.get(l.to)!) && !this.ahead(l).found.length), before = new Set(nowhere.map((l) => l.from))
+      for (const l of nowhere) this.shut.add(l)
+      look = this.lanes.filter((l) => before.has(l.to))
+    }
+  }
+
   /** The curves that lead on from the end of a lane. */
   onward(lane: Lane): Lane[] {
     if (lane.next) return [lane.next]
     const had = this.links.get(lane)
     if (had) return had
-    const out = this.nodes.get(lane.to)!.out, n = lane.pts.length
+    const { found, way } = this.ahead(lane), made = found.map(({ l, turn }) => this.curve(lane, l, way, turn))
+    this.links.set(lane, made)
+    return made
+  }
+
+  /** The lanes one may take from the end of another, how far one turns into each, and which way one comes. */
+  private ahead(lane: Lane) {
+    const out = this.nodes.get(lane.to)!.out.filter((l) => !this.shut.has(l)), n = lane.pts.length
     const way = Math.atan2(lane.pts[n - 2] - lane.pts[n - 4], -(lane.pts[n - 1] - lane.pts[n - 3]))
     const turns = out.filter((l) => l.arc !== lane.arc || l.to !== lane.from).map((l) => ({ l, turn: angle(Math.atan2(l.pts[2] - l.pts[0], -(l.pts[3] - l.pts[1])) - way) }))
     const fits = (strict: boolean) => turns.filter(({ l, turn }) => {
@@ -131,9 +154,7 @@ export class Roads {
     if (!found.length) found = fits(false)
     // A dead end: around and back.
     if (!found.length) found = out.filter((l) => l.index === 0).slice(0, 1).map((l) => ({ l, turn: Math.PI }))
-    const made = found.map(({ l, turn }) => this.curve(lane, l, way, turn))
-    this.links.set(lane, made)
-    return made
+    return { found, way }
   }
 
   private curve(a: Lane, b: Lane, way: number, turn: number): Lane {
