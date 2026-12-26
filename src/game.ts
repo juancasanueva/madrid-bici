@@ -22,6 +22,7 @@ import { lights } from './city/sol/lights'
 import { Streets, type Places } from './city/streets'
 import { buildTrees } from './city/trees'
 import { bounded } from './core/bounds'
+import type { Diary } from './core/diary'
 import { all, hung } from './core/hung'
 import { sparing, unburden } from './core/lean'
 import { json, line as files, loaded } from './core/load'
@@ -60,22 +61,42 @@ import { straight, type Title } from './title/title'
 import { pane } from './title/wall'
 import { Hud } from './ui/hud'
 import { Settings } from './ui/settings'
+import { stopped } from './ui/stopped'
+
+/** What goes wrong on the graphics card is told nowhere else: the picture only stands still. */
+function heed(renderer: THREE.WebGPURenderer, diary: Diary) {
+  const { onDeviceLost, onError } = renderer as any
+  Object.assign(renderer, {
+    onDeviceLost(info: { message: string }) {
+      onDeviceLost.call(renderer, info)
+      diary.stop('lost', info.message)
+      void stopped(diary.start, 'The graphics card gave up', 'Load the page again').then(() => location.reload())
+    },
+    onError(info: { message: string }) {
+      onError.call(renderer, info)
+      diary.fault(info.message)
+    },
+  })
+}
 
 /** Where the ride begins: on the Gran Vía a little east of Callao, in the middle of the right lane, the Telefónica ahead. */
 const START = { x: -205, z: -236.5, heading: 1.67 }
 /** How far one can ride. */
 const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
 
-export async function start(title: Title) {
+/** diary: where it is noted how far the game gets, on phones and tablets. */
+export async function start(title: Title, diary: Diary | null = null) {
   const query = new URLSearchParams(location.search)
   const settings = new Settings(), hour = hourOf(query.get('hour') ?? settings.get('hour')), beat = listen()
   puddles(settings.get('puddles'), true)
   if (!navigator.gpu) throw new Error('This browser has no WebGPU yet. Try a current Chrome, Edge or Safari.')
+  diary?.note('starting the graphics')
   files().onCome = (s) => title.fetched(s)
   files().ahead(needs(hour))
   const aside = new Aside(), canvas = document.getElementById('view') as HTMLCanvasElement
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   await renderer.init()
+  if (diary) heed(renderer, diary)
   bundlesFirst(renderer)
   sparing(renderer)
   // The picture is developed in look/post.ts.
@@ -85,6 +106,7 @@ export async function start(title: Title) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 6000)
 
+  diary?.note('fetching the city')
   // From here on the city is built while pictures and models are still on their way.
   const [city, look, places] = await Promise.all([loadCity(), new Look().load(hour), json<Places>('city/places.json')]), air = hung('city/air.avif')
   air.colorSpace = THREE.SRGBColorSpace
@@ -92,6 +114,7 @@ export async function start(title: Title) {
   air.generateMipmaps = true
   air.anisotropy = 8
 
+  diary?.note('building the ground')
   const bake = new Bake(city)
   bake.sun.value.copy(look.sun)
   const light = new Light(bake, look)
@@ -109,12 +132,16 @@ export async function start(title: Title) {
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
   // Only scenery: without it one can still ride.
   const around_ = buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
+  diary?.note('building the houses')
   const floor = new Floor(city.ground, city.land)
   const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads, things.flatMap((t) => t.room))
   const marks = aside.marks(trees.crowns, look.sun.toArray(), [...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], (x, z) => city.land.at(x, z))
+  diary?.note('bringing the cars')
   const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? (small ? 130 : 260)), { lively: lively(city.town), stops: city.town.stops })
+  diary?.note('building the landmarks')
   const landmarks = await buildLandmarks(city, light, facades.made, things, (x, z) => floor.at(x, z)), beyond = await around_
   const lamps = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
+  diary?.note('bringing the people')
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)))
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
@@ -150,6 +177,7 @@ export async function start(title: Title) {
   bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun)
   title.say('lamps', 'lighting the lamps')
+  diary?.note('getting the light right')
   bake.marks.value = marksOf(await marks)
   await day.begin(await lamps, (s) => title.say('light', `getting the light right ${Math.round(s * 100)}%`), query.get('light') === 'anew')
   aside.dismiss()
@@ -220,8 +248,11 @@ export async function start(title: Title) {
   }
   if (query.has('view')) { mode = 'still'; lookFrom(query.get('view')!.split(',').map(Number)) } else if (straight(query) && !query.has('fly')) mode = 'ride'
 
+  /** Everything is there, and it is only a matter of riding. */
+  let warm = false
   const begin = () => {
     mode = 'ride'
+    if (warm) diary?.note('riding')
     rider.bicycle.visible = true
     hud.show(true)
     hud.help(controls.touch)
@@ -249,20 +280,26 @@ export async function start(title: Title) {
   shadow.follow(camera)
   // Shaders are made while the last pictures are still on their way.
   title.say('streets', 'opening the streets')
+  diary?.note('making the shaders')
   await post.compile()
   unburden(renderer, scene)
   if (files().share < 1) title.fetched(files().share)
+  diary?.note('waiting for the last pictures')
   await Promise.all([look.ready, facades.ready, all()])
   loaded()
   files().onCome = () => {}
   title.say('streets', 'opening the streets')
+  diary?.note('drawing the first picture')
   await post.warm()
   unburden(renderer, scene)
   rider.bicycle.visible = mode === 'ride'
+  warm = true
+  diary?.note(mode === 'ride' ? 'riding' : 'waiting at the title page')
   // The city moves behind the title page until somebody wants to ride.
   void title.ready().then((from) => {
     if (!from) return
     mode = 'fly'
+    diary?.note('flying in')
     hud.toggle(false)
     sound.shards()
     // Not at once: the key or the finger that started it would end the flight, too.
