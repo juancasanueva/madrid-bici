@@ -41,7 +41,7 @@ npm run dev      # then open http://localhost:5199
 | Puddles or dry streets | In the settings, top right |
 | Look around | Mouse |
 
-On a phone the left thumb rides and steers, the right side looks around. Phones and tablets get a lighter city: pictures half as wide and high, half the cars and people. It is made to fit into the little memory Safari gives a page on an iPad, but has not been tried on a real one yet; Safari on a Mac needs about a minute for its shaders the first time.
+On a phone the left thumb rides and steers, the right side looks around. Phones and tablets get a lighter city: pictures half as wide and high, half the cars and people. It does not run on an iPhone 17 or an iPad yet, probably because it still wants more memory than they give a page. `limit.html` measures how much that is: it takes more and more until the browser throws the page out, comes back and tells. Phones and tablets also note how far the game gets, and say so at the next start after a crash; nothing is sent anywhere. Safari on a Mac needs about a minute for its shaders the first time.
 
 ### Chromium on Linux
 
@@ -77,6 +77,8 @@ npm run build    # static files in dist/, ready for any web host
 | `src/core/pack.ts` | Reads what `tools/assets/pack.py` writes: numbers as small steps from one to the next, which weigh a fraction of plain ones |
 | `src/core/lean.ts` | Hands the graphics card only what is meant, and lets go of what it has |
 | `src/core/small.ts` | Phones and tablets: who gets the lighter city, and which pictures lie halved in `public/small` |
+| `src/core/diary.ts` | Phones and tablets: notes how far the game gets, for the start after a crash |
+| `src/limit` | The page `limit.html`: how much memory a device allows |
 | `src/core/order.ts` | Halos, spray and fountains are drawn after the recorded groups; three.js alone would paint the houses over them |
 | `src/core/skyline.ts` | Knows the roofs, so that great buildings behind other houses are not drawn |
 | `src/light` | It is afternoon or evening, and neither the sun nor the lamps move: house shadows are worked out once on loading; one sharp shadow map follows the rider |

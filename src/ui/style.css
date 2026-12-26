@@ -124,3 +124,12 @@ kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; bac
   .card.on ~ .hint { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
+
+/* After a crash, on phones and tablets only. */
+.stopped { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; overflow: auto; padding: 24px; background: #14181cf2; user-select: text; -webkit-user-select: text; }
+.stopped > div { width: min(420px, 100%); box-sizing: border-box; padding: 24px; border-radius: 14px; background: #f6f0de; color: #26303a; box-shadow: 0 0 0 5px #f0b62c, 0 0 0 7px #0d1f6e; }
+.stopped h2 { margin: 0 0 10px; font-size: 21px; line-height: 1.25; color: #0d1f6e; }
+.stopped p { margin: 0 0 12px; font-size: 16px; line-height: 1.45; }
+.stopped .fault { font-size: 13px; overflow-wrap: anywhere; }
+.stopped button { display: block; width: 100%; margin: 20px 0 14px; padding: 14px; border-radius: 10px; background: #0d1f6e; color: #fff; font-size: 17px; font-weight: 650; text-align: center; }
+.stopped a { display: block; padding: 8px; color: #0d1f6e; text-align: center; text-underline-offset: 3px; }
