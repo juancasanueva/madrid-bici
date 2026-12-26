@@ -4,6 +4,9 @@ import type { Mural } from './mural'
 /** What the page tells the wall; whatever is left out stays as it is. */
 export interface Word { size?: [wide: number, high: number, ratio: number]; still?: boolean; share?: number; ready?: boolean; pointer?: { x: number; y: number } | null; fall?: { x: number; y: number } }
 
+/** The first word brings the canvas, and where the two pictures are. */
+export interface First extends Word { canvas: OffscreenCanvas; painting: string; pieces: string }
+
 /** tell is told once: 'there' at the first tiles, 'fired' when the glaze shines, 'fallen' when nothing is left. */
 export function play(mural: Mural, first: Word, tell: (word: 'there' | 'fired' | 'fallen') => void) {
   const said = new Set<string>(), once = (word: 'there' | 'fired' | 'fallen') => { if (!said.has(word)) { said.add(word); tell(word) } }

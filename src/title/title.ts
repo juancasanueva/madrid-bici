@@ -1,6 +1,6 @@
 /** The title page: tells how far the city has come, and waits until somebody wants to ride. */
 import { Cover } from '../ui/cover'
-import type { Word } from './play'
+import type { First, Word } from './play'
 import { arrange } from './wall'
 
 /** Links to a place, a view or a ride go straight there. */
@@ -10,8 +10,8 @@ export const straight = (query: URLSearchParams) => STRAIGHT.some((name) => quer
 const START = ['Enter', 'NumpadEnter', 'Space']
 /** Milliseconds a tile stays open after a tap. */
 const LOOK = 1600
-/** Which share of the wall is up once these things begin; what comes before is told by the files. */
-const FILES = 0.84, STAGES: [string, number][] = [['lighting', 0.88], ['getting', 0.91], ['opening', 0.95]]
+/** Which share of the wall is up once the files are there, and once each of these begins. */
+const FILES = 0.84, STAGES = { lamps: 0.88, light: 0.91, streets: 0.95 }
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
@@ -53,7 +53,7 @@ export class Title {
       wall.onerror = flat
       wall.onmessage = ({ data }) => { if (data === 'flat') flat(); if (data === 'there') { performance.mark('the wall is there'); this.page.classList.add('there') } if (data === 'fallen') this.end() }
       const file = (name: string) => new URL(`title/${name}.avif`, document.baseURI).href
-      wall.postMessage({ canvas: given, painting: file('painting'), pieces: file('pieces'), size: this.size(), still: this.still, share: 0.2 } satisfies { canvas: OffscreenCanvas; painting: string; pieces: string } & Word, [given])
+      wall.postMessage({ canvas: given, painting: file('painting'), pieces: file('pieces'), size: this.size(), still: this.still, share: 0.2 } satisfies First, [given])
       return wall
     } catch (error) {
       console.warn('The wall of tiles is missing:', error)
@@ -73,11 +73,10 @@ export class Title {
   private readonly point = (e: PointerEvent) => { clearTimeout(this.shut); this.tell({ pointer: { x: e.clientX, y: e.clientY } }) }
   private readonly leave = () => this.tell({ pointer: null })
 
-  /** What is being done. */
-  say(what: string) {
+  /** What is being done, and how it is told. */
+  say(stage: keyof typeof STAGES, what: string) {
     this.cover.say(what)
-    const stage = STAGES.find(([word]) => what.startsWith(word))
-    if (stage) this.tell({ share: stage[1] })
+    this.tell({ share: STAGES[stage] })
   }
   /** Which share of the files has come. */
   fetched(share: number) {

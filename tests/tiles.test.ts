@@ -97,6 +97,24 @@ describe('the tiles on the wall', () => {
     expect(tiles.empty).toBe(true)
     for (const p of tiles.poses) expect(p.bed).toBe(-1)
   })
+  it('go on where they were when the window changes: laid as far, no door flung open', () => {
+    const other = arrange(844, 390), half = new Tiles(wall)
+    half.share = 0.4
+    pass(half, 4)
+    const next = new Tiles(other)
+    next.resume(half)
+    next.step(1 / 60)
+    expect(Math.abs(shown(next) / next.all - 0.4)).toBeLessThan(0.02)
+    expect(next.fire).toBeLessThan(0)
+    const turned = new Tiles(other)
+    turned.resume(fired())
+    let open = 0
+    pass(turned, 0.5, () => { expect(shown(turned)).toBe(turned.all); expect(turned.whole && turned.fired).toBe(true); open = Math.max(open, ...turned.poses.map((p) => Math.abs(p.open))) })
+    expect(open).toBeLessThan(0.05)
+    pass(turned, 8, () => { open = Math.max(open, ...turned.poses.map((p) => Math.abs(p.open))) })
+    expect(open).toBeGreaterThan(1)
+    expect(open).toBeLessThan(2.6)
+  })
   it('do not move for those who asked for less movement', () => {
     const tiles = fired(true), { x, y } = wall.tiles.find((t) => t.kind === 'field' && t.y > wall.high * 0.6)!
     tiles.pointer = { x, y }

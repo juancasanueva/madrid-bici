@@ -136,9 +136,9 @@ export async function start(title: Title) {
   scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) bounded((o as THREE.Mesh).geometry) })
   bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun)
-  title.say('lighting the lamps')
+  title.say('lamps', 'lighting the lamps')
   bake.marks.value = marksOf(await marks)
-  await day.begin(await lamps, (s) => title.say(`getting the light right ${Math.round(s * 100)}%`), query.get('light') === 'anew')
+  await day.begin(await lamps, (s) => title.say('light', `getting the light right ${Math.round(s * 100)}%`), query.get('light') === 'anew')
   aside.dismiss()
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 
@@ -228,12 +228,12 @@ export async function start(title: Title) {
   camera.updateMatrixWorld()
   shadow.follow(camera)
   // Shaders are made while the last pictures are still on their way.
-  title.say('opening the streets')
+  title.say('streets', 'opening the streets')
   await post.compile()
   if (files().share < 1) title.fetched(files().share)
   await Promise.all([look.ready, facades.ready, all()])
   files().onCome = () => {}
-  title.say('opening the streets')
+  title.say('streets', 'opening the streets')
   await post.warm()
   rider.bicycle.visible = mode === 'ride'
   // The city moves behind the title page until somebody wants to ride.

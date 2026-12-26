@@ -3,6 +3,9 @@ import sheet from './pieces.json'
 import { Tiles } from './tiles'
 import { arrange, PAINTED, type Wall } from './wall'
 
+/** How far before the wall the eye is, and how far the window that mirrors in it, both in heights of the wall. */
+const EYE = 1.6, WINDOW = 1.4
+
 const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n'
 /** A surface over the whole target. */
 const FLAT = `${HEAD}out vec2 at; void main() { at = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(at * 2. - 1., 0., 1.); }`
@@ -34,7 +37,7 @@ vec3 show(vec3 c) { c = clamp(c, 0., 8.); c = c / (1. + max(c - .82, 0.) * .75);
 /** What is mirrored: a dim room, and in it a tall window with bars. */
 vec3 room(vec3 from, vec3 way) {
   vec3 c = mix(vec3(.030, .026, .024), vec3(.10, .13, .19), smoothstep(-.5, .9, way.y));
-  if (way.z > .02) { vec2 p = (from.xy + way.xy * (tall * 1.4 - from.z) / way.z - shine) / tall; vec2 a = abs(p);
+  if (way.z > .02) { vec2 p = (from.xy + way.xy * (tall * ${WINDOW.toFixed(3)} - from.z) / way.z - shine) / tall; vec2 a = abs(p);
     float pane = smoothstep(.40, .37, a.x) * smoothstep(.62, .59, a.y);
     pane *= smoothstep(.012, .03, a.x) * smoothstep(.012, .03, abs(p.y - .2));
     c += vec3(1., .90, .74) * pane * 4.6 + vec3(.9, .72, .5) * exp(-dot(p, p) * 1.6) * .32; }
@@ -84,7 +87,7 @@ layout(location = 0) in vec4 corner; layout(location = 2) in vec4 cell; layout(l
 uniform vec2 size; uniform mat4 lens; uniform float thick; out vec2 home, inner; flat out vec2 half_; flat out float there, over;
 void main() { vec2 p = corner.xy * cell.zw * .5, middle = vec2(cell.x - size.x * .5, size.y * .5 - cell.y); home = middle + p; inner = p; half_ = cell.zw * .5; there = bed; over = off.w > .5 ? clamp(1. - off.z / cell.w, 0., 1.) : 0.;
   // It lies deeper than the tiles and has to reach the edge of the window all the same.
-  gl_Position = lens * vec4(home * (1. + thick * .62 / (size.y * 1.6)), -thick * .62, 1.); }`,
+  gl_Position = lens * vec4(home * (1. + thick * .62 / (size.y * ${EYE.toFixed(3)})), -thick * .62, 1.); }`,
 `${HEAD}in vec2 home, inner; flat in vec2 half_; flat in float there, over; out vec4 c; uniform float unit;${LIGHT}
 void main() {
   if (there < .5) { // A hole: the thickness of the wall throws its shade on the city.
@@ -212,7 +215,7 @@ export class Mural {
     this.seeds = this.wall.tiles.map((t) => { const s = Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453; return s - Math.floor(s) })
     this.rows = new Float32Array(this.wall.tiles.length * 14)
     this.shine = { x: -wide * 0.2, y: high * 0.2 }
-    if (before) { this.tiles.share = before.share; this.tiles.ready = before.ready; this.tiles.pointer = null; if (before.poses.some((p) => p.at >= 0)) for (let i = 0; i < 3; i++) this.tiles.step(5); if (before.fired) this.tiles.step(20) }
+    if (before) this.tiles.resume(before)
     this.paint()
   }
 
@@ -265,15 +268,17 @@ export class Mural {
     gl.bufferData(gl.ARRAY_BUFFER, rows, gl.DYNAMIC_DRAW)
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.pictures.grain)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.pictures.wall)
+    // The window stands behind the eye: to be mirrored at a point of the wall it has to be so much farther out.
+    const deep = (EYE + WINDOW) / EYE
     // The wall fills the window exactly, seen from a little farther away than it is high.
-    const away = high * 1.6, near = high * 0.05, far = high * 4, f = (away * 2) / high
+    const away = high * EYE, near = high * 0.05, far = high * 4, f = (away * 2) / high
     const lens = new Float32Array([(f * high) / wide, 0, 0, 0, 0, f, 0, 0, 0, 0, -(far + near) / (far - near), -1, 0, 0, ((far + near) / (far - near)) * away - (2 * far * near) / (far - near), away])
     for (const part of [this.parts.bed, this.parts.brick]) {
       gl.useProgram(part)
       const at = (name: string) => this.where(part, name)
       gl.uniformMatrix4fv(at('lens'), false, lens)
       gl.uniform2f(at('size'), wide, high); gl.uniform1f(at('unit'), wall.tile); gl.uniform1f(at('thick'), wall.tile * 0.1); gl.uniform1f(at('joint'), Math.max(1.6, wall.tile * 0.026))
-      gl.uniform1f(at('tall'), high); gl.uniform3f(at('eye'), 0, 0, away); gl.uniform2f(at('shine'), this.shine.x * 1.875, this.shine.y * 1.875); gl.uniform1f(at('clock'), this.clock)
+      gl.uniform1f(at('tall'), high); gl.uniform3f(at('eye'), 0, 0, away); gl.uniform2f(at('shine'), this.shine.x * deep, this.shine.y * deep); gl.uniform1f(at('clock'), this.clock)
       gl.uniform1f(at('fire'), tiles.fire); gl.uniform2f(at('hearth'), tiles.origin.x - wide / 2, high / 2 - tiles.origin.y)
       gl.uniform1i(at('wall'), 0); gl.uniform1i(at('grain'), 1)
       gl.drawArraysInstanced(gl.TRIANGLES, 0, part === this.parts.bed ? 6 : this.points, wall.tiles.length)

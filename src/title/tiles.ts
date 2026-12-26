@@ -1,4 +1,5 @@
 /** What each tile on the wall is doing: laid, opened like a little door, fallen. No drawing in here. */
+import { dice } from '../core/dice'
 import type { Tile, Wall } from './wall'
 
 /** Where a tile is, against its place on the wall: moved by so much, turned (a quaternion). bed: 1 while the mortar behind it is there, 0 when there is a hole, down to -1 as the shade in the hole goes too. */
@@ -6,15 +7,11 @@ export interface Pose { x: number; y: number; z: number; q: [number, number, num
 interface State extends Pose { rank: number; at: number; open: number; swing: number; lift: number; idle: number; fall: null | { at: number; v: [number, number, number]; axis: [number, number, number]; spin: number } }
 
 const LAY = 0.42, FULL = 1.95
+/** How far beyond the last corner the glow has to go until all of it has cooled, points. */
+const DONE = 160
 const ease = (t: number) => 1 - (1 - t) ** 3
 const smooth = (lo: number, hi: number, v: number) => { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); return t * t * (3 - 2 * t) }
 const turn = (x: number, y: number, z: number, angle: number): Pose['q'] => { const s = Math.sin(angle / 2); return [x * s, y * s, z * s, Math.cos(angle / 2)] }
-
-/** Numbers by chance that are the same each time. */
-export function dice(seed: number) {
-  let a = seed >>> 0
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-}
 
 export class Tiles {
   readonly poses: State[]
@@ -30,7 +27,7 @@ export class Tiles {
   private time = 0
   private next = 1.4
   private gone = false
-  private readonly random = dice(11)
+  private readonly random = dice(11).next
   private readonly order: number[]
 
   /** still: without movement, for those who asked for less of it. */
@@ -48,12 +45,23 @@ export class Tiles {
     this.order.forEach((i, rank) => { this.poses[i].rank = rank })
   }
 
+  /** Goes on where a wall of another size was: as many tiles laid, the fire as far, every door shut. */
+  resume(before: Tiles) {
+    this.share = before.share
+    this.ready = before.ready
+    this.laid = Math.floor((before.laid / before.all) * this.all)
+    for (let r = 0; r < this.laid; r++) this.poses[this.order[r]].at = 0
+    this.time = LAY * 2
+    this.next = this.time + 1.4
+    this.fire = before.fired ? this.far + DONE : before.fire < 0 ? -1 : (before.fire / before.far) * this.far
+  }
+
   get all() { return this.poses.length }
   /** Whether every tile sits on the wall. */
   get whole() { return this.laid >= this.all && this.time - this.poses[this.order[this.all - 1]].at > LAY }
   /** How far the fire has to go to reach the last corner. */
   get far() { return Math.hypot(this.wall.wide / 2, Math.max(this.origin.y, this.wall.high - this.origin.y)) }
-  get fired() { return this.fire > this.far + 160 }
+  get fired() { return this.fire >= this.far + DONE }
   get empty() { return this.gone && this.poses.every((p) => p.shown === 0) }
 
   /** The tiles come off, in a wave from this point of the window. */

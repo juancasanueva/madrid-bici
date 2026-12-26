@@ -63,6 +63,8 @@ kbd { font: inherit; font-weight: 700; padding: 1px 7px; border-radius: 5px; bac
 #cover.off { pointer-events: none; }
 #cover.flat.off, #cover.still.off { opacity: 0; transition: opacity .6s; }
 #tiles { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* A canvas that was taken away keeps its last picture. */
+#cover.flat #tiles { display: none; }
 #cover h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #cover.flat h1 { inset: 9% 0 auto; width: auto; height: auto; clip-path: none; text-align: center; font: 400 clamp(40px, 11vmin, 120px)/1 'Berkshire Swash', serif; text-shadow: 0 0 .2em #fbf3df, 0 0 .1em #fbf3df; }
 #plate { position: absolute; display: grid; place-items: center; text-align: center; font-family: 'Berkshire Swash', Georgia, serif; transition: opacity .18s; animation: come .3s 3s backwards; }
