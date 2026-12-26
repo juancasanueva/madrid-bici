@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu'
 import { evening } from '../light/hour'
 import { handOver } from '../core/lean'
 import { squares } from '../core/load'
+import { dots } from '../core/small'
 import { S, type Look } from '../look/surfaces'
 import { If, Fn, abs, atan, clamp, float, floor, fract, max, min, mix, normalize, pow, saturate, select, sin, smoothstep, step, texture, vec2, vec3, type Node } from '../look/tsl'
 import * as TSL from 'three/tsl'
@@ -29,7 +30,7 @@ export function stack(size: number, count: number, colour: boolean) {
   return t
 }
 
-const SIZE = 1024
+const SIZE = dots(1024)
 export class Walls {
   readonly map = stack(SIZE, 6, true)
   readonly ready = this.load()
@@ -133,7 +134,7 @@ export const seenRoom = (look: Look, layer: Node, at: Node, way: Node, half: Nod
   const to = vec3(at, 0).add(vec3(way.xy, dz.negate()).mul(t)).sub(vec3(0, float(tall).mul(0.46), -deep * 0.36)).toVar()
   const round = atan(to.x, to.z.negate()).abs(), u = round.greaterThan(Math.PI / 2).select(float(Math.PI).sub(round), round).mul(to.x.sign()).div(Math.PI).add(0.5)
   const v = float(40 / 90).sub(normalize(to).y.asin().div(Math.PI / 2)), beyond = max(v.sub(0.97), float(0.03).sub(v))
-  const fine = blur.mul(t.mul(0.25).add(1)).mul(1024 / Math.PI).div(to.length()).log2().clamp(0, 7)
+  const fine = blur.mul(t.mul(0.25).add(1)).mul(dots(1024) / Math.PI).div(to.length()).log2().clamp(0, 7)
   // Further in, towards the middle of the rays, the colours of the whole ring are one.
   const lost = smoothstep(-0.02, 0.22, beyond), in_ = float(0.05).add(lost.mul(0.09))
   return texture(look.rooms, vec2(mix(u, 0.5, smoothstep(0.1, 0.5, beyond).mul(0.8)).clamp(0.002, 0.998), v.clamp(in_, float(1).sub(in_)))).depth(layer).level(max(fine, lost.mul(3).add(smoothstep(-0.02, 0.03, beyond).mul(3.5)))).rgb

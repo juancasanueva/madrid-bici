@@ -14,6 +14,7 @@ import { handOver } from '../core/lean'
 import { json, picture } from '../core/load'
 import { CEILING, clear, roofed, under } from '../city/mayor/under'
 import { Skyline } from '../core/skyline'
+import { small } from '../core/small'
 import type { Lit } from './aside'
 import { DRAW, file, NX, NY, NZ, RANGE, REACH, stampOf } from './air'
 import { evening, MOODS, type Hour } from './hour'
@@ -23,7 +24,7 @@ import {
 } from '../look/tsl'
 
 /** Points a metre in the maps of roofs and shadows. */
-const RES = 2
+const RES = small ? 1 : 2
 export const SKY = new THREE.Color(0.7, 0.79, 0.98)
 
 export class Bake {

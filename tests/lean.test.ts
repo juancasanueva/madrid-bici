@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it, vi } from 'vitest'
-import { handOver, sparing, unburden } from '../src/core/lean'
+import { handOver, sparing, tight, unburden } from '../src/core/lean'
 
 describe('what is handed to the graphics card', () => {
   const made = () => { const writeTexture = vi.fn(), queue = { writeTexture }; sparing({ backend: { device: { queue } } } as any); return { queue: queue as any, writeTexture } }
@@ -63,5 +63,30 @@ describe('shapes', () => {
     expect(here.boundingSphere!.radius).toBeCloseTo(Math.SQRT2)
     expect(moving.array.length).toBe(8)
     expect(late.attributes.position.array.length).toBe(12)
+  })
+})
+
+describe('a shape for a small city', () => {
+  const made = () => {
+    const g = new THREE.BufferGeometry(), put = (name: string, wide: number, ...list: number[]) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), wide))
+    put('position', 3, 1.5, 2.5, 3.5, 4, 5, 6); put('normal', 3, 0, 1, 0, 0.6, 0, -0.8); put('tone', 3, 0.02, 0.5, 0.875, 1, 0, 0.25); put('feel', 4, 0.8, 0, -0.5, 26, 0.5, 1, 3, 5)
+    return g
+  }
+  it('takes a good third less and says the same', () => {
+    const g = tight(made()), { position, normal, tone, feel } = g.attributes, bytes = [position, normal, tone, feel].reduce((s, a) => s + a.array.byteLength / a.count, 0)
+    expect(bytes).toBe(32)
+    expect([...position.array]).toEqual([1.5, 2.5, 3.5, 4, 5, 6])
+    expect([normal.getX(1), normal.getY(1), normal.getZ(1)].map((v) => Math.round(v * 100) / 100)).toEqual([0.6, 0, -0.8])
+    expect(tone.getX(0)).toBeCloseTo(0.02, 4)
+    expect([tone.getY(0), tone.getZ(0), tone.getX(1)]).toEqual([0.5, 0.875, 1])
+    // The last number is a code: it has to come out whole.
+    expect([feel.getW(0), feel.getW(1), feel.getZ(0), feel.getZ(1)]).toEqual([26, 5, -0.5, 3])
+  })
+  it('goes on sharing its numbers with the one for far away', () => {
+    const near = made(), far = new THREE.BufferGeometry()
+    for (const name of ['position', 'normal', 'tone', 'feel']) far.setAttribute(name, near.attributes[name])
+    tight(near); tight(far)
+    for (const name of ['position', 'normal', 'tone', 'feel']) expect(far.attributes[name]).toBe(near.attributes[name])
+    expect(tight(near).attributes.tone).toBe(far.attributes.tone)
   })
 })

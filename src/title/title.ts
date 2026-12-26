@@ -1,4 +1,5 @@
 /** The title page: tells how far the city has come, and waits until somebody wants to ride. */
+import { small } from '../core/small'
 import { Cover } from '../ui/cover'
 import type { First, Word } from './play'
 import { arrange } from './wall'
@@ -61,7 +62,7 @@ export class Title {
       return null
     }
   }
-  private size(): [number, number, number] { return [innerWidth, innerHeight, Math.min(devicePixelRatio, 2)] }
+  private size(): [number, number, number] { return [innerWidth, innerHeight, Math.min(devicePixelRatio, small ? 1.5 : 2)] }
   private tell(word: Word) { this.wall?.postMessage(word) }
   private told(what: string) { find('told').textContent = what }
   private readonly lay = () => {

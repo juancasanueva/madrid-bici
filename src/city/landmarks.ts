@@ -4,7 +4,9 @@ import { flood } from '../light/flood'
 import { evening } from '../light/hour'
 import type { Lamp } from '../light/lamps'
 import { settled, SHADOW_LAYER } from '../core/herd'
+import { tight } from '../core/lean'
 import type { Skyline } from '../core/skyline'
+import { small as tablet } from '../core/small'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import { dot, abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, pow, positionWorld, saturate, select, smoothstep, step, time, uniform, varying, vec2, vec3 } from '../look/tsl'
@@ -312,6 +314,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   works.matrixAutoUpdate = false
   group.add(works)
   group.name = 'landmarks'
+  if (tablet) group.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g?.attributes.feel) tight(g) })
   const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
   shining.push(...things.flatMap((t) => t.lamps))
   lanterns.push(...things.flatMap((t) => t.halos ?? []))

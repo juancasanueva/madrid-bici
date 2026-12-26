@@ -29,6 +29,25 @@ export function handOver<T extends THREE.Texture>(t: T, then = () => {}): T {
   return t
 }
 
+const tightened = new WeakMap<object, THREE.BufferAttribute>()
+/** Normals in steps of a hundredth, colour and feel in half precision: 32 bytes a corner instead of 52. What several shapes share they go on sharing. */
+export function tight(g: THREE.BufferGeometry) {
+  for (const name of ['normal', 'tone', 'feel']) {
+    const old = g.attributes[name] as THREE.BufferAttribute | undefined
+    if (!old || !(old.array instanceof Float32Array)) continue
+    let made = tightened.get(old)
+    if (!made) {
+      // The graphics card reads them by fours.
+      const { array, itemSize: wide, count } = old, normal = name === 'normal', out = normal ? new Int8Array(count * 4) : new Float32Array(count * 4)
+      for (let i = 0; i < count; i++) for (let c = 0; c < wide; c++) out[i * 4 + c] = normal ? Math.round(array[i * wide + c] * 127) : array[i * wide + c]
+      made = normal ? new THREE.BufferAttribute(out, 4, true) : new THREE.Float16BufferAttribute(out as unknown as number[], 4)
+      tightened.set(old, made)
+    }
+    g.setAttribute(name, made)
+  }
+  return g
+}
+
 /** Lets go of all shapes that are on the graphics card. Those that move with the ride are left alone: they are handed over again and again. */
 export function unburden(renderer: THREE.WebGPURenderer, scene: THREE.Object3D) {
   const backend = renderer.backend as any

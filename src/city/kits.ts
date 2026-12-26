@@ -1,6 +1,8 @@
 /** Dresses the walls of great houses with bays made in Blender: every front gets a whole number of them, and cornices meet at the corners. */
 import * as THREE from 'three/webgpu'
 import { bounded } from '../core/bounds'
+import { tight } from '../core/lean'
+import { small } from '../core/small'
 import { geometry, models } from './models'
 
 /** Bays for walls higher than `over`. `high` and `wide` are the measures they were made in, up to the edge of the roof. */
@@ -182,6 +184,7 @@ export function lumps(pieces: Piece[], cell = 44): Lump[] {
     for (const name of ['position', 'normal', 'tone', 'feel']) far.setAttribute(name, near.attributes[name])
     far.setIndex(new THREE.BufferAttribute(new Uint32Array(rough), 1))
     bounded(near); far.boundingSphere = near.boundingSphere
+    if (small) { tight(near); tight(far) }
     return { x, z, near, far }
   })
 }
