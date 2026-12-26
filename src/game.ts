@@ -16,6 +16,7 @@ import { buildProps, clock, passer } from './city/props'
 import { Roads } from './city/roads'
 import { Streets, type Places } from './city/streets'
 import { buildTrees } from './city/trees'
+import { bounded } from './core/bounds'
 import { all, hung } from './core/hung'
 import { json, line as files } from './core/load'
 import { needs } from './needs'
@@ -131,6 +132,7 @@ export async function start() {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
+  scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) bounded((o as THREE.Mesh).geometry) })
   bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun)
   line.textContent = 'lighting the lamps'
