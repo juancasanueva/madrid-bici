@@ -1,4 +1,5 @@
 /** Tells what houses hide from the street, so that great models far behind them are not drawn. */
+import { DataUtils } from 'three/webgpu'
 import { throughs } from './herd'
 
 /** Metres of a square of the map; its lowest point counts, so that a gap is never taken for a wall. */
@@ -23,13 +24,16 @@ export class Skyline {
     this.low = new Float32Array(this.cols * this.rows).fill(Infinity)
   }
 
-  /** Takes in a strip of the map as seen from above, `from` metres from its north edge and `deep` metres wide, with `fine` points a metre. Its rows may be padded at the end. */
-  lay(heights: ArrayLike<number>, from: number, deep: number, fine: number) {
-    const long = Math.floor(heights.length / (deep * fine)), per = CELL * fine
+  /** Takes in a strip of the map as seen from above, `from` metres from its north edge and `deep` metres wide, with `fine` points a metre. Its rows may be padded at the end. Whole numbers are half floats. */
+  lay(heights: Float32Array | Uint16Array, from: number, deep: number, fine: number) {
+    const long = Math.floor(heights.length / (deep * fine)), per = CELL * fine, half = heights instanceof Uint16Array
     for (let j = 0; j < deep * fine; j++) {
       const row = Math.floor((from + j / fine) / CELL)
       if (row >= this.rows) break
-      for (let i = 0; i < this.cols * per; i++) { const k = row * this.cols + Math.floor(i / per); if (heights[j * long + i] < this.low[k]) this.low[k] = heights[j * long + i] }
+      for (let i = 0; i < this.cols * per; i++) {
+        const k = row * this.cols + Math.floor(i / per), y = half ? DataUtils.fromHalfFloat(heights[j * long + i]) : heights[j * long + i]
+        if (y < this.low[k]) this.low[k] = y
+      }
     }
     return this
   }

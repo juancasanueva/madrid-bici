@@ -1,12 +1,14 @@
-/** Phones and tablets have little memory, and throw out a page that wants too much. They get a smaller city: pictures half as wide and high, a coarser map of the roofs, fewer people and cars. */
+/** Phones and tablets have little memory, and throw out a page that wants too much. They get a smaller city: smaller pictures, a coarser map of the roofs, fewer people and cars. */
 import type { Job } from './take'
 
-/** What lies in public/small as well, made by tools/assets/halves.py. */
-export const HALVED = [
-  'look/surface-colour.avif', 'look/surface-relief.avif', 'look/walls-colour.avif', 'look/walls-relief.avif', 'look/rooms.avif',
-  'look/people.avif', 'look/people-relief.avif', 'look/leaves.avif', 'look/fresco.avif', 'look/sky.webp', 'look/sky-evening.webp',
-  'look/signs.webp', 'look/cockpit-bake.avif', 'look/cockpit-glove-n.avif', 'city/air.avif', 'city/rim.avif', 'city/far.avif',
-]
+/** What lies in public/small as well, made by tools/assets/halves.py: half as wide and high, or a quarter where a phone shows no difference. */
+export const LESSER: Record<string, 2 | 4> = {
+  'look/surface-colour.avif': 2, 'look/surface-relief.avif': 2, 'look/walls-colour.avif': 2, 'look/walls-relief.avif': 2, 'look/rooms.avif': 2,
+  'look/people.avif': 2, 'look/people-relief.avif': 2, 'look/leaves.avif': 2, 'look/fresco.avif': 2, 'look/sky.webp': 2, 'look/sky-evening.webp': 2,
+  'look/signs.webp': 2, 'look/fleet.webp': 2, 'look/posters.webp': 2,
+  'look/cockpit-bake.avif': 4, 'look/cockpit-glove-n.avif': 4, 'look/cockpit-glove.avif': 2, 'look/cockpit-skin.avif': 2, 'look/cockpit-skin-n.avif': 2,
+  'city/air.avif': 4, 'city/rim.avif': 4, 'city/far.avif': 2,
+}
 
 /** An iPad says it is a Mac, but no Mac can be touched. asked: ?small=1 or ?small=0. */
 export const handheld = ({ vendor, maxTouchPoints }: { vendor?: string; maxTouchPoints?: number }, coarse: boolean, asked: string | null) =>
@@ -25,4 +27,4 @@ export const dots = (whole: number) => (small ? whole / 2 : whole)
 export const sooner = small ? 1 : 0
 
 /** The same file for a small city. */
-export const lesser = (job: Job, on = small): Job => (on && HALVED.includes(job.path) ? { ...job, path: `small/${job.path}` } : job)
+export const lesser = (job: Job, on = small): Job => (on && job.path in LESSER ? { ...job, path: `small/${job.path}` } : job)

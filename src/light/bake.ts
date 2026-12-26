@@ -31,7 +31,7 @@ export class Bake {
   readonly sun = shared(new THREE.Vector3(0, 1, 0))
   readonly sunColour = shared(new THREE.Color(1, 0.8, 0.55))
   readonly skyColour = shared(SKY.clone())
-  readonly height = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false })
+  readonly height = new THREE.RenderTarget(W * RES, H * RES, { type: small ? THREE.HalfFloatType : THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false })
   private readonly shade = new THREE.RenderTarget(W * RES, H * RES, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false })
   /** What stands in the place of `shade`: by day the shadows, in the evening the light of the lamps. No material has room for both. */
   private readonly slot = exchangeable(this.shade.texture)
@@ -153,7 +153,7 @@ export class Bake {
   /** The roofs once more for the processor, which wants to know what they hide. In strips: the whole picture is 86 MB. */
   async skyline(renderer: THREE.WebGPURenderer) {
     const out = new Skyline(W, H), deep = 200
-    for (let from = 0; from < H; from += deep) out.lay((await renderer.readRenderTargetPixelsAsync(this.height, 0, from * RES, W * RES, deep * RES)) as Float32Array, from, deep, RES)
+    for (let from = 0; from < H; from += deep) out.lay((await renderer.readRenderTargetPixelsAsync(this.height, 0, from * RES, W * RES, deep * RES)) as Float32Array | Uint16Array, from, deep, RES)
     for (const [x, z] of roofed()) out.open(x, z)
     return out
   }

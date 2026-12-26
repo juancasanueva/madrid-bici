@@ -121,7 +121,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   const sun = new THREE.DirectionalLight(bake.sunColour.value as THREE.Color, SUN * Math.PI)
   sun.position.copy(look.sun).multiplyScalar(300)
   scene.add(sun, sun.target)
-  const shadow = new SunShadow(sun, look.sun)
+  const shadow = new SunShadow(sun, look.sun, small ? 1536 : 2048)
   const way = normalize(normalWorldGeometry)
   // Under the horizon it is dark, or the sky would shine through the finest cracks between kerb and pavement.
   ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))

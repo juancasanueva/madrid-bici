@@ -42,6 +42,13 @@ describe('what houses hide', () => {
   })
 })
 
+describe('heights as half floats', () => {
+  it('hide the same', () => {
+    const half = new Skyline(wide, high).lay(Uint16Array.from(map, THREE.DataUtils.toHalfFloat), 0, high, 1), e = eye(100, 100)
+    for (const [x, z, r, top] of [[100, 20, 5, 12], [305, 20, 5, 12], [100, 10, 5, 80]]) { const [a, b] = at(x, z); expect(half.hides(e, a, b, r, top, [])).toBe(city.hides(e, a, b, r, top, [])) }
+  })
+})
+
 describe('Hiding', () => {
   const parts = Array.from({ length: 30 }, (_, i) => ({ what: new THREE.Object3D(), x: i, z: 0, r: 1, top: 10 }))
   const all = { hides: () => true }, seen = () => parts.filter((p) => p.what.visible).length
