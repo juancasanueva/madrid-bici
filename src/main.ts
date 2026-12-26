@@ -1,9 +1,9 @@
-import { start } from './game'
-import { Cover } from './ui/cover'
+import { straight, Title } from './title/title'
 
-const cover = new Cover(document.getElementById('line')!)
-start(cover).catch((error) => {
+// The page is small and there at once; the game comes after it.
+const title = new Title(straight(new URLSearchParams(location.search)))
+import('./game').then(({ start }) => start(title)).catch((error) => {
   console.error(error)
   ;(window as any).failed = true
-  cover.fail(error)
+  title.fail(error)
 })
