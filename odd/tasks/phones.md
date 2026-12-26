@@ -18,11 +18,13 @@ Tests: `npx vitest run`, `npm run check`, `npm run build`; pages tried in a head
 - [x] **T2** (S3, S4) The test page: graphics memory, script memory, both together; goes on after a crash. Inline. `7cbcf0f`, tests red before.
 - [x] **T3** (S2, S3) README, all checks, both pages tried with real crashes. Inline. In the commit after them.
 - [ ] **T4** (S3) The numbers of the user's iPhone and iPad. iPhone 17 done, see L7; the iPad waits for the user.
-- [ ] **T5** (S6) `tools/weigh.mjs` measures the peak, stage by stage, and what the largest pieces are. Inline.
-- [ ] **T6** (S5, S6) Bays of the great houses are kept once, with a short record for every place (a herd), instead of a copy each. Inline.
-- [ ] **T7** (S5, S6) Smaller maps on phones: lamplight, marks, signs, picture from the air, shadow, movements of the people. Inline.
-- [ ] **T8** (S5, S6) What the graphics card has is let go at once, lists as well; the heavy parts come one after another. Inline.
-- [ ] **T9** (S1, S5) README, all checks, pictures of the computer version before and after. Inline.
+- [x] **T5** (S6) `tools/weigh.mjs` measures the peak, stage by stage, and what the largest pieces are. Inline. `5c77386`.
+- [x] **T6** (S5, S6) Bays of the great houses are kept once, with a short record for every place (a herd), instead of a copy each. Inline. `b80391a`, tests red before.
+- [x] **T7** (S5, S6) Smaller maps on phones: lamplight, marks, signs, picture from the air, shadow, movements of the people. Inline. `c49e1e4`, `9c5a71e`, tests red before.
+- [x] **T8** (S5, S6) What the graphics card has is let go at once, lists as well; the heavy parts come one after another. Inline. `c49e1e4`, tests red before.
+- [x] **T9** (S1, S5) README, all checks, pictures of the computer version before and after. Inline. In the last commit.
+- [x] **T10** (S1, S5) Shorter shaders for the house fronts, because the iPhone stopped while making them. Inline. `0a1492e`.
+- [ ] **T11** (S1) The user tries the lighter city on the iPhone 17 and the iPad. Waits until it is published.
 
 ## Log
 
@@ -34,3 +36,6 @@ Tests: `npx vitest run`, `npm run check`, `npm run build`; pages tried in a head
 - **L6** Not known until a real device has tried it: whether Safari keeps the last note when it throws a page out, and whether its limit is the same for every page.
 - **L7** 2026-12-26, verbatim: "its an iphone 17", with three pictures. Safari 27.2: graphics memory 1920 MB fine, thrown out at 1984; script memory 1984 fine, thrown out at 2048; both together 1920 fine, thrown out at 1984. So it is one budget of about 2 GB for the page, and Safari does keep the last note (L6). The game stopped "while making the shaders", about 5 seconds after the start.
 - **L8** Weighed in the evening, 402x874 at 3: 1950 MB at the peak (graphics 1029, page 920), once open 1030 and 316. Bays and single things of the landmarks: 200 lumps with 5.17 million corners, 324 MB on the graphics card and as much again in the page until the shaders are made. Lists for the shaders 93 MB, kept twice for good. Lamplight 86 MB, signs 39, people 41, picture from the air 29.
+- **L9** Weighed after T6 to T10, evening, 402x874 at 3, Chromium: 783 MB at the peak with everything thrown out that is no longer needed (1903 before), 1377 MB when Chromium collects no garbage at all (1950 before). Riding: 608 MB on the graphics card (1029 before) and about 170 in the page. Afternoon the same within 10 MB. Better than the budget of S6 where only what is needed counts; Safari's own share is unknown until T11.
+- **L10** The fragment shader of the house fronts was 243,000 letters long: choosing one of four channels with `select` wrote the reading of the sheet of signs down four times, in 22 places, and a search of ten steps was written out. Now 190,000 and 171,000 for the two of them, 132 readings instead of 228. Nine shop signs, one of each kind, look the same up close.
+- **L11** Checks: 683 tests, types, build, the light still belongs to the city, the pages after a crash, riding and changing the hour on the lighter city at 16.7 ms a picture. Computers: 8 views in the evening against the published version and 7 in the afternoon against the step before, only leaves and water differ. `tools/close.mjs` had stopped working for what stands still, because its places now lie on the graphics card only; it reads them back.
