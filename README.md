@@ -41,7 +41,7 @@ npm run dev      # then open http://localhost:5199
 | Puddles or dry streets | In the settings, top right |
 | Look around | Mouse |
 
-On a phone the left thumb rides and steers, the right side looks around. Phones and Safari have not been tried yet.
+On a phone the left thumb rides and steers, the right side looks around. Phones and tablets get a lighter city: pictures half as wide and high, half the cars and people. It is made to fit into the little memory Safari gives a page on an iPad, but has not been tried on a real one yet; Safari on a Mac needs about a minute for its shaders the first time.
 
 ### Chromium on Linux
 
@@ -75,6 +75,8 @@ npm run build    # static files in dist/, ready for any web host
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
 | `src/core/load.ts`, `loader.ts`, `src/needs.ts` | Every file of the first picture is asked for at once; workers fetch, unpack and decode it beside the main thread while the city is built |
 | `src/core/pack.ts` | Reads what `tools/assets/pack.py` writes: numbers as small steps from one to the next, which weigh a fraction of plain ones |
+| `src/core/lean.ts` | Hands the graphics card only what is meant, and lets go of what it has |
+| `src/core/small.ts` | Phones and tablets: who gets the lighter city, and which pictures lie halved in `public/small` |
 | `src/core/order.ts` | Halos, spray and fountains are drawn after the recorded groups; three.js alone would paint the houses over them |
 | `src/core/skyline.ts` | Knows the roofs, so that great buildings behind other houses are not drawn |
 | `src/light` | It is afternoon or evening, and neither the sun nor the lamps move: house shadows are worked out once on loading; one sharp shadow map follows the rider |
@@ -119,7 +121,8 @@ Put these behind the address, and join them with `&`:
 | `at=x,z,degrees` | Starts at that spot, likewise |
 | `view=x,y,z,tx,ty,tz` | Holds the camera still |
 | `fly=0.4` | Holds the flight still after that share of its time |
-| `cars=0`, `people=0` | Empties the streets; the usual numbers are 260 and 1000 |
+| `cars=0`, `people=0` | Empties the streets; the usual numbers are 260 and 1000, on phones and tablets 130 and 500 |
+| `small=1`, `small=0` | The lighter city of phones and tablets on a computer, or the whole one on a tablet |
 | `scale=1` | Fixed resolution, no automatic steps |
 
 `tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window); `node tools/passes.mjs` with the same query tells what the graphics card spends its time on, pass by pass. `node tools/listen.mjs ride "on=Gran_Vía&demo=0.4" 12` records what the ride sounds like to `shots/ride.webm` and prints how loud each part is. `npm run build && node tools/start.mjs` tells how long the game takes to open and what the time goes into, `NET=100,30` the same over a line of 100 Mbit/s and 30 ms. Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
@@ -131,6 +134,8 @@ node tools/assets/mural.mjs /tmp/mural                                          
 uv run --with numpy,pillow,opencv-python-headless python tools/assets/mural.py /tmp/mural     # the painting
 uv run --with numpy,pillow,opencv-python-headless,fonttools,brotli,cairosvg python tools/assets/pieces.py    # letters, frame and cartouche
 ```
+
+`uv run --with numpy,pillow tools/assets/halves.py` makes the halved pictures for phones and tablets; run it again when one of those it halves has changed.
 
 `node tools/assets/posters.mjs` prints the street posters from photographs taken in the game. `uv run --with numpy python tools/assets/sound.py` fetches the recordings and cuts them into loops and single sounds; it needs ffmpeg.
 

@@ -1,6 +1,8 @@
 /** Photographed surfaces in layers of one texture, and the sky. */
 import * as THREE from 'three/webgpu'
+import { handOver } from '../core/lean'
 import { bytes, json, picture, squares } from '../core/load'
+import { dots } from '../core/small'
 import { heaven } from '../needs'
 import { horizon, level, mist, type Hour } from '../light/hour'
 import { Fn, float, texture, vec2, vec3, cos, sin, atan, clamp, cross, dot, normalize, saturate, shared, sqrt, max, mix, pow, smoothstep, type Node } from './tsl'
@@ -23,7 +25,7 @@ function stack(size: number, deep: number, count: number, colour: boolean) {
   t.anisotropy = 8
   return t
 }
-const fill = (t: THREE.DataArrayTexture, data: Uint8Array) => { (t.image as any).data = data; t.needsUpdate = true }
+const fill = (t: THREE.DataArrayTexture, data: Uint8Array) => { (t.image as any).data = data; handOver(t).needsUpdate = true }
 
 /** A direction from its bearing and its height, both in degrees. */
 const toward = (bearing: number, high: number) => { const b = (bearing * Math.PI) / 180, h = (high * Math.PI) / 180; return new THREE.Vector3(Math.sin(b) * Math.cos(h), Math.sin(h), -Math.cos(b) * Math.cos(h)) }
@@ -52,10 +54,10 @@ export class Look {
 
   /** The city can be built with it from now on; its pictures follow. */
   async load(hour: Hour) {
-    const info = (this.info = await json<any>('look/look.json'))
-    this.colour = stack(info.size, info.size, info.layers.length, true)
-    this.relief = stack(info.size, info.size, info.layers.length, false)
-    this.rooms = stack(1024, 512, ROOMS, true)
+    const info = (this.info = await json<any>('look/look.json')), size = dots(info.size)
+    this.colour = stack(size, size, info.layers.length, true)
+    this.relief = stack(size, size, info.layers.length, false)
+    this.rooms = stack(dots(1024), dots(512), ROOMS, true)
     this.rooms.wrapS = this.rooms.wrapT = THREE.ClampToEdgeWrapping
     this.mean = info.mean.map((m: number[]) => m.map((c) => Math.pow(c, 2.2)))
     this.light = new THREE.DataTexture(null, 512, 256, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping)
@@ -73,14 +75,14 @@ export class Look {
     this.sun.copy(toward(233, info.sky.elevation))
     this.hour = hour
     this.spin(hour)
-    this.ready = Promise.all([this.surfaces(info), squares('look/rooms.avif', 1024, 512).then((r) => fill(this.rooms, r.data)), this.fetch(hour).then((h) => { if (this.hour === hour) this.hang(h) })])
+    this.ready = Promise.all([this.surfaces(info), squares('look/rooms.avif', dots(1024), dots(512)).then((r) => fill(this.rooms, r.data)), this.fetch(hour).then((h) => { if (this.hour === hour) this.hang(h) })])
     this.ready.catch(() => {})
     return this
   }
   private async surfaces(info: any) {
-    const [colour, relief] = await Promise.all([squares('look/surface-colour.avif', info.size), squares('look/surface-relief.avif', info.size)])
+    const size = dots(info.size), [colour, relief] = await Promise.all([squares('look/surface-colour.avif', size), squares('look/surface-relief.avif', size)])
     // Cut-out layers bring what they cover along with their relief; the colour is where it is asked for.
-    const each = info.size * info.size
+    const each = size * size
     for (const layer of info.cut) for (let i = layer * each; i < (layer + 1) * each; i++) colour.data[i * 4 + 3] = relief.data[i * 4 + 2]
     fill(this.colour, colour.data)
     fill(this.relief, relief.data)
@@ -99,9 +101,11 @@ export class Look {
     this.hang(sky)
     this.spin(hour)
   }
+  /** The next time this hour comes its sky is fetched again: it goes once it hangs. */
   private hang({ sky, light }: { sky: ImageBitmap; light: Uint16Array }) {
+    const { hour } = this
     this.sky.image = sky as any
-    this.sky.needsUpdate = true
+    handOver(this.sky, () => { delete this.skies[hour] }).needsUpdate = true
     ;(this.light.image as any).data = light
     this.light.needsUpdate = true
     this.light.needsPMREMUpdate = true
@@ -161,7 +165,7 @@ export const roomSeen = (look: Look, layer: Node, at: Node, way: Node, half: num
   const u = round.greaterThan(Math.PI / 2).select(float(Math.PI).sub(round), round).mul(to.x.sign()).div(Math.PI).add(0.5)
   const v = float(40 / 90).sub(normalize(to).y.asin().div(Math.PI / 2))
   // Points of the picture to a point of the screen, for the right copy of it.
-  const fine = blur.mul(t.mul(0.25).add(1)).mul(1024 / Math.PI).div(to.length()).log2().clamp(0, 7)
+  const fine = blur.mul(t.mul(0.25).add(1)).mul(dots(1024) / Math.PI).div(to.length()).log2().clamp(0, 7)
   return texture(look.rooms, vec2(u.clamp(0.002, 0.998), v.clamp(0.004, 0.996))).depth(layer).level(fine).rgb
 }
 

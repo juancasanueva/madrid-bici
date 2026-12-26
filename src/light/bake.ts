@@ -10,9 +10,11 @@ import * as THREE from 'three/webgpu'
 import { H, W, type City } from '../city/data'
 import { FLOOR } from '../city/mayor/places'
 import { unsettle } from '../core/herd'
+import { handOver } from '../core/lean'
 import { json, picture } from '../core/load'
 import { CEILING, clear, roofed, under } from '../city/mayor/under'
 import { Skyline } from '../core/skyline'
+import { small } from '../core/small'
 import type { Lit } from './aside'
 import { DRAW, file, NX, NY, NZ, RANGE, REACH, stampOf } from './air'
 import { evening, MOODS, type Hour } from './hour'
@@ -21,7 +23,8 @@ import {
   positionWorld, instanceIndex, max, min, clamp, smoothstep, sqrt, cos, sin, fract, floor, dot, normalize, abs, mix, pow, step, select, type Node,
 } from '../look/tsl'
 
-const RES = 2
+/** Points a metre in the maps of roofs and shadows. */
+const RES = small ? 1 : 2
 export const SKY = new THREE.Color(0.7, 0.79, 0.98)
 
 export class Bake {
@@ -50,7 +53,7 @@ export class Bake {
   readonly land: THREE.DataTexture
   readonly field: THREE.DataTexture
 
-  private lamplit!: Lit
+  private lamplit!: Pick<Lit, 'lamps'>
   private anew = false
   private readonly have = new Set<'shade' | 'sight' | Hour>()
 
@@ -173,7 +176,10 @@ export class Bake {
     renderer.toneMapping = THREE.NoToneMapping
     renderer.setRenderTarget(this.height)
     renderer.setClearColor(0x000000, 1)
+    // Which roof is the higher one is only asked here: up to 82 MB that nobody needs afterwards.
+    const depth = (this.height.depthTexture = new THREE.DepthTexture(W * RES, H * RES))
     renderer.render(scene, camera)
+    depth.dispose()
     renderer.setRenderTarget(null)
     renderer.toneMapping = before.tone
     scene.overrideMaterial = before.override
@@ -183,9 +189,9 @@ export class Bake {
 
   /** What burns in the evening. anew: the light is worked out here, whatever lies ready. */
   begin(lamps: Lit, anew = false) {
-    this.lamplit = lamps
+    this.lamplit = { lamps: lamps.lamps }
     this.anew = anew
-    this.lamps = new THREE.DataTexture(lamps.data, W, H * 2, THREE.RGBAFormat, THREE.HalfFloatType)
+    this.lamps = handOver(new THREE.DataTexture(lamps.data, W, H * 2, THREE.RGBAFormat, THREE.HalfFloatType))
     this.lamps.minFilter = this.lamps.magFilter = THREE.LinearFilter
     this.lamps.needsUpdate = true
   }
@@ -375,7 +381,7 @@ function white() {
 }
 /** What marks.ts has painted, for `Bake.marks`. */
 export function marksOf(data: Uint8Array<ArrayBuffer>) {
-  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType)
+  const t = handOver(new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType))
   t.minFilter = t.magFilter = THREE.LinearFilter
   t.needsUpdate = true
   return t

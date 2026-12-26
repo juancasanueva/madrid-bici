@@ -1,4 +1,5 @@
 /** The title page: tells how far the city has come, and waits until somebody wants to ride. */
+import { small } from '../core/small'
 import { Cover } from '../ui/cover'
 import type { First, Word } from './play'
 import { arrange } from './wall'
@@ -51,9 +52,9 @@ export class Title {
       const wall = new Worker(new URL('./mural-worker.ts', import.meta.url), { type: 'module' }), given = canvas.transferControlToOffscreen()
       const flat = () => this.page.classList.add('flat')
       wall.onerror = flat
-      wall.onmessage = ({ data }) => { if (data === 'flat') flat(); if (data === 'there') { performance.mark('the wall is there'); this.page.classList.add('there') } if (data === 'fallen') this.end() }
+      wall.onmessage = ({ data }) => { if (data === 'drawn') this.tell({ seen: true }); if (data === 'flat') flat(); if (data === 'there') { performance.mark('the wall is there'); this.page.classList.add('there') } if (data === 'fallen') this.end() }
       const file = (name: string) => new URL(`title/${name}.avif`, document.baseURI).href
-      wall.postMessage({ canvas: given, painting: file('painting'), pieces: file('pieces'), size: this.size(), still: this.still, share: 0.2 } satisfies First, [given])
+      wall.postMessage({ canvas: given, painting: file('painting'), pieces: file('pieces'), size: this.size(), still: this.still, share: 0.2, paced: navigator.vendor?.startsWith('Apple') ?? false } satisfies First, [given])
       return wall
     } catch (error) {
       console.warn('The wall of tiles is missing:', error)
@@ -61,7 +62,7 @@ export class Title {
       return null
     }
   }
-  private size(): [number, number, number] { return [innerWidth, innerHeight, Math.min(devicePixelRatio, 2)] }
+  private size(): [number, number, number] { return [innerWidth, innerHeight, Math.min(devicePixelRatio, small ? 1.5 : 2)] }
   private tell(word: Word) { this.wall?.postMessage(word) }
   private told(what: string) { find('told').textContent = what }
   private readonly lay = () => {

@@ -1,7 +1,9 @@
 /** What house fronts are made of, as the shaders see it: walls, panes, blinds, and the pictures they are painted with. */
 import * as THREE from 'three/webgpu'
 import { evening } from '../light/hour'
+import { handOver } from '../core/lean'
 import { squares } from '../core/load'
+import { dots, sooner } from '../core/small'
 import { S, type Look } from '../look/surfaces'
 import { If, Fn, abs, atan, clamp, float, floor, fract, max, min, mix, normalize, pow, saturate, select, sin, smoothstep, step, texture, vec2, vec3, type Node } from '../look/tsl'
 import * as TSL from 'three/tsl'
@@ -17,7 +19,7 @@ const MEAN = [[0.6168, 0.4263, 0.3339], [0.2402, 0.246, 0.243], [0.816, 0.7689, 
 
 /** Square pictures in one stack. They come while the city is being built, so nobody has to wait for them here. */
 export function stack(size: number, count: number, colour: boolean) {
-  const t = new THREE.DataArrayTexture(new Uint8Array(size * size * 4 * count) as any, size, size, count)
+  const t = new THREE.DataArrayTexture(null, size, size, count)
   t.format = THREE.RGBAFormat
   t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
@@ -25,11 +27,10 @@ export function stack(size: number, count: number, colour: boolean) {
   t.magFilter = THREE.LinearFilter
   t.generateMipmaps = true
   t.anisotropy = 8
-  t.needsUpdate = true
   return t
 }
 
-const SIZE = 1024
+const SIZE = dots(1024)
 export class Walls {
   readonly map = stack(SIZE, 6, true)
   readonly ready = this.load()
@@ -37,7 +38,7 @@ export class Walls {
     const [colour, relief] = await Promise.all([squares('look/walls-colour.avif', SIZE), squares('look/walls-relief.avif', SIZE)])
     for (let i = 3; i < colour.data.length; i += 4) colour.data[i] = relief.data[i - 1]
     this.map.image.data = colour.data as any
-    this.map.needsUpdate = true
+    handOver(this.map).needsUpdate = true
   }
   tint(layer: number, at: Node): Node { return texture(this.map, at).depth(layer) }
   /** The picture without its own colour: multiply by the one wanted. */
@@ -133,10 +134,10 @@ export const seenRoom = (look: Look, layer: Node, at: Node, way: Node, half: Nod
   const to = vec3(at, 0).add(vec3(way.xy, dz.negate()).mul(t)).sub(vec3(0, float(tall).mul(0.46), -deep * 0.36)).toVar()
   const round = atan(to.x, to.z.negate()).abs(), u = round.greaterThan(Math.PI / 2).select(float(Math.PI).sub(round), round).mul(to.x.sign()).div(Math.PI).add(0.5)
   const v = float(40 / 90).sub(normalize(to).y.asin().div(Math.PI / 2)), beyond = max(v.sub(0.97), float(0.03).sub(v))
-  const fine = blur.mul(t.mul(0.25).add(1)).mul(1024 / Math.PI).div(to.length()).log2().clamp(0, 7)
+  const fine = blur.mul(t.mul(0.25).add(1)).mul(dots(1024) / Math.PI).div(to.length()).log2().clamp(0, 7)
   // Further in, towards the middle of the rays, the colours of the whole ring are one.
   const lost = smoothstep(-0.02, 0.22, beyond), in_ = float(0.05).add(lost.mul(0.09))
-  return texture(look.rooms, vec2(mix(u, 0.5, smoothstep(0.1, 0.5, beyond).mul(0.8)).clamp(0.002, 0.998), v.clamp(in_, float(1).sub(in_)))).depth(layer).level(max(fine, lost.mul(3).add(smoothstep(-0.02, 0.03, beyond).mul(3.5)))).rgb
+  return texture(look.rooms, vec2(mix(u, 0.5, smoothstep(0.1, 0.5, beyond).mul(0.8)).clamp(0.002, 0.998), v.clamp(in_, float(1).sub(in_)))).depth(layer).level(max(fine, lost.mul(3).add(smoothstep(-0.02, 0.03, beyond).mul(3.5)).sub(sooner))).rgb
 }
 
 /** A window pane: the room behind, its curtains and the day's light falling in. */
@@ -205,14 +206,15 @@ export class Signs {
   readonly ready: Promise<void>
   constructor(plates: string[]) { this.ready = this.load(plates) }
   private async load(plates: string[]) {
-    const data = this.map.image.data as unknown as Uint8Array, count = SHEET.size ** 2
+    const count = SHEET.size ** 2, data = new Uint8Array(count * 4 * SHEET.count)
     // The last row of the picture is not full.
     data.set((await squares('look/signs.webp', SHEET.size, SHEET.size, SHEET.cards)).data.subarray(0, (SHEET.cards + 1) * count * 4))
     for (let c = 0; c < 8 && c * 64 < plates.length; c++) {
       const grey = plateSheet(plates.slice(c * 64, c * 64 + 64)), at = (SHEET.plates + (c >> 2)) * count * 4 + (c & 3)
       for (let i = 0; i < count; i++) data[at + i * 4] = grey[i * 4]
     }
-    this.map.needsUpdate = true
+    this.map.image.data = data as any
+    handOver(this.map).needsUpdate = true
   }
   private pick(layer: Node, at: Node, level: Node): Node { return texture(this.map, at).depth(layer).level(level) }
   /** Metres from the edge of the letters of a line, more than nothing outside. at: from the middle of the line; size: height of the letters. */

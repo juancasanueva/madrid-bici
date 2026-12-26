@@ -11,7 +11,9 @@ export class Crew<J> {
     this.hands = Array.from({ length: many }, () => {
       const hand = { worker: spawn(), own: new Set<number>(), gone: false }
       hand.worker.onmessage = ({ data }) => {
-        const w = this.waiting.get(data.id)!
+        const w = this.waiting.get(data.id)
+        // Sent home in the middle of its work: that is done here by now.
+        if (!w || hand.gone) return
         this.waiting.delete(data.id); hand.own.delete(data.id)
         if (data.lost) w.lose(new Error(data.lost))
         else w.come(data.out)
@@ -30,7 +32,8 @@ export class Crew<J> {
       hand.worker.postMessage({ id, job })
     })
   }
-  dismiss() { for (const { worker } of this.hands) worker.terminate() }
+  /** Whatever still comes is done on the main thread. */
+  dismiss() { for (const hand of this.hands) { hand.worker.terminate(); hand.gone = true; for (const n of hand.own) this.here(n); hand.own.clear() } }
 
   private here(id: number) { const w = this.waiting.get(id)!; this.waiting.delete(id); this.work(w.job).then(({ out }) => w.come(out), w.lose) }
 }

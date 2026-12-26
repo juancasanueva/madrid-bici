@@ -1,6 +1,7 @@
 /** Files of the game. What the first picture needs is asked for ahead, all at once (see needs.ts), and lies ready when somebody wants it. */
 import { Crew } from './crew'
 import type { Pack } from './pack'
+import { lesser, small } from './small'
 import { take, type Job, type Squares } from './take'
 
 export type { Pack } from './pack'
@@ -60,11 +61,13 @@ export class Line {
 /** Hands files to a few workers in turn. */
 function workers(many: number) {
   const base = document.baseURI, crew = new Crew(() => new Worker(new URL('./loader.ts', import.meta.url), { type: 'module' }), many, ({ job, base }: { job: Job; base: string }) => take(job, base))
-  return (job: Job) => crew.do({ job, base })
+  return { fetch: (job: Job) => crew.do({ job: lesser(job), base }), dismiss: () => crew.dismiss() }
 }
 
-let made: Line | null = null
-export const line = () => (made ??= new Line(workers(3), 10))
+let made: Line | null = null, crew: ReturnType<typeof workers> | null = null
+export const line = () => (made ??= new Line((crew = workers(small ? 2 : 3)).fetch, small ? 3 : 10))
+/** The city is there: the few files still to come, for another hour, are fetched without the workers, whose memory is given back. */
+export const loaded = () => crew?.dismiss()
 
 export const bytes = (path: string): Promise<ArrayBuffer> => line().get({ path, kind: 'bytes' })
 export const floats = async (path: string) => new Float32Array(await bytes(path))

@@ -23,7 +23,9 @@ import { Streets, type Places } from './city/streets'
 import { buildTrees } from './city/trees'
 import { bounded } from './core/bounds'
 import { all, hung } from './core/hung'
-import { json, line as files } from './core/load'
+import { sparing, unburden } from './core/lean'
+import { json, line as files, loaded } from './core/load'
+import { small } from './core/small'
 import { needs } from './needs'
 import { SunShadow } from './light/shadow'
 import { Aside } from './light/aside'
@@ -75,6 +77,7 @@ export async function start(title: Title) {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   await renderer.init()
   bundlesFirst(renderer)
+  sparing(renderer)
   // The picture is developed in look/post.ts.
   renderer.toneMapping = THREE.NoToneMapping
   renderer.shadowMap.enabled = true
@@ -109,10 +112,10 @@ export async function start(title: Title) {
   const floor = new Floor(city.ground, city.land)
   const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads, things.flatMap((t) => t.room))
   const marks = aside.marks(trees.crowns, look.sun.toArray(), [...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], (x, z) => city.land.at(x, z))
-  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 260), { lively: lively(city.town), stops: city.town.stops })
+  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? (small ? 130 : 260)), { lively: lively(city.town), stops: city.town.stops })
   const landmarks = await buildLandmarks(city, light, facades.made, things, (x, z) => floor.at(x, z)), beyond = await around_
   const lamps = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
-  const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? 1000))
+  const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)))
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
@@ -247,11 +250,14 @@ export async function start(title: Title) {
   // Shaders are made while the last pictures are still on their way.
   title.say('streets', 'opening the streets')
   await post.compile()
+  unburden(renderer, scene)
   if (files().share < 1) title.fetched(files().share)
   await Promise.all([look.ready, facades.ready, all()])
+  loaded()
   files().onCome = () => {}
   title.say('streets', 'opening the streets')
   await post.warm()
+  unburden(renderer, scene)
   rider.bicycle.visible = mode === 'ride'
   // The city moves behind the title page until somebody wants to ride.
   void title.ready().then((from) => {
