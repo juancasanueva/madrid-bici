@@ -1,8 +1,9 @@
 import { start } from './game'
+import { Cover } from './ui/cover'
 
-start().catch((error) => {
+const cover = new Cover(document.getElementById('line')!)
+start(cover).catch((error) => {
   console.error(error)
   ;(window as any).failed = true
-  const line = document.getElementById('line')
-  if (line) line.textContent = String(error?.message ?? error)
+  cover.fail(error)
 })

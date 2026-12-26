@@ -48,6 +48,7 @@ import { EYE, Rider } from './ride/rider'
 import type { Car } from './city/traffic'
 import { blocks, type Ear, type World } from './ride/ears'
 import { Sound, type Riding } from './ride/sound'
+import type { Cover } from './ui/cover'
 import { Hud } from './ui/hud'
 
 /** Where the ride begins: on the Gran Vía a little east of Callao, in the middle of the right lane, the Telefónica ahead. */
@@ -55,10 +56,10 @@ const START = { x: -205, z: -236.5, heading: 1.67 }
 /** How far one can ride. */
 const EDGE = { x: W / 2 - 12, z: H / 2 - 12 }
 
-export async function start() {
+export async function start(cover: Cover) {
   const query = new URLSearchParams(location.search)
-  const hour = hourOf(query.get('hour')), line = document.getElementById('line')!, beat = listen()
-  const fetching = (s: number) => { line.textContent = `fetching the city ${Math.round(s * 100)}%` }
+  const hour = hourOf(query.get('hour')), beat = listen()
+  const fetching = (s: number) => cover.say(`fetching the city ${Math.round(s * 100)}%`)
   if (!navigator.gpu) throw new Error('This browser has no WebGPU yet. Try a current Chrome, Edge or Safari.')
   files().onCome = fetching
   files().ahead(needs(hour))
@@ -135,9 +136,9 @@ export async function start() {
   scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) bounded((o as THREE.Mesh).geometry) })
   bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun)
-  line.textContent = 'lighting the lamps'
+  cover.say('lighting the lamps')
   bake.marks.value = marksOf(await marks)
-  await day.begin(await lamps, (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`), query.get('light') === 'anew')
+  await day.begin(await lamps, (s) => cover.say(`getting the light right ${Math.round(s * 100)}%`), query.get('light') === 'anew')
   aside.dismiss()
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 
@@ -212,7 +213,6 @@ export async function start() {
     flight = new Flight(camera.position.clone(), camera.quaternion.clone())
     flight.step(0, camera)
     if (query.has('fly')) { flight.at(Number(query.get('fly')), camera); flight = null; mode = 'still' }
-    for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true })
   }
 
   const herds = [facades.herd, trees.herd, props.herd, parked.herd, driving.herd, people.herd]
@@ -228,15 +228,17 @@ export async function start() {
   camera.updateMatrixWorld()
   shadow.follow(camera)
   // Shaders are made while the last pictures are still on their way.
-  line.textContent = 'opening the streets'
+  cover.say('opening the streets')
   await post.compile()
   if (files().share < 1) fetching(files().share)
   await Promise.all([look.ready, facades.ready, all()])
   files().onCome = () => {}
-  line.textContent = 'opening the streets'
+  cover.say('opening the streets')
   await post.warm()
   rider.bicycle.visible = mode === 'ride'
   document.getElementById('cover')!.classList.add('gone')
+  // Not before: who taps on the cover out of impatience would miss the flight.
+  if (flight) for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => flight?.skip(), { once: true })
   let frames = 0, before = performance.now(), rough = 0
   /** Who listens: the rider, or on the way in whoever looks down on the city. */
   const ear: Ear = { x: 0, z: 0, up: 0, heading: 0, speed: 0 }

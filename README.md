@@ -67,7 +67,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/core/order.ts` | Halos, spray and fountains are drawn after the recorded groups; three.js alone would paint the houses over them |
 | `src/core/skyline.ts` | Knows the roofs, so that great buildings behind other houses are not drawn |
 | `src/light` | It is afternoon or evening, and neither the sun nor the lamps move: house shadows are worked out once on loading; one sharp shadow map follows the rider |
-| `src/light/air.ts` | How much sky every spot of the streets sees, and the light that walls and streets throw back there. It comes ready made (`public/look/air-*.webp`); without the files, or when they belong to another city, the game works it out itself, which takes a few seconds |
+| `src/light/air.ts` | How much sky every spot of the streets sees, and the light that walls and streets throw back there. It comes ready made (`public/look/air-*.webp`); without the files the game works it out itself, which takes a few seconds |
 | `src/light/aside.ts` | The light of every street lamp and the shade of the leaves, worked out by four workers while the city goes on being built |
 | `src/look` | Materials, the one way everything takes its light, mirrors on wet ground, and the final picture |
 | `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
@@ -91,7 +91,7 @@ uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj,zopfli tools/city/
 node tools/light.mjs                                                                        # the light in the air, with `npm run dev` running
 ```
 
-The light belongs to the houses and lamps it was made for. When they change, the browser's console says so and the game works out its own until `tools/light.mjs` has run again.
+The light belongs to the houses and lamps it was made for. When they change, the game from `npm run dev` says so in the browser's console and works out its own until `tools/light.mjs` has run again. A published game trusts the files: `node tools/light.mjs check` tells beforehand whether they fit.
 
 `tools/city/area.py` holds the borders of the area. Moving them is the first step towards more of Madrid; buildings with a known style are listed in `src/city/layout.ts`, landmarks in `src/city/landmarks.ts`. Great houses can be dressed with bays from Blender (`KITS` in `layout.ts`): the walls stay those of the cadastre, the bays are fitted to them. All other great houses of 1900 to 1950 are put together in code: `src/city/great.ts` throws a kind for each by its year (`TIMES`), if it can another than the house next door has, and the names on the roofs come from the made-up shop names in `src/city/signs.ts`.
 

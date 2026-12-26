@@ -42,6 +42,8 @@ export class Look {
   /** From the world's directions to those of the photographed sky: cosine and sine. */
   private readonly spun = shared(new THREE.Vector2(1, 0))
   private rows = 0.5
+  /** Whose sky hangs there, or will as soon as it has come. */
+  private hour!: Hour
   private info: any
   private readonly skies: Partial<Record<Hour, Promise<{ sky: ImageBitmap; light: Uint16Array }>>> = {}
 
@@ -69,8 +71,9 @@ export class Look {
     this.rows = info.sky.rows / info.sky.height
     // South-west, as on an afternoon; the height is that of the photographed sun.
     this.sun.copy(toward(233, info.sky.elevation))
+    this.hour = hour
     this.spin(hour)
-    this.ready = Promise.all([this.surfaces(info), squares('look/rooms.avif', 1024, 512).then((r) => fill(this.rooms, r.data)), this.fetch(hour).then((h) => this.hang(h))])
+    this.ready = Promise.all([this.surfaces(info), squares('look/rooms.avif', 1024, 512).then((r) => fill(this.rooms, r.data)), this.fetch(hour).then((h) => { if (this.hour === hour) this.hang(h) })])
     this.ready.catch(() => {})
     return this
   }
@@ -91,7 +94,9 @@ export class Look {
   async prepare(hour: Hour) { await this.fetch(hour) }
   /** Puts up the sky of another hour in the place of the one that hangs there. */
   async dawn(hour: Hour) {
-    this.hang(await this.fetch(hour))
+    const sky = await this.fetch(hour)
+    this.hour = hour
+    this.hang(sky)
     this.spin(hour)
   }
   private hang({ sky, light }: { sky: ImageBitmap; light: Uint16Array }) {
