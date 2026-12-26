@@ -2,7 +2,7 @@
  * The light of everything that burns in the streets after sunset, worked out once: for every square metre of the map how
  * much light comes in there and from where. The shaders make one lamp out of that again, see `Bake.lamplight`.
  */
-import { DataUtils } from 'three/webgpu'
+import { DataUtils } from 'three/src/extras/DataUtils.js'
 import { KIND, type Shop } from '../city/shops'
 
 export type Tone = readonly [number, number, number]
@@ -14,28 +14,41 @@ export const STRIP = 60
 /** Closer than this to a wall a ray has run into it. */
 const TOUCH = 0.12
 
+/** The strips a lamp shines on, first and last. */
+const strips = (l: Lamp, deep: number) => [Math.max(Math.floor((l.z + deep / 2 - l.reach) / STRIP), 0), Math.min(Math.floor((l.z + deep / 2 + l.reach) / STRIP), Math.ceil(deep / STRIP) - 1)]
+
+/** Cuts the map into so many parts, from row to row, with as much work in one as in the other. */
+export function shares(lamps: Lamp[], deep: number, many: number): [from: number, to: number][] {
+  const work = new Float64Array(Math.ceil(deep / STRIP)).fill(1)
+  for (const l of lamps) { const [a, b] = strips(l, deep); for (let s = a; s <= b; s++) work[s] += l.reach ** 3 / (b - a + 1) }
+  const all = work.reduce((a, b) => a + b, 0), ends = [0]
+  let sum = 0
+  work.forEach((w, s) => { sum += w; if (ends.length < many && (sum >= (all * ends.length) / many || work.length - s - 1 <= many - ends.length) && s + 1 < work.length) ends.push(s + 1) })
+  return ends.map((s, i) => [s * STRIP, i + 1 < ends.length ? ends[i + 1] * STRIP : deep])
+}
+
 /**
  * Two pictures one above the other, a point a metre, in half precision: colour of the light and height of the lamp;
  * way to the lamp and its distance. Where several shine, height, way and distance are those of the light as a whole.
  */
 export class Lamplight {
   readonly data: Uint16Array<ArrayBuffer>
-  private row = 0
+  private row: number
   private readonly by: Lamp[][]
 
-  /** wall: metres from a place to the nearest wall, 0 inside houses. */
-  constructor(readonly lamps: Lamp[], readonly wide: number, readonly deep: number, private readonly wall: (x: number, z: number) => number) {
-    this.data = new Uint16Array(wide * deep * 8)
+  /** wall: metres from a place to the nearest wall, 0 inside houses. first, last: only these rows, beginning with a strip. */
+  constructor(readonly lamps: Lamp[], readonly wide: number, readonly deep: number, private readonly wall: (x: number, z: number) => number, private readonly first = 0, private readonly last = deep) {
+    this.data = new Uint16Array(wide * (last - first) * 8)
+    this.row = first
     this.by = Array.from({ length: Math.ceil(deep / STRIP) }, () => [])
-    for (const l of lamps) for (let s = Math.max(Math.floor((l.z + deep / 2 - l.reach) / STRIP), 0); s <= Math.min(Math.floor((l.z + deep / 2 + l.reach) / STRIP), this.by.length - 1); s++) this.by[s].push(l)
+    for (const l of lamps) { const [a, b] = strips(l, deep); for (let s = a; s <= b; s++) this.by[s].push(l) }
   }
 
-  get done() { return this.row >= this.deep }
-  get share() { return this.row / this.deep }
+  get done() { return this.row >= this.last }
 
   /** The next strip. */
   step() {
-    const { wide, deep, data } = this, from = this.row, to = Math.min(from + STRIP, deep), sum = new Float32Array(wide * (to - from) * 8)
+    const { wide, deep, data, first, last } = this, from = this.row, to = Math.min(from + STRIP, last), sum = new Float32Array(wide * (to - from) * 8)
     for (const l of this.by[from / STRIP] ?? []) {
       const u = l.x + wide / 2, v = l.z + deep / 2, h2 = l.high * l.high, all = (l.tone[0] + l.tone[1] + l.tone[2]) / 3
       for (let j = Math.max(Math.floor(v - l.reach), from); j < Math.min(Math.ceil(v + l.reach), to); j++) for (let i = Math.max(Math.floor(u - l.reach), 0); i < Math.min(Math.ceil(u + l.reach), wide); i++) {
@@ -51,7 +64,7 @@ export class Lamplight {
     for (let n = 0; n < sum.length / 8; n++) {
       const k = n * 8, w = sum[k + 7]
       if (w < 1e-5) continue
-      const a = (from * wide + n) * 4, b = a + wide * deep * 4
+      const a = ((from - first) * wide + n) * 4, b = a + wide * (last - first) * 4
       for (let c = 0; c < 3; c++) data[a + c] = DataUtils.toHalfFloat(sum[k + c])
       data[a + 3] = DataUtils.toHalfFloat(sum[k + 3] / w)
       for (let c = 0; c < 3; c++) data[b + c] = DataUtils.toHalfFloat(sum[k + 4 + c] / w)

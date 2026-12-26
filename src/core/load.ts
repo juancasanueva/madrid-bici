@@ -1,4 +1,5 @@
 /** Files of the game. What the first picture needs is asked for ahead, all at once (see needs.ts), and lies ready when somebody wants it. */
+import { Crew } from './crew'
 import type { Pack } from './pack'
 import { take, type Job, type Squares } from './take'
 
@@ -58,23 +59,8 @@ export class Line {
 
 /** Hands files to a few workers in turn. */
 function workers(many: number) {
-  const waiting = new Map<number, { come: (out: unknown) => void; lose: (error: Error) => void; job: Job }>(), base = document.baseURI
-  let id = 0
-  const here = (n: number) => { const w = waiting.get(n)!; waiting.delete(n); take(w.job, base).then(({ out }) => w.come(out), w.lose) }
-  const crew = Array.from({ length: many }, () => {
-    const worker = new Worker(new URL('./loader.ts', import.meta.url), { type: 'module' }), own = new Set<number>()
-    let gone = false
-    worker.onmessage = ({ data }) => {
-      const w = waiting.get(data.id)!
-      waiting.delete(data.id); own.delete(data.id)
-      if (data.lost) w.lose(new Error(data.lost))
-      else w.come(data.out)
-    }
-    // A worker that does not run leaves its files to the main thread.
-    worker.onerror = () => { gone = true; for (const n of own) here(n); own.clear() }
-    return (n: number, job: Job) => { if (gone) return here(n); own.add(n); worker.postMessage({ id: n, job, base }) }
-  })
-  return (job: Job) => new Promise<unknown>((come, lose) => { waiting.set(++id, { come, lose, job }); crew[id % many](id, job) })
+  const base = document.baseURI, crew = new Crew(() => new Worker(new URL('./loader.ts', import.meta.url), { type: 'module' }), many, ({ job, base }: { job: Job; base: string }) => take(job, base))
+  return (job: Job) => crew.do({ job, base })
 }
 
 let made: Line | null = null

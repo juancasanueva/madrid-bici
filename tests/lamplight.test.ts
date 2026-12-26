@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { KIND } from '../src/city/shops'
-import { Lamplight, shopLamps, STRIP, type Lamp } from '../src/light/lamps'
+import { Lamplight, shares, shopLamps, STRIP, type Lamp } from '../src/light/lamps'
 
 /** Points of the picture stand for the middles of square metres: places here are told by their corner. */
 const WIDE = 120, DEEP = 80, HALF = 60, LOW = 40
@@ -40,6 +40,20 @@ describe('the light of the lamps', () => {
   it('adds up over the edges of the strips it is worked out in', () => {
     const z = STRIP - LOW, { at } = read([lamp(0, z)])
     expect(at(0, z - 3).r).toBeCloseTo(at(0, z + 3).r, 2)
+  })
+  it('comes out the same in parts, as several workers do it', () => {
+    const lamps = Array.from({ length: 40 }, (_, i) => lamp(((i * 37) % 110) - 55, ((i * 23) % 76) - 38, { power: 0.3 + (i % 5) / 5 })), { light: { data } } = read(lamps)
+    const parts = [[0, STRIP], [STRIP, DEEP]].map(([from, to]) => { const l = new Lamplight(lamps, WIDE, DEEP, () => 16, from, to); while (!l.done) l.step(); return l.data })
+    const both = [...parts.map((p) => p.subarray(0, p.length / 2)), ...parts.map((p) => p.subarray(p.length / 2))].flatMap((p) => [...p])
+    expect(both).toEqual([...data])
+  })
+  it('is shared out evenly, in whole strips and without a gap', () => {
+    const deep = STRIP * 10, crowded = Array.from({ length: 300 }, (_, i) => lamp(i % 50, -deep / 2 + STRIP * 1.5 + (i % 20))), few = Array.from({ length: 60 }, (_, i) => lamp(0, -deep / 2 + (i / 60) * deep))
+    const parts = shares([...crowded, ...few], deep, 3)
+    expect(parts[0][0]).toBe(0); expect(parts[2][1]).toBe(deep)
+    for (let i = 0; i < 3; i++) { expect(parts[i][0] % STRIP).toBe(0); expect(parts[i][1]).toBeGreaterThan(parts[i][0]); if (i) expect(parts[i][0]).toBe(parts[i - 1][1]) }
+    expect(parts[0][1]).toBeLessThan(STRIP * 4)
+    expect(shares([], deep, 3).flat()).toHaveLength(6)
   })
   it('does not go through houses', () => {
     // A wall four metres thick from x = 8 on.

@@ -11,9 +11,9 @@ import { H, W, type City } from '../city/data'
 import { unsettle } from '../core/herd'
 import { json, picture } from '../core/load'
 import { Skyline } from '../core/skyline'
+import type { Lit } from './aside'
 import { DRAW, file, NX, NY, NZ, RANGE, REACH, stampOf } from './air'
 import { evening, MOODS, type Hour } from './hour'
-import type { Lamplight } from './lamps'
 import {
   Fn, If, Loop, Break, float, int, vec2, vec3, vec4, ivec2, uvec3, uniform, shared, exchangeable, texture, texture3D, textureLoad, textureStore, screenCoordinate,
   positionWorld, instanceIndex, max, min, clamp, smoothstep, sqrt, cos, sin, fract, floor, dot, normalize, abs, mix, pow, step, select, type Node,
@@ -48,7 +48,7 @@ export class Bake {
   readonly land: THREE.DataTexture
   readonly field: THREE.DataTexture
 
-  private lamplit!: Lamplight
+  private lamplit!: Lit
   private anew = false
   private readonly have = new Set<'shade' | 'sight' | Hour>()
 
@@ -177,7 +177,7 @@ export class Bake {
   }
 
   /** What burns in the evening. anew: the light is worked out here, whatever lies ready. */
-  begin(lamps: Lamplight, anew = false) {
+  begin(lamps: Lit, anew = false) {
     this.lamplit = lamps
     this.anew = anew
     this.lamps = new THREE.DataTexture(lamps.data, W, H * 2, THREE.RGBAFormat, THREE.HalfFloatType)
@@ -363,10 +363,8 @@ function white() {
   t.needsUpdate = true
   return t
 }
-/** Puts the three pictures of the ground into one, a point a metre. */
-export function marksOf(shade: Uint8Array, fall: Uint8Array, pools: Uint8Array) {
-  const data = new Uint8Array(shade.length * 4)
-  for (let i = 0; i < shade.length; i++) { data[i * 4] = shade[i]; data[i * 4 + 1] = fall[i * 4]; data[i * 4 + 2] = fall[i * 4 + 1]; data[i * 4 + 3] = pools[i] }
+/** What marks.ts has painted, for `Bake.marks`. */
+export function marksOf(data: Uint8Array<ArrayBuffer>) {
   const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType)
   t.minFilter = t.magFilter = THREE.LinearFilter
   t.needsUpdate = true

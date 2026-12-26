@@ -6,7 +6,7 @@ import { Herd, reader, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import { attribute, cameraPosition, cos, deltaTime, dot, finding, flat, float, floor as whole, Fn, fract, If, mix, normalGeometry, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, sin, smoothstep, step, texture, time, uv, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
-import { H, W, type City } from './data'
+import { type City } from './data'
 import type { Floor } from './floor'
 import { dice as hash, noise, strewn } from './ground'
 
@@ -328,48 +328,3 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
 /** Where a crown hangs, for all that has to do with it: shade, leaves coming down, sounds. */
 export interface Crown { x: number; z: number; y: number; r: number; seed: number; evergreen: boolean; high: number; clear: number; chance: number }
 
-/** The dappled shade of all trees on the ground, seen from above, for where the sharp shadows do not reach. */
-export function leafShade(crowns: Crown[], sun: THREE.Vector3, ground: (x: number, z: number) => number) {
-  const canvas = new OffscreenCanvas(W, H)
-  const pen = canvas.getContext('2d', { willReadFrequently: true })!
-  pen.fillStyle = '#fff'
-  pen.fillRect(0, 0, W, H)
-  pen.translate(W / 2, H / 2)
-  const flatWay = Math.hypot(sun.x, sun.z), rise = sun.y / flatWay, bearing = Math.atan2(sun.z, sun.x)
-  for (const t of crowns) {
-    const r = dice(t.seed)
-    const away = (t.y - ground(t.x, t.z)) / rise
-    const x = t.x - (sun.x / flatWay) * away, z = t.z - (sun.z / flatWay) * away
-    // A low sun draws the crown out along its way.
-    const long = Math.min((t.high - t.clear) / 2 / rise / t.r, 2.2), c = Math.cos(bearing), s = Math.sin(bearing)
-    for (let i = 0; i < 22; i++) {
-      const a = r.next() * 6.28, d = Math.sqrt(r.next()) * t.r * 0.8, u = Math.cos(a) * d * long, w = Math.sin(a) * d
-      pen.fillStyle = 'rgba(0,0,0,0.34)'
-      pen.beginPath()
-      pen.ellipse(x + c * u - s * w, z + s * u + c * w, t.r * 0.36, t.r * 0.24, bearing, 0, 7)
-      pen.fill()
-    }
-  }
-  const rgba = pen.getImageData(0, 0, W, H).data, data = new Uint8Array(W * H)
-  for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4]
-  return data
-}
-
-/** Where leaves come to lie, seen from above. First colour: under the crowns; second: as far as the wind takes them. */
-export function leafFall(crowns: Crown[]) {
-  const canvas = new OffscreenCanvas(W, H)
-  const pen = canvas.getContext('2d', { willReadFrequently: true })!
-  pen.fillStyle = '#000'
-  pen.fillRect(0, 0, W, H)
-  pen.translate(W / 2, H / 2)
-  pen.globalCompositeOperation = 'lighter'
-  const blob = (x: number, z: number, r: number, inner: string) => {
-    const g = pen.createRadialGradient(x, z, r * 0.15, x, z, r)
-    g.addColorStop(0, inner)
-    g.addColorStop(1, '#000')
-    pen.fillStyle = g
-    pen.fillRect(x - r, z - r, r * 2, r * 2)
-  }
-  for (const t of crowns) if (!t.evergreen) { blob(t.x, t.z, t.r * 1.5 + 0.8, 'rgb(190,0,0)'); blob(t.x, t.z, t.r * 2 + 13, 'rgb(0,120,0)') }
-  return new Uint8Array(pen.getImageData(0, 0, W, H).data.buffer)
-}

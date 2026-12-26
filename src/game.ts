@@ -15,15 +15,17 @@ import { People } from './city/people'
 import { buildProps, clock, passer } from './city/props'
 import { Roads } from './city/roads'
 import { Streets, type Places } from './city/streets'
-import { buildTrees, leafFall, leafShade } from './city/trees'
+import { buildTrees } from './city/trees'
 import { all, hung } from './core/hung'
 import { json, line as files } from './core/load'
 import { needs } from './needs'
 import { SunShadow } from './light/shadow'
+import { Aside } from './light/aside'
 import { Bake, marksOf, SUN } from './light/bake'
 import { Day } from './light/day'
 import { hourOf } from './light/hour'
-import { Lamplight, shopLamps } from './light/lamps'
+import { shopLamps } from './light/lamps'
+import { shopPools } from './light/marks'
 import { Light } from './look/lit'
 import { Ease, STEPS, listen } from './look/ease'
 import { Post } from './look/post'
@@ -33,7 +35,7 @@ import { Bike, type Post as Pole } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
-import { Beams, buildHalos, Glows, shopPools, spread } from './look/glow'
+import { Beams, buildHalos, Glows } from './look/glow'
 import { Herd } from './core/herd'
 import { bundlesFirst } from './core/order'
 import { Grass } from './city/grass'
@@ -59,7 +61,7 @@ export async function start() {
   if (!navigator.gpu) throw new Error('This browser has no WebGPU yet. Try a current Chrome, Edge or Safari.')
   files().onCome = fetching
   files().ahead(needs(hour))
-  const canvas = document.getElementById('view') as HTMLCanvasElement
+  const aside = new Aside(), canvas = document.getElementById('view') as HTMLCanvasElement
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   await renderer.init()
   bundlesFirst(renderer)
@@ -94,10 +96,11 @@ export async function start() {
   const around_ = buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
   const floor = new Floor(city.ground, city.land)
   const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads)
+  const marks = aside.marks(trees.crowns, look.sun.toArray(), [...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], (x, z) => city.land.at(x, z))
   const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? 260), { lively: lively(city.town), stops: city.town.stops })
   const landmarks = await buildLandmarks(city, light, facades.made), beyond = await around_
+  const lamps = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], props.seats, Number(query.get('people') ?? 1000))
-  bake.marks.value = marksOf(leafShade(trees.crowns, look.sun, (x, z) => city.land.at(x, z)), leafFall(trees.crowns), spread([...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], W, H))
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
@@ -129,8 +132,11 @@ export async function start() {
   rider.bicycle.visible = false
 
   bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
-  const day = new Day(hour, renderer, bake, look, sun), lamps = new Lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], W, H, (x, z) => city.field.wall(x, z))
-  await day.begin(lamps, (s) => (line.textContent = `${s < 0.2 ? 'lighting the lamps' : 'getting the light right'} ${Math.round(s * 100)}%`), query.get('light') === 'anew')
+  const day = new Day(hour, renderer, bake, look, sun)
+  line.textContent = 'lighting the lamps'
+  bake.marks.value = marksOf(await marks)
+  await day.begin(await lamps, (s) => (line.textContent = `getting the light right ${Math.round(s * 100)}%`), query.get('light') === 'anew')
+  aside.dismiss()
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })

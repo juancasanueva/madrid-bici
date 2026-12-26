@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shopPools, spread } from '../src/look/glow'
+import { shopPools, spread } from '../src/light/marks'
 
 describe('pools of light', () => {
   const lit = spread([{ x: 0, z: 0, r: 4 }, { x: 30, z: -10, r: 3, power: 0.5 }], 100, 80)

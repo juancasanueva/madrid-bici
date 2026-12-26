@@ -1,11 +1,10 @@
 /** Turns the city from one hour to another: sky, light and lamps change behind closed eyes. */
 import type * as THREE from 'three/webgpu'
 import type { Look } from '../look/surfaces'
+import type { Lit } from './aside'
 import type { Bake } from './bake'
 import { dark, other, strike, type Hour } from './hour'
-import type { Lamplight } from './lamps'
 
-const pause = () => new Promise<void>((go) => setTimeout(go))
 /** How long the eyes take to close and to open again, milliseconds. */
 const SHUT = 420, OPEN = 900
 
@@ -17,10 +16,9 @@ export class Day {
   constructor(public hour: Hour, private readonly renderer: THREE.WebGPURenderer, private readonly bake: Bake, private readonly look: Look, private readonly sun: THREE.DirectionalLight) {}
 
   /** Gets the light of the first hour, before the first picture. anew: works it out, as if none lay ready. */
-  async begin(lamps: Lamplight, progress: (share: number) => void, anew = false) {
-    while (!lamps.done) { lamps.step(); progress(lamps.share * 0.2); await pause() }
+  async begin(lamps: Lit, progress: (share: number) => void, anew = false) {
     this.bake.begin(lamps, anew)
-    await this.bake.prepare(this.renderer, this.hour, this.look.sun, (s) => progress(0.2 + s * 0.8))
+    await this.bake.prepare(this.renderer, this.hour, this.look.sun, progress)
     this.set()
   }
 

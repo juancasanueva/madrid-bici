@@ -1,31 +1,8 @@
-/** Light that lamps and shop windows give: warm pools on the ground, and the soft bloom of a lamp seen in the haze. */
+/** Light that lamps give: the soft bloom of a lamp seen in the haze. */
 import * as THREE from 'three/webgpu'
 import { evening } from '../light/hour'
 import { cameraPosition, cameraViewMatrix, exp, float, instancedBufferAttribute, max, mix, mrt, normalize, positionGeometry, smoothstep, uv, varying, vec2, vec3, vec4, type Node } from './tsl'
 import type { Light } from './lit'
-
-/** A place that is lit from close by: r is how far the light reaches, power 1 a bright shop window. */
-export interface Pool { x: number; z: number; r: number; power?: number }
-
-/** All pools seen from above, a point a metre. */
-export function spread(pools: Pool[], wide: number, deep: number): Uint8Array {
-  const sum = new Float32Array(wide * deep)
-  for (const { x, z, r, power = 1 } of pools) {
-    const u = x + wide / 2, v = z + deep / 2
-    for (let j = Math.max(Math.floor(v - r), 0); j <= Math.min(Math.ceil(v + r), deep - 1); j++) for (let i = Math.max(Math.floor(u - r), 0); i <= Math.min(Math.ceil(u + r), wide - 1); i++) {
-      const d = Math.hypot(i - u, j - v) / r
-      if (d < 1) sum[j * wide + i] += power * (1 - d * d) ** 2
-    }
-  }
-  const out = new Uint8Array(sum.length)
-  // Many lights close together get brighter only slowly.
-  for (let i = 0; i < out.length; i++) out[i] = Math.min(255, Math.round((1 - Math.exp(-sum[i] * 2.2)) * 260))
-  return out
-}
-
-/** What falls out of shop windows onto the pavement. */
-export const shopPools = (shops: { x: number; z: number; nx: number; nz: number; trade: number; wide: number }[]): Pool[] =>
-  shops.map((s) => ({ x: s.x + s.nx * 1.3, z: s.z + s.nz * 1.3, r: 2.2 + s.wide * 0.35, power: s.trade === 6 ? 0.35 : 0.6 }))
 
 /** How bright a halo is at a point of its picture: a small hot middle and a wide faint skirt. */
 export const halo = (at: Node = uv()): Node => {
