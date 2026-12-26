@@ -255,7 +255,7 @@ export function towersOf(city: Pick<City, 'blocks' | 'walls'>, styles: Style[], 
   const out: Tower[] = [], next = rounds(all), of = new Map<number, number>()
   all.forEach((a, i) => {
     const st = styles[a.block], t = city.blocks.subarray(a.block * BLOCK.width, (a.block + 1) * BLOCK.width), floors = t[BLOCK.floors], order = st.order ?? 'none'
-    if (order === 'none' || floors < 5 || t[BLOCK.flags] >> 3) return
+    if (order === 'none' || st.plain || floors < 5 || t[BLOCK.flags] >> 3) return
     const grand = (t[BLOCK.flags] & 1) === 1, r = dice(t[BLOCK.plot] * 3 + Math.round(a.x1) * 7 + Math.round(a.z1)), A = wall(a), up = t[BLOCK.up]
     if (!r.chance(grand ? 0.85 : 0.4) || A.long < 5.5) return
     // Round the corner, over the short faces that cut it off.
@@ -308,7 +308,7 @@ export function roofSigns(city: Pick<City, 'blocks' | 'walls'>, styles: Style[],
   for (const f of all) { const b = best.get(f.block); if (!b || wall(f).long > wall(b).long) best.set(f.block, f) }
   for (const [block, f] of best) {
     const t = city.blocks.subarray(block * BLOCK.width, (block + 1) * BLOCK.width), order = styles[block].order ?? 'none', W = wall(f), r = dice(t[BLOCK.plot] * 5 + 3)
-    if (order === 'none' || !(t[BLOCK.flags] & 1) || t[BLOCK.flags] & 4 || t[BLOCK.flags] >> 3 || t[BLOCK.floors] < 7 || W.long < 11 || !r.chance(order === 'office' || order === 'deco' ? 0.75 : 0.25)) continue
+    if (order === 'none' || styles[block].plain || !(t[BLOCK.flags] & 1) || t[BLOCK.flags] & 4 || t[BLOCK.flags] >> 3 || t[BLOCK.floors] < 7 || W.long < 11 || !r.chance(order === 'office' || order === 'deco' ? 0.75 : 0.25)) continue
     // What turrets leave of the edge of the roof.
     let a = 1.2, b = W.long - 1.2
     for (const q of towers) {
