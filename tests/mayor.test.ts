@@ -150,3 +150,9 @@ describe('the terraces of the Plaza Mayor', () => {
     for (const t of list) SIDES.forEach((_, k) => { const [u, w] = on(k, t.x, t.z), house = all[k].filter((b) => b.house); if (house.length && w < 14) expect(u < house[0].u0 + 5 || u > house[10].u1 - 5, `${k} ${u}`).toBe(true) })
   })
 })
+
+it('the Casa de la Panadería is a sight to be found, from before its front', () => {
+  const s = (JSON.parse(readFileSync('public/city/places.json', 'utf8')).sights as { name: string; x: number; z: number; near: number }[]).find((s) => s.name === 'Casa de la Panadería')!, house = all[0].filter((b) => b.house), [u, w] = on(0, s.x, s.z)
+  expect(u).toBeGreaterThan(house[5].u0); expect(u).toBeLessThan(house[5].u1)
+  expect(w).toBeGreaterThan(0); expect(w + s.near).toBeGreaterThan(12)
+})

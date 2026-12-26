@@ -197,6 +197,8 @@ export function buildGround(city: City, light: Light) {
       const bars = abs(fract(p.div(0.11)).sub(0.5)), open_ = step(max(bars.x, bars.y), 0.36), clear_ = smoothstep(0.06, 0.02, fwidth(p.x).add(fwidth(p.y)))
       colour.assign(mix(colour, vec3(0.062, 0.058, 0.055).mul(mix(0.55, mix(1.1, 0.12, open_), clear_)), grate))
       rough.assign(mix(rough, 0.5, grate)); slope.mulAssign(float(1).sub(grate)); stands.assign(mix(stands, -1, grate))
+      // Under the houses it stays dry, but for the wind that carries some in.
+      stands.subAssign(smoothstep(-0.1, -1.1, square.before))
     }).ElseIf(is(2), () => {
       // Granite slabs in running bond, no two alike.
       const st = stones(askew, 0.6, 0.4, 0.004)
