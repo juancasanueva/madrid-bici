@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GLASS, glazed, GREAT, lay, lumps, mitre, straightened, wanted, type Dressed, type Kit } from '../src/city/kits'
+import { GLASS, glazed, GREAT, lay, mitre, place, stand, stock, straightened, wanted, type Dressed, type Kit } from '../src/city/kits'
 import { KINGS, SPOTS } from '../src/city/landmarks'
 import { BLOCK, WALL, type City } from '../src/city/data'
 import { cupolas, KITS, type Style } from '../src/city/layout'
@@ -13,7 +13,7 @@ const shapes = new Map([['bay', bay]])
 const wall = (x0: number, z0: number, x1: number, z1: number, top = 12): Dressed => ({ x0, z0, x1, z1, foot: 2, top, kit })
 const corners = (fronts: Dressed[]) => {
   const out: number[][] = [], v = [0, 0, 0], p = bay.attributes.position.array
-  for (const piece of lay(fronts, shapes).pieces) for (let i = 0; i < p.length; i += 3) { piece.place(p[i], p[i + 1], p[i + 2], v); out.push([...v]) }
+  for (const piece of lay(fronts, shapes).pieces) for (let i = 0; i < p.length; i += 3) { place(piece, p[i], p[i + 1], p[i + 2], v); out.push([...v]) }
   return out
 }
 
@@ -41,8 +41,34 @@ describe('bays on a front', () => {
   })
   it('lose only fine things from afar', () => {
     const fine = new Faces().box(-1, 0, 0, 1, 3, 1, [1, 1, 1], [1, 0, 0, 0]).box(0, 0, 1, 0.03, 3, 1.03, [0, 0, 0], [1, 0, 0, 0]).build()
-    const [lump] = lumps(lay([wall(0, 0, 5, 0)], new Map([['bay', fine]])).pieces)
-    expect(lump.near.index!.count).toBe(72); expect(lump.far.index!.count).toBe(36)
+    const { kinds } = stock([[lay([wall(0, 0, 5, 0)], new Map([['bay', fine]])).pieces, 120]]), [near, far] = kinds[0].shapes
+    expect(near!.index!.count).toBe(72); expect(far!.index!.count).toBe(36)
+    // Both are drawn from the same corners, and the coarse one throws the shadow.
+    expect(far!.attributes.position).toBe(near!.attributes.position); expect(kinds[0].shadow).toBe(1); expect(kinds[0].until[0]).toBe(120)
+  })
+  it('are kept once, with a record for every place', () => {
+    const fronts = [wall(0, 0, 13, 0), wall(13, 0, 13, 10)], { pieces } = lay(fronts, shapes), { kinds, records, of, stride } = stock([[pieces, 120]])
+    expect(kinds.length).toBe(1); expect([...of]).toEqual(pieces.map(() => 0)); expect(records.length).toBe(pieces.length * stride * 4)
+    const q = bay.attributes.position.array, v = [0, 0, 0]
+    pieces.forEach((p, i) => {
+      const r = records.subarray(i * stride * 4), c = Math.cos(r[3]), s = Math.sin(r[3])
+      for (let k = 0; k < q.length; k += 3) {
+        // The same reckoning as in the shader.
+        const x = q[k], y = q[k + 1], z = q[k + 2], u = x * r[4] + (x > r[10] ? r[9] * z : x < -r[10] ? -r[8] * z : 0), d = z * r[6]
+        place(p, x, y, z, v)
+        expect(Math.hypot(r[0] + c * u - s * d - v[0], r[1] + y * r[5] - v[1], r[2] + s * u + c * d - v[2])).toBeLessThan(1e-4)
+        // Nothing sticks out of the ball by which it is left out of the picture.
+        expect(Math.hypot(v[0] - r[12], v[1] - r[13], v[2] - r[14])).toBeLessThan(r[15] + 1e-3)
+      }
+    })
+  })
+  it('stand among single things of other sizes and distances', () => {
+    const post = new Faces().box(-1, 0, -1, 1, 4, 1, [1, 1, 1], [1, 0, 0, 0]).build(), one = stand(post, 5, 1, 7, Math.PI / 2, 2), { kinds, records, of, stride } = stock([[lay([wall(0, 0, 5, 0)], shapes).pieces, 120], [[one], 160]]), v = [0, 0, 0]
+    expect(kinds.map((k) => k.until[0])).toEqual([120, 160]); expect([...of]).toEqual([0, 1])
+    // Things turn as in the façades: x' = x cos - z sin.
+    place(one, 1, 4, 0, v)
+    v.forEach((a, i) => expect(a).toBeCloseTo([5, 9, 9][i], 5))
+    expect([...records.subarray(stride * 4, stride * 4 + 4)].map((a) => +a.toFixed(4))).toEqual([5, 1, 7, 1.5708])
   })
 })
 
@@ -56,7 +82,7 @@ describe('storeys on a front', () => {
     const v = [0, 0, 0]
     return lay([f], parts).pieces.map((p) => {
       const name = [...parts].find(([, g]) => g === p.shape)![0], q = p.shape.attributes.position.array, ys: number[] = []
-      for (let i = 0; i < q.length; i += 3) { p.place(q[i], q[i + 1], q[i + 2], v); ys.push(v[1]) }
+      for (let i = 0; i < q.length; i += 3) { place(p, q[i], q[i + 1], q[i + 2], v); ys.push(v[1]) }
       return { name, low: Math.min(...ys), top: Math.max(...ys) }
     })
   }
@@ -91,8 +117,8 @@ describe('window panes', () => {
     const t = pane.attributes.tone.array
     expect([t[0], t[1], t[3], t[4], t[6], t[7]]).toEqual([0, 0, 1, 0, 1, 1])
     const one: Kit = { over: 1, bays: ['bay'], high: 6, wide: 4 }
-    const [lump] = lumps(lay([{ x0: 0, z0: 0, x1: 8, z1: 0, foot: 0, top: 6, kit: one }], new Map([['bay', pane]])).pieces), own = lump.near.attributes.tone.array
-    expect(own[2]).not.toBeCloseTo(own[4 * 3 + 2], 3)
+    const { records, stride } = stock([[lay([{ x0: 0, z0: 0, x1: 8, z1: 0, foot: 0, top: 6, kit: one }], new Map([['bay', pane]])).pieces, 120]]), own = (i: number) => records[i * stride * 4 + 7]
+    expect(own(0)).toBeGreaterThanOrEqual(0); expect(own(0)).toBeLessThan(1); expect(own(0)).not.toBeCloseTo(own(1), 3)
   })
 })
 
