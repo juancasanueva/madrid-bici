@@ -18,8 +18,8 @@ await page.goto(`${process.env.URL ?? 'http://localhost:5199/'}?view=-205,1.6,-2
 await page.waitForFunction(() => window.frames > 40, undefined, { timeout: 100000, polling: 100 })
 for (const kind of kinds) {
   // Traffic and people gather anew where one looks, so whoever moves is looked for a second time, close to the first place.
-  const look = (again) => page.evaluate(([kind, side, at, rear, near, again]) => {
-    const { parked, props, driving, people, lookFrom, camera } = window.game
+  const look = (again) => page.evaluate(async ([kind, side, at, rear, near, again]) => {
+    const { parked, props, driving, people, lookFrom, camera, renderer } = window.game
     const pick = (all, place) => (again ? all.sort((a, b) => far(place(a)) - far(place(b)))[0] : all[Math.floor(all.length * at)]), far = ([x, z]) => Math.hypot(x - camera.position.x, z - camera.position.z)
     // Whoever is looked at stands still for the picture.
     if (again) driving.traffic.step = () => {}
@@ -33,7 +33,8 @@ for (const kind of kinds) {
       ;({ x, z, heading: h } = w); d = near || 1.7
     } else {
       const from = [parked, driving, props].find((f) => (f === driving ? f.traffic.cars.map((c) => c.kind) : f.of).includes(kind)), names = from === driving ? driving.traffic.cars.map((c) => c.kind) : from.of
-      const wide = (from_ = from) === props ? 12 : 16, a = from.herd.data.array, all = names.map((k, i) => (k === kind && a[i * wide] < 9e4 ? i : -1)).filter((i) => i >= 0)
+      // What stands still lies on the graphics card only.
+      const wide = (from_ = from) === props ? 12 : 16, { data } = from.herd, a = data.array.length ? data.array : new Float32Array(await renderer.getArrayBufferAsync(data)), all = names.map((k, i) => (k === kind && a[i * wide] < 9e4 ? i : -1)).filter((i) => i >= 0)
       const i = pick(all, (k) => [a[k * wide], a[k * wide + 2]])
       ;[x, , z, h] = a.slice(i * wide, i * wide + 4)
       // Cars look along their heading, things of the street the other way.

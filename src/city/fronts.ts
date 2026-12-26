@@ -5,7 +5,7 @@ import { send } from '../core/lean'
 import { squares } from '../core/load'
 import { dots, sooner } from '../core/small'
 import { S, type Look } from '../look/surfaces'
-import { If, Fn, abs, atan, clamp, float, floor, fract, max, min, mix, normalize, pow, saturate, select, sin, smoothstep, step, texture, vec2, vec3, type Node } from '../look/tsl'
+import { Break, If, Fn, Loop, abs, atan, clamp, dot, float, floor, fract, max, min, mix, normalize, pow, saturate, select, sin, smoothstep, step, texture, vec2, vec3, vec4, type Node } from '../look/tsl'
 import * as TSL from 'three/tsl'
 import { dice, noise, stones } from './ground'
 import { FINISH, HOMES } from './layout'
@@ -200,6 +200,9 @@ export const slatted = (paint: Node, y: Node, step_: number, blur: Node) => {
   return { colour: paint.mul(mix(0.78, mix(0.42, 1.08, smoothstep(0.0, 0.55, s)), seen)), slope: vec2(0, s.sub(0.5).mul(-0.9).mul(seen)) }
 }
 
+/** One of four numbers. Choosing with `select` would write the reading of the picture down four times. */
+const one = (four: Node, which: Node): Node => dot(four, vec4(0, 1, 2, 3).sub(which).abs().oneMinus().max(0))
+
 const SHEET_DOTS = dots(SHEET.size)
 /** The sheet of letters, drawings, cards and plates; see src/city/signs.ts. */
 export class Signs {
@@ -223,7 +226,7 @@ export class Signs {
     const point = size.div(SHEET.row - 2 * SHEET.reach), q = at.div(point)
     const row = line.mod(SHEET.rows), channel = floor(line.div(SHEET.rows)).mod(4), layer = floor(line.div(SHEET.rows * 4))
     const t = this.pick(layer, vec2(q.x.clamp(-505, 505).div(SHEET.size).add(0.5), row.mul(SHEET.row).add(SHEET.row / 2).sub(q.y.clamp(-45, 45)).div(SHEET.size)), blur.div(point).max(1).log2().sub(0.5).clamp(0, 4))
-    const here = select(channel.lessThan(0.5), t.r, select(channel.lessThan(1.5), t.g, select(channel.lessThan(2.5), t.b, t.a)))
+    const here = one(t, channel)
     const out = max(abs(q.x).sub(SHEET.size / 2 - 7), 0)
     return float(0.5).sub(here).mul(2 * SHEET.reach).add(out).mul(point)
   }
@@ -237,7 +240,7 @@ export class Signs {
   card(n: Node, at: Node, blur: Node): Node { return pow(this.pick(float(SHEET.cards), vec2(n.mod(4), floor(n.div(4))).add(at.clamp(0.01, 0.99)).div(4), blur.mul(256).max(1).log2().clamp(0, 5)).rgb, 2.2) }
   plate(n: Node, at: Node, blur: Node): Node {
     const k = n.mod(64), channel = floor(n.div(64)).mod(4), t = this.pick(floor(n.div(256)).add(SHEET.plates), vec2(k.mod(4), floor(k.div(4))).add(at.clamp(0.01, 0.99)).div(vec2(4, 16)), blur.mul(256).max(1).log2().clamp(0, 4))
-    return select(channel.lessThan(0.5), t.r, select(channel.lessThan(1.5), t.g, select(channel.lessThan(2.5), t.b, t.a)))
+    return one(t, channel)
   }
 }
 /** Names of streets in white on black, four a row: "CALLE DE" small, the rest large. */
@@ -308,9 +311,11 @@ export const lettered = (look: Look, walls: Walls, signs: Signs, s: Board, q: No
   if (near) If(proud.greaterThan(0.01).and(blur.lessThan(0.02)), () => {
     z.assign(proud)
     const run = max(slant.length(), 0.02)
-    for (let i = 0; i < 10; i++) If(hit.lessThan(0.5).and(z.greaterThan(0)), () => {
+    Loop(10, () => {
       p.assign(q.add(slant.mul(z))); d.assign(away(p))
-      If(d.lessThan(soft.mul(0.35)), () => { hit.assign(1) }).Else(() => { z.subAssign(d.mul(0.8).add(0.0004).div(run)) })
+      If(d.lessThan(soft.mul(0.35)), () => { hit.assign(1); Break() })
+      z.subAssign(d.mul(0.8).add(0.0004).div(run))
+      If(z.lessThanEqual(0), () => { Break() })
     })
     // Whoever still creeps along an edge when the steps run out has as good as met it.
     If(hit.lessThan(0.5).and(z.greaterThan(0)).and(d.lessThan(0.014)), () => { hit.assign(1) })
