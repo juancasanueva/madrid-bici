@@ -48,6 +48,23 @@ describe('Roads', () => {
       expect(Math.hypot(c.x - d.x, c.z - d.z)).toBeLessThan(0.05)
     }
   })
+  it('closes a street that leads nowhere, and what leads only there, but not one that leaves the map', () => {
+    const ring = [street([1, 5, 3], [[-80, 0], [0, 0], [80, 0]], { o: 0, l: 2, w: 7 }), street([1, 2, 3, 4, 1], [[-80, 0], [0, -80], [80, 0], [0, 80], [-80, 0]], { o: 0, l: 2, w: 7 })]
+    const roads = new Roads([...ring, street([5, 6], [[0, 0], [0, 30]]), street([6, 7], [[0, 30], [0, 60]]), street([3, 8], [[80, 0], [1495, 0]])], [])
+    const nowhere = roads.lanes.filter((l) => l.to === 6 || l.to === 7), away = roads.lanes.find((l) => l.to === 8)!
+    expect(nowhere.map((l) => roads.shut.has(l))).toEqual([true, true])
+    expect(roads.shut.size).toBe(2)
+    for (const l of roads.lanes) if (!roads.shut.has(l)) for (const link of roads.onward(l)) expect(nowhere).not.toContain(link.next)
+    expect(roads.lanes.some((l) => roads.onward(l).some((link) => link.next === away))).toBe(true)
+  })
+  it('closes a street at the border as well, if it leads back into one that ends in the city', () => {
+    const roads = new Roads([street([1, 2], [[1490, 0], [1460, 0]]), street([2, 3], [[1460, 0], [1300, 0]])], [])
+    expect(roads.lanes.map((l) => roads.shut.has(l))).toEqual([true, true])
+  })
+  it('turns around where the only way on is closed', () => {
+    const roads = new Roads([street([1, 2], [[0, 0], [80, 0]], { o: 0, l: 2, w: 7 }), street([2, 3], [[80, 0], [120, 0]])], []), east = roads.lanes.find((l) => l.from === 1)!
+    expect(roads.onward(east).map((link) => link.next!.to)).toEqual([1])
+  })
   it('never shows green to streets that cross', () => {
     const roads = town([[3, 3, 0]])
     const at = roads.lanes.filter((l) => l.to === 5)
@@ -137,7 +154,7 @@ describe('Traffic', () => {
     }
   })
   it('gives way in time to a rider who has just landed', () => {
-    const roads = new Roads([street([1, 2], [[0, 0], [900, 0]])], []), rider = { x: 300, z: 0, heading: 1.57, speed: 0 }
+    const roads = new Roads([street([1, 2], [[0, 0], [900, 0]]), street([2, 3], [[900, 0], [1490, 0]])], []), rider = { x: 300, z: 0, heading: 1.57, speed: 0 }
     // A row of cars at full speed: whichever is near when the rider comes down, none may touch the bicycle.
     for (let at = 270; at < 306; at += 1.5) {
       const traffic = new Traffic(roads, ['sedan'], long, 5), [car] = traffic.cars
@@ -194,7 +211,7 @@ describe('Traffic on the busy streets', () => {
   })
   it('lets a bus halt at its stop, for a while, and drive on; other cars pass by', () => {
     // Eastwards, so the pavement with the stop lies south.
-    const line = () => new Roads([street([1, 2], [[0, 0], [400, 0]], { k: 'primary', w: 7, v: 50 })], [])
+    const line = () => new Roads([street([1, 2], [[0, 0], [400, 0]], { k: 'primary', w: 7, v: 50 }), street([2, 3], [[400, 0], [1490, 0]], { k: 'primary', w: 7, v: 50 })], [])
     const ride = (kind: string) => {
       const roads = line(), traffic = new Traffic(roads, [kind], long, 5, { stops: [[200, 5.5, 0, 'Plaza'], [120, -5.5, 0, 'across the street']] }), [c] = traffic.cars
       traffic.put(c, roads.lanes.find((l) => l.index === 0)!, 40)
@@ -229,5 +246,30 @@ describe('Traffic on the busy streets', () => {
     expect(sum / n).toBeGreaterThan(1.8)
     expect(traffic.cars.filter((c) => c.still > 60).length).toBeLessThan(12)
     expect(crash / n).toBeLessThan(0.002)
+  })
+})
+
+describe('Where nobody may drive', () => {
+  const map = JSON.parse(readFileSync('public/city/town.json', 'utf8')), roads = new Roads(map.streets, map.signals)
+  // Around the first and the third, streets go on in a tunnel or belong to walkers.
+  it.each([['Plaza Mayor', -414, 295, 58], ['Puerta del Sol', -100, 140, 50], ['Plaza de España', -880, -470, 0], ['Paseo del Prado', 760, 250, 0]])('no car leaves its street around %s', (_, x, z, free) => {
+    for (const l of roads.lanes) l.cars.length = 0
+    const traffic = new Traffic(roads, mix(260), (k) => (k === 'bus' ? 12 : 4.4), 9, { lively: lively(map), stops: map.stops }), at = { x, z, heading: 0, speed: 0 }
+    traffic.settle(at, 16, 400)
+    let over = 0, within = 0
+    for (let i = 0; i < 20 * 150; i++) {
+      traffic.step(0.05, i * 0.05, [], at)
+      for (const c of traffic.cars) {
+        // Over the border of the map they may go.
+        if (c.s > c.lane.long + 0.5 && Math.abs(c.x) < 1440 && Math.abs(c.z) < 840) over++
+        if (Math.hypot(c.x - x, c.z - z) < free) within++
+      }
+    }
+    expect([over, within]).toEqual([0, 0])
+  })
+  it('keeps the great streets that leave the map', () => {
+    const long = (l: (typeof roads.lanes)[number]) => l.long, sum = (ls: typeof roads.lanes) => ls.map(long).reduce((a, b) => a + b, 0)
+    expect(sum([...roads.shut])).toBeLessThan(sum(roads.lanes) * 0.04)
+    for (const l of roads.shut) expect(l.kind).not.toBe('trunk')
   })
 })

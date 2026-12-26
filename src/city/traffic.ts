@@ -56,7 +56,7 @@ export class Traffic {
 
   constructor(readonly roads: Roads, kinds: string[], long: (kind: string) => number, seed = 1, readonly ways: Ways = {}) {
     this.rnd = dice(seed)
-    this.open = roads.lanes.filter((l) => l.long > 9)
+    this.open = roads.lanes.filter((l) => l.long > 9 && !roads.shut.has(l))
     const { lively = () => 0.3, stops = [] } = ways
     this.middle = new Float32Array(this.open.length * 2)
     this.weights = [0, 1, 2].map(() => new Float32Array(this.open.length))
@@ -71,7 +71,7 @@ export class Traffic {
     })
     for (const [x, z] of stops) this.halt(x, z)
     this.cars = kinds.map((kind) => ({
-      kind, long: long(kind), s: 0, lane: this.open[0], from: null, route: [], v: 0, braking: 0, x: 1e5, z: 1e5, heading: 0,
+      kind, long: long(kind), s: 0, lane: roads.lanes[0], from: null, route: [], v: 0, braking: 0, x: 1e5, z: 1e5, heading: 0,
       haste: this.rnd.range(0.82, 1.08), holds: null, still: 0, entered: -1, seed: this.rnd.next(), rolled: 0, halted: 0, served: null,
     }))
   }
