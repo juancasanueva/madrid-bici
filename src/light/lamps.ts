@@ -14,13 +14,13 @@ export const STRIP = 60
 /** Closer than this to a wall a ray has run into it. */
 const TOUCH = 0.12
 
-/** The strips a lamp shines on, first and last. */
-const strips = (l: Lamp, deep: number) => [Math.max(Math.floor((l.z + deep / 2 - l.reach) / STRIP), 0), Math.min(Math.floor((l.z + deep / 2 + l.reach) / STRIP), Math.ceil(deep / STRIP) - 1)]
+/** The strips a lamp shines on, first and last. deep: rows of the picture; apart: metres from one to the next. */
+const strips = (l: Lamp, deep: number, apart: number) => [Math.max(Math.floor(((l.z - l.reach) / apart + deep / 2) / STRIP), 0), Math.min(Math.floor(((l.z + l.reach) / apart + deep / 2) / STRIP), Math.ceil(deep / STRIP) - 1)]
 
 /** Cuts the map into so many parts, from row to row, with as much work in one as in the other. */
-export function shares(lamps: Lamp[], deep: number, many: number): [from: number, to: number][] {
+export function shares(lamps: Lamp[], deep: number, many: number, apart = 1): [from: number, to: number][] {
   const work = new Float64Array(Math.ceil(deep / STRIP)).fill(1)
-  for (const l of lamps) { const [a, b] = strips(l, deep); for (let s = a; s <= b; s++) work[s] += l.reach ** 3 / (b - a + 1) }
+  for (const l of lamps) { const [a, b] = strips(l, deep, apart); for (let s = a; s <= b; s++) work[s] += l.reach ** 3 / (b - a + 1) }
   const all = work.reduce((a, b) => a + b, 0), ends = [0]
   let sum = 0
   work.forEach((w, s) => { sum += w; if (ends.length < many && (sum >= (all * ends.length) / many || work.length - s - 1 <= many - ends.length) && s + 1 < work.length) ends.push(s + 1) })
@@ -28,31 +28,33 @@ export function shares(lamps: Lamp[], deep: number, many: number): [from: number
 }
 
 /**
- * Two pictures one above the other, a point a metre, in half precision: colour of the light and height of the lamp;
+ * Two pictures one above the other, in half precision: colour of the light and height of the lamp;
  * way to the lamp and its distance. Where several shine, height, way and distance are those of the light as a whole.
  */
 export class Lamplight {
   readonly data: Uint16Array<ArrayBuffer>
   private row: number
+  /** What is added up for a strip, used again for the next. */
+  private sum?: Float32Array
   private readonly by: Lamp[][]
 
-  /** wall: metres from a place to the nearest wall, 0 inside houses. first, last: only these rows, beginning with a strip. */
-  constructor(readonly lamps: Lamp[], readonly wide: number, readonly deep: number, private readonly wall: (x: number, z: number) => number, private readonly first = 0, private readonly last = deep) {
+  /** wide, deep: points of a picture. wall: metres from a place to the nearest wall, 0 inside houses. first, last: only these rows, beginning with a strip. apart: metres from one point to the next. */
+  constructor(readonly lamps: Lamp[], readonly wide: number, readonly deep: number, private readonly wall: (x: number, z: number) => number, private readonly first = 0, private readonly last = deep, private readonly apart = 1) {
     this.data = new Uint16Array(wide * (last - first) * 8)
     this.row = first
     this.by = Array.from({ length: Math.ceil(deep / STRIP) }, () => [])
-    for (const l of lamps) { const [a, b] = strips(l, deep); for (let s = a; s <= b; s++) this.by[s].push(l) }
+    for (const l of lamps) { const [a, b] = strips(l, deep, apart); for (let s = a; s <= b; s++) this.by[s].push(l) }
   }
 
   get done() { return this.row >= this.last }
 
   /** The next strip. */
   step() {
-    const { wide, deep, data, first, last } = this, from = this.row, to = Math.min(from + STRIP, last), sum = new Float32Array(wide * (to - from) * 8)
+    const { wide, deep, data, first, last, apart } = this, from = this.row, to = Math.min(from + STRIP, last), sum = (this.sum ??= new Float32Array(wide * STRIP * 8)).fill(0).subarray(0, wide * (to - from) * 8)
     for (const l of this.by[from / STRIP] ?? []) {
-      const u = l.x + wide / 2, v = l.z + deep / 2, h2 = l.high * l.high, all = (l.tone[0] + l.tone[1] + l.tone[2]) / 3
-      for (let j = Math.max(Math.floor(v - l.reach), from); j < Math.min(Math.ceil(v + l.reach), to); j++) for (let i = Math.max(Math.floor(u - l.reach), 0); i < Math.min(Math.ceil(u + l.reach), wide); i++) {
-        const dx = u - i - 0.5, dz = v - j - 0.5, d2 = dx * dx + dz * dz, rim = 1 - d2 / (l.reach * l.reach)
+      const u = l.x / apart + wide / 2, v = l.z / apart + deep / 2, reach = l.reach / apart, h2 = l.high * l.high, all = (l.tone[0] + l.tone[1] + l.tone[2]) / 3
+      for (let j = Math.max(Math.floor(v - reach), from); j < Math.min(Math.ceil(v + reach), to); j++) for (let i = Math.max(Math.floor(u - reach), 0); i < Math.min(Math.ceil(u + reach), wide); i++) {
+        const dx = (u - i - 0.5) * apart, dz = (v - j - 0.5) * apart, d2 = dx * dx + dz * dz, rim = 1 - d2 / (l.reach * l.reach)
         if (rim <= 0) continue
         const far = Math.sqrt(d2)
         if (far > 1.5 && !this.sees(l, -dx / far, -dz / far, far)) continue
@@ -72,9 +74,9 @@ export class Lamplight {
     this.row = to
   }
 
-  /** Whether no house stands between a lamp and a place. The first metre is left out, as many lamps hang on walls, and the last, so that the light reaches the foot of a wall. */
+  /** Whether no house stands between a lamp and a place. The first metre is left out, as many lamps hang on walls, and the last, so that the light reaches the foot of a wall, between whose points none may be dark. */
   private sees(l: Lamp, wx: number, wz: number, far: number) {
-    for (let t = 1; t < far - 1.6;) {
+    for (let t = 1; t < far - 1.6 * this.apart;) {
       const free = this.wall(l.x + wx * t, l.z + wz * t)
       if (free < TOUCH) return false
       t += Math.max(free, 0.6)

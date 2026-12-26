@@ -119,6 +119,8 @@ export class Fleet {
       this.panes.push(shapes[0].clear)
       this.kinds.push({ name, shapes: shapes.map((s) => s.solid), until: slim ? [9, 30, 150] : name === 'bus' ? [15, 50, 480] : [11, 34, 420], shadow: 2 })
     }
+    // The shapes have them now.
+    for (const v of vehicles) v.levels = []
   }
 
   private shape(l: Level) {

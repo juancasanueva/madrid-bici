@@ -28,6 +28,8 @@ describe('the small city', () => {
 function size(path: string): [number, number] {
   const b = readFileSync(join(__dirname, '../public', path))
   if (path.endsWith('.avif')) { const at = b.indexOf('ispe'); return [b.readUInt32BE(at + 8), b.readUInt32BE(at + 12)] }
+  // Without loss: after a mark of one byte fourteen bits each, less one.
+  if (b.toString('latin1', 12, 16) === 'VP8L') { const n = b.readUInt32LE(21); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1] }
   const at = b.indexOf(Buffer.from([0x9d, 0x01, 0x2a]))
   return [b.readUInt16LE(at + 3) & 0x3fff, b.readUInt16LE(at + 5) & 0x3fff]
 }

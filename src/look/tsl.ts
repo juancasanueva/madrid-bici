@@ -11,7 +11,7 @@ export const {
   mix, step, smoothstep, clamp, saturate, min, max, abs, sign, floor, fract, mod, sin, cos, atan, pow, exp, sqrt, dot, cross, normalize, length,
   reflect, fwidth, dFdx, dFdy, select, hash, luminance, atomicAdd, atomicStore, frontFacing, renderOutput, materialReference, convertToTexture,
   interleavedGradientNoise, log2, rtt, cameraProjectionMatrix, cameraNear, cameraFar, uniformArray, array, instancedBufferAttribute,
-  context, OnBeforeRenderPipeline, OnAfterRenderPipeline,
+  unpackHalf2x16, context, OnBeforeRenderPipeline, OnAfterRenderPipeline,
 } = t
 export type Node = any
 /** A number that is the same for everything drawn. A plain `uniform` is kept and sent again for each thing by itself. */

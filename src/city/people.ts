@@ -1,12 +1,14 @@
 /** The people as they are drawn: two dozen bodies, their bones moved on the card, clothes dyed anew for everybody. */
 import * as THREE from 'three/webgpu'
 import { hung } from '../core/hung'
+import { stow } from '../core/lean'
 import { moving, type Pack } from '../core/load'
 import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
+import { small } from '../core/small'
 import { SUN } from '../light/bake'
 import type { Light } from '../look/lit'
-import { attribute, cameraPosition, cos, cross, dFdx, dFdy, dot, finding, flat, float, floor as down, Fn, fract, If, int, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, shared, sign, sin, smoothstep, sqrt, storage, texture, varying, vec3, vec4, type Node } from '../look/tsl'
+import { attribute, cameraPosition, cos, cross, dFdx, dFdy, dot, finding, flat, float, floor as down, Fn, fract, If, int, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, shared, sign, sin, smoothstep, sqrt, storage, texture, unpackHalf2x16, varying, vec3, vec4, type Node } from '../look/tsl'
 import { Crowd, gesture, type Place, zebras } from './crowd'
 import type { City } from './data'
 import type { Driving } from './driving'
@@ -69,7 +71,7 @@ export class People {
         return g
       }),
     }))
-    const frames = new THREE.StorageBufferAttribute(pack.frames, 4)
+    const frames = new THREE.StorageBufferAttribute(pack.frames, small ? 2 : 4)
 
     const r = dice(812), pick = (n: number) => Math.floor(r.next() * n)
     const list = head.people.flatMap((p, i) => (LIGHT.has(p.name) ? [i] : [i, i]))
@@ -88,6 +90,7 @@ export class People {
     this.worn = Float32Array.from(this.of, (_, i) => this.rows[i * 16 + 7])
     this.herd = this.draw(light, kinds, frames, sheet('look/people.avif', true), sheet('look/people-relief.avif', false))
     this.herd.group.name = 'people'
+    stow(frames)
   }
 
   /** Four groups a person: place and heading; step, rest, who, dyes and what is worn; step and rest one picture ago, size, gesture; place and heading one picture ago. */
@@ -95,7 +98,9 @@ export class People {
     const { bake } = light, { bones: { length: bones }, walk, stay, pictures } = this.head, stays = WALKS * walk
     return new Herd(kinds, this.rows, this.of, 4, (q) => vec4(q(0).x, q(0).y.add(0.9), q(0).z, 1.35), (view) => {
       const read = reader(view), place = read(0), state = read(1), more = read(2), was = read(3)
-      const table = storage(frames, 'vec4', frames.count).toReadOnly()
+      const table = storage(frames, small ? 'uvec2' : 'vec4', frames.count).toReadOnly()
+      /** One row of a matrix; a phone keeps them in half precision. */
+      const line = (i: Node): Node => { if (!small) return table.element(i); const two = table.element(i).toVar(); return vec4(unpackHalf2x16(two.x), unpackHalf2x16(two.y)) }
       const joints = attribute('joints', 'uvec4'), weights = attribute('weights', 'vec4')
       const piece = int(joints.w), worn = int(state.w)
       const is = (k: number) => piece.equal(k)
@@ -111,7 +116,7 @@ export class People {
           const base = int(frame).mul(bones).toVar(), share = part.toVar()
           for (const c of ['x', 'y', 'z']) {
             const from = base.add(int(joints[c])).mul(3).toVar(), w = weights[c].mul(share).toVar()
-            rows.forEach((row, k) => row.addAssign(table.element(from.add(k)).mul(w)))
+            rows.forEach((row, k) => row.addAssign(line(from.add(k)).mul(w)))
           }
         }
         // Most either walk or stay: only while one passes into the other both are looked up.
@@ -125,7 +130,7 @@ export class People {
         const out = vec3(0).toVar()
         for (const c of ['x', 'y', 'z']) {
           const from = frame.mul(bones).add(int(joints[c])).mul(3).toVar()
-          out.addAssign(vec3(table.element(from).xyz.dot(d), table.element(from.add(1)).xyz.dot(d), table.element(from.add(2)).xyz.dot(d)).mul(weights[c]))
+          out.addAssign(vec3(line(from).xyz.dot(d), line(from.add(1)).xyz.dot(d), line(from.add(2)).xyz.dot(d)).mul(weights[c]))
         }
         return out
       })

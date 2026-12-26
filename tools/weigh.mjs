@@ -1,7 +1,8 @@
 /**
  * Tells how much memory the game takes while it opens, and what takes it: node tools/weigh.mjs ["query"] [seconds to ride on]
  * Counted are the buffers and textures on the graphics card and the numbers and things of the page and its workers. Needs the game at
- * URL (http://localhost:5199/). SIZE=402x874x3 is the window and its pixels a point; LIST=1 names the largest pieces, HOLD=1 who holds on to numbers;
+ * URL (http://localhost:5199/). SIZE=402x874x3 is the window and its pixels a point; LIST=1 names the largest pieces, HOLD=1 who holds on to numbers
+ * in the end, HOLD="making the shaders" who does at that stage;
  * LIVE=1 cleans up before every look: what is left is really needed at that moment. TRAIL=1 tells every look.
  * An iPhone 17 throws a page out at 2 GB. WebKit takes several hundred MB more than what is counted here.
  */
@@ -60,8 +61,28 @@ const process_ = async () => {
   const { processInfo } = await top.send('SystemInfo.getProcessInfo')
   return Math.max(0, ...processInfo.filter((p) => p.type === 'renderer').map((p) => { try { return Number(readFileSync(`/proc/${p.id}/status`, 'utf8').match(/RssAnon:\s+(\d+)/)[1]) * 1024 } catch { return 0 } }))
 }
+/** Every list of numbers, and the way from there to who holds it. */
+const holders = async () => {
+  const parts = []
+  cdp.on('HeapProfiler.addHeapSnapshotChunk', ({ chunk }) => parts.push(chunk))
+  await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
+  const s = JSON.parse(parts.join('')), { node_fields: nf, edge_fields: ef, edge_types: [et] } = s.snapshot.meta, N = nf.length, E = ef.length, [name, own, count] = ['name', 'self_size', 'edge_count'].map((f) => nf.indexOf(f)), held = new Map()
+  for (let n = 0, e = 0; n < s.nodes.length; n += N) for (let k = 0; k < s.nodes[n + count]; k++, e += E) { const to = s.edges[e + 2], kind = et[s.edges[e]]; if (kind !== 'weak' && !held.has(to) && to !== n) held.set(to, []); if (kind !== 'weak' && to !== n) held.get(to).push([n, kind === 'element' || kind === 'hidden' ? '[]' : s.strings[s.edges[e + 1]]]) }
+  const groups = {}
+  for (let n = 0; n < s.nodes.length; n += N) {
+    if (!/ArrayBufferData/.test(s.strings[s.nodes[n + name]]) || s.nodes[n + own] < 5e4) continue
+    // The shortest way out.
+    const came = new Map([[n, null]]), line = [n]
+    let last = n
+    for (let i = 0; i < line.length && i < 4000; i++) { last = line[i]; if (/^\(GC roots\)|^Window|^\(Global/.test(s.strings[s.nodes[last + name]])) break; for (const [by, how] of held.get(last) ?? []) if (!came.has(by)) { came.set(by, [last, how]); line.push(by) } }
+    const way = []
+    for (let at = last; came.get(at); at = came.get(at)[0]) way.push(`${s.strings[s.nodes[at + name]].slice(0, 24)}.${came.get(at)[1].slice(0, 24)}`)
+    const key = way.slice(-9, -2).join(' > ');(groups[key] ??= [0, 0])[0] += s.nodes[n + own]; groups[key][1]++
+  }
+  for (const [key, [n, many]] of Object.entries(groups).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30)) console.log(`${(n / 1e6).toFixed(1).padStart(7)} MB in ${many}: ${key}`)
+}
 const from = Date.now(), trail = []
-let on = true
+let on = true, told = false
 const look = async () => {
   while (on) {
     if (process.env.LIVE) await cdp.send('HeapProfiler.collectGarbage').catch(() => {})
@@ -71,6 +92,7 @@ const look = async () => {
       ...[...workers.keys()].map((id) => ask(id, 'Runtime.getHeapUsage').then((u) => { if (u) workers.set(id, sum(u)); return workers.get(id) ?? 0 })),
     ])
     trail.push({ at: (Date.now() - from) / 1000, card: card[0], stage: card[1], script: sum(script), others: others.reduce((a, b) => a + b, 0), whole })
+    if (!told && card[1] === process.env.HOLD) { told = true; await holders() }
     await new Promise((go) => setTimeout(go, 40))
   }
 }
@@ -94,24 +116,5 @@ if (process.env.LIST) {
   const pieces = await page.evaluate(() => { const g = {}; for (const [n, name] of window.weight.all.values()) { (g[name] ??= [0, 0])[0] += n; g[name][1]++ } return Object.entries(g).sort((a, b) => b[1][0] - a[1][0]).slice(0, 40) })
   for (const [name, [n, many]] of pieces) if (n > 1e6) console.log(`${(n / 1e6).toFixed(1).padStart(7)} MB in ${many}: ${name}`)
 }
-if (process.env.HOLD) {
-  // Every list of numbers, and the way from there to who holds it.
-  const parts = []
-  cdp.on('HeapProfiler.addHeapSnapshotChunk', ({ chunk }) => parts.push(chunk))
-  await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
-  const s = JSON.parse(parts.join('')), { node_fields: nf, edge_fields: ef, edge_types: [et] } = s.snapshot.meta, N = nf.length, E = ef.length, [name, own, count] = ['name', 'self_size', 'edge_count'].map((f) => nf.indexOf(f)), held = new Map()
-  for (let n = 0, e = 0; n < s.nodes.length; n += N) for (let k = 0; k < s.nodes[n + count]; k++, e += E) { const to = s.edges[e + 2], kind = et[s.edges[e]]; if (kind !== 'weak' && !held.has(to) && to !== n) held.set(to, []); if (kind !== 'weak' && to !== n) held.get(to).push([n, kind === 'element' || kind === 'hidden' ? '[]' : s.strings[s.edges[e + 1]]]) }
-  const groups = {}
-  for (let n = 0; n < s.nodes.length; n += N) {
-    if (!/ArrayBufferData/.test(s.strings[s.nodes[n + name]]) || s.nodes[n + own] < 5e4) continue
-    // The shortest way out.
-    const came = new Map([[n, null]]), line = [n]
-    let last = n
-    for (let i = 0; i < line.length && i < 4000; i++) { last = line[i]; if (/^\(GC roots\)|^Window|^\(Global/.test(s.strings[s.nodes[last + name]])) break; for (const [by, how] of held.get(last) ?? []) if (!came.has(by)) { came.set(by, [last, how]); line.push(by) } }
-    const way = []
-    for (let at = last; came.get(at); at = came.get(at)[0]) way.push(`${s.strings[s.nodes[at + name]].slice(0, 24)}.${came.get(at)[1].slice(0, 24)}`)
-    const key = way.slice(-9, -2).join(' > ');(groups[key] ??= [0, 0])[0] += s.nodes[n + own]; groups[key][1]++
-  }
-  for (const [key, [n, many]] of Object.entries(groups).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30)) console.log(`${(n / 1e6).toFixed(1).padStart(7)} MB in ${many}: ${key}`)
-}
+if (process.env.HOLD === '1') await holders()
 await browser.close()

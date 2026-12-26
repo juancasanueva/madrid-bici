@@ -2,9 +2,7 @@
 import * as THREE from 'three/webgpu'
 import type { Lamp } from '../light/lamps'
 import { Herd, SHADOW_LAYER } from '../core/herd'
-import { tight } from '../core/lean'
 import type { Skyline } from '../core/skyline'
-import { small as tablet } from '../core/small'
 import type { Light } from '../look/lit'
 import { BLOCK, KERB, type City } from './data'
 import { fountains, without } from './jets'
@@ -231,7 +229,6 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   for (let z = -136; z < -14; z += 5) small.push(stand(shapes.get('cib_glass')!, 929.8, floors.get(PART.cibWing)! + 1.2, z, 0))
   for (const [x, z, turn] of KINGS) { small.push(stand(shapes.get('king')!, x, city.land.at(x, z) + KERB, z, turn)); block('king', x, z, turn) }
   const { kinds, records, of, stride } = stock([[pieces, 120], [small, 160]])
-  if (tablet) for (const kind of kinds) for (const shape of kind.shapes) if (shape) tight(shape)
   const herd = new Herd(kinds, records, of, stride, (read) => read(3), (view) => { const m = bays(light, view); return kinds.map(() => [m]) })
   group.add(herd.group)
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
@@ -246,7 +243,6 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   works.matrixAutoUpdate = false
   group.add(works)
   group.name = 'landmarks'
-  if (tablet) group.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g?.attributes.feel) tight(g) })
   const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
   shining.push(...things.flatMap((t) => t.lamps))
   lanterns.push(...things.flatMap((t) => t.halos ?? []))

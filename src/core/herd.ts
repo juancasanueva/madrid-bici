@@ -3,6 +3,7 @@
  * and how finely it is drawn, and writes the lists and the counts the draw calls read. A second list feeds the shadows.
  */
 import * as THREE from 'three/webgpu'
+import { stow } from './lean'
 import { Break, Fn, If, Loop, float, int, uint, vec3, storage, instanceIndex, uniform, uniformArray, atomicAdd, atomicStore, dot, select, vec2, type Node } from '../look/tsl'
 
 export interface Kind {
@@ -208,6 +209,7 @@ export class Herd {
       const side = from.sub(this.sunWay.mul(along)).length()
       If(side.lessThan(this.reach.add(ball.w)).and(along.greaterThan(this.reach.negate())), () => { put(kind.mul(levels).add(levels - 1)) })
     })().compute(count)
+    stow(of, lists)
   }
 
   update(renderer: THREE.WebGPURenderer, camera: THREE.PerspectiveCamera, sun: THREE.Vector3, foot: THREE.Vector3, reach: number, detail: number) {

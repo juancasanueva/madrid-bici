@@ -10,11 +10,11 @@ import * as THREE from 'three/webgpu'
 import { H, W, type City } from '../city/data'
 import { FLOOR } from '../city/mayor/places'
 import { unsettle } from '../core/herd'
-import { handOver } from '../core/lean'
+import { send } from '../core/lean'
 import { json, picture } from '../core/load'
 import { CEILING, clear, roofed, under } from '../city/mayor/under'
 import { Skyline } from '../core/skyline'
-import { small } from '../core/small'
+import { APART, small } from '../core/small'
 import type { Lit } from './aside'
 import { DRAW, file, NX, NY, NZ, RANGE, REACH, stampOf } from './air'
 import { evening, MOODS, type Hour } from './hour'
@@ -191,10 +191,12 @@ export class Bake {
   begin(lamps: Lit, anew = false) {
     this.lamplit = { lamps: lamps.lamps }
     this.anew = anew
-    this.lamps = handOver(new THREE.DataTexture(lamps.data, W, H * 2, THREE.RGBAFormat, THREE.HalfFloatType))
+    this.lamps = new THREE.DataTexture(lamps.data, W / APART, (H / APART) * 2, THREE.RGBAFormat, THREE.HalfFloatType)
     this.lamps.minFilter = this.lamps.magFilter = THREE.LinearFilter
-    this.lamps.needsUpdate = true
   }
+
+  /** The light of the lamps goes to the graphics card when it is first wanted there. */
+  private lighten() { if (!this.lamps.version) send(this.lamps) }
 
   /** Makes ready what an hour needs. to: where the sun stands in the afternoon. */
   async prepare(renderer: THREE.WebGPURenderer, hour: Hour, to: THREE.Vector3, progress: (share: number) => void = () => {}) {
@@ -210,6 +212,7 @@ export class Bake {
         if (have.has('sight')) throw error
         console.warn('The light is worked out anew:', error)
         await this.shadows(renderer, to)
+        this.lighten()
         await this.volume(renderer, to, progress)
         have.add('afternoon').add('evening')
       }
@@ -224,6 +227,7 @@ export class Bake {
   }
   /** From now on the light of this hour. */
   show(hour: Hour) {
+    if (hour === 'evening') this.lighten()
     this.slot.value = hour === 'evening' ? this.lamps : this.shade.texture
     this.bounce.value = this.bounces[hour]
     unsettle()
@@ -264,7 +268,7 @@ export class Bake {
       renderer.setRenderTarget(null)
       renderer.autoClear = autoClear
       renderer.toneMapping = toneMapping
-      await rest(renderer)
+      await arrived(renderer)
     }
     this.shade.scissorTest = false
   }
@@ -353,13 +357,13 @@ export class Bake {
       from.value = ((l % PARTS) * NX * NZ) / PARTS
       renderer.compute(fill)
       progress((l + 1) / (NY * PARTS))
-      await rest(renderer)
+      await arrived(renderer)
     }
   }
 }
 
-/** One piece after the other: given all at once, the graphics card would halt the page and the whole desktop for seconds. */
-const rest = (renderer: THREE.WebGPURenderer) => (renderer.backend as any).device.queue.onSubmittedWorkDone() as Promise<void>
+/** The graphics card has done all it was told so far. One piece after the other: given all at once, it would halt the page and the whole desktop for seconds, or have no room for it. */
+export const arrived = (renderer: THREE.WebGPURenderer) => (renderer.backend as any).device.queue.onSubmittedWorkDone() as Promise<void>
 
 /** Strength of the sun over that of the sky, divided by pi as walls give light back in all directions. */
 export const SUN = 9.4 / Math.PI
@@ -381,9 +385,8 @@ function white() {
 }
 /** What marks.ts has painted, for `Bake.marks`. */
 export function marksOf(data: Uint8Array<ArrayBuffer>) {
-  const t = handOver(new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType))
+  const t = new THREE.DataTexture(data, W / APART, H / APART, THREE.RGBAFormat, THREE.UnsignedByteType)
   t.minFilter = t.magFilter = THREE.LinearFilter
-  t.needsUpdate = true
-  return t
+  return send(t)
 }
 void [abs, floor, min, select]

@@ -1,5 +1,6 @@
 /** Works out, from the records of each house, what its street front looks like: bays, storeys, balconies, shops. */
 import { Cells } from '../core/cells'
+import { Rows } from '../core/rows'
 import { dice } from '../core/dice'
 import { BLOCK, KERB, WALL, type City } from './data'
 import { compose, EXTRA, LOOKS, orderOf, roofSigns, towerItems, towersOf, type End, type Order } from './great'
@@ -208,7 +209,7 @@ export function layout(city: City): Layout {
     return found
   }
 
-  const cells: number[] = [], kinds: number[] = [], shops: Layout['shops'] = [], arcades: Layout['arcades'] = [], signs: Shop[] = [], plates: string[] = [], dressed: Dressed[] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
+  const cells = new Rows(CELL), kinds: number[] = [], shops: Layout['shops'] = [], arcades: Layout['arcades'] = [], signs: Shop[] = [], plates: string[] = [], dressed: Dressed[] = [], gates: Layout['gates'] = town.gates.map(([x0, z0, x1, z1, wide]) => ({ x0, z0, x1, z1, wide, top: -1e3 }))
   const mouths = gates.flatMap((g) => [[g, g.x0, g.z0], [g, g.x1, g.z1]] as const)
   const kitOf = (t: Float32Array) => KITS[t[BLOCK.flags] >> 3]?.find((k) => t[BLOCK.high] > k.over)
   const clothed = new Set<number>()
@@ -316,7 +317,7 @@ export function layout(city: City): Layout {
     let free = 0
     /** Flower pots, a sunblind or a cooler on the cell just made. */
     const hang = (i: number, y: number, up: number) => {
-      const o = cells.length - CELL, kind = kinds[kinds.length - 1], [openW, openH, sill, depth, reach] = cells.slice(o + 6, o + 11)
+      const kind = kinds[kinds.length - 1], [openW, openH, sill, depth, reach] = cells.last.slice(6, 11)
       const cutIn = kind === C.loggia, railed = cutIn || kind === C.french || kind === C.wide || kind === C.simple || kind === C.shutter || kind === C.terrace || kind === C.glassy
       if (railed && some.chance(flowers)) put(C.plants, i, y, up, openW, openH, sill, depth, reach, 0)
       if (railed && some.chance(shades)) put(C.toldo, i, y, up, openW, openH, sill, depth, cutIn ? 0.95 : reach, 0)
@@ -461,7 +462,7 @@ export function layout(city: City): Layout {
       for (const o of all_) place(o.kind, o.u, o.wide, foot + o.y, o.high, o.openW, o.openH, o.sill, o.depth, o.reach, o.extra)
     }
   }
-  return { cells: new Float32Array(cells), kinds: new Uint32Array(kinds), styles, shops, arcades, signs, plates, dressed, clothed, gates: gates.filter((g) => g.top > -1e3) }
+  return { cells: cells.all(), kinds: new Uint32Array(kinds), styles, shops, arcades, signs, plates, dressed, clothed, gates: gates.filter((g) => g.top > -1e3) }
 }
 
 /** Little domes over the corners of old stone houses, as along the Gran Vía and the Calle de Alcalá: at most one a house, and never two close together. */

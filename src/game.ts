@@ -21,16 +21,15 @@ import { sol } from './city/sol'
 import { lights } from './city/sol/lights'
 import { Streets, type Places } from './city/streets'
 import { buildTrees } from './city/trees'
-import { bounded } from './core/bounds'
 import type { Diary } from './core/diary'
 import { all, hung } from './core/hung'
-import { sparing, unburden } from './core/lean'
+import { sparing, stow, unburden } from './core/lean'
 import { json, line as files, loaded } from './core/load'
 import { small } from './core/small'
 import { needs } from './needs'
 import { SunShadow } from './light/shadow'
-import { Aside } from './light/aside'
-import { Bake, marksOf, SUN } from './light/bake'
+import { Aside, type Lit } from './light/aside'
+import { arrived, Bake, marksOf, SUN } from './light/bake'
 import { Day } from './light/day'
 import { hourOf } from './light/hour'
 import { shopLamps } from './light/lamps'
@@ -129,20 +128,30 @@ export async function start(title: Title, diary: Diary | null = null) {
 
   // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol and the Plaza Mayor.
   const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls)]
+  /** What is built goes to the graphics card now. A phone waits until it has arrived before more is built: it has no room for everything at once. */
+  const settled = async (...parts: THREE.Object3D[]) => { parts.forEach(unburden); if (small) await arrived(renderer) }
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
+  await settled(scene)
   // Only scenery: without it one can still ride.
   const around_ = buildBeyond(light).catch((error) => { console.warn('The city around is missing:', error); return new THREE.Group() })
   diary?.note('building the houses')
   const floor = new Floor(city.ground, city.land)
   const facades = buildFacades(city, light), paint = buildPaint(city, floor, light), trees = buildTrees(city, floor, light), roads = new Roads(city.town.streets, city.town.signals), props = await buildProps(city, floor, light, facades.made, roads, things.flatMap((t) => t.room))
-  const marks = aside.marks(trees.crowns, look.sun.toArray(), [...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], (x, z) => city.land.at(x, z))
+  let marks: Promise<Uint8Array<ArrayBuffer>> | null = aside.marks(trees.crowns, look.sun.toArray(), [...shopPools(facades.made.shops), ...props.lamps.map(({ x, z }) => ({ x, z, r: 5, power: 0.22 }))], (x, z) => city.land.at(x, z))
+  stow(props.herd.data, trees.herd.data)
+  await settled(facades.group, paint, trees.herd.group, props.herd.group)
   diary?.note('bringing the cars')
   const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, floor, fleet, Number(query.get('cars') ?? (small ? 130 : 260)), { lively: lively(city.town), stops: city.town.stops })
+  stow(parked.herd.data)
+  await settled(parked.herd.group, driving.herd.group)
   diary?.note('building the landmarks')
   const landmarks = await buildLandmarks(city, light, facades.made, things, (x, z) => floor.at(x, z)), beyond = await around_
-  const lamps = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
+  stow(landmarks.herd.data)
+  await settled(landmarks.group, beyond)
+  let lamps: Promise<Lit> | null = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
   diary?.note('bringing the people')
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)))
+  await settled(people.herd.group)
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
@@ -173,13 +182,15 @@ export async function start(title: Title, diary: Diary | null = null) {
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
-  scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) bounded((o as THREE.Mesh).geometry) })
+  await settled(scene)
   bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun)
   title.say('lamps', 'lighting the lamps')
   diary?.note('getting the light right')
   bake.marks.value = marksOf(await marks)
+  marks = null
   await day.begin(await lamps, (s) => title.say('light', `getting the light right ${Math.round(s * 100)}%`), query.get('light') === 'anew')
+  lamps = null
   aside.dismiss()
   const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
 
@@ -282,7 +293,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   title.say('streets', 'opening the streets')
   diary?.note('making the shaders')
   await post.compile()
-  unburden(renderer, scene)
+  unburden(scene)
   if (files().share < 1) title.fetched(files().share)
   diary?.note('waiting for the last pictures')
   await Promise.all([look.ready, facades.ready, all()])
@@ -291,7 +302,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   title.say('streets', 'opening the streets')
   diary?.note('drawing the first picture')
   await post.warm()
-  unburden(renderer, scene)
+  unburden(scene)
   rider.bicycle.visible = mode === 'ride'
   warm = true
   diary?.note(mode === 'ride' ? 'riding' : 'waiting at the title page')

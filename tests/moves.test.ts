@@ -1,3 +1,4 @@
+import { DataUtils } from 'three/src/extras/DataUtils.js'
 import { expect, it } from 'vitest'
 import { moved } from '../src/core/moves'
 import type { Pack } from '../src/core/pack'
@@ -34,4 +35,11 @@ it('leaves the rest of the pack alone and hands on only what is needed', () => {
   expect(Object.keys(of).sort()).toEqual(['frames', 'position'])
   expect(of.frames.length).toBe(2 * 2 * 12)
   expect(about.pictures).toBe(2)
+})
+
+it('says the same in half precision, two numbers in one', () => {
+  const { of: { frames } } = moved(pack(), true), whole = moved(pack()).of.frames
+  expect(frames).toBeInstanceOf(Uint32Array); expect(frames.length).toBe(whole.length / 2)
+  const back = Array.from(new Uint16Array(frames.buffer), DataUtils.fromHalfFloat)
+  back.forEach((v, i) => expect(v).toBeCloseTo(whole[i], 3))
 })

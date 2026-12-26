@@ -38,7 +38,10 @@ if __name__ == "__main__":
         image = Image.fromarray((halved(np.asarray(Image.open(PUBLIC / path))) + 0.5).clip(0, 255).astype(np.uint8))
         out = PUBLIC / "small" / path
         out.parent.mkdir(parents=True, exist_ok=True)
-        if out.suffix == ".webp":
+        if name == "signs":
+            # Every colour of it is a picture of its own.
+            image.save(out, lossless=True, quality=90, method=6)
+        elif out.suffix == ".webp":
             # The skies, as in surfaces.py.
             image.save(out, quality=97, method=4, use_sharp_yuv=True)
         else:

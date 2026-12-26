@@ -5,7 +5,7 @@ import type { Job } from './take'
 export const HALVED = [
   'look/surface-colour.avif', 'look/surface-relief.avif', 'look/walls-colour.avif', 'look/walls-relief.avif', 'look/rooms.avif',
   'look/people.avif', 'look/people-relief.avif', 'look/leaves.avif', 'look/fresco.avif', 'look/sky.webp', 'look/sky-evening.webp',
-  'look/cockpit-bake.avif', 'look/cockpit-glove-n.avif', 'city/air.avif', 'city/rim.avif', 'city/far.avif',
+  'look/signs.webp', 'look/cockpit-bake.avif', 'look/cockpit-glove-n.avif', 'city/air.avif', 'city/rim.avif', 'city/far.avif',
 ]
 
 /** An iPad says it is a Mac, but no Mac can be touched. asked: ?small=1 or ?small=0. */
@@ -14,6 +14,9 @@ export const handheld = ({ vendor, maxTouchPoints }: { vendor?: string; maxTouch
 
 export const small = typeof document !== 'undefined' && typeof matchMedia !== 'undefined' && typeof location !== 'undefined'
   && handheld(navigator, matchMedia('(pointer: coarse)').matches, new URLSearchParams(location.search).get('small'))
+
+/** Metres from one point to the next on the maps of light that are worked out for the whole city. */
+export const APART = small ? 2 : 1
 
 /** Points along the side of a halved picture. */
 export const dots = (whole: number) => (small ? whole / 2 : whole)

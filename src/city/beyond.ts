@@ -1,6 +1,6 @@
 /** The city around the area one can ride in: simple blocks and crowns, then a picture from the air fading into the haze. */
 import * as THREE from 'three/webgpu'
-import { handOver } from '../core/lean'
+import { send } from '../core/lean'
 import { floats, json, packed, picture } from '../core/load'
 import { SUN } from '../light/bake'
 import type { Light } from '../look/lit'
@@ -32,8 +32,7 @@ export async function buildBeyond(light: Light) {
     t.colorSpace = THREE.SRGBColorSpace
     t.flipY = false
     t.anisotropy = 8
-    t.needsUpdate = true
-    return handOver(t)
+    return send(t)
   }
   const near = photo(nearImage), far = photo(farImage)
   const { bake } = light

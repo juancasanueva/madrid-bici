@@ -1,7 +1,7 @@
 /** What house fronts are made of, as the shaders see it: walls, panes, blinds, and the pictures they are painted with. */
 import * as THREE from 'three/webgpu'
 import { evening } from '../light/hour'
-import { handOver } from '../core/lean'
+import { send } from '../core/lean'
 import { squares } from '../core/load'
 import { dots, sooner } from '../core/small'
 import { S, type Look } from '../look/surfaces'
@@ -38,7 +38,7 @@ export class Walls {
     const [colour, relief] = await Promise.all([squares('look/walls-colour.avif', SIZE), squares('look/walls-relief.avif', SIZE)])
     for (let i = 3; i < colour.data.length; i += 4) colour.data[i] = relief.data[i - 1]
     this.map.image.data = colour.data as any
-    handOver(this.map).needsUpdate = true
+    send(this.map)
   }
   tint(layer: number, at: Node): Node { return texture(this.map, at).depth(layer) }
   /** The picture without its own colour: multiply by the one wanted. */
@@ -200,23 +200,24 @@ export const slatted = (paint: Node, y: Node, step_: number, blur: Node) => {
   return { colour: paint.mul(mix(0.78, mix(0.42, 1.08, smoothstep(0.0, 0.55, s)), seen)), slope: vec2(0, s.sub(0.5).mul(-0.9).mul(seen)) }
 }
 
+const SHEET_DOTS = dots(SHEET.size)
 /** The sheet of letters, drawings, cards and plates; see src/city/signs.ts. */
 export class Signs {
-  readonly map = stack(SHEET.size, SHEET.count, false)
+  readonly map = stack(SHEET_DOTS, SHEET.count, false)
   readonly ready: Promise<void>
   constructor(plates: string[]) { this.ready = this.load(plates) }
   private async load(plates: string[]) {
-    const count = SHEET.size ** 2, data = new Uint8Array(count * 4 * SHEET.count)
+    const count = SHEET_DOTS ** 2, data = new Uint8Array(count * 4 * SHEET.count)
     // The last row of the picture is not full.
-    data.set((await squares('look/signs.webp', SHEET.size, SHEET.size, SHEET.cards)).data.subarray(0, (SHEET.cards + 1) * count * 4))
+    data.set((await squares('look/signs.webp', SHEET_DOTS, SHEET_DOTS, SHEET.cards)).data.subarray(0, (SHEET.cards + 1) * count * 4))
     for (let c = 0; c < 8 && c * 64 < plates.length; c++) {
       const grey = plateSheet(plates.slice(c * 64, c * 64 + 64)), at = (SHEET.plates + (c >> 2)) * count * 4 + (c & 3)
       for (let i = 0; i < count; i++) data[at + i * 4] = grey[i * 4]
     }
     this.map.image.data = data as any
-    handOver(this.map).needsUpdate = true
+    send(this.map)
   }
-  private pick(layer: Node, at: Node, level: Node): Node { return texture(this.map, at).depth(layer).level(level) }
+  private pick(layer: Node, at: Node, level: Node): Node { return texture(this.map, at).depth(layer).level(sooner ? max(float(level).sub(sooner), 0) : level) }
   /** Metres from the edge of the letters of a line, more than nothing outside. at: from the middle of the line; size: height of the letters. */
   away(line: Node, at: Node, size: Node, blur: Node): Node {
     const point = size.div(SHEET.row - 2 * SHEET.reach), q = at.div(point)
@@ -241,7 +242,8 @@ export class Signs {
 }
 /** Names of streets in white on black, four a row: "CALLE DE" small, the rest large. */
 function plateSheet(names: string[]) {
-  const pen = new OffscreenCanvas(SHEET.size, SHEET.size).getContext('2d', { willReadFrequently: true })!
+  const pen = new OffscreenCanvas(SHEET_DOTS, SHEET_DOTS).getContext('2d', { willReadFrequently: true })!
+  pen.scale(SHEET_DOTS / SHEET.size, SHEET_DOTS / SHEET.size)
   pen.fillStyle = '#000'; pen.fillRect(0, 0, SHEET.size, SHEET.size); pen.fillStyle = '#fff'; pen.textAlign = 'center'; pen.textBaseline = 'middle'
   names.forEach((name, i) => {
     const x = (i % 4) * 256 + 128, y = Math.floor(i / 4) * 64, cut = /^((?:Calle|Plaza|Avenida|Paseo|Travesía|Cuesta|Costanilla|Glorieta|Ronda|Callejón|Carrera|Corredera|Pasaje|Postigo|Puerta)(?: (?:de las|de los|de la|del|de))?) (.+)$/i.exec(name)
@@ -249,7 +251,7 @@ function plateSheet(names: string[]) {
     if (small) { pen.font = '700 15px "Liberation Sans", Arial, sans-serif'; pen.fillText(small.toUpperCase(), x, y + 17, 220) }
     pen.font = '700 27px "Liberation Sans", Arial, sans-serif'; pen.fillText(large.toUpperCase(), x, y + (small ? 41 : 33), 226)
   })
-  return pen.getImageData(0, 0, SHEET.size, SHEET.size).data
+  return pen.getImageData(0, 0, SHEET_DOTS, SHEET_DOTS).data
 }
 
 /** What a shop front is made of, see FRONT. at: along and up, up: over the pavement, side: metres from the edge of the opening. */
