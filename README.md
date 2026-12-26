@@ -19,7 +19,7 @@ These are pictures of the running game.
 You need a browser with WebGPU (current Chrome, Edge or Safari), a real graphics card and Node.js 22.12 or newer.
 
 ```sh
-git clone https://github.com/juancasanueva/madrid-bici.git   # about 225 MB
+git clone https://github.com/juancasanueva/madrid-bici.git   # about 255 MB
 cd madrid-bici
 npm install
 npm run dev      # then open http://localhost:5199
@@ -62,16 +62,20 @@ npm run build    # static files in dist/, ready for any web host
 | `src/city/great.ts`, `stonework.ts` | Great houses of 1900 to 1950: how a front is put together from base, middle, top and corner turret, and the pieces of stone, iron and glass it is made of |
 | `src/city/roofsigns.ts` | Letters on iron frames on the roofs, lit in the evening |
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
+| `src/core/load.ts`, `loader.ts`, `src/needs.ts` | Every file of the first picture is asked for at once; workers fetch, unpack and decode it beside the main thread while the city is built |
+| `src/core/pack.ts` | Reads what `tools/assets/pack.py` writes: numbers as small steps from one to the next, which weigh a fraction of plain ones |
 | `src/core/order.ts` | Halos, spray and fountains are drawn after the recorded groups; three.js alone would paint the houses over them |
 | `src/core/skyline.ts` | Knows the roofs, so that great buildings behind other houses are not drawn |
-| `src/light` | It is afternoon or evening, and neither the sun nor the lamps move: house shadows, open sky and the light of every street lamp are worked out once on loading; one sharp shadow map follows the rider |
+| `src/light` | It is afternoon or evening, and neither the sun nor the lamps move: house shadows are worked out once on loading; one sharp shadow map follows the rider |
+| `src/light/air.ts` | How much sky every spot of the streets sees, and the light that walls and streets throw back there. It comes ready made (`public/look/air-*.webp`); without the files, or when they belong to another city, the game works it out itself, which takes a few seconds |
+| `src/light/aside.ts` | The light of every street lamp and the shade of the leaves, worked out by four workers while the city goes on being built |
 | `src/look` | Materials, the one way everything takes its light, mirrors on wet ground, and the final picture |
 | `src/ride` | Bicycle physics, handlebars, camera, controls, sound and the flight |
 | `src/ride/ears.ts`, `sound.ts` | What can be heard at a place, how loud and from which side, worked out from the people, cars and tables around; and the mixer that plays it. The recordings are fetched once the city is on the screen |
 | `src/ui` | Map, street names, speed and sights |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
 | `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle |
-| `models` | Blender files of the bicycle, street furniture, vehicles and landmarks |
+| `models` | Blender files of the bicycle, street furniture, vehicles and landmarks, and what Blender exports from them; `tools/assets/pack.py` turns the exports into the files of the game |
 | `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file, and `tools/assets/mend.py`, run after it, puts right a few faces the export gets wrong. `clutter.py` makes the kiosks, plants and other small things |
 
 Coordinates are metres: x to the east, z to the south, y up from 640 m above sea level, with the origin in the middle of the 3000 × 1800 m area (EPSG:25830).
@@ -81,10 +85,13 @@ Coordinates are metres: x to the east, z to the south, y up from 640 m above sea
 The finished files are in the repository. To make them from the sources, with [uv](https://docs.astral.sh/uv/):
 
 ```sh
-uv run --with pyproj tools/city/fetch.py                                             # about 250 MB into data/raw
-uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/build.py    # the area
-uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj tools/city/rim.py      # what lies around it
+uv run --with pyproj tools/city/fetch.py                                                    # about 250 MB into data/raw
+uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj,zopfli tools/city/build.py    # the area
+uv run --with numpy,scipy,shapely,pillow,mapbox_earcut,pyproj,zopfli tools/city/rim.py      # what lies around it
+node tools/light.mjs                                                                        # the light in the air, with `npm run dev` running
 ```
+
+The light belongs to the houses and lamps it was made for. When they change, the browser's console says so and the game works out its own until `tools/light.mjs` has run again.
 
 `tools/city/area.py` holds the borders of the area. Moving them is the first step towards more of Madrid; buildings with a known style are listed in `src/city/layout.ts`, landmarks in `src/city/landmarks.ts`. Great houses can be dressed with bays from Blender (`KITS` in `layout.ts`): the walls stay those of the cadastre, the bays are fitted to them. All other great houses of 1900 to 1950 are put together in code: `src/city/great.ts` throws a kind for each by its year (`TIMES`), if it can another than the house next door has, and the names on the roofs come from the made-up shop names in `src/city/signs.ts`.
 
@@ -102,7 +109,7 @@ Put these behind the address, and join them with `&`:
 | `cars=0`, `people=0` | Empties the streets; the usual numbers are 260 and 1000 |
 | `scale=1` | Fixed resolution, no automatic steps |
 
-`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window); `node tools/passes.mjs` with the same query tells what the graphics card spends its time on, pass by pass. `node tools/listen.mjs ride "on=Gran_Vía&demo=0.4" 12` records what the ride sounds like to `shots/ride.webm` and prints how loud each part is. Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
+`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window); `node tools/passes.mjs` with the same query tells what the graphics card spends its time on, pass by pass. `node tools/listen.mjs ride "on=Gran_Vía&demo=0.4" 12` records what the ride sounds like to `shots/ride.webm` and prints how loud each part is. `npm run build && node tools/start.mjs` tells how long the game takes to open and what the time goes into, `NET=100,30` the same over a line of 100 Mbit/s and 30 ms. Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
 
 `node tools/assets/posters.mjs` prints the street posters from photographs taken in the game. `uv run --with numpy python tools/assets/sound.py` fetches the recordings and cuts them into loops and single sounds; it needs ffmpeg.
 

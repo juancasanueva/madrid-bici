@@ -14,16 +14,23 @@ Objective: the city is on the screen much sooner, on the published site above al
 
 ## Tasks
 
-- [ ] **T1** (S2) `tools/start.mjs`: how long the game takes to open and what the time goes into; the numbers of today. Inline.
-- [ ] **T2** (S3, S7) The light ready made: a tool that writes it, a way to read it, the old way when it is missing. Inline.
-- [ ] **T3** (S4) Everything is asked for at once, in the order it is needed. Inline.
-- [ ] **T4** (S5) Numbers packed tighter: city, surroundings, great houses, street furniture, bicycle. Inline.
-- [ ] **T5** (S5, S7) Smaller pictures. Inline.
-- [ ] **T6** (S2, S6) Work taken off the way to the first picture: lamplight beside the main thread, the bicycle during the flight. Inline.
-- [ ] **T7** (S1–S7) README, all checks, the numbers afterwards. Inline.
+- [x] **T1** (S2) `tools/start.mjs`: how long the game takes to open and what the time goes into; the numbers of today. Inline. `22d4b73`
+- [x] **T2** (S3, S7) The light ready made: a tool that writes it, a way to read it, the old way when it is missing. Inline. `cf0f6df`
+- [x] **T3** (S4) Everything is asked for at once, in the order it is needed. Inline. `5d672cd`
+- [x] **T4** (S5) Numbers packed tighter: city, surroundings, great houses, street furniture, people, cars, bicycle. Inline. `b2dae9c`, `960cd53`
+- [x] **T5** (S5, S7) Smaller pictures. Inline. `fd5a147`
+- [x] **T6** (S2, S6) Work taken off the way to the first picture: lamplight, leaf shade and shop light beside the main thread, faster loops, shaders made while pictures are still coming. Inline. `b383cf0`, `aec5d64`, `fce27cd`
+- [x] **T7** (S1–S7) README, all checks, the numbers afterwards. Inline.
 
 ## Log
 
 - **L1** 2026-12-26, the user, to the question quoted in S1: "yes".
 - **L2** Where the time goes today (build of `f595f4b`, RX with 4 GB, 16 threads): 13.0 s and 12.6 s without a net. 0.1–4.5 s building the city on the main thread, 0.9 s lamplight on the main thread, 6.0 s light on the graphics card, 1.6 s shaders and first picture. On 100 Mbit/s, 30 ms: 18.7 s, the lamps are lit only after 10.6 s. 76 MB before the first picture in 48 files, one group after the other: leaves, street, clutter, cars, surroundings, great houses, people and cockpit each wait for the one before.
 - **L3** Largest files: great houses 8.8 MB (places and directions in full floats), people 7.4, photograph from the air 5.8, cockpit 5.7 (three of it JPEG), cars 5.4, reliefs 4.6, distances 4.3, ground 5.0, walls 2.8, roofs 2.8. Indices shrink to a quarter when written as differences.
+- **L4** T2: sky and thrown-back light of the air as three grey and colour pictures (1.8 MB), eight rounds smoothed; a stamp of houses, lamps and sun tells whether they belong to the city. Tests of `air.ts` were written together with the code, not before it. The others of this feature were red first, except where a rewrite had to keep an outcome: there the old outcome was compared (layout fingerprint, bytes of lamplight and marks).
+- **L5** T3 and T4: 13.0 to about 7 s without a net, 18.7 to 9.2 s on the line; 76 to 51 MB. Places are steps of 1 to 4 mm, directions of a hundredth; movements are turns in 16-bit numbers.
+- **L6** T5: AVIF at the same closeness to the originals as the WebP before is 27.2 to 19.1 MB for the pictures of the city, and unpacks as fast (307 against 299 ms for all of them at once). Park trees are still found in the old picture, so the same trees come out.
+- **L7** T6: lamplight (43.2 million numbers) and ground marks (21.6 million) from the workers equal those of the main thread to the last one; props, parked cars, lamps, crowns and all 713 meshes too. Layout fingerprint unchanged.
+- **L8** S6 done otherwise than planned. The bicycle weighs 1.7 MB and costs hardly any work; fetched during the flight it would save 0.1 s on 100 Mbit/s, and its shaders would halt the flight. Instead shaders are made while the last pictures still come: 0.25 s instead of 1.3 to 1.6 s from the last file to the first picture. Tried with a server that holds every picture back for 1.5 s: same pictures.
+- **L9** Old and new on the same quiet machine, 2026-12-26: without a net 12.5 to 4.1–5.0 s; 100 Mbit/s, 30 ms 19.1 to 5.3–6.1 s; 30 Mbit/s, 40 ms 32.4 to 12.7 s. A main thread four times as slow, another program drawing at the same time: 43.9 to 21.2 s. 75.8 to 43.1 MB before the first picture.
+- **L10** Pictures of 8 places at 2 hours and 3 from the saddle, old against new: brightness within 0.9 of 255, differences only in leaves, water, people and cars; two windows of a tower are lit differently. Pictures a second while riding and flying, both measured with another program drawing: 525 against 444 and 497 against 476 in nine seconds.
