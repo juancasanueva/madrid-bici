@@ -15,7 +15,7 @@ export const heaven = (hour: Hour) => ({ sky: `look/sky${hour === 'evening' ? '-
 
 export const needs = (hour: Hour): Job[] => [
   ...bytes('city/meta.json', 'look/look.json', 'city/places.json', 'city/town.json', 'city/blocks.bin.gz', 'city/paint.bin.gz'),
-  ...packs('city/terrain.bin.gz', 'city/walls.bin.gz', 'city/field.bin.gz', 'city/ground.bin.gz', 'city/roof.bin.gz', 'models/street.bin.gz', 'models/clutter.bin.gz', 'models/fleet.bin.gz', 'models/landmarks.bin.gz', 'models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz'),
+  ...packs('city/terrain.bin.gz', 'city/walls.bin.gz', 'city/field.bin.gz', 'city/ground.bin.gz', 'city/roof.bin.gz', 'models/street.bin.gz', 'models/clutter.bin.gz', 'models/fleet.bin.gz', 'models/landmarks.bin.gz', 'models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz'),
   ...bytes(heaven(hour).light),
   { path: 'models/people.bin.gz', kind: 'moves', half: small },
   ...bytes('city/rim.json', 'city/rim.trees.bin.gz'),
