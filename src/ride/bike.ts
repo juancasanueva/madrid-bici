@@ -9,7 +9,10 @@ export interface World {
   /** Round things near by that hold up a bicycle. */
   posts(x: number, z: number): Post[]
 }
-export interface Input { go: number; brake: number; steer: number; sprint: boolean }
+/** hold: brakes to a stand and stays there, whereas the brake held at a stand backs away. */
+export interface Input { go: number; brake: number; steer: number; sprint: boolean; hold?: boolean }
+/** Nobody rides now. */
+export const HOLD: Input = { go: 0, brake: 0, steer: 0, sprint: false, hold: true }
 
 const MASS = 96, G = 9.81, BASE = 1.08, SLIM = 0.38
 const approach = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt))
@@ -59,7 +62,8 @@ export class Bike {
     const push = Math.min(power / Math.max(v, 1.4), 150 + (input.sprint ? 70 : 0))
     const drag = 0.32 * v * v + (v > 0.02 ? 5.5 : 0)
     let a = (push - drag) / MASS - G * Math.sin(this.slope) * (v > 0.3 || input.go > 0 ? 0.62 : 0)
-    if (input.brake > 0) {
+    if (input.hold) a = Math.min(Math.max(-this.speed / dt, -3.4), 3.4)
+    else if (input.brake > 0) {
       if (this.speed > 0.15) a = -input.brake * 5.6
       else a = (-1.1 * input.brake - this.speed) * 3
     } else if (this.speed < 0) a = Math.max(a, -this.speed * 4)
