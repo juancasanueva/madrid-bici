@@ -26,5 +26,10 @@ export const dots = (whole: number) => (small ? whole / 2 : whole)
 /** So many steps sooner a halved picture is as coarse as the whole one. */
 export const sooner = small ? 1 : 0
 
+/** Sides of a round thing on a small screen: about three fifths. What has eight or fewer was meant to have corners and keeps them. */
+export const sides = (n: number, on = small) => (on && n > 8 ? Math.max(8, Math.round(n * 0.3) * 2) : n)
+/** The same for tubes, which are thinner: three are enough for the thinnest. */
+export const strands = (n: number, on = small) => (on ? Math.max(3, Math.ceil(n * 0.6)) : n)
+
 /** The same file for a small city. */
 export const lesser = (job: Job, on = small): Job => (on && job.path in LESSER ? { ...job, path: `small/${job.path}` } : job)

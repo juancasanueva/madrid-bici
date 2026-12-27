@@ -1,5 +1,6 @@
 /** The lamps of the Plaza de Oriente, black iron with a crown on every lantern: one on a tall fluted post along the garden, five on a candelabrum before the palace and the opera. */
 import type { Lamp } from '../../light/lamps'
+import { small } from '../../core/small'
 import { paint, type P3, type Shape } from '../shape'
 import { turned, type Thing } from '../thing'
 import { ORIGIN } from './places'
@@ -27,7 +28,7 @@ function lantern(s: Shape, u: number, v: number, w: number, k = 1) {
   for (const a of around(8, 0.5)) { const c = Math.cos(a), z = Math.sin(a), p = (r: number, y: number): P3 => [u + c * r * k, v + y * k, w + z * r * k]; s.tube([p(0.095, 0.95), p(0.118, 1), p(0.108, 1.045)], [0.017 * k, 0.012 * k, 0.003], IRON, 4) }
 }
 /** A star of flutes, one ring of the shaft. */
-const star = (r: number, y: number): P3[] => around(24).map((a, i) => { const d = i % 2 ? r * 0.86 : r; return [Math.cos(a) * d, y, -Math.sin(a) * d] })
+const star = (r: number, y: number): P3[] => around(small ? 14 : 24).map((a, i) => { const d = i % 2 ? r * 0.86 : r; return [Math.cos(a) * d, y, -Math.sin(a) * d] })
 /** The foot and the shaft, up to `top`; k: how stout. */
 function post(s: Shape, top: number, k: number) {
   s.lathe(([[0.27, -0.2], [0.27, 0.1], [0.24, 0.14], [0.2, 0.17], [0.18, 0.22], [0.165, 0.7], [0.19, 0.74], [0.19, 0.79], [0.15, 0.83], [0.12, 0.9], [0.135, 1.0], [0.125, 1.12], [0.1, 1.2], [0.115, 1.23], [0.115, 1.27], [0.085, 1.3]] as [number, number][]).map(([r, y]) => [r * k, y]), 16, IRON)
@@ -39,8 +40,8 @@ function post(s: Shape, top: number, k: number) {
 function arm(s: Shape, a: number) {
   const c = Math.cos(a), z = Math.sin(a), way = (line: [number, number][]) => line.map(([r, y]): P3 => [c * r, ARMS + y, z * r])
   s.tube(way([[0.05, -0.62], [0.2, -0.6], [0.38, -0.46], [0.56, -0.4], [0.74, -0.44], [0.87, -0.36], [REACH, -0.22], [REACH, -0.12]]), [0.034, 0.03, 0.028, 0.026, 0.026, 0.026, 0.024, 0.022], IRON, 6)
-  const roll = (r: number, y: number, size: number, from: number, turns: number, n = 14) => way(Array.from({ length: n + 1 }, (_, i): [number, number] => { const t = i / n, b = from + turns * Math.PI * 2 * t, d = size * (1 - t * 0.8); return [r + Math.cos(b) * d, y + Math.sin(b) * d] }))
-  s.tube(roll(0.24, -0.28, 0.18, -Math.PI * 0.5, 1.3), 0.018, IRON, 5).tube(roll(0.52, -0.56, 0.13, Math.PI * 0.5, -1.2), 0.015, IRON, 5).tube(roll(0.73, -0.28, 0.12, -Math.PI * 0.5, 1.2, 12), 0.014, IRON, 5)
+  const roll = (r: number, y: number, size: number, from: number, turns: number, n = small ? 9 : 14) => way(Array.from({ length: n + 1 }, (_, i): [number, number] => { const t = i / n, b = from + turns * Math.PI * 2 * t, d = size * (1 - t * 0.8); return [r + Math.cos(b) * d, y + Math.sin(b) * d] }))
+  s.tube(roll(0.24, -0.28, 0.18, -Math.PI * 0.5, 1.3), 0.018, IRON, 5).tube(roll(0.52, -0.56, 0.13, Math.PI * 0.5, -1.2), 0.015, IRON, 5).tube(roll(0.73, -0.28, 0.12, -Math.PI * 0.5, 1.2), 0.014, IRON, 5)
   // A round shield where the scrolls meet, with a leaf on each side.
   s.lathe([[0, ARMS - 0.52], [0.05, ARMS - 0.5], [0.062, ARMS - 0.44], [0.05, ARMS - 0.38], [0, ARMS - 0.36]], 8, IRON, c * 0.42, z * 0.42)
   lantern(s, c * REACH, ARMS, z * REACH, 0.9)

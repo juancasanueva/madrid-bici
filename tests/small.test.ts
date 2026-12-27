@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { handheld, LESSER, lesser } from '../src/core/small'
+import { handheld, LESSER, lesser, sides, strands } from '../src/core/small'
 
 const IPAD = { vendor: 'Apple Computer, Inc.', maxTouchPoints: 5 }, MAC = { vendor: 'Apple Computer, Inc.', maxTouchPoints: 0 }, PC = { vendor: 'Google Inc.', maxTouchPoints: 10 }, ANDROID = { vendor: 'Google Inc.', maxTouchPoints: 5 }
 describe('the small city', () => {
@@ -39,4 +39,13 @@ describe('every smaller picture', () => {
     const [w, h] = size(path)
     expect(size(`small/${path}`)).toEqual([w / by, h / by])
   })
+})
+
+describe('round things on a small screen', () => {
+  it('get fewer sides, but corners stay corners', () => {
+    expect([4, 6, 8].map((n) => sides(n, true))).toEqual([4, 6, 8])
+    for (const n of [10, 12, 16, 24, 40]) { expect(sides(n, true)).toBeLessThan(n); expect(sides(n, true)).toBeGreaterThanOrEqual(8); expect(sides(n, true) % 2).toBe(0) }
+    for (const n of [3, 4, 5, 6, 8, 14]) { expect(strands(n, true)).toBeGreaterThanOrEqual(3); expect(strands(n, true)).toBeLessThanOrEqual(n) }
+  })
+  it('stay as they are on a large one', () => { for (const n of [4, 9, 16, 40]) { expect(sides(n, false)).toBe(n); expect(strands(n, false)).toBe(n) } })
 })

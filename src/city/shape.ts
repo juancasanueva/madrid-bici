@@ -1,4 +1,5 @@
 /** Building in code: boxes, bars, tubes and things turned on a lathe, each put where the thing stands. */
+import { sides, strands } from '../core/small'
 import { geometry } from './models'
 import { band } from './strokes'
 
@@ -48,12 +49,13 @@ export class Shape {
     return this
   }
   /** A round tube along points, as thick all along or so thick at each. */
-  tube(points: P3[], thick: number | number[], paint: Paint, n = 6): this {
+  tube(points: P3[], thick: number | number[], paint: Paint, round = 6): this {
     // At a sharp corner one tube ends and the next one begins.
     for (let i = 1; i + 1 < points.length; i++) {
       const u = unit(sub(points[i], points[i - 1])), v = unit(sub(points[i + 1], points[i]))
-      if (u[0] * v[0] + u[1] * v[1] + u[2] * v[2] < 0.6) { const own = (a: number, b?: number) => (typeof thick === 'number' ? thick : thick.slice(a, b)); return this.tube(points.slice(0, i + 1), own(0, i + 1), paint, n).tube(points.slice(i), own(i), paint, n) }
+      if (u[0] * v[0] + u[1] * v[1] + u[2] * v[2] < 0.6) { const own = (a: number, b?: number) => (typeof thick === 'number' ? thick : thick.slice(a, b)); return this.tube(points.slice(0, i + 1), own(0, i + 1), paint, round).tube(points.slice(i), own(i), paint, round) }
     }
+    const n = strands(round)
     let side: P3 = [0, 0, 0]
     const rings = points.map((p, i) => {
       const a = points[Math.max(i - 1, 0)], b = points[Math.min(i + 1, points.length - 1)], on = unit(sub(b, a)), d = side[0] * on[0] + side[1] * on[1] + side[2] * on[2]
@@ -69,7 +71,8 @@ export class Shape {
     return this
   }
   /** Turned on a lathe: [metres from the axis, height] from below upwards; stretched to an oval by `deep`; `part` of the round: from 0.5 on it looks to the front. */
-  lathe(line: readonly (readonly [number, number])[], n: number, paint: Paint, u = 0, w = 0, deep = 1, [from, to]: readonly [number, number] = [0, 1]) {
+  lathe(line: readonly (readonly [number, number])[], round: number, paint: Paint, u = 0, w = 0, deep = 1, [from, to]: readonly [number, number] = [0, 1]) {
+    const n = sides(round)
     for (let i = 0; i + 1 < line.length; i++) {
       const [r0, y0] = line[i], [r1, y1] = line[i + 1], l = Math.hypot(r1 - r0, y1 - y0)
       if (l < 1e-6) continue
