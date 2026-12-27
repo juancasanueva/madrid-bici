@@ -415,31 +415,33 @@ FIGURES = {
 }
 
 
-def look(names):
+def look(names, figures=None):
+    """Each from four sides."""
     from PIL import Image
     rows = []
     for name in names:
-        c = FIGURES[name][0]()
+        c = (figures or FIGURES)[name][0]()
         rows.append(np.hstack([c.seen(t, 620) for t in (0.0, 0.8, -0.9, np.pi)]))
         print(name, c.d.shape)
     wide = max(r.shape[1] for r in rows)
     Image.fromarray(np.vstack([np.pad(r, ((0, 0), (0, wide - r.shape[1])), constant_values=40) for r in rows])).save(ROOT / "shots" / f"figure_{names[0]}.png")
 
 
-def shaped(name):
+def shaped(name, module):
     """The three finenesses of a figure in metres of the square."""
-    make, big, faces = FIGURES[name]
+    make, big, faces = __import__(module).FIGURES[name]
     out = make().skin(faces)
     for f in out:
         f["at"] = f["at"] * big
     return name, out
 
 
-def save():
+def save(figures, file):
+    """Shapes them all and packs them; figures: the list of a module named like the file."""
     from concurrent.futures import ProcessPoolExecutor
     import pack
     with ProcessPoolExecutor(4) as pool:
-        done = list(pool.map(shaped, FIGURES))
+        done = list(pool.map(shaped, figures, [file.split(".")[0]] * len(figures)))
     at, normal, shade, faces, things = [], [], [], [], []
     corners = first = 0
     for name, forms in done:
@@ -451,7 +453,7 @@ def save():
     # A millimetre, 63 steps of a normal and of the shade are finer than anybody sees.
     lists = dict(at=(np.concatenate(at).astype(np.float32), dict(grain=0.001)), normal=np.round(np.concatenate(normal) * 63).astype(np.int8), shade=np.round(np.concatenate(shade) * 63).astype(np.uint8), faces=np.concatenate(faces).astype(np.uint16))
     data = pack.squeezed(pack.packed(lists, dict(things=things)))
-    path = ROOT / "public" / "models" / "oriente.bin.gz"
+    path = ROOT / "public" / "models" / file
     path.write_bytes(data)
     print(path.name, len(data) // 1024, "KB")
 
@@ -460,4 +462,4 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["look"]:
         look(sys.argv[2:])
     else:
-        save()
+        save(FIGURES, "oriente.bin.gz")

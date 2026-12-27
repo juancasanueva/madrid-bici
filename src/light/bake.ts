@@ -27,6 +27,13 @@ import {
 const RES = small ? 1 : 2
 export const SKY = new THREE.Color(0.7, 0.79, 0.98)
 
+/** The land without anything on it, a little below the pavement. */
+export function bare({ grid, cols, rows }: Pick<City['land'], 'grid' | 'cols' | 'rows'>): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(W, H, cols - 1, rows - 1).rotateX(-Math.PI / 2), at = g.attributes.position
+  for (let i = 0; i < at.count; i++) at.setY(i, grid[i] - 0.3)
+  return g
+}
+
 export class Bake {
   readonly sun = shared(new THREE.Vector3(0, 1, 0))
   readonly sunColour = shared(new THREE.Color(1, 0.8, 0.55))
@@ -171,6 +178,9 @@ export class Bake {
     plain.outputNode = vec4(positionWorld.y, 0, 0, 1)
     const was = hide.map((o) => o.visible)
     hide.forEach((o) => (o.visible = false))
+    // Where the street is open or a monument stands there is no ground of the city: the bare land lies below, or the hole would count as height nought.
+    const land = new THREE.Mesh(bare(this.city.land))
+    scene.add(land)
     const before = { background: scene.background, override: scene.overrideMaterial, tone: renderer.toneMapping }
     scene.background = null
     scene.overrideMaterial = plain
@@ -186,6 +196,8 @@ export class Bake {
     scene.overrideMaterial = before.override
     scene.background = before.background
     hide.forEach((o, i) => (o.visible = was[i]))
+    scene.remove(land)
+    land.geometry.dispose()
   }
 
   /** What burns in the evening. anew: the light is worked out here, whatever lies ready. */

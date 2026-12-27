@@ -14,5 +14,7 @@ export const LINES: readonly (readonly (readonly [number, number])[])[] = [
   [[-888.4, -542.6], [-850.9, -554.4], [-831, -561.4], [-812, -568.6], [-794.4, -574.1]],
   [[-850.8, -611.2], [-860, -617.6]], [[-812.8, -637.5], [-809, -652], [-801, -668], [-801, -686]], [[-782.4, -612.4], [-742, -607]], [[-794.4, -574.1], [-787, -561.5]],
 ]
+/** The middle of the monument to Cervantes, and which way he looks: to the south-west. */
+export const MONUMENT = { x: -849.75, z: -572.7, turn: 0.9617 }
 /** The middle of the brown path for bicycles on the north side. */
 export const TRACK = [[-789, -696.2], [-802, -689.7], [-806.4, -683.5], [-812.6, -676.3], [-884.9, -624.3], [-933.7, -590.1], [-970.7, -566], [-981.8, -556.5]] as const

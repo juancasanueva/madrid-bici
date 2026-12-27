@@ -1,4 +1,4 @@
-/** Statues of marble, stone and bronze: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
+/** Statues of marble, stone and bronze, of the Plaza de Oriente and the Plaza de España: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
 import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../../core/herd'
 import { packed, type Pack } from '../../core/load'
@@ -19,17 +19,24 @@ export const OF = {
   /** Of the monument to a corporal in the garden to the north. */
   sandstone: { tone: [0.6, 0.515, 0.375], rough: 0.88, metal: 0, grime: 0.95 },
   bronze: { tone: [0.075, 0.082, 0.07], rough: 0.5, metal: 0.62, grime: 0.95 },
+  /** Bronze nearly black, with a breath of green. */
+  patina: { tone: [0.05, 0.082, 0.066], rough: 0.52, metal: 0.45, grime: 0.42 },
   /** Bronze gone green. */
   verdigris: { tone: [0.13, 0.2, 0.155], rough: 0.66, metal: 0.3, grime: 0.9 },
 } as const
 export type Stuff = keyof typeof OF
 
-export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_f', 'horse', 'lion', 'god', 'god_child', 'mask', 'relief_a', 'relief_b', 'frieze', 'trophy', 'soldier', 'glory', 'fray_a', 'fray_b', 'bust', 'reaching'] as const
+export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_f', 'horse', 'lion', 'god', 'god_child', 'mask', 'relief_a', 'relief_b', 'frieze', 'trophy', 'soldier', 'glory', 'fray_a', 'fray_b', 'bust', 'reaching',
+  // About Cervantes, from the pack of the Plaza de España.
+  'cervantes', 'quixote', 'sancho', 'dulcinea', 'aldonza', 'literature', 'resting', 'warrior', 'gypsy', 'rogues', 'helm', 'plume', 'jar', 'arms'] as const
+/** Where they are kept. */
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean }
 
 /** Up to which distance the fine and the middling form are drawn, and from where on nobody sees it at all, metres. */
-const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260], glory: [15, 46, 420], fray_a: [14, 42, 300], fray_b: [14, 42, 300], bust: [9, 28, 220], reaching: [9, 28, 220] }
+const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260], glory: [15, 46, 420], fray_a: [14, 42, 300], fray_b: [14, 42, 300], bust: [9, 28, 220], reaching: [9, 28, 220],
+  cervantes: [28, 85, 700], quixote: [26, 80, 600], sancho: [26, 80, 600], dulcinea: [18, 55, 450], aldonza: [18, 55, 450], literature: [18, 55, 450], resting: [16, 50, 400], warrior: [16, 50, 400], gypsy: [24, 75, 500], rogues: [24, 75, 500], helm: [16, 70, 700], plume: [16, 70, 700], jar: [16, 70, 700], arms: [10, 40, 400] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
@@ -98,7 +105,7 @@ function paint(light: Light, view: View) {
 
 /** All statues of the list in one herd. */
 export async function buildFigures(light: Light, list: Figure[]): Promise<Herd> {
-  const least = small ? 1 : 0, shapes = forms(await packed('models/oriente.bin.gz'), least), { records, of } = rows(list, shapes)
+  const least = small ? 1 : 0, shapes = new Map((await Promise.all(PACKS.map(packed))).flatMap((pack) => [...forms(pack, least)])), { records, of } = rows(list, shapes)
   const kinds: Kind[] = FIGURES.map((name) => ({ name, shapes: shapes.get(name)!, until: (UNTIL[name] ?? KING).slice(least), shadow: 1 }))
   const herd = new Herd(kinds, records, of, 4, (read) => read(3), (view) => { const m = paint(light, view); return kinds.map(() => [m]) })
   herd.group.name = 'figures'

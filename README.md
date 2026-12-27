@@ -96,7 +96,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/ui` | Map, street names, speed, sights and settings. What is set there is kept in the browser (`settings.ts`) |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
 | `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle, the painting and the letters of the title page |
-| `tools/figures` | Python: the statues, shaped out of distance formulas after photographs of the real ones, in three finenesses each. `oriente.py` writes `public/models/oriente.bin.gz` |
+| `tools/figures` | Python: the statues, shaped out of distance formulas after photographs of the real ones, in three finenesses each. `oriente.py` writes `public/models/oriente.bin.gz`, `espana.py` those about Cervantes |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks, and what Blender exports from them; `tools/assets/pack.py` turns the exports into the files of the game |
 | `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file, and `tools/assets/mend.py`, run after it, puts right a few faces the export gets wrong. `clutter.py` makes the kiosks, plants and other small things |
 
