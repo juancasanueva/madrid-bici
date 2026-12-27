@@ -71,3 +71,13 @@ describe('a magnolia', () => {
     expect(Math.max(...wood) - Math.min(...wood)).toBeGreaterThan(3)
   })
 })
+
+describe('a cedar', () => {
+  const planted = plant([5, 5, 8, 15], 1, { ...open, tag: 4 }), { spec, seed } = SPECIES[planted.kind], forms = grow(seed, spec)
+  it('grows where it is known, as high as it is known to be', () => { expect(name(planted)).toBe('cedar'); expect(spec.high * planted.size).toBeCloseTo(15, 0) })
+  it('is widest low down and ends in a point', () => {
+    const p = forms[0].attributes.position, own = forms[0].attributes.own, far = (a: number, b: number) => { let most = 0; for (let i = 0; i < p.count; i++) if (own.getX(i) === 1 && p.getY(i) > a * spec.high && p.getY(i) < b * spec.high) most = Math.max(most, Math.hypot(p.getX(i), p.getZ(i))); return most }
+    expect(far(0.2, 0.4)).toBeGreaterThan(5); expect(far(0.6, 0.7)).toBeLessThan(far(0.2, 0.4) * 0.8); expect(far(0.93, 1.05)).toBeLessThan(4.2)
+  })
+  it('costs no more than the others', () => { const sizes = forms.map((f) => f.index!.count / 3); expect(sizes[0]).toBeLessThan(9000); expect(sizes[1]).toBeLessThan(sizes[0] * 0.5); expect(sizes[2]).toBeLessThan(sizes[1] * 0.4) })
+})

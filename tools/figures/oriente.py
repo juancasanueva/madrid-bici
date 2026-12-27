@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
 from clay import Clay, along, rot, steps  # noqa: E402
@@ -422,7 +423,9 @@ def look(names, figures=None):
     for name in names:
         c = (figures or FIGURES)[name][0]()
         rows.append(np.hstack([c.seen(t, 620) for t in (0.0, 0.8, -0.9, np.pi)]))
-        print(name, c.d.shape)
+        # Pieces that hang on nothing would be left out.
+        solid, many = ndimage.label(c.d < 0)
+        print(name, c.d.shape, "loose:", np.sort(np.bincount(solid.ravel())[1:])[:-1][-6:])
     wide = max(r.shape[1] for r in rows)
     Image.fromarray(np.vstack([np.pad(r, ((0, 0), (0, wide - r.shape[1])), constant_values=40) for r in rows])).save(ROOT / "shots" / f"figure_{names[0]}.png")
 

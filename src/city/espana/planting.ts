@@ -1,4 +1,4 @@
-/** Grasses, shrubs and flowers in the beds of the Plaza de España, each plant a small thing of its own. */
+/** Grasses, shrubs and flowers in the beds of the Plaza de España and the Plaza de Cibeles, each plant a small thing of its own. */
 import * as THREE from 'three/webgpu'
 import { dice } from '../../core/dice'
 import { small } from '../../core/small'
@@ -13,7 +13,7 @@ export interface Plant { x: number; y: number; z: number; turn: number; size: nu
 interface Ground { tag: number; at: (x: number, z: number) => number }
 
 /** Metres from plant to plant, and from the outline to the first of them: the edge of stone lies between. */
-const APART = small ? 0.84 : 0.52, IN: Record<Bed[0], number> = { lawn: 0, shrub: 0.72, meadow: 0.75, bank: 0.3, row: 0.25 }
+const APART = small ? 0.84 : 0.52, IN: Record<Bed[0], number> = { lawn: 0, shrub: 0.72, meadow: 0.75, bank: 0.3, row: 0.25, flower: 0.13 }
 /** Side of the squares they are drawn in, and how far off the last ones are seen. */
 const PLOT = 16, SEEN = small ? 70 : 150, SOIL = 14, LAWN = 4
 
@@ -28,20 +28,23 @@ export function within(edge: readonly (readonly [number, number])[], x: number, 
   return inside ? near : -near
 }
 
+/** Bedding plants stand mixed: mostly white, with violet, yellow and red between them in loose drifts. */
+const pansy = (x: number, z: number, chance: number) => (chance < 0.5 ? 0.2 : noiseAt(x * 0.5 + 3, z * 0.5 + 9) < 0.5 ? (chance < 0.86 ? 0.58 : 0.46) : chance < 0.8 ? 0.8 : 0.46)
+
 /** All plants of a bed by their kind: grasses, shrubs, flowers. The same for everybody. */
 export function sown([kind, edge]: Bed, floor: Ground, apart = APART): [Plant[], Plant[], Plant[]] {
   const out: [Plant[], Plant[], Plant[]] = [[], [], []]
   if (kind === 'lawn') return out
-  const xs = edge.map((p) => p[0]), zs = edge.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), r = dice(Math.abs(Math.round(x0 * 31 + z0 * 17))), step = kind === 'meadow' ? apart * 1.35 : apart
+  const xs = edge.map((p) => p[0]), zs = edge.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), r = dice(Math.abs(Math.round(x0 * 31 + z0 * 17))), step = kind === 'meadow' ? apart * 1.35 : kind === 'flower' ? apart * 0.6 : apart
   for (let a = 0; x0 + a * step < Math.max(...xs); a++) for (let b = 0; z0 + b * step < Math.max(...zs); b++) {
     const x = x0 + (a + (b % 2) / 2 + r.range(-0.3, 0.3)) * step, z = z0 + (b + r.range(-0.3, 0.3)) * step, chance = r.next(), turn = r.next() * 6.283, bare = r.next(), hue = noiseAt(x * 0.13 + 7, z * 0.13 + 33)
     if (within(edge, x, z) < IN[kind]) continue
     const y = floor.at(x, z)
     if (floor.tag !== SOIL && floor.tag !== LAWN) continue
-    const what = kind === 'row' ? 1 : kind === 'meadow' ? (chance < 0.12 ? 2 : 0) : growing(noiseAt, x, z)
+    const what = kind === 'row' ? 1 : kind === 'flower' ? 2 : kind === 'meadow' ? (chance < 0.12 ? 2 : 0) : growing(noiseAt, x, z)
     // Here and there one has not taken.
-    if (kind !== 'row' && bare < 0.12) continue
-    out[what].push({ x, y, z, turn, size: (kind === 'row' ? 1.5 : 1) * (0.72 + chance * 0.62), chance, hue })
+    if (kind !== 'row' && kind !== 'flower' && bare < 0.12) continue
+    out[what].push({ x, y, z, turn, size: (kind === 'row' ? 1.5 : 1) * (0.72 + chance * 0.62), chance, hue: kind === 'flower' ? pansy(x, z, bare) : hue })
   }
   return out
 }
@@ -75,7 +78,7 @@ function tuft(blades: number, thick = small ? 0.011 : 0.0075) {
 }
 
 /** A dome of single leaves about a dark core; with flowers above it, if any. */
-function bush(leaves: number, wide: number, high: number, long: number, tone: readonly number[], flowers: number) {
+function bush(leaves: number, wide: number, high: number, long: number, tone: readonly number[], flowers: number, petal = 1) {
   const l = new Leaves(), r = dice(23 + flowers), at = (a: number, b: number, k: number) => [Math.cos(a) * Math.cos(b) * wide * k, high * (0.12 + 0.88 * Math.sin(b)) * k, Math.sin(a) * Math.cos(b) * wide * k]
   const dark = tone.map((v) => v * 0.3), n = 6, core = leaves > 90 ? 0.6 : 0.76
   const low = Array.from({ length: n }, (_, i) => l.corner(at((i / n) * 6.283, -0.1, core), [Math.cos((i / n) * 6.283), 0.2, Math.sin((i / n) * 6.283)], dark, -1)), mid = Array.from({ length: n }, (_, i) => l.corner(at(((i + 0.5) / n) * 6.283, 0.75, core), [Math.cos(((i + 0.5) / n) * 6.283) * 0.6, 0.8, Math.sin(((i + 0.5) / n) * 6.283) * 0.6], dark, -1)), top = l.corner([0, high * core, 0], [0, 1, 0], dark, -1)
@@ -90,7 +93,7 @@ function bush(leaves: number, wide: number, high: number, long: number, tone: re
     l.idx.push(e, f, g, e, g, h)
   }
   for (let i = 0; i < flowers; i++) {
-    const a = i * 2.39996 + 0.7, b = Math.asin(0.25 + 0.72 * ((i + 0.5) / flowers)), p = at(a, b, r.range(1.02, 1.3)), size = r.range(0.013, 0.024) * (flowers > 20 ? 1 : 1.6), lean = [Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45], c = [1, 1, 1].map(() => r.range(0.75, 1))
+    const a = i * 2.39996 + 0.7, b = Math.asin(0.25 + 0.72 * ((i + 0.5) / flowers)), p = at(a, b, r.range(1.02, 1.3)), size = r.range(0.013, 0.024) * (flowers > 20 ? 1 : 1.6) * petal, lean = [Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45], c = [1, 1, 1].map(() => r.range(0.75, 1))
     // Five petals make a flat star with its middle a little lower.
     const middle = l.corner(p, lean, c.map((v) => v * 0.6), 1), rim = Array.from({ length: 5 }, (_, k) => { const t = (k / 5) * 6.283 + a; return l.corner([p[0] + Math.cos(t) * size, p[1] + size * 0.3 - (Math.cos(t) * Math.cos(a) + Math.sin(t) * Math.sin(a)) * size * 0.4, p[2] + Math.sin(t) * size], lean, c, 1) })
     for (let k = 0; k < 5; k++) l.idx.push(middle, rim[(k + 1) % 5], rim[k])
@@ -106,13 +109,13 @@ export class Planting {
 
   constructor(beds: Bed[], floor: Ground, light: Light) {
     this.group.name = 'planting'
-    const far = small ? [tuft(12), bush(26, 0.36, 0.42, 0.13, GROWTH.shrub, 0), bush(16, 0.3, 0.3, 0.13, GROWTH.bloom, 7)] : [tuft(24), bush(56, 0.36, 0.44, 0.15, GROWTH.shrub, 0), bush(36, 0.3, 0.3, 0.13, GROWTH.bloom, 11)]
+    const far = small ? [tuft(12), bush(26, 0.36, 0.42, 0.13, GROWTH.shrub, 0), bush(16, 0.3, 0.3, 0.13, GROWTH.bloom, 7), bush(9, 0.27, 0.2, 0.15, LEAVES, 12, 1.7)] : [tuft(24), bush(56, 0.36, 0.44, 0.15, GROWTH.shrub, 0), bush(36, 0.3, 0.3, 0.13, GROWTH.bloom, 11), bush(16, 0.27, 0.2, 0.12, LEAVES, 20, 1.45)]
     // Close by every leaf is seen.
-    const near = [tuft(46), bush(420, 0.36, 0.44, 0.058, GROWTH.shrub, 0), bush(260, 0.3, 0.3, 0.052, GROWTH.bloom, 46)]
+    const near = [tuft(46), bush(420, 0.36, 0.44, 0.058, GROWTH.shrub, 0), bush(260, 0.3, 0.3, 0.052, GROWTH.bloom, 46), bush(110, 0.27, 0.19, 0.055, LEAVES, 26, 1.75)]
     // Far off a leaf is three points wide: fewer of them, each as large as three, look the same.
-    const last = [tuft(9, 0.017), bush(20, 0.37, 0.44, 0.24, GROWTH.shrub, 0), bush(13, 0.31, 0.3, 0.21, GROWTH.bloom, 5)], shapes = small ? [far] : [near, far, last]
+    const last = [tuft(9, 0.017), bush(20, 0.37, 0.44, 0.24, GROWTH.shrub, 0), bush(13, 0.31, 0.3, 0.21, GROWTH.bloom, 5), bush(6, 0.28, 0.2, 0.2, LEAVES, 9, 1.9)], shapes = small ? [far] : [near, far, last]
     const plots = new Map<string, Plant[]>(), material = growth(light)
-    for (const bed of beds) sown(bed, floor).forEach((list, kind) => { for (const p of list) { const key = `${kind},${Math.floor(p.x / PLOT)},${Math.floor(p.z / PLOT)}`, had = plots.get(key); had ? had.push(p) : plots.set(key, [p]) } })
+    for (const bed of beds) sown(bed, floor).forEach((list, own) => { const kind = bed[0] === 'flower' ? 3 : own; for (const p of list) { const key = `${kind},${Math.floor(p.x / PLOT)},${Math.floor(p.z / PLOT)}`, had = plots.get(key); had ? had.push(p) : plots.set(key, [p]) } })
     this.count = [...plots.values()].reduce((n, l) => n + l.length, 0)
     for (const [key, list] of plots) {
       const [kind, i, j] = key.split(',').map(Number), r = dice(list.length + i * 7 + j)
@@ -148,6 +151,8 @@ export class Planting {
     }
   }
 }
+/** Of pansies, low and full of flowers. */
+const LEAVES = [0.06, 0.115, 0.03] as const
 /** Up to here every leaf is drawn, and up to there every third. */
 const CLOSE = 5, MIDDLE = 36
 /** Which part of them is drawn so far off; the shader lets the last ones sink into the ground. */

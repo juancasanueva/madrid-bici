@@ -157,6 +157,7 @@ export const pieces: Thing = {
     for (const [x, z, wide, high, seed] of LOOPS) s.stand(x, ground(x, z), z).tube(loop(wide, high, seed), 0.05, BRIGHT, 8)
     below(s, ground); lawn(s, ground); cage(s, ground); stele(s, ground); gratings(s, ground); playground(s, ground); pole(s, ground)
   },
+  flags: (ground) => [{ x: POLE.x, y: ground(POLE.x, POLE.z) + POLE.high - 0.25, z: POLE.z, way: [-0.8, 0.6], long: 4.1 }],
   leafy(s, ground) {
     s.stand(0, 0, 0, 0)
     const y = ground(GROVE.x, GROVE.z) + 0.5

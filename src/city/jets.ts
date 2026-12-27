@@ -20,7 +20,6 @@ export const fall = (a: Point, b: Point, share = 1, fine = false): Jet => ({ a, 
 
 /** Rings of jets as they stand in the models: how many, from which ellipse to which, how high above the foot, how high they leap. */
 const RINGS: Record<string, { n: number; from: [number, number]; to: [number, number]; up: number; top: number }> = {
-  cibeles: { n: 10, from: [4.35, 6.3], to: [2.75, 4.45], up: 0.75, top: 1.75 },
   neptuno: { n: 12, from: [6.6, 6.6], to: [4.1, 4.1], up: 0.7, top: 2.1 },
 }
 /** Round basins as wide as this have a jet of their own. */

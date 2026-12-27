@@ -204,9 +204,9 @@ export const GREAT: Record<number, Kit[]> = {
   [PART.capitol]: storeys(3.6, [one('cap_shop', 6.6)], [one('cap_floor', 3.55)], [one('cap_head', 4)]),
   [PART.capitolProw]: storeys(2.4, [one('cap_base', 6.6)], [one('cap_ribbon', 3.55)], [one('cap_crown', 4.6)], { round: true }), [PART.capitolTop]: storeys(2.4, [], [one('cap_ribbon_b', 3.55)], [one('cap_crown', 4.6)], { round: true }),
   [PART.telefonica]: storeys(3.4, [one('tel_base', 9.4)], [one('tel_floor', 3.68)], [one('tel_head', 6.4)]),
-  [PART.cibWing]: [{ over: 0, bays: ['cib_bay'], pier: ['cib_pier', 1.8], high: 20.8, wide: 4.5 }], [PART.cibAttic]: storeys(4.5, [], [one('cib_attic', 8.5)], []), [PART.cibModel]: WHOLE,
-  // By their numbers in HOUSE: Banco de España, Metrópolis, Casa de Correos.
-  2: storeys(4.6, [one('ban_low', 13.8)], [], [one('ban_high', 6.7)], { over: 19 }), 5: [{ over: 25, bays: [], high: 0, wide: 1 }, { over: 20, bays: ['met_bay'], high: 23.1, wide: 4.2 }], 7: [{ over: 10, bays: ['cor_a', 'cor_b'], high: 19.4, wide: 4.6 }],
+  [PART.cibWing]: [{ over: 0, bays: ['cib_bay'], pier: ['cib_pier', 1.8], high: 20.8, wide: 4.5 }],
+  // By their numbers in HOUSE: Metrópolis, Casa de Correos.
+  5: [{ over: 25, bays: [], high: 0, wide: 1 }, { over: 20, bays: ['met_bay'], high: 23.1, wide: 4.2 }], 7: [{ over: 10, bays: ['cor_a', 'cor_b'], high: 19.4, wide: 4.6 }],
   [PART.bellas]: storeys(4.8, [one('bel_low', 25)], [], []), [PART.bellasStep]: storeys(4.8, [one('bel_low', 25)], [one('bel_step', 8.3)], []), [PART.bellasTower]: WHOLE,
   [PART.cerLow]: storeys(4, [one('cer_low', 19.6)], [], []), [PART.cerTop]: storeys(4, [one('cer_low', 22)], [], [one('cer_high', 6)]),
   [PART.bibWing]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibPavilion]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibMiddle]: WHOLE, [PART.opera]: WHOLE,

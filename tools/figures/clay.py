@@ -208,6 +208,9 @@ class Clay:
         if many > 1:
             sizes = np.bincount(solid.ravel())
             sizes[0] = 0
+            lost = np.sort(sizes)[:-1]
+            if lost.max() > sizes.max() * 0.004:
+                print("LOST: loose pieces of", [int(n) for n in lost[lost > sizes.max() * 0.004]], "beside", int(sizes.max()), flush=True)
             d = np.where((solid > 0) & (solid != sizes.argmax()), self.cell, d)
         v, f, _, _ = marching_cubes(d, 0.0)
         out = []

@@ -25,6 +25,8 @@ export class Shape {
 
   /** What follows is built from here: u to the right, up, and out to the front; turn as in the façades. */
   stand(x: number, y: number, z: number, turn = 0) { this.x = x; this.y = y; this.z = z; this.c = Math.cos(turn); this.s = Math.sin(turn); return this }
+  /** Which way the front looks of what is built now. */
+  get turn() { return Math.atan2(this.s, this.c) }
   place([u, v, w]: P3): P3 { return [this.x + u * this.c - w * this.s, this.y + v, this.z + u * this.s + w * this.c] }
   private way([u, v, w]: P3): P3 { return [u * this.c - w * this.s, v, u * this.s + w * this.c] }
 
