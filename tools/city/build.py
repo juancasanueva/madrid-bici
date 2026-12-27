@@ -51,7 +51,7 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
          ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486), ("hotel", -770, -505),
          ("linares", 890, -190), ("buenavista", 676, -255)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
-STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,), "banco": (5, 7.5, 12, 14, 20.5, 20.5, 24)}
+STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
 PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia", "opera"]
 FIRST_PART = 40

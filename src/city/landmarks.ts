@@ -46,7 +46,6 @@ export const SPOTS: Spot[] = [
   { name: 'debod', x: -1284.6, z: -669.9, turn: facing(0.966, -0.26) },
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
   { name: 'tor_mast', x: -818, z: -711, turn: 0.5, roof: PART.torreTop }, { name: 'capitol', x: -331, z: -248.4, turn: facing(1, 0), roof: PART.capitolTop },
-  { name: 'ban_corner', ...before(725.2, -88.7, 0.69, -0.72)(0, 0.75), clear: 6.2, floor: HOUSE.banco, deep: 3 }, { name: 'ban_corner', ...before(583.1, -56.4, -0.81, -0.58)(0, 0.75), clear: 6.2, floor: HOUSE.banco, deep: 3 },
   { name: 'met_drum', x: 444, z: -77.2, turn: facing(1, 0.1), floor: HOUSE.metropolis }, { name: 'cor_front', ...before(-109.8, 168.7, -0.115, -0.993)(0, 0.45), clear: 2.4, floor: HOUSE.correos, deep: 2.5 },
   { name: 'bel_tower', ...ARTS(8.9, -16.25), roof: PART.bellas }, { name: 'bel_minerva', ...ARTS(-10.4, -9.4), roof: PART.bellasStep },
   { name: 'cer_corner', ...before(580.5, -118.1, 0.8, 0.6)(0, 0.75), clear: 3.6, floor: PART.cerLow, deep: 3 }, { name: 'bib_front', ...before(1055.8, -618.6, -0.942, -0.336)(0, 0.1), floor: PART.bibWing, deep: 5 },

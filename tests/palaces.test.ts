@@ -1,6 +1,8 @@
 import { Triangle, Vector3 } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as house from '../src/city/cibeles/linares'
+import { bank, beside as before, RAILS } from '../src/city/cibeles/bank'
+import * as money from '../src/city/cibeles/bank/plan'
 import * as buena from '../src/city/cibeles/buenavista'
 import { palace } from '../src/city/cibeles/palace'
 import * as post from '../src/city/cibeles/palace/plan'
@@ -33,6 +35,7 @@ const ALL: { name: string; thing: Thing; foot: number; hull: Spot[]; top: number
   { name: 'linares', thing: house.linares, foot: house.FOOT, hull: house.OUTLINE, top: 22.6, reach: 6.5, street: house.HULL.slice(0, 6), windows: 45 },
   { name: 'buenavista', thing: buena.buenavista, foot: buena.FOOT, hull: buena.HULL, top: buena.RIDGE, reach: 3, street: buena.HULL, windows: 200 },
   { name: 'cibeles', thing: palace, foot: post.FOOT, hull: post.HULL, top: post.TOP, reach: 6, street: post.HULL, windows: 400, most: 180, out: 5 },
+  { name: 'banco', thing: bank, foot: money.FOOT, hull: money.HULL, top: 32, reach: 3, street: money.HULL, windows: 250, most: 235 },
 ]
 const shapes = new Map<string, Shape>(), figures = new Map<string, Figure[]>()
 beforeAll(() => { for (const { name, thing } of ALL) { const s = new Shape(); thing.build(s, ground); shapes.set(name, s); figures.set(name, thing.figures?.(ground) ?? []) } })
@@ -56,13 +59,14 @@ describe('the palaces about the Plaza de Cibeles', () => {
       expect(low, `${name} from ${a}`).toBeLessThan(Math.min(...along))
     })
   })
-  it('hide the plain blocks of the records', () => {
-    for (const { name, foot } of ALL) for (const mark of (marks as { house?: string; part?: string; high: number; foot?: number; ring: number[][] }[]).filter((m) => m.house === name && m.part === 'opera')) {
+  it('hide the plain blocks of the records, or those in their courts lie lower than those that are hidden', () => {
+    for (const { name, foot } of ALL) { let hidden = 0; for (const mark of (marks as { house?: string; part?: string; high: number; foot?: number; ring: number[][] }[]).filter((m) => m.house === name && m.part === 'opera')) {
       expect(mark.foot, name).toBe(foot)
+      if (name === 'banco' && mark.ring.every(([x, z]) => money.HULL.every((p, i) => beside(p, money.HULL[(i + 1) % money.HULL.length], x, z) > 15))) { expect(mark.high).toBeLessThan(hidden); continue }
       const { pos } = shapes.get(name)!; let high = -Infinity
       for (let i = 0; i < pos.length; i += 3) if (outside(mark.ring as Spot[], pos[i], pos[i + 2]) < 1.8) high = Math.max(high, pos[i + 1] - foot)
-      expect(high, `${name} ${mark.high}`).toBeGreaterThan(mark.high)
-    }
+      expect(high, `${name} ${mark.high}`).toBeGreaterThan(mark.high); hidden = Math.max(hidden, mark.high)
+    } }
   })
   it('have many windows, each with a number of its own', () => {
     for (const { name, windows } of ALL) { const { feel, tone } = shapes.get(name)!, seen = new Set<number>(); for (let i = 0; i < feel.length; i += 4) if (feel[i + 3] === 6) seen.add(tone[(i / 4) * 3 + 2]); expect(seen.size, name).toBeGreaterThan(windows) }
@@ -140,4 +144,37 @@ describe('the Palacio de Cibeles', () => {
     const plain = (marks as { house?: string; part?: string; ring: number[][] }[]).filter((m) => m.house === 'cibeles' && m.part === 'opera').map((m) => m.ring as Spot[])
     for (const p of [inArcade(18, -4.5), inArcade(7, -2), inArcade(30, -4.9), [MIDDLE.x + 0.782, MIDDLE.z + 0.624] as Spot]) for (const ring of plain) expect(inside(ring, ...p), `${p}`).toBe(false)
   })
+})
+
+describe('the Banco de España', () => {
+  const { WALLS, PARTS, FOOT, FLOOR, PARAPET } = money, SQUARE = 5, WEST = 10, named = (name: string) => figures.get('banco')!.filter((f) => f.name === name)
+  /** Where something stands before a wall: along it, and out from it. */
+  const on = (wall: number, f: { x: number; z: number }): Spot => { const { left: [x, z], turn } = WALLS[wall], [dx, dz] = [f.x - x, f.z - z]; return [dx * Math.cos(turn) + dz * Math.sin(turn), dz * Math.cos(turn) - dx * Math.sin(turn)] }
+  const plain = (marks as { house?: string; part?: string; ring: number[][] }[]).filter((m) => m.house === 'banco' && m.part === 'opera').map((m) => m.ring as Spot[])
+  it('goes all the way round, one stretch after the other', () => {
+    PARTS.forEach((list, i) => { let u = 0; for (const p of list) { expect(p.from, `wall ${i}`).toBeCloseTo(u, 5); expect(p.to).toBeGreaterThan(p.from); u = p.to } expect(u, `wall ${i}`).toBeCloseTo(WALLS[i].long, 5) })
+    const kinds = (wall: number) => PARTS[wall].filter((p) => p.kind !== 'bare').map((p) => (p.kind === 'arches' ? p.many : p.kind))
+    expect(kinds(4)).toEqual(['pavilion', 13, 'middle', 13, 'pavilion']); expect([6, 7, 8].flatMap(kinds)).toEqual(['pavilion', 9, 'middle', 9, 'pavilion'])
+  })
+  it('has the clock between two winged children over the corner of the square, the arms over the one in the west and over both middles', () => {
+    const half = WALLS[SQUARE].long / 2, children = [...named('genius_a'), ...named('genius_b')].map((f) => on(SQUARE, f)[0] - half); expect(children).toHaveLength(2); expect(children[0]).toBeCloseTo(-children[1], 3)
+    const arms = named('wealth'); expect(arms).toHaveLength(3); expect(on(WEST, arms.find((f) => Math.abs(on(WEST, f)[1]) < 1)!)[0]).toBeCloseTo(WALLS[WEST].long / 2, 2)
+    for (const f of [...arms, ...named('genius_a')]) expect(f.y - FOOT).toBeGreaterThan(PARAPET)
+  })
+  it('carries the ball of gold on its iron tower, behind the clock and higher than anything beside it', () => {
+    const { pos } = shapes.get('banco')!; let high = 0
+    for (let i = 0; i < pos.length; i += 3) { const [u, w] = on(SQUARE, { x: pos[i], z: pos[i + 2] }); if (Math.abs(u - WALLS[SQUARE].long / 2) < 1.1 && w < -2.3 && w > -4.5) high = Math.max(high, pos[i + 1] - FOOT) }
+    expect(high).toBeGreaterThan(29); expect(high).toBeLessThan(31)
+  })
+  it('shows a carved panel, a head in a ring and a crowned head on both piers of both corners', () => {
+    for (const wall of [SQUARE, WEST]) for (const name of ['pillar', 'medusa']) { const list = named(name).map((f) => on(wall, f)).filter(([u, w]) => Math.abs(w) < 1 && u > 0 && u < WALLS[wall].long).map(([u]) => u - WALLS[wall].long / 2).sort((a, b) => a - b); expect(list, name).toHaveLength(2); expect(list[0]).toBeCloseTo(-list[1], 3) }
+    expect(named('medal_a').length).toBe(named('medal_b').length); expect(named('maid').length).toBeGreaterThan(8)
+  })
+  it('keeps everybody behind the railing before its arches, and leaves its doors free', () => {
+    expect(RAILS).toHaveLength(4)
+    for (const { wall, from, to } of RAILS) for (let u = from; u <= to; u += 0.25) { const [x, z] = before(wall, u, 1.75); expect(bank.posts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.3)).toBe(true) }
+    PARTS.forEach((list, wall) => { for (const p of list) if (p.kind === 'corner' || p.kind === 'middle' || p.kind === 'pavilion') { const [x, z] = before(wall, (p.from + p.to) / 2, 1.8); expect(bank.posts.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.5), `${wall}`).toBe(false) } })
+  })
+  it('lets nothing plain stand in its doors, its loggias and its windows', () => { PARTS.forEach((list, wall) => { for (const p of list) for (let k = 0; k < p.many; k++) for (const ring of plain) expect(inside(ring, ...before(wall, p.from + ((k + 0.5) * (p.to - p.from)) / p.many, -1.25)), `${wall} ${p.kind}`).toBe(false) }) })
+  it('has its flags over both middles', () => { const flags = bank.flags!(ground); expect(flags).toHaveLength(2); for (const f of flags) expect(f.y - FOOT).toBeGreaterThan(FLOOR + 20) })
 })
