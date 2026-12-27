@@ -66,6 +66,7 @@ TOWER = [(-814.5, -736.5), (-800.5, -712.5), (-803, -701), (-822, -688), (-834, 
 # The prow of the Capitol is round.
 PROW = Polygon([(-356, -277.5), (-315.3, -242.5), (-384, -247), (-380, -258), (-366.5, -265), (-361, -275.5)])
 PROW = PROW.buffer(-4.3).buffer(4.3, quad_segs=5).union(PROW.intersection(box(-400, -300, -335, -200)))
+PALACE = [(842.5, -17.6), (922, -12), (921.5, -137.5), (890.6, -132), (891, -114), (861.5, -77), (844.8, -74), (845, -66), (839.4, -30)]
 MASSES = {
     "españa": [
         ("espana_wing", 48.6, Polygon([(-725, -727.7), (-717.8, -726.3), (-665.4, -649.6), (-666.7, -642), (-694, -622), (-703.2, -624.2), (-713, -640), (-744.4, -684), (-754.8, -699.5), (-753, -708.6)])),
@@ -82,12 +83,13 @@ MASSES = {
     "bellas": [
         ("bellas", 25, Polygon([(487.7, -31), (516, -39), (527.4, 1), (526.4, 3), (528.5, 4), (533.5, 21.5), (507.7, 29), (491.7, -19)])),
         ("bellas_step", 33.6, arts(*rect(-14.2, 11.5, -44, -3.6))), ("bellas_step", 41.4, arts(*rect(-12.4, 6, -30, -7.4))), ("bellas_tower", 50, arts(*rect(4.6, 13.2, -20.5, -12)))],
+    # The western block is built in code (src/city/cibeles/palace): left out are the arcade on the Paseo del Prado and the depth of the portal and the great arch. Its neighbour across the passage has bays of its own.
     "cibeles": [
-        ("cib_wing", 20.8, Polygon([(890.6, -132), (921.5, -137.5), (922, -12), (842.5, -17.6), (839.4, -30), (845, -66), (844.8, -74), (861.5, -77), (891, -114)])),
         ("cib_wing", 20.8, Polygon([(937.6, -140), (957.4, -143), (957.8, -9.6), (938, -11)])),
-        ("cib_attic", 29.3, post(*rect(-20.3, 20.3, -17, -4.6))), ("cib_model", 30, post(*rect(-10.4, 10.4, -14.6, .4))), ("cib_model", 38, post(*rect(-8, 8, -17.6, -1.6))), ("cib_model", 57, post(*rect(-4.6, 4.6, -14.2, -5))),
-        ("cib_model", 31.5, local(896.1, -127.5, -.1, -.995)(*rect(-5.4, 5.4, -5.4, 5.4))), ("cib_model", 31.5, local(850.2, -70.1, -.12, -.993)(*rect(-5.4, 5.4, -5.4, 5.4))), ("cib_model", 31.5, local(845, -23.6, -.995, .1)(*rect(-5.4, 5.4, -5.4, 5.4))),
-        ("cib_model", 36.9, Point(891.7, -119.3).buffer(4.3)), ("cib_model", 36.9, Point(857, -76.4).buffer(4.3))],
+        ("opera", 20.4, Polygon(PALACE).buffer(-.65, join_style=2).difference(local(842.17, -47.82, -.988, -.154)(*rect(-14, 14, -5.6, 3))).difference(post(*rect(-4.8, 4.8, -2.3, 3)))), ("opera", 29, post(*rect(-19.7, 19.7, -17, -5.9))), ("opera", 29.8, post(*rect(-9.8, 9.8, -14, -2.2))),
+        ("opera", 38, post((-6.4, -2), (6.4, -2), (7.1, -2.7), (7.1, -15.5), (6.4, -16.2), (-6.4, -16.2), (-7.1, -15.5), (-7.1, -2.7))), ("opera", 57, post((-1.7, -4.9), (1.7, -4.9), (4.1, -7.4), (4.1, -10.7), (1.7, -13.2), (-1.7, -13.2), (-4.1, -10.7), (-4.1, -7.4))),
+        *[("opera", 31.4, local(x, z, dx, dz)(*rect(-4.85, 4.85, -4.85, 4.85))) for x, z, dx, dz in ((896.1, -127.5, -.1, -.995), (850.2, -70.1, -.12, -.993), (845, -23.6, -.995, .1))],
+        *[("opera", 36.8, Point(x, z).buffer(3.5, quad_segs=4)) for x, z in ((891.7, -119.3), (857, -76.4))]],
     "cervantes": [
         ("cer_low", 22, Polygon([(541.5, -158.4), (548.6, -159.5), (580.6, -164.5), (582.8, -121.2), (578.2, -115), (550.7, -110), (548.8, -119.9), (553.9, -121), (550.9, -137.3), (545.5, -137.4)])),
         ("cer_top", 28, Polygon([(541.5, -158.4), (575.1, -163.6), (577.2, -123.4), (573.6, -119.4), (549.6, -115.4), (548.8, -119.9), (553.9, -121), (550.9, -137.3), (545.5, -137.4)]))],
@@ -109,7 +111,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "linares": 4.65, "buenavista": 13.45}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])

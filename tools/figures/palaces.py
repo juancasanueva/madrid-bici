@@ -288,10 +288,182 @@ def cartouche():
     return c
 
 
+def shield(c, at, wide, high, deep=0.09, k=0.01, turn=None, rim=0.035):
+    """A plain shield, square above and round below, a little hollow within its rim."""
+    def f(x, y, z):
+        w = wide * np.where(y > -high * 0.2, 1 + 0.06 * np.clip(y / high, 0, 1), np.sqrt(np.clip(1 - ((-high * 0.2 - y) / (high * 0.8)) ** 2, 0, 1)))
+        edge = np.maximum(np.abs(x) - w, np.abs(y) - high)
+        return np.maximum(np.abs(z) - deep - 0.05 * (1 - (x / wide) ** 2) - np.where(edge > -rim, 0.028, 0.0), edge) * 0.7
+    with c.within(turn, at):
+        c.put(f, (-wide * 1.1, -high * 1.04, -deep * 2), (wide * 1.1, high * 1.04, deep * 2.6), k)
+    return c
+
+
+def fruit(c, points, r, many, seed=0, k=0.012):
+    """A garland: fruit and leaves close together along a line, thickest where `r` says."""
+    q, w, dice = along(points, 10), None, np.random.default_rng(seed)
+    d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]) / 1.0
+    for i in range(many):
+        t = (i + 0.5) / many
+        at = V(*[np.interp(t * d[-1], d, q[:, a]) for a in range(3)])
+        w = np.interp(t, np.linspace(0, 1, len(r)), r)
+        c.ball(at, w * 0.72, k)
+        for j in range(3):
+            a = dice.uniform(0, TURN)
+            c.ball(at + V(np.cos(a) * w * 0.62, np.sin(a) * w * 0.62, w * 0.45 * dice.uniform(0.3, 1)), w * dice.uniform(0.36, 0.52), k * 0.5)
+        a = dice.uniform(0, TURN)
+        c.line([at + (0, 0, w * 0.3), at + V(np.cos(a) * w * 0.9, np.sin(a) * w * 0.9, w * 0.55), at + V(np.cos(a) * w * 1.35, np.sin(a) * w * 1.35, w * 0.25)], [w * 0.2, w * 0.24, w * 0.06], k * 0.5, 3)
+    return c
+
+
+def curls(c, at, r, thick, many, seed, up=0.1, k=0.012):
+    """Leaves that roll over, set round a middle."""
+    dice = np.random.default_rng(seed)
+    for i in range(many):
+        a = i / many * TURN + dice.uniform(-0.1, 0.1)
+        o, side = V(np.cos(a) * r[0], np.sin(a) * r[1], 0), V(-np.sin(a), np.cos(a), 0) * thick * 1.6
+        b = V(*at) + o
+        c.line([b - o * 0.22 + (0, 0, 0.02), b + (0, 0, up), b + o * 0.2 + (0, 0, up * 0.9), b + o * 0.26 + (0, 0, up * 0.2)], [thick, thick * 1.25, thick, thick * 0.4], k, 4)
+        for s in (-1, 1):
+            c.line([b - o * 0.05 + (0, 0, up * 0.6), b + o * 0.06 + side * s + (0, 0, up * 0.75), b + o * 0.16 + side * s * 1.6 + (0, 0, up * 0.2)], [thick * 0.7, thick * 0.75, thick * 0.3], k * 0.7, 3)
+    return c
+
+
+def band():
+    """What is carved between the two rows of windows: a crowned shield in a wreath, a smaller one on either side, garlands from one to the next. 3.3 wide, 2 high."""
+    c = Clay((-1.78, -1.0, -0.12), (1.78, 1.36, 0.52), 0.0165)
+    c.block((0, 0, -0.07), (1.66, 0.78, 0.045), 0.002).block((0, 0.86, -0.07), (0.4, 0.4, 0.045), 0.002)
+    shield(c, (0, 0.04, 0.2), 0.33, 0.42, 0.07)
+    curls(c, (0, 0.02, 0.05), (0.5, 0.58), 0.05, 13, 3, 0.16)
+    fruit(c, [(-0.42, 0.42, 0.06), (-0.53, 0.0, 0.1), (-0.32, -0.45, 0.1), (0, -0.62, 0.13), (0.32, -0.45, 0.1), (0.53, 0.0, 0.1), (0.42, 0.42, 0.06)], [0.06, 0.1, 0.12, 0.1, 0.06], 17, 4)
+    c.limb((0, 0.5, 0.08), (0, 0.78, 0.12), 0.2, 0.24, 0.03)
+    crown(c, (0, 0.72, 0.14), 0.24, 0.46, 0.008)
+    for s in (-1, 1):
+        # A console over each post of the window, a head of leaves on it.
+        c.block((0.7 * s, -0.7, 0.08), (0.12, 0.16, 0.12), 0.01).block((0.7 * s, -0.5, 0.1), (0.15, 0.04, 0.15), 0.01)
+        for x in (-0.06, 0, 0.06):
+            c.limb((0.7 * s + x, -0.84, 0.2), (0.7 * s + x, -0.58, 0.21), 0.018, 0.018, 0.006)
+        c.line([(0.7 * s, -0.45, 0.08), (0.72 * s, 0.0, 0.13), (0.7 * s, 0.42, 0.09)], [0.1, 0.085, 0.1], 0.03, 5)
+        fruit(c, [(0.7 * s, -0.4, 0.14), (0.73 * s, 0.0, 0.18), (0.7 * s, 0.4, 0.13)], [0.075, 0.09, 0.08], 6, 7 + s)
+        scroll(c, (0.58 * s, 0.56, 0.08), 0.13, 0.045, None, 1.4, way=-s)
+        scroll(c, (0.86 * s, 0.56, 0.08), 0.13, 0.045, None, 1.4, way=s)
+        # Its neighbour.
+        shield(c, (1.27 * s, 0.06, 0.14), 0.17, 0.25, 0.05, rim=0.028)
+        curls(c, (1.27 * s, 0.04, 0.03), (0.28, 0.36), 0.036, 10, 5 + s, 0.11)
+        for y0, y1, x0, x1, seed in ((0.42, 0.2, 0.0, 1.0, 1), (-0.36, -0.52, 0.0, 1.0, 2)):
+            fruit(c, [(0.82 * s, y0, 0.06), (0.98 * s, y1 - 0.02, 0.12), (1.12 * s, y1 - 0.12, 0.08)], [0.05, 0.085, 0.05], 5, seed + 9)
+        fruit(c, [(1.4 * s, -0.3, 0.05), (1.52 * s, -0.08, 0.08), (1.54 * s, 0.3, 0.06), (1.44 * s, 0.5, 0.05)], [0.05, 0.08, 0.075, 0.05], 7, 21)
+        fruit(c, [(0.95 * s, -0.55, 0.06), (1.27 * s, -0.66, 0.1), (1.56 * s, -0.5, 0.06)], [0.05, 0.09, 0.05], 7, 31)
+        c.line([(1.05 * s, 0.5, 0.05), (1.27 * s, 0.58, 0.1), (1.5 * s, 0.5, 0.05)], [0.05, 0.07, 0.05], 0.015, 5).ball((1.27 * s, 0.63, 0.1), (0.09, 0.1, 0.08), 0.02)
+    return c
+
+
+def escut():
+    """One of the shields in the ring of the great arch: it leans out of a nest of oak leaves and rolled bands. 1.15 wide, 1.35 high."""
+    c = Clay((-0.8, -0.85, -0.12), (0.8, 0.9, 0.55), 0.0125)
+    c.ball((0, 0, -0.04), (0.5, 0.62, 0.12), 0.02)
+    shield(c, (0, -0.02, 0.26), 0.25, 0.34, 0.06, turn=rot(0, 0.16))
+    curls(c, (0, 0, 0.05), (0.44, 0.52), 0.052, 12, 11, 0.17)
+    curls(c, (0, 0.02, 0.1), (0.32, 0.42), 0.04, 10, 12, 0.13)
+    for s in (-1, 1):
+        scroll(c, (0.33 * s, 0.45, 0.16), 0.15, 0.05, None, 1.4, way=s)
+        scroll(c, (0.3 * s, -0.42, 0.14), 0.13, 0.045, None, 1.4, way=-s)
+        c.line([(0.18 * s, 0.5, 0.14), (0.05 * s, 0.6, 0.2), (0, 0.66, 0.16)], [0.06, 0.07, 0.06], 0.015, 4)
+        fruit(c, [(0.46 * s, 0.3, 0.1), (0.52 * s, 0.0, 0.14), (0.42 * s, -0.32, 0.1)], [0.07, 0.1, 0.07], 6, 14 + s)
+    c.ball((0, 0.62, 0.18), (0.13, 0.12, 0.12), 0.03).ball((0, -0.56, 0.14), (0.1, 0.12, 0.09), 0.03)
+    return c
+
+
+def crest():
+    """The head of a pier in the arcade: an open crown, a mask with wings spread along the arches, a shield between two volutes, fruit that hangs down the pier. Its shield at 0; 4.3 wide, 5 high."""
+    c = Clay((-2.3, -2.55, -0.16), (2.3, 2.32, 0.92), 0.0265)
+    c.block((0, -0.6, -0.1), (0.5, 1.9, 0.06), 0.004).block((0, 1.05, -0.1), (2.0, 0.22, 0.06), 0.004).block((0, 1.55, -0.1), (0.5, 0.62, 0.06), 0.004)
+    # What it all rests on, thicker above.
+    c.line([(0, -2.2, 0.02), (0, -1.2, 0.08), (0, 0, 0.16), (0, 0.9, 0.2), (0, 1.45, 0.24)], [0.26, 0.34, 0.4, 0.34, 0.36], 0.05, 5)
+    shield(c, (0, -0.05, 0.56), 0.4, 0.56, 0.08, 0.012, rot(0, 0.06), 0.05)
+    c.line([(-0.62, 0.5, 0.4), (0, 0.62, 0.62), (0.62, 0.5, 0.4)], [0.11, 0.14, 0.11], 0.03, 6)
+    for s in (-1, 1):
+        scroll(c, (0.78 * s, 0.4, 0.36), 0.3, 0.1, None, 1.6, 0.012, s)
+        c.limb((0.78 * s, 0.4, 0.3), (0.72 * s, 0.4, -0.05), 0.2, 0.16, 0.03)
+        fruit(c, [(0.62 * s, 0.05, 0.3), (0.62 * s, -0.4, 0.34), (0.46 * s, -0.8, 0.36), (0.2 * s, -1.0, 0.4)], [0.12, 0.15, 0.16, 0.12], 10, 40 + s, 0.02)
+        for x, y0, y1, seed in ((0.42, -0.9, -1.9, 1), (0.16, -1.0, -2.35, 2)):
+            fruit(c, [(x * s, y0, 0.32), (x * 0.95 * s, (y0 + y1) / 2, 0.3), (x * 0.8 * s, y1, 0.14)], [0.13, 0.12, 0.06], 8, 50 + seed, 0.02)
+        # The wing: long feathers to the side, shorter ones over them.
+        c.line([(0.2 * s, 0.98, 0.32), (0.8 * s, 1.3, 0.3), (1.5 * s, 1.34, 0.2), (2.1 * s, 1.24, 0.08)], [0.14, 0.12, 0.09, 0.04], 0.03, 6)
+        for row, (reach, lift, wide) in enumerate(((0.52, 0.0, 0.07), (0.32, 0.05, 0.06), (0.18, 0.09, 0.05))):
+            for i in range(15):
+                t = (i + 0.5) / 15
+                root = V((0.3 + 1.72 * t) * s, 1.0 + 0.34 * np.sin(min(t * 2.2, 1.6)) - 0.08 * t, 0.26 - 0.2 * t + lift)
+                a = 0.35 + 0.75 * t
+                way = V(np.sin(a) * s, -np.cos(a), -0.05)
+                size = reach * (0.75 + 0.35 * np.sin(np.pi * t))
+                c.line([root, root + way * size * 0.55 + (0, 0, 0.02), root + way * size], [wide * 0.8, wide, wide * 0.4], 0.008, 3)
+    # The mask, with a helmet of leaves.
+    c.ball((0, 1.0, 0.52), (0.2, 0.27, 0.2), 0.03).ball((0, 0.95, 0.72), (0.045, 0.09, 0.06), 0.02).ball((0, 0.78, 0.62), (0.1, 0.1, 0.09), 0.03)
+    for s in (-1, 1):
+        c.ball((0.08 * s, 1.04, 0.69), (0.035, 0.022, 0.025), 0.006).line([(0.02 * s, 1.09, 0.71), (0.09 * s, 1.12, 0.7), (0.17 * s, 1.07, 0.63)], 0.026, 0.01, 4)
+        for i in range(5):
+            c.line([(0.04 * s, 1.2, 0.6 - 0.05 * i), (0.2 * s, 1.18 - 0.04 * i, 0.56 - 0.06 * i), (0.3 * s, 1.0 - 0.07 * i, 0.44 - 0.05 * i), (0.26 * s, 0.82 - 0.05 * i, 0.4)], [0.05, 0.065, 0.06, 0.03], 0.015, 4)
+    c.limb((0, 1.2, 0.4), (0, 1.5, 0.34), 0.3, 0.4, 0.04)
+    crown(c, (0, 1.42, 0.34), 0.42, 0.78, 0.014)
+    return c
+
+
+def royal():
+    """The arms of the realm under a closed crown, held by two eagles with folded wings: 2.3 wide, 3 high, its foot at 0."""
+    c = Clay((-1.3, -0.04, -0.32), (1.3, 3.2, 0.86), 0.0195)
+    c.block((0, 0.07, 0.1), (1.05, 0.08, 0.34), 0.01).block((0, 1.2, -0.12), (0.5, 1.1, 0.1), 0.02)
+
+    def body(x, y, z):
+        w = 0.6 * np.where(y > 0.95, 1, np.sqrt(np.clip(1 - ((0.95 - y) / 0.72) ** 2, 0, 1)))
+        edge = np.maximum(np.maximum(np.abs(x) - w, y - 2.02), 0.23 - y)
+        lines = (np.abs(x) < 0.02) | (np.abs(y - 1.5) < 0.02) | ((np.abs(y - 0.95) < 0.02))
+        return np.maximum(np.abs(z - 0.32) - 0.13 - 0.12 * (1 - (x / 0.62) ** 2) - np.where(edge > -0.06, 0.05, 0) - np.where(lines, 0.02, 0), edge) * 0.7
+    c.put(body, (-0.64, 0.2, 0.05), (0.64, 2.05, 0.68), 0.012)
+    for x, y, kind in ((-0.3, 1.76, 0), (0.3, 1.76, 1), (-0.3, 1.24, 2), (0.3, 1.24, 3), (0, 0.62, 4)):
+        z = 0.45 + 0.12 * (1 - (x / 0.62) ** 2)
+        if kind == 0:
+            c.block((x, y - 0.05, z), (0.13, 0.1, 0.035), 0.008)
+            for d in (-0.1, 0, 0.1):
+                c.block((x + d, y + 0.1, z), (0.032, 0.06, 0.035), 0.004)
+        elif kind == 1:
+            c.line([(x - 0.1, y - 0.15, z), (x + 0.02, y, z + 0.02), (x + 0.02, y + 0.14, z)], [0.036, 0.06, 0.05], 0.015).limb((x, y + 0.02, z), (x + 0.14, y + 0.07, z), 0.026, 0.018, 0.01).limb((x - 0.03, y - 0.06, z), (x + 0.12, y - 0.12, z), 0.026, 0.018, 0.01).line([(x - 0.08, y - 0.11, z), (x - 0.16, y, z), (x - 0.1, y + 0.1, z)], 0.018, 0.006)
+        elif kind == 2:
+            for d in (-0.15, -0.05, 0.05, 0.15):
+                c.limb((x + d, y - 0.18, z), (x + d, y + 0.18, z), 0.027, 0.027, 0.006)
+        elif kind == 3:
+            c.hoop((x, y, z), 0.15, 0.025, 0.006, rot(0, 1.5708)).limb((x - 0.13, y - 0.13, z), (x + 0.13, y + 0.13, z), 0.024, 0.024, 0.006).limb((x + 0.13, y - 0.13, z), (x - 0.13, y + 0.13, z), 0.024, 0.024, 0.006)
+        else:
+            c.ball((x, y, z), (0.08, 0.1, 0.05), 0.01).ball((x, y + 0.12, z), 0.04, 0.01)
+    c.limb((0, 1.95, 0.2), (0, 2.3, 0.26), 0.3, 0.42, 0.04)
+    crown(c, (0, 2.22, 0.26), 0.42, 0.66, 0.012)
+    for i in range(6):
+        a = i / 6 * TURN
+        c.line([(np.sin(a) * 0.46, 2.5, 0.26 + np.cos(a) * 0.46), (np.sin(a) * 0.4, 2.82, 0.26 + np.cos(a) * 0.4), (0, 2.88, 0.26)], [0.05, 0.05, 0.04], 0.012, 5)
+    c.ball((0, 2.96, 0.26), 0.09, 0.012).limb((0, 3.02, 0.26), (0, 3.16, 0.26), 0.024, 0.02, 0.01).limb((-0.05, 3.1, 0.26), (0.05, 3.1, 0.26), 0.02, 0.02, 0.006)
+    for s in (-1, 1):
+        # The eagle: breast, neck, head turned outwards, a wing that hangs down beside it.
+        c.line([(0.78 * s, 0.35, 0.16), (0.82 * s, 0.9, 0.24), (0.76 * s, 1.45, 0.26), (0.8 * s, 1.75, 0.3)], [0.16, 0.24, 0.2, 0.12], 0.04, 6).ball((0.84 * s, 1.88, 0.34), (0.13, 0.12, 0.13), 0.03)
+        c.line([(0.92 * s, 1.9, 0.38), (1.04 * s, 1.87, 0.42), (1.07 * s, 1.78, 0.42)], [0.06, 0.045, 0.02], 0.012, 4).ball((0.9 * s, 1.93, 0.45), 0.025, 0.006)
+        c.line([(0.72 * s, 0.4, 0.3), (0.7 * s, 0.22, 0.42), (0.62 * s, 0.17, 0.5)], [0.08, 0.055, 0.04], 0.015, 4)
+        c.line([(0.8 * s, 1.5, 0.12), (1.02 * s, 1.75, 0.08), (1.14 * s, 1.5, 0.06), (1.1 * s, 1.1, 0.04)], [0.12, 0.12, 0.1, 0.07], 0.03, 5)
+        for row, (n, size, lift, wide) in enumerate(((6, 1.15, 0.0, 0.055), (6, 0.72, 0.05, 0.05), (6, 0.4, 0.09, 0.045))):
+            for i in range(n):
+                t = i / (n - 1)
+                root = V((0.8 + 0.36 * t) * s, 1.62 - 0.22 * abs(t - 0.5), 0.08 + lift)
+                c.line([root, root + (0.03 * s, -size * 0.55, 0.03), root + (-0.03 * s, -size * (0.86 + 0.14 * np.sin(np.pi * t)), 0.0)], [wide * 0.8, wide, wide * 0.4], 0.008, 4)
+        for i in range(16):
+            y, a = 0.6 + 0.07 * i, i * 2.4
+            c.ball(((0.8 + 0.1 * np.sin(a)) * s, y, 0.42 - 0.03 * abs(np.sin(a))), (0.06, 0.05, 0.03), 0.008)
+    fruit(c, [(-0.62, 0.35, 0.36), (0, 0.2, 0.46), (0.62, 0.35, 0.36)], [0.07, 0.11, 0.07], 11, 60, 0.015)
+    return c
+
+
 # Name: how it is shaped, how much larger than life, triangles close by, further off and far away.
 FIGURES = {
     "mantle": (mantle, 1.0, (36000, 12000, 3200)), "victory_a": (victory, 1.9, (24000, 7000, 1600)), "victory_b": (lambda: victory(-1), 1.9, (24000, 7000, 1600)), "urn": (urn, 1.0, (7000, 2000, 500)),
     "bracket": (bracket, 1.0, (10000, 3200, 1300)), "scrolls": (scrolls, 1.0, (9000, 3000, 1100)), "shell": (shell, 1.0, (8000, 3700, 1600)), "cartouche": (cartouche, 1.0, (8000, 2200, 400)),
+    "band": (band, 1.0, (18000, 6000, 2200)), "escut": (escut, 1.0, (10000, 3600, 1500)), "crest": (crest, 1.0, (24000, 9000, 3600)), "royal": (royal, 1.0, (26000, 9000, 3400)),
 }
 
 if __name__ == "__main__":

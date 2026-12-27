@@ -23,6 +23,8 @@ export const OF = {
   honey: { tone: [0.6, 0.485, 0.325], rough: 0.6, metal: 0, grime: 0.8 },
   /** The palaces about the Plaza de Cibeles: cream stone. */
   cream: { tone: [0.63, 0.545, 0.385], rough: 0.78, metal: 0, grime: 0.5 },
+  /** The white stone of the Palacio de Cibeles and of the Banco de España. */
+  chalk: { tone: [0.72, 0.685, 0.61], rough: 0.78, metal: 0, grime: 0.32 },
   bronze: { tone: [0.075, 0.082, 0.07], rough: 0.5, metal: 0.62, grime: 0.95 },
   /** Bronze nearly black, with a breath of green. */
   patina: { tone: [0.05, 0.082, 0.066], rough: 0.52, metal: 0.45, grime: 0.42 },
@@ -37,7 +39,7 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // Of the Plaza de Cibeles.
   'cybele', 'strider_a', 'strider_b', 'wheel', 'car', 'putti', 'mound', 'vasekids',
   // On the palaces about it.
-  'mantle', 'victory_a', 'victory_b', 'urn', 'bracket', 'scrolls', 'shell', 'cartouche'] as const
+  'mantle', 'victory_a', 'victory_b', 'urn', 'bracket', 'scrolls', 'shell', 'cartouche', 'band', 'escut', 'crest', 'royal'] as const
 /** Where they are kept. */
 export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
@@ -49,7 +51,7 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // One rides round them at sixteen metres and more.
   cybele: [32, 90, 700], strider_a: [30, 85, 650], strider_b: [30, 85, 650], wheel: [26, 75, 500], car: [28, 80, 700], putti: [28, 80, 600], mound: [32, 95, 700], vasekids: [16, 50, 350],
   // High up on the walls: nobody comes nearer than their height.
-  mantle: [40, 110, 900], victory_a: [40, 110, 900], victory_b: [40, 110, 900], urn: [26, 75, 700], bracket: [18, 50, 260], scrolls: [18, 50, 220], shell: [18, 50, 260], cartouche: [18, 50, 260] }
+  mantle: [40, 110, 900], victory_a: [40, 110, 900], victory_b: [40, 110, 900], urn: [26, 75, 700], bracket: [18, 50, 260], scrolls: [18, 50, 220], shell: [18, 50, 260], cartouche: [18, 50, 260], band: [22, 60, 360], escut: [24, 60, 360], crest: [26, 75, 500], royal: [30, 85, 600] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */

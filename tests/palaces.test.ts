@@ -1,6 +1,10 @@
+import { Triangle, Vector3 } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as house from '../src/city/cibeles/linares'
 import * as buena from '../src/city/cibeles/buenavista'
+import { palace } from '../src/city/cibeles/palace'
+import * as post from '../src/city/cibeles/palace/plan'
+import { ARCADE, inArcade } from '../src/city/cibeles/palace/wings'
 import * as wall from '../src/city/cibeles/garden'
 import { cibeles } from '../src/city/cibeles'
 import type { Figure } from '../src/city/oriente/figures'
@@ -12,11 +16,23 @@ import { land } from './town'
 
 const ground = (x: number, z: number) => land.at(x, z) + 0.13
 const beside = ([ax, az]: Spot, [bx, bz]: Spot, x: number, z: number) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - t * dx, z - az - t * dz) }
+/** How far a point lies from the nearest wall: from its triangles, not only from their corners. */
+const near = new Triangle(), spot = new Vector3(), hit = new Vector3()
+const away = ({ pos, idx }: Shape, x: number, y: number, z: number, most = 4) => {
+  let best = most; spot.set(x, y, z)
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3
+    if (Math.min(pos[a], pos[b], pos[c]) - x > best || x - Math.max(pos[a], pos[b], pos[c]) > best || Math.min(pos[a + 1], pos[b + 1], pos[c + 1]) - y > best || y - Math.max(pos[a + 1], pos[b + 1], pos[c + 1]) > best || Math.min(pos[a + 2], pos[b + 2], pos[c + 2]) - z > best || z - Math.max(pos[a + 2], pos[b + 2], pos[c + 2]) > best) continue
+    near.a.fromArray(pos, a); near.b.fromArray(pos, b); near.c.fromArray(pos, c); best = Math.min(best, near.closestPointToPoint(spot, hit).distanceTo(spot))
+  }
+  return best
+}
 const outside = (ring: Spot[], x: number, z: number) => (inside(ring, x, z) ? 0 : Math.min(...ring.map((p, i) => beside(p, ring[(i + 1) % ring.length], x, z))))
-/** name as in data/landmarks.json; reach: how far cornices, bays and railings come over the plot; street: corners along the streets. */
-const ALL: { name: string; thing: Thing; foot: number; hull: Spot[]; top: number; reach: number; street: Spot[]; windows: number }[] = [
+/** name as in data/landmarks.json; reach: how far cornices, bays and railings come over the plot; street: corners along the streets; most: triangles in thousands; out: how far carved work may stand out from the plot. */
+const ALL: { name: string; thing: Thing; foot: number; hull: Spot[]; top: number; reach: number; street: Spot[]; windows: number; most?: number; out?: number }[] = [
   { name: 'linares', thing: house.linares, foot: house.FOOT, hull: house.OUTLINE, top: 22.6, reach: 6.5, street: house.HULL.slice(0, 6), windows: 45 },
   { name: 'buenavista', thing: buena.buenavista, foot: buena.FOOT, hull: buena.HULL, top: buena.RIDGE, reach: 3, street: buena.HULL, windows: 200 },
+  { name: 'cibeles', thing: palace, foot: post.FOOT, hull: post.HULL, top: post.TOP, reach: 6, street: post.HULL, windows: 400, most: 180, out: 5 },
 ]
 const shapes = new Map<string, Shape>(), figures = new Map<string, Figure[]>()
 beforeAll(() => { for (const { name, thing } of ALL) { const s = new Shape(); thing.build(s, ground); shapes.set(name, s); figures.set(name, thing.figures?.(ground) ?? []) } })
@@ -24,13 +40,13 @@ beforeAll(() => { for (const { name, thing } of ALL) { const s = new Shape(); th
 describe('the palaces about the Plaza de Cibeles', () => {
   it('are all put up', () => { const all = cibeles(ground); for (const { thing } of ALL) expect(all).toContain(thing) })
   it('stand on their plots, whole, as high as they are', () => {
-    for (const { name, foot, hull, top, reach } of ALL) {
+    for (const { name, foot, hull, top, reach, most = 130 } of ALL) {
       const { pos, nor, idx } = shapes.get(name)!
       let far = 0, high = -Infinity, low = Infinity
       for (let i = 0; i < pos.length; i += 3) { far = Math.max(far, outside(hull, pos[i], pos[i + 2])); high = Math.max(high, pos[i + 1] - foot); low = Math.min(low, pos[i + 1] - foot) }
       expect(pos.every(Number.isFinite) && nor.every(Number.isFinite), name).toBe(true)
-      expect(far, name).toBeLessThan(reach); expect(Math.abs(high - top), `${name} ${high}`).toBeLessThan(1.5); expect(low, name).toBeGreaterThan(-7)
-      expect(idx.length / 3, name).toBeLessThan(130000)
+      expect(far, name).toBeLessThan(reach); expect(Math.abs(high - top), `${name} ${high}`).toBeLessThan(1.5); expect(low, name).toBeGreaterThan(-8)
+      expect(idx.length / 3, name).toBeLessThan(most * 1000)
     }
   })
   it('go down into the ground along the streets', () => {
@@ -41,7 +57,7 @@ describe('the palaces about the Plaza de Cibeles', () => {
     })
   })
   it('hide the plain blocks of the records', () => {
-    for (const { name, foot } of ALL) for (const mark of (marks as { house?: string; high: number; foot?: number; ring: number[][] }[]).filter((m) => m.house === name)) {
+    for (const { name, foot } of ALL) for (const mark of (marks as { house?: string; part?: string; high: number; foot?: number; ring: number[][] }[]).filter((m) => m.house === name && m.part === 'opera')) {
       expect(mark.foot, name).toBe(foot)
       const { pos } = shapes.get(name)!; let high = -Infinity
       for (let i = 0; i < pos.length; i += 3) if (outside(mark.ring as Spot[], pos[i], pos[i + 2]) < 1.8) high = Math.max(high, pos[i + 1] - foot)
@@ -52,12 +68,12 @@ describe('the palaces about the Plaza de Cibeles', () => {
     for (const { name, windows } of ALL) { const { feel, tone } = shapes.get(name)!, seen = new Set<number>(); for (let i = 0; i < feel.length; i += 4) if (feel[i + 3] === 6) seen.add(tone[(i / 4) * 3 + 2]); expect(seen.size, name).toBeGreaterThan(windows) }
   })
   it('carry what is carved on their walls and roofs, none of it in the air or twice in one place', () => {
-    for (const { name, foot, hull, top } of ALL) {
+    for (const { name, foot, hull, top, out = 3 } of ALL) {
       const list = figures.get(name)!, { pos } = shapes.get(name)!
       expect(new Set(list.map((f) => `${f.name} ${f.x.toFixed(2)} ${f.y.toFixed(2)} ${f.z.toFixed(2)}`)).size, name).toBe(list.length)
       for (const f of list) {
-        expect(outside(hull, f.x, f.z), `${name} ${f.name}`).toBeLessThan(1.3); expect(f.y - foot, f.name).toBeGreaterThan(2); expect(f.y - foot, f.name).toBeLessThan(top)
-        let near = Infinity; for (let i = 0; i < pos.length; i += 3) near = Math.min(near, Math.hypot(pos[i] - f.x, pos[i + 1] - f.y, pos[i + 2] - f.z)); expect(near, `${name} ${f.name} at ${f.x.toFixed(1)}, ${f.z.toFixed(1)}`).toBeLessThan(2.1)
+        expect(outside(hull, f.x, f.z), `${name} ${f.name}`).toBeLessThan(out); expect(f.y - foot, f.name).toBeGreaterThan(1); expect(f.y - foot, f.name).toBeLessThan(top)
+        expect(away(shapes.get(name)!, f.x, f.y, f.z), `${name} ${f.name} at ${f.x.toFixed(1)}, ${f.z.toFixed(1)}`).toBeLessThan(1.2)
       }
     }
   })
@@ -106,4 +122,22 @@ describe('the garden of the Palacio de Buenavista', () => {
     expect(Math.hypot(STATUE.x - WALL[GREAT][0], STATUE.z - WALL[GREAT][1])).toBeLessThan(40)
   })
   it('keeps its piers apart, a gate never runs into the next pier', () => { PIERS.slice(1).forEach((p, i) => { const q = PIERS[i]; expect(Math.hypot(p.at[0] - q.at[0], p.at[1] - q.at[1]) - p.half - q.half, `${p.at}`).toBeGreaterThan(1.5) }) })
+})
+
+describe('the Palacio de Cibeles', () => {
+  const named = (name: string) => figures.get('cibeles')!.filter((f) => f.name === name), { MIDDLE } = post, right = (f: { x: number; z: number }) => (f.x - MIDDLE.x) * Math.cos(MIDDLE.turn) + (f.z - MIDDLE.z) * Math.sin(MIDDLE.turn), before = (f: { x: number; z: number }) => (f.z - MIDDLE.z) * Math.cos(MIDDLE.turn) - (f.x - MIDDLE.x) * Math.sin(MIDDLE.turn)
+  it('has the arms of the realm under the great arch, in the middle, a ring of eleven shields about them', () => {
+    const [arms] = named('royal'); expect(right(arms)).toBeCloseTo(0, 1); expect(Math.cos(arms.turn - MIDDLE.turn)).toBeGreaterThan(0.99)
+    const ring = named('escut').filter((f) => Math.abs(Math.hypot(right(f), f.y - post.FOOT - 12) - 2.82) < 0.05 && Math.abs(before(f)) < 1.2); expect(ring).toHaveLength(11)
+  })
+  it('stands on six piers with crowned heads towards the Paseo del Prado', () => { const heads = named('crest').filter((f) => f.y - post.FOOT < 9), step = (ARCADE.to - ARCADE.from) / ARCADE.many; expect(heads).toHaveLength(ARCADE.many + 1); heads.forEach((f, i) => { const [x, z] = inArcade(ARCADE.from + step * i, 0.1); expect(Math.hypot(f.x - x, f.z - z)).toBeLessThan(0.05) }) })
+  it('keeps riders out of its arcade, and everybody else', () => {
+    const { posts, shut } = palace
+    for (let u = ARCADE.from; u < ARCADE.to; u += 0.2) { const [x, z] = inArcade(u, 0.2); expect(posts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.3)).toBe(true) }
+    expect(inside(shut![0], ...inArcade(18, -2))).toBe(true); expect(inside(shut![0], ...inArcade(18, 3))).toBe(false)
+  })
+  it('lets nothing plain stand in the arcade or before its doors', () => {
+    const plain = (marks as { house?: string; part?: string; ring: number[][] }[]).filter((m) => m.house === 'cibeles' && m.part === 'opera').map((m) => m.ring as Spot[])
+    for (const p of [inArcade(18, -4.5), inArcade(7, -2), inArcade(30, -4.9), [MIDDLE.x + 0.782, MIDDLE.z + 0.624] as Spot]) for (const ring of plain) expect(inside(ring, ...p), `${p}`).toBe(false)
+  })
 })

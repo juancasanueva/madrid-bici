@@ -26,7 +26,7 @@ interface Spot { name: string; x: number; z: number; turn: number; up?: number; 
 const facing = (dx: number, dz: number) => Math.atan2(-dx, dz)
 /** Places drawn as seen from the front of a house, as in tools/city/marks.py: x to the right, o towards the eye. */
 const before = (x: number, z: number, dx: number, dz: number) => (a: number, o: number) => ({ x: x + a * dz + o * dx, z: z - a * dx + o * dz, turn: facing(dx, dz) })
-const SPAIN = before(-728.9, -662.5, -0.8176, 0.5757), POST = before(876.25, -95.5, -0.782, -0.624), ARTS = before(502, -35, -0.272, -0.962)
+const SPAIN = before(-728.9, -662.5, -0.8176, 0.5757), ARTS = before(502, -35, -0.272, -0.962)
 
 export const SPOTS: Spot[] = [
   { name: 'alcala', x: 1171.9, z: -199.8, turn: facing(0.988, -0.157) },
@@ -44,8 +44,6 @@ export const SPOTS: Spot[] = [
   { name: 'velazquez', x: 846, z: 488.6, turn: facing(-0.98, 0.196), before: 8 },
   { name: 'congreso', x: 511.7, z: 221.3, turn: facing(-0.363, 0.932), before: 10 },
   { name: 'debod', x: -1284.6, z: -669.9, turn: facing(0.966, -0.26) },
-  { name: 'cib_front', ...POST(0, 0), floor: PART.cibWing, deep: 4.5 }, { name: 'cib_turret', x: 891.7, z: -119.3, turn: facing(-0.782, -0.624), floor: PART.cibWing }, { name: 'cib_turret', x: 857, z: -76.4, turn: facing(-0.782, -0.624), floor: PART.cibWing },
-  { name: 'cib_corner', x: 896.1, z: -127.5, turn: facing(-0.1, -0.995), floor: PART.cibWing }, { name: 'cib_corner', x: 850.2, z: -70.1, turn: facing(-0.12, -0.993), floor: PART.cibWing }, { name: 'cib_corner', x: 845, z: -23.6, turn: facing(-0.995, 0.1), floor: PART.cibWing },
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
   { name: 'tor_mast', x: -818, z: -711, turn: 0.5, roof: PART.torreTop }, { name: 'capitol', x: -331, z: -248.4, turn: facing(1, 0), roof: PART.capitolTop },
   { name: 'ban_corner', ...before(725.2, -88.7, 0.69, -0.72)(0, 0.75), clear: 6.2, floor: HOUSE.banco, deep: 3 }, { name: 'ban_corner', ...before(583.1, -56.4, -0.81, -0.58)(0, 0.75), clear: 6.2, floor: HOUSE.banco, deep: 3 },
@@ -66,7 +64,7 @@ const RAILS: [number, number, number, number][] = [[-957.5, 162.3, -1065.5, 153.
 /** What stands on the ground: from x to x, half the depth, 1 for round. The gate is open between its piers. */
 const FEET: Record<string, [number, number, number, number][]> = {
   alcala: [[-24.4, -21.45, 3.6, 0], [-17.75, -12.35, 4.3, 0], [-6.85, -2.75, 4.6, 0], [2.75, 6.85, 4.6, 0], [12.35, 17.75, 4.3, 0], [21.45, 24.4, 3.6, 0]],
-  neptuno: [[-7.7, 7.7, 7.7, 1]], carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], cib_front: [[-7.4, 7.4, 4.2, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
+  neptuno: [[-7.7, 7.7, 7.7, 1]], carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
 }
 
 /** Small round posts along the outline, for wheels and feet alike. */
