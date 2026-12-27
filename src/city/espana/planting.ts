@@ -59,10 +59,10 @@ class Leaves {
 }
 
 /** Long blades that lean outwards, straw at their tips. */
-function tuft(blades: number) {
+function tuft(blades: number, thick = small ? 0.011 : 0.0075) {
   const l = new Leaves(), r = dice(11)
   for (let i = 0; i < blades; i++) {
-    const a = r.next() * 6.283, c = Math.cos(a), s = Math.sin(a), off = Math.sqrt(r.next()) * 0.09, high = r.range(0.34, 0.66), bend = r.range(0.06, 0.34), wide = (small ? 0.011 : 0.0075) * r.range(0.7, 1.2), turn = a + r.range(-0.8, 0.8), wx = -Math.sin(turn) * wide, wz = Math.cos(turn) * wide, ripe = r.next()
+    const a = r.next() * 6.283, c = Math.cos(a), s = Math.sin(a), off = Math.sqrt(r.next()) * 0.09, high = r.range(0.34, 0.66), bend = r.range(0.06, 0.34), wide = thick * r.range(0.7, 1.2), turn = a + r.range(-0.8, 0.8), wx = -Math.sin(turn) * wide, wz = Math.cos(turn) * wide, ripe = r.next()
     let last: number[] = []
     for (const [t, w] of [[0, 1], [0.5, 0.9], [1, 0]]) {
       const out = off + bend * t * t, y = high * t * (1 - 0.22 * t * (bend / 0.3)), dark = 0.3 + 0.7 * t, tone = GROWTH.tuft.map((v, k) => v * (1.35 + ([0.75, 0.45, 0.35][k] * t * ripe)) * dark)
@@ -102,13 +102,15 @@ export class Planting {
   readonly group = new THREE.Group()
   /** How many there are. */
   readonly count: number
-  private readonly plots: { near: THREE.Mesh; far: THREE.Mesh; x: number; z: number; many: number }[] = []
+  private readonly plots: { levels: THREE.Mesh[]; x: number; z: number; many: number }[] = []
 
   constructor(beds: Bed[], floor: Ground, light: Light) {
     this.group.name = 'planting'
-const far = small ? [tuft(12), bush(26, 0.36, 0.42, 0.13, GROWTH.shrub, 0), bush(16, 0.3, 0.3, 0.13, GROWTH.bloom, 7)] : [tuft(24), bush(56, 0.36, 0.44, 0.15, GROWTH.shrub, 0), bush(36, 0.3, 0.3, 0.13, GROWTH.bloom, 11)]
+    const far = small ? [tuft(12), bush(26, 0.36, 0.42, 0.13, GROWTH.shrub, 0), bush(16, 0.3, 0.3, 0.13, GROWTH.bloom, 7)] : [tuft(24), bush(56, 0.36, 0.44, 0.15, GROWTH.shrub, 0), bush(36, 0.3, 0.3, 0.13, GROWTH.bloom, 11)]
     // Close by every leaf is seen.
-    const near = small ? far : [tuft(46), bush(420, 0.36, 0.44, 0.058, GROWTH.shrub, 0), bush(260, 0.3, 0.3, 0.052, GROWTH.bloom, 46)]
+    const near = [tuft(46), bush(420, 0.36, 0.44, 0.058, GROWTH.shrub, 0), bush(260, 0.3, 0.3, 0.052, GROWTH.bloom, 46)]
+    // Far off a leaf is three points wide: fewer of them, each as large as three, look the same.
+    const last = [tuft(9, 0.017), bush(20, 0.37, 0.44, 0.24, GROWTH.shrub, 0), bush(13, 0.31, 0.3, 0.21, GROWTH.bloom, 5)], shapes = small ? [far] : [near, far, last]
     const plots = new Map<string, Plant[]>(), material = growth(light)
     for (const bed of beds) sown(bed, floor).forEach((list, kind) => { for (const p of list) { const key = `${kind},${Math.floor(p.x / PLOT)},${Math.floor(p.z / PLOT)}`, had = plots.get(key); had ? had.push(p) : plots.set(key, [p]) } })
     this.count = [...plots.values()].reduce((n, l) => n + l.length, 0)
@@ -132,7 +134,7 @@ const far = small ? [tuft(12), bush(26, 0.36, 0.42, 0.13, GROWTH.shrub, 0), bush
         this.group.add(mesh)
         return mesh
       }
-      this.plots.push({ near: drawn(near[kind]), far: drawn(far[kind]), x, z, many: list.length })
+      this.plots.push({ levels: shapes.map((s) => drawn(s[kind])), x, z, many: list.length })
     }
   }
 
@@ -140,15 +142,14 @@ const far = small ? [tuft(12), bush(26, 0.36, 0.42, 0.13, GROWTH.shrub, 0), bush
   follow({ x, z }: { x: number; z: number }) {
     for (const p of this.plots) {
       const away = Math.max(Math.hypot(p.x - x, p.z - z) - PLOT * 0.72, 0)
-      p.near.visible = away < CLOSE
-      p.far.visible = away < SEEN && !p.near.visible
-      const shown = p.near.visible ? p.near : p.far
-      if (shown.visible) (shown.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.ceil(p.many * share(away))
+      const level = p.levels.length < 2 ? 0 : away < CLOSE ? 0 : away < MIDDLE ? 1 : 2
+      p.levels.forEach((mesh, k) => (mesh.visible = k === level && away < SEEN))
+      if (away < SEEN) (p.levels[level].geometry as THREE.InstancedBufferGeometry).instanceCount = Math.ceil(p.many * share(away))
     }
   }
 }
-/** Up to here every leaf is drawn. */
-const CLOSE = 5
+/** Up to here every leaf is drawn, and up to there every third. */
+const CLOSE = 5, MIDDLE = 36
 /** Which part of them is drawn so far off; the shader lets the last ones sink into the ground. */
 const FROM = small ? 14 : 26, TO = small ? 48 : 95, LEAST = 0.3
 export const share = (away: number) => { const t = Math.min(Math.max((away - FROM) / (TO - FROM), 0), 1); return 1 - (1 - LEAST) * t * t * (3 - 2 * t) }

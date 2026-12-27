@@ -46,13 +46,12 @@ export function squares(mesh: Mesh, normals: boolean, material: THREE.Material, 
 export { noise, ripples }
 export const dice = (p: Node) => fract(sin(dot(p, vec2(41.3, 289.1))).mul(26737.13))
 
-/** Laid stones: x how much of a joint, yz the stone's own number. */
-export const stones = (at: Node, wide: number, deep: number, gap: number) => {
+/** Laid stones: x how much of a joint, yz the stone's own number. blur: metres to the next point; under a condition the shader cannot find that out by itself. */
+export const stones = (at: Node, wide: number, deep: number, gap: number, blur: Node = max(fwidth(at.x), fwidth(at.y))) => {
   const row = floor(at.y.div(deep))
   const x = at.x.div(wide).add(fract(row.mul(0.5)))
   const cell = vec2(floor(x), row)
   const e = min(min(fract(x), float(1).sub(fract(x))).mul(wide), min(fract(at.y.div(deep)), float(1).sub(fract(at.y.div(deep)))).mul(deep))
-  const blur = max(fwidth(at.x), fwidth(at.y))
   const joint = float(1).sub(smoothstep(float(gap).sub(blur.mul(0.5)), float(gap).add(blur.mul(1.2)).add(0.004), e)).mul(min(float(gap * 3).div(blur.add(gap * 3)).mul(1.6), 1))
   return { joint, cell }
 }

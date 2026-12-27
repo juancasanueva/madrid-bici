@@ -5,7 +5,7 @@ import { flood } from '../light/flood'
 import { evening } from '../light/hour'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
-import { dot, abs, attribute, cameraPosition, cos, finding, flat, float, floor as down, Fn, fract, frontFacing, fwidth, max, mix, mod, normalGeometry, normalize, normalWorldGeometry, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, time, uniform, varying, vec2, vec3, type Node } from '../look/tsl'
+import { dot, abs, attribute, cameraPosition, cos, finding, flat, float, floor as down, Fn, fract, frontFacing, fwidth, If, max, mix, mod, normalGeometry, normalize, normalWorldGeometry, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, time, uniform, varying, vec2, vec3, type Node } from '../look/tsl'
 import { dice, noise, ripples, stones } from './ground'
 import { GLASS } from './kits'
 import { FREE, LEDGE, STUFF, THIN } from './shape'
@@ -43,14 +43,23 @@ function surface(light: Light, n: Node, other_?: Node) {
     const tile = is(STUFF.tile), t = vec2(flat_.x.div(0.2).add(down(flat_.y.div(0.1)).mul(0.5)), flat_.y.div(0.1)), rim = abs(fract(t).sub(0.5)), grout = max(smoothstep(0.455, 0.49, rim.y), smoothstep(0.478, 0.495, rim.x)).mul(smoothstep(0.09, 0.02, fwidth(flat_.y)))
     colour.mulAssign(mix(vec3(1), mix(vec3(noise(down(t).mul(2.3)).mul(0.2).add(0.86)), vec3(0.42, 0.4, 0.37), grout).mul(coarse.mul(0.25).add(0.82)), tile))
     // Broken tiles, no two of one shape, white and green in strokes as if they had been swept: laid in rows that wander, most of them cracked across. Along a wall they run on round its corners.
-    const shards = is(STUFF.mosaic), laid = select(a.y.greaterThan(0.7), at.xz, vec2(at.x.sub(at.z).mul(0.85), at.y)).toVar(), wander = vec2(noise(laid.mul(2.1)), noise(laid.mul(2.1).add(31))), q = laid.div(0.085).add(wander.mul(5)), bit = down(q), lies = fract(q).sub(0.5), odd = dice(bit), crack = lies.x.mul(select(odd.greaterThan(0.5), 1, -1)).add(lies.y), half = bit.mul(1.31).add(step(0, crack).mul(7.7)), hue = dice(half.add(3.1)), tilt = vec2(hue, dice(half.add(9.7))).sub(0.5)
-    const near = smoothstep(0.075, 0.018, fwidth(flat_.x).add(fwidth(flat_.y))), seam = max(max(smoothstep(0.42, 0.47, abs(lies.x)), smoothstep(0.42, 0.47, abs(lies.y))), smoothstep(0.075, 0.03, abs(crack))).mul(near)
-    const swept = noise(vec2(laid.x.mul(0.9).add(laid.y.mul(1.2)).add(wander.x.mul(0.35)), laid.y.mul(0.6).sub(laid.x.mul(0.3)).add(wander.y.mul(0.3))).mul(vec2(4.2, 1.1))).mul(0.42).add(noise(laid.mul(vec2(9, 5))).mul(0.16)).add(noise(laid.mul(vec2(0.6, 1.1)).add(wander.mul(0.3))).mul(0.22)).add(noise(laid.mul(0.17).add(5)).mul(0.2)), greens = smoothstep(0.3, 0.72, swept.add(hue.sub(0.5).mul(near.mul(0.42).add(0.1))))
-    const glazed = mix(tone, tone.mul(mix(vec3(0.42, 0.72, 0.52), vec3(0.17, 0.46, 0.27), hue.mul(near).add(float(1).sub(near).mul(0.5)))), greens.mul(0.85)).mul(mix(1, hue.mul(0.3).add(0.85), near)).mul(coarse.mul(0.16).add(0.92))
-    colour.assign(mix(colour, mix(glazed, vec3(0.44, 0.45, 0.41), seam), shards))
+    // Worked out only where they lie: all stone of the city goes through here.
+    const seam = float(0).toVar(), tilt = vec2(0).toVar(), wide = fwidth(flat_.x).add(fwidth(flat_.y))
+    If(is(STUFF.mosaic).greaterThan(0.5), () => {
+      const laid = select(a.y.greaterThan(0.7), at.xz, vec2(at.x.sub(at.z).mul(0.85), at.y)).toVar(), wander = vec2(noise(laid.mul(2.1)), noise(laid.mul(2.1).add(31))).toVar(), q = laid.div(0.085).add(wander.mul(5)), bit = down(q), lies = fract(q).sub(0.5), odd = dice(bit), crack = lies.x.mul(select(odd.greaterThan(0.5), 1, -1)).add(lies.y), half = bit.mul(1.31).add(step(0, crack).mul(7.7)), hue = dice(half.add(3.1)).toVar()
+      const near = smoothstep(0.075, 0.018, wide)
+      seam.assign(max(max(smoothstep(0.42, 0.47, abs(lies.x)), smoothstep(0.42, 0.47, abs(lies.y))), smoothstep(0.075, 0.03, abs(crack))).mul(near))
+      tilt.assign(vec2(hue, dice(half.add(9.7))).sub(0.5).mul(near))
+      const swept = noise(vec2(laid.x.mul(0.9).add(laid.y.mul(1.2)).add(wander.x.mul(0.35)), laid.y.mul(0.6).sub(laid.x.mul(0.3)).add(wander.y.mul(0.3))).mul(vec2(4.2, 1.1))).mul(0.42).add(noise(laid.mul(vec2(9, 5))).mul(0.16)).add(noise(laid.mul(vec2(0.6, 1.1)).add(wander.mul(0.3))).mul(0.22)).add(noise(laid.mul(0.17).add(5)).mul(0.2)), greens = smoothstep(0.3, 0.72, swept.add(hue.sub(0.5).mul(near.mul(0.42).add(0.1))))
+      const glazed = mix(tone, tone.mul(mix(vec3(0.42, 0.72, 0.52), vec3(0.17, 0.46, 0.27), hue.mul(near).add(float(1).sub(near).mul(0.5)))), greens.mul(0.85)).mul(mix(1, hue.mul(0.3).add(0.85), near)).mul(coarse.mul(0.16).add(0.92))
+      colour.assign(mix(glazed, vec3(0.44, 0.45, 0.41), seam))
+    })
     // Setts of grey granite, a finger's breadth of water over them.
-    const setts = is(STUFF.setts), sett = stones(at.xz.add(noise(at.xz.mul(1.3)).mul(0.12)).add(noise(at.xz.mul(7)).mul(0.022)), 0.13, 0.12, 0.009)
-    colour.assign(mix(colour, tone.mul(dice(sett.cell).mul(0.55).add(0.72)).mul(mix(1, 0.34, sett.joint)).mul(coarse.mul(0.3).add(0.8)), setts))
+    const setts = is(STUFF.setts), blur = max(fwidth(at.x), fwidth(at.z))
+    If(setts.greaterThan(0.5), () => {
+      const sett = stones(at.xz.add(noise(at.xz.mul(1.3)).mul(0.12)).add(noise(at.xz.mul(7)).mul(0.022)), 0.13, 0.12, 0.009, blur)
+      colour.assign(tone.mul(dice(sett.cell).mul(0.55).add(0.72)).mul(mix(1, 0.34, sett.joint)).mul(coarse.mul(0.3).add(0.8)))
+    })
     // Rain leaves the bronze green where it runs.
     const metal = step(0.3, feel.y).mul(step(feel.y, 0.9))
     colour.assign(mix(colour, vec3(0.11, 0.17, 0.13), metal.mul(smoothstep(0.45, 0.85, fine)).mul(smoothstep(-0.2, 0.7, n.y)).mul(0.6)))
@@ -74,7 +83,7 @@ function surface(light: Light, n: Node, other_?: Node) {
     const turning = is(STUFF.turning)
     // Cloth lets a third of the sun through that falls on its other side.
     const { sun, sunColour, skyColour } = light.bake, through = colour.mul(sunColour.mul(saturate(dot(n.negate(), sun))).mul(light.bake.shaded(at.add(vec3(0, 0.5, 0)))).mul(1.1).add(skyColour.mul(0.16))).mul(is(STUFF.cloth))
-    return { colour, rough: mix(mix(feel.x, 0.8, aloft).add(grout.mul(tile).mul(0.5)).add(seam.mul(shards).mul(0.4)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)).add(tilt.mul(shards).mul(near).mul(0.16)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning)).add(colour.mul(lit)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
+    return { colour, rough: mix(mix(feel.x, 0.8, aloft).add(grout.mul(tile).mul(0.5)).add(seam.mul(0.4)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)).add(tilt.mul(0.16)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning)).add(colour.mul(lit)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
   })
   return { f, shine: mix(0.04, 0.09, is(GLASS)) }
 }
