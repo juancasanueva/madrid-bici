@@ -20,8 +20,8 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - [x] T1 (S2, S8) The floor: pool, islands, beds and trees in the city data. Inline. Commit 3fdd518; RED 10 of 11 failing before the rebuild, GREEN 11 of 11.
 - [x] T2 (S1, S8) The fountain with its figures and its water. Inline. Commit 6a863a8; `tests/cybele.test.ts` 5 of 5.
 - [x] T3 (S2, S7, S8) Flowers, cones, flags, lamps, metro, children with the vase, memorial. Inline. Commit 45a5610; full suite 890 of 890.
-- [x] T4 (S3, S8) The Palacio de Linares. Inline. Commit: the one after 45a5610; `tests/palaces.test.ts` 10 of 10, full suite 900 of 900.
-- [ ] T5 (S4, S8) The wall and the garden of Buenavista, and its palace. Inline.
+- [x] T4 (S3, S8) The Palacio de Linares. Inline. Commit cc203b7; `tests/palaces.test.ts` 10 of 10, full suite 900 of 900.
+- [x] T5 (S4, S8) The wall and the garden of Buenavista, and its palace. Inline. Commit: the one after cc203b7; `tests/palaces.test.ts` 14 of 14, full suite 904 of 904.
 - [ ] T6 (S5, S8) The front of the Palacio de Cibeles. Inline.
 - [ ] T7 (S6, S8) The Banco de España. Inline.
 - [ ] T8 (S8) Light, people, pace, memory, comparison with photographs, README. Inline.
@@ -35,3 +35,4 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - 2026-12-27 T1: the street north of the fountain has four lanes, not the five of the street map: with five its inner lane ran over the flowers. Beds of flowers are planted with pansies of their own shape. The plots of the Palacio de Linares and of Buenavista are cut out of the drawn houses and wait as plain masses for T4 and T5.
 - 2026-12-27 T3: photographs show the ten poles with the flag of the country, so all ten fly it; all flags of the city are one mesh now. The way down to the metro (Banco de España) stands where the street map has it, as those of the other squares. The flame of the memorial is a plain bowl of black steel, its inscription is not copied.
 - 2026-12-27 T4: the house is built in code (`src/city/cibeles/linares.ts`, its kit in `masonry.ts`), what is carved on it are statues of a pack of their own (`tools/figures/palaces.py`): the arms under their mantle, two winged women, urns, brackets with heads, scrolls, shells, shields. They are drawn as instances, so that the palace and the bank can use them again. The banners on the balcony of the photographs are left out.
+- 2026-12-27 T5: `garden.ts` holds the wall (granite foot, railing with gilded points, piers with globes, the great gate with its two figures and the shield, three smaller gates, the statue at the end of the walk), `buenavista.ts` the palace on its true plan with both courts. The lettering of the army and its emblem are not copied: the band of the gate carries gilded leaves, the shield the arms of the country. No tree stands on the axis of the great gate any more.

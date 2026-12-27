@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as house from '../src/city/cibeles/linares'
+import * as buena from '../src/city/cibeles/buenavista'
+import * as wall from '../src/city/cibeles/garden'
 import { cibeles } from '../src/city/cibeles'
 import type { Figure } from '../src/city/oriente/figures'
 import { Shape } from '../src/city/shape'
@@ -14,6 +16,7 @@ const outside = (ring: Spot[], x: number, z: number) => (inside(ring, x, z) ? 0 
 /** name as in data/landmarks.json; reach: how far cornices, bays and railings come over the plot; street: corners along the streets. */
 const ALL: { name: string; thing: Thing; foot: number; hull: Spot[]; top: number; reach: number; street: Spot[]; windows: number }[] = [
   { name: 'linares', thing: house.linares, foot: house.FOOT, hull: house.OUTLINE, top: 22.6, reach: 6.5, street: house.HULL.slice(0, 6), windows: 45 },
+  { name: 'buenavista', thing: buena.buenavista, foot: buena.FOOT, hull: buena.HULL, top: buena.RIDGE, reach: 3, street: buena.HULL, windows: 200 },
 ]
 const shapes = new Map<string, Shape>(), figures = new Map<string, Figure[]>()
 beforeAll(() => { for (const { name, thing } of ALL) { const s = new Shape(); thing.build(s, ground); shapes.set(name, s); figures.set(name, thing.figures?.(ground) ?? []) } })
@@ -80,4 +83,27 @@ describe('the Palacio de Linares', () => {
     const on = (a: number): Spot => { const t = MIDDLE.turn - a; return [MIDDLE.x - Math.sin(t) * MIDDLE.r, MIDDLE.z + Math.cos(t) * MIDDLE.r] }, [, , l, r] = house.HULL
     for (const [a, p] of [[-MIDDLE.half, l], [MIDDLE.half, r]] as const) { const [x, z] = on(a); expect(Math.hypot(x - p[0], z - p[1])).toBeLessThan(0.12) }
   })
+})
+
+describe('the garden of the Palacio de Buenavista', () => {
+  const { garden, WALL, GREAT, PIERS, STATUE, GROUNDS, HIGH } = wall, s = new Shape(); garden.build(s, ground)
+  const every = (step: number, look: (x: number, z: number) => void) => { for (let i = 0; i + 1 < WALL.length; i++) { const [a, b] = [WALL[i], WALL[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step); for (let k = 0; k <= n; k++) look(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n) } }
+  it('is shut by a railing without a gap: nobody rides in, nobody is put behind it', () => {
+    every(0.3, (x, z) => expect(garden.posts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.3), `${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(true))
+    for (const [x, z] of [[STATUE.x, STATUE.z], [675, -200], [760, -230]]) expect(inside(garden.shut![0], x, z)).toBe(true)
+    for (const [x, z] of [[694, -134], [752, -152], [801, -132], [800, -235]]) expect(inside(GROUNDS, x, z)).toBe(false)
+  })
+  it('stands on its granite foot everywhere, however the street climbs', () => {
+    const { pos } = s
+    every(3, (x, z) => { let low = Infinity, high = -Infinity; for (let i = 0; i < pos.length; i += 3) if (Math.hypot(pos[i] - x, pos[i + 2] - z) < 2.6) { low = Math.min(low, pos[i + 1]); high = Math.max(high, pos[i + 1]) } expect(low, `${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(ground(x, z) - 0.05); expect(high).toBeGreaterThan(ground(x, z) + HIGH.rail - 0.5) })
+    expect(pos.every(Number.isFinite)).toBe(true); expect(s.idx.length / 3).toBeLessThan(150000)
+  })
+  it('has its great gate where the walk to the palace begins, with the two figures and the shield over it, looking at the street', () => {
+    const great = PIERS.filter((p) => p.gate === 'great'); expect(great).toHaveLength(1); expect(great[0].at).toEqual(WALL[GREAT])
+    const list = garden.figures!(ground), [arms] = list.filter((f) => f.name === 'arms')
+    for (const name of ['resting', 'warrior']) { const [f] = list.filter((o) => o.name === name); expect(Math.hypot(f.x - arms.x, f.z - arms.z)).toBeLessThan(1.6); expect(f.y - ground(f.x, f.z)).toBeGreaterThan(4) }
+    expect(-Math.sin(arms.turn) * (801 - arms.x) + Math.cos(arms.turn) * (-110 - arms.z)).toBeGreaterThan(0)
+    expect(Math.hypot(STATUE.x - WALL[GREAT][0], STATUE.z - WALL[GREAT][1])).toBeLessThan(40)
+  })
+  it('keeps its piers apart, a gate never runs into the next pier', () => { PIERS.slice(1).forEach((p, i) => { const q = PIERS[i]; expect(Math.hypot(p.at[0] - q.at[0], p.at[1] - q.at[1]) - p.half - q.half, `${p.at}`).toBeGreaterThan(1.5) }) })
 })

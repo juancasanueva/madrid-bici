@@ -84,8 +84,8 @@ def trees():
     """The old garden of Buenavista: cedars and holm oaks with a few cypresses, dark all year; x, z, kind, height."""
     chance = np.random.default_rng(16)
     out = []
-    paths = [LineString([(664, -152), (668, -176), (682, -190), (690, -196), (686, -214), (676, -240)]), LineString([(664, -152), (656, -138)]), LineString([(741, -164), (757, -186)])]
-    way = unary_union([p.buffer(w) for p, w in zip(paths, (4, 6, 1.6))] + [box(640, -243, 720, -236), Polygon([(640, -128), (640, -152), (657, -152), (662, -132)])])
+    paths = [LineString([(664, -152), (668, -176), (682, -190), (690, -196), (686, -214), (676, -240)]), LineString([(664, -152), (656, -138)]), LineString([(741, -164), (757, -186)]), LineString([(694.7, -139.4), (689, -172)])]
+    way = unary_union([p.buffer(w) for p, w in zip(paths, (4, 6, 1.6, 3.4))] + [box(640, -243, 720, -236), Polygon([(640, -128), (640, -152), (657, -152), (662, -132)])])
     left, top, right, low = GARDEN.bounds
     for i in range(int((right - left) / APART) + 1):
         for j in range(int((low - top) / APART / 0.866) + 1):
