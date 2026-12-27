@@ -1,0 +1,35 @@
+# A richer Plaza de Oriente
+
+Objective: build the Plaza de Oriente after photographs, as was done with the Puerta del Sol and the Plaza Mayor. Branch `feat/plaza-oriente` from `main` (`5d9e6d1`). Delivery: ask-on-risk, one pull request.
+Tests: `npx vitest run`, `npm run check`, `npm run build`; pictures with `tools/shot.mjs` against the dev server on port 5217; memory with `tools/weigh.mjs`.
+Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes from photographs (only looked at, nothing copied into the game).
+
+## Specs
+
+- S1 "with full details": the garden in the middle. Seven beds framed by clipped box, scrolls of box inside, great drums of yew at corners and edges, magnolias, two small fountains with a bowl; six outer beds with lawn, scrolls and round trees.
+- S2 "with full details": the monument to Felipe IV. The bronze horse on its hind legs on a white pedestal with reliefs and inscription over red stone, four lying lions of bronze, the two river gods of marble, masks that spit, shell bowls one over the other, two half-round basins, railings and steps.
+- S3 "with full details": the kings of stone. Twenty statues of white stone with crowns, cloaks, swords and shields, not two alike side by side, on their pedestals in two rows under the trees, benches between them.
+- S4 "like we did for plaza mayor": the floor. Pale sand between the beds, the band of slabs with its dotted edges from the palace to the monument, curved bands on the side of the opera, the wide pavement of the Calle de Bailén with its two half rounds of sand.
+- S5 "with full details": the curve before the opera. Raised planters with flowers between stone edges, wooden benches, stone bollards, the two ramps of the car park with their railings, steps, the glass lift.
+- S6 "with full details": lamps and seats. Black lanterns with a crown on tall posts, stone benches along the middle way, people sitting on them.
+- S7 "with full details": the side gardens. Dense planes, hedges, benches; the monument to Cabo Noval in the north, the one to Capitán Melgar in the south.
+- S8 "improve the Plaza de Oriente": what closes the view. The opera with its pediment over the stage and its columns, the east front of the palace with half columns, statues and arms, the houses of the curve in cream, yellow and pink with grey stone below.
+- S9 Assumptions, from standing rules: no real trademarks or shop names; openly licensed sources only, credited; nobody rides or walks through hedges, walls, statues or basins; no cars in the square; 60 pictures a second on the PC; phones stay within the memory they have (about 820 MB at the peak before this work) and get a lighter version where needed; the light is baked anew; pictures and README follow; every object is checked against photographs by day and in the evening.
+
+## Tasks
+
+- [ ] T1 (S4, S9) The floor: sand, slabs, bands in the city data and the ground shader. Inline.
+- [ ] T2 (S1, S9) Hedges, scrolls, drums; what they are made of. Inline.
+- [ ] T3 (S1, S7, S9) Trees: magnolias, round trees of the outer beds, planes of the side gardens. Inline.
+- [ ] T4 (S2, S9) The monument. Inline.
+- [ ] T5 (S3, S9) The kings. Inline.
+- [ ] T6 (S5, S6, S9) The curve before the opera, lamps, benches, small fountains. Inline.
+- [ ] T7 (S7, S9) Side gardens with their monuments. Inline.
+- [ ] T8 (S8) Opera, palace, houses. Inline.
+- [ ] T9 (S9) Light, people, pace, memory, comparison with photographs, README. Inline.
+
+## Log
+
+- L1 2026-12-27, verbatim: "I want to improve the Plaza de Oriente, like we did for plaza mayor, with full details."
+- L2 Before: flat lawns on slabs, one block of stone with a small rider, kings like cones, plain iron benches, few trees, no hedges at all.
+- L3 Measured: the axes of the garden are turned by 0.0912 (5.2 degrees) against the map, origin at the monument (-820.2, -33). In them, u to the opera and w to the south, metres: beds from -50 to -15.5, -10 to 9.5, 14.5 to about 45, each from 15 to 35 on both sides of the middle; the seventh from 29 to 49 between -11 and 11; the basins an oval of 25.5 x 18; the band of slabs from w -4 to 4.
