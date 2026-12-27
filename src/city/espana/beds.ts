@@ -17,8 +17,8 @@ export const EDGE = { wide: 0.5, high: 0.43 }
 const FORM: Spot[] = [[-0.06, -0.2], [-0.085, 0.02], [-0.08, 0.37], [-0.055, 0.415], [-0.015, EDGE.high], [EDGE.wide - 0.07, EDGE.high], [EDGE.wide - 0.03, 0.41], [EDGE.wide, 0.36], [EDGE.wide, 0.12]]
 /** So far their lawns and their soil lie above the pavement, see LIFT in tools/city/espana.py. */
 const LIFT = 0.3
-/** Banks of planted earth, rows of shrubs and beds of nothing but flowers have no such edge. */
-export const edged = ([kind]: Bed) => kind !== 'bank' && kind !== 'row' && kind !== 'flower'
+/** Banks of planted earth, rows of shrubs, beds of nothing but flowers and those about the Puerta de Alcalá have no such edge. */
+export const edged = ([kind]: Bed) => kind === 'lawn' || kind === 'shrub' || kind === 'meadow'
 
 /** Where an edge of stone lies on a bed: nothing may grow through it. */
 export function hemmed(list: Bed[]) {
