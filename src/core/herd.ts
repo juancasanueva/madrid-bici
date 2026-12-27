@@ -18,6 +18,8 @@ export interface Kind {
 
 /** Looks along the way to a thing for houses that hide it. */
 const STEPS = 28
+/** Metres before a thing that belong to its own house. */
+const BEFORE = 4.5
 /** Metres over the ground below which the eye is down between the houses. */
 const LOW = 8
 /** Ways through houses that are watched at a time. */
@@ -177,8 +179,8 @@ export class Herd {
         const to = ball.xyz.sub(this.eye).toVar(), long = to.xz.length().max(0.1).toVar()
         const side = vec3(to.z.negate(), 0, to.x).div(long).mul(ball.w).toVar(), top = to.add(vec3(0, ball.w, 0)).toVar()
         const sees = vec3(1).toVar(), more = vec2(1).toVar()
-        // Neither what it stands before nor what it is part of counts.
-        const last = float(1).sub(ball.w.add(4.5).div(long)).toVar()
+        // Neither what it stands before nor what it is part of counts. At the foot of a high front nothing is left between.
+        const last = float(1).sub(ball.w.add(BEFORE).div(long)).toVar()
         Loop(STEPS, ({ i }: any) => {
           const t = float(i).add(1).div(STEPS).mul(last)
           const at = (way: Node) => { const p = this.eye.add(way.mul(t)); return select(roofs(p.xz).greaterThan(p.y.add(1.3)), 0, 1) }
@@ -194,7 +196,7 @@ export class Herd {
           // Upper floors stay hidden: the line to their foot runs above the ceiling, 4 m, with 2 m for sloping ground.
           through.assign(through.max(select(past.lessThan(g.z.add(ball.w).add(0.8)).and(to.y.sub(ball.w).mul(t).lessThan(6)), 1, 0)))
         })
-        shown.mulAssign(sees.x.max(sees.y).max(sees.z).max(more.x).max(more.y).max(through))
+        shown.mulAssign(sees.x.max(sees.y).max(sees.z).max(more.x).max(more.y).max(through).max(select(last.greaterThan(0), 0, 1)))
       })
       If(shown.greaterThan(0.5), () => {
         const level = int(-1).toVar()
