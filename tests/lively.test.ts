@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { by, walked } from '../src/city/alcala/places'
 import type { Town } from '../src/city/data'
 import { busyName, lively } from '../src/city/lively'
 
@@ -35,7 +36,9 @@ describe('how busy a street is', () => {
     }
   })
   it('knows the squares that no street leads across', () => {
-    for (const [x, z] of [[-414, 295], [-440, 310], [150, 382]]) expect(much(x, z)).toBeGreaterThan(0.6)
+    for (const [x, z] of [[-414, 295], [-440, 310], [150, 382], walked(20, 8), walked(10, 0)]) expect(much(x, z)).toBeGreaterThan(0.6)
+    // About the Puerta de Alcalá and up the avenue behind the gate of the Retiro it is calmer.
+    for (const [x, z] of [by(0, 9), by(0, -9), walked(60, 9), walked(100, -8)]) { expect(much(x, z)).toBeGreaterThan(0.3); expect(much(x, z)).toBeLessThan(0.6) }
   })
   it('is never nothing, not even off the map', () => { expect(much(1e5, 0)).toBeGreaterThan(0) })
 })

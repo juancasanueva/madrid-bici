@@ -15,7 +15,7 @@ const land = new Land(pack('city/terrain.bin.gz').of.high as Float32Array), mesh
 const floor = new Floor({ pos: mesh.at as Float32Array, tag: mesh.tag as Float32Array, idx: mesh.faces as Uint32Array, info: meta.ground }, land)
 const ROAD = 0, LAWN = 4, SLAB = 2, WATER = 6, SOIL = 14
 const tag = (x: number, z: number) => { floor.at(x, z); return floor.tag }
-const beds = town.beds.filter(([, [[x]]]) => x > 700)
+const beds = town.beds.filter(([, [[x]]]) => x > 700 && x < 1000)
 const holding = (x: number, z: number) => beds.find(([, edge]) => within(edge, x, z) > 0)
 
 describe('the floor of the Plaza de Cibeles', () => {

@@ -10,15 +10,9 @@ const field = new Field(pack('city/field.bin.gz').of.near as Uint8Array)
 const town = JSON.parse(readFileSync('public/city/town.json', 'utf8')) as Town
 
 describe('landmarks', () => {
-  it('leave the arches of the Puerta de Alcalá open and its piers closed', () => {
-    const posts = outline('alcala')
-    const room = (x: number) => Math.min(...Array.from({ length: 21 }, (_, i) => Math.min(...posts.map((p) => Math.hypot(p.x - x, p.z - (i - 10))) ) - 0.45))
-    for (const middle of [0, -9.6, 9.6]) expect(room(middle)).toBeGreaterThan(1)
-    for (const pier of [4.8, -4.8, 15, -15]) expect(room(pier)).toBeLessThan(0.45)
-  })
-  it('block the way in their middle, but for the gate', () => {
+  it('block the way in their middle, but for the gate of the passage', () => {
     for (const s of SPOTS.filter((s) => outline(s.name).length)) {
-      if (s.name === 'alcala' || s.name === 'cib_gate') expect(field.wall(s.x, s.z), s.name).toBeGreaterThan(1)
+      if (s.name === 'cib_gate') expect(field.wall(s.x, s.z), s.name).toBeGreaterThan(1)
       else expect(field.wall(s.x, s.z), s.name).toBeLessThan(0)
     }
   })

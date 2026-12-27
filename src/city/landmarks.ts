@@ -29,7 +29,6 @@ const before = (x: number, z: number, dx: number, dz: number) => (a: number, o: 
 const SPAIN = before(-728.9, -662.5, -0.8176, 0.5757), ARTS = before(502, -35, -0.272, -0.962)
 
 export const SPOTS: Spot[] = [
-  { name: 'alcala', x: 1171.9, z: -199.8, turn: facing(0.988, -0.157) },
   { name: 'neptuno', x: 707.8, z: 320.5, turn: facing(-0.93, -0.366) },
   { name: 'carlos', x: -130.3, z: 147.8, turn: facing(-0.63, 0.777) },
   { name: 'felipe', x: -414.3, z: 295.2, turn: facing(0.998, -0.055) },
@@ -62,7 +61,6 @@ const LANTERN = 6
 const RAILS: [number, number, number, number][] = [[-957.5, 162.3, -1065.5, 153.2]]
 /** What stands on the ground: from x to x, half the depth, 1 for round. The gate is open between its piers. */
 const FEET: Record<string, [number, number, number, number][]> = {
-  alcala: [[-24.4, -21.45, 3.6, 0], [-17.75, -12.35, 4.3, 0], [-6.85, -2.75, 4.6, 0], [2.75, 6.85, 4.6, 0], [12.35, 17.75, 4.3, 0], [21.45, 24.4, 3.6, 0]],
   neptuno: [[-7.7, 7.7, 7.7, 1]], carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
 }
 

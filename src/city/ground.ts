@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu'
 import { settled } from '../core/herd'
 import { sooner } from '../core/small'
 import { BLOCK, H, W, type City, type Mesh } from './data'
+import { court, isle, planted } from './alcala/paving'
 import { paving } from './mayor/paving'
 import { laid as spanish, path } from './espana/paving'
-import { GROWTH, patches } from './espana/patches'
+import { GROWTH, patches, ROSEMARY, SILVER } from './espana/patches'
 import { laid } from './oriente/paving'
 import { hollows, onTar, soak } from './rain'
 import { layOf } from './rooftops'
@@ -289,6 +290,32 @@ export function buildGround(city: City, light: Light) {
       colour.assign(mix(colour, vec3(0.19, 0.135, 0.062), f.medal)); rough.assign(mix(rough, 0.45, f.medal))
       // The hollow is where the water stays longest.
       stands.assign(hollow.sub(0.68).add(f.floor.mul(0.09)).add(mix(f.joint.mul(0.05).add(v.sub(0.5).mul(0.045)), smoothstep(0.9, 0.4, cobble.x).mul(0.06), set)))
+    }).ElseIf(is(15), () => {
+      // The island of the Puerta de Alcalá: firm sand, pale slabs about the gate, small setts towards the crossings.
+      const { p, slabs, setts } = isle(at, small), st = stones(p, 1.2, 0.6, 0.004), v = dice(st.cell).toVar(), other = dice(st.cell.add(9.1)).toVar(), place = p.div(0.9).add(v.mul(3)).toVar(), hard = max(slabs, setts).toVar(), joint = st.joint.mul(slabs)
+      const g = look.grain(S.granite, place), fine = p.div(0.78), cobble = look.grain(S.sett, fine), bed = look.rough(S.sett, fine), loose = look.grain(S.sand, at.div(2.4)), trodden = look.rough(S.sand, at.div(2.4))
+      const sand = loose.mul(mix(vec3(0.33, 0.262, 0.188), vec3(0.405, 0.332, 0.246), big)).mul(small.mul(0.2).add(0.88)).mul(mid.mul(0.2).add(0.9))
+      const flat_ = mix(vec3(0.345, 0.338, 0.318), vec3(0.43, 0.42, 0.392), v).mul(mix(vec3(1), g, 0.8)).mul(mix(1, 0.88, step(other, 0.14)))
+      colour.assign(mix(sand, mix(flat_, cobble.mul(vec3(0.43, 0.402, 0.358)).mul(small.mul(0.2).add(0.88)), setts), hard).mul(mix(0.88, 1.05, big)))
+      rough.assign(mix(0.95, mix(mix(0.52, 0.74, v), 0.8, setts), hard))
+      slope.assign(mix(trodden.xy.mul(0.4), mix(look.rough(S.granite, place).xy.mul(0.22).add(vec2(v, other).sub(0.5).mul(0.03)), bed.xy.mul(0.85), setts), hard))
+      crease.assign(float(1).sub(joint.mul(0.42)))
+      // On sand nothing sticks.
+      const clean = colour.toVar()
+      walked(joint)
+      colour.assign(mix(clean, colour, hard))
+      stands.assign(hollow.sub(0.69).add(mix(float(0), mix(joint.mul(0.05).add(v.sub(0.5).mul(0.045)), smoothstep(0.9, 0.4, cobble.x).mul(0.06), setts), hard)))
+    }).ElseIf(is(16), () => {
+      // The square behind the gate of the Retiro: slabs of granite apart from each other in a bed of pebbles.
+      const { p, slab, cell, white } = court(at), v = dice(cell).toVar(), other = dice(cell.add(9.1)).toVar(), place = p.div(0.9).add(v.mul(3)).toVar(), g = look.grain(S.granite, place), fine = p.div(0.55), cobble = look.grain(S.sett, fine), bed = look.rough(S.sett, fine), stone = max(slab, white).toVar()
+      const slabs = mix(vec3(0.33, 0.318, 0.292), vec3(0.42, 0.405, 0.372), v).mul(mix(vec3(1), g, 0.85)).mul(mix(1, 0.86, step(other, 0.16)))
+      colour.assign(mix(cobble.mul(vec3(0.3, 0.254, 0.196)).mul(small.mul(0.3).add(0.82)), slabs, slab).mul(mix(0.88, 1.05, big)))
+      colour.assign(mix(colour, vec3(0.6, 0.585, 0.55).mul(mix(vec3(1), g, 0.6)), white))
+      rough.assign(mix(0.88, mix(0.52, 0.74, v), stone))
+      slope.assign(mix(bed.xy.mul(0.9), look.rough(S.granite, place).xy.mul(0.24).add(vec2(v, other).sub(0.5).mul(0.03)), stone))
+      crease.assign(mix(0.78, 1, stone))
+      walked(float(1).sub(stone).mul(0.4))
+      stands.assign(hollow.sub(0.66).add(float(1).sub(stone).mul(0.05)).add(v.sub(0.5).mul(0.04)))
     }).ElseIf(is(13), () => {
       // Brown asphalt for bicycles, with a broken white line along its middle.
       const way = path(at), g = look.grain(S.asphalt, at.div(1.1)), relief = look.rough(S.asphalt, at.div(1.1)), blur = fwidth(at.x).add(fwidth(at.y)).mul(0.5)
@@ -308,7 +335,8 @@ export function buildGround(city: City, light: Light) {
       const { tuft, shrub, bloom } = patches((p: Node) => noise(p), at), afar = smoothstep(24, 95, near).mul(0.72), leaf = noise(at.mul(5.3)).mul(0.5).add(small.mul(0.5))
       const bark = look.grain(S.sand, at.div(0.7)).mul(mix(vec3(0.05, 0.034, 0.024), vec3(0.098, 0.066, 0.045), noise(at.mul(9.1)))).mul(mid.mul(0.4).add(0.75))
       const green = GROWTH.tuft.map((v, k) => tuft.mul(v).add(shrub.mul(GROWTH.shrub[k])).add(bloom.mul(GROWTH.bloom[k])))
-      colour.assign(mix(bark, vec3(green[0], green[1], green[2]).mul(leaf.mul(0.9).add(0.35)), afar))
+      const { here, grey } = planted(at), own = mix(vec3(green[0], green[1], green[2]), mix(vec3(...ROSEMARY), vec3(...SILVER), grey), here)
+      colour.assign(mix(bark, own.mul(leaf.mul(0.9).add(0.35)), afar))
       slope.assign(look.rough(S.sand, at.div(0.7)).xy.mul(1.5)); crease.assign(leaf.mul(0.3).add(0.7)); rough.assign(0.97)
     }).ElseIf(is(5), () => {
       colour.assign(look.grain(S.sand, at.div(2.4)).mul(mix(vec3(0.36, 0.285, 0.195), vec3(0.44, 0.36, 0.255), big)).mul(small.mul(0.24).add(0.86)).mul(mid.mul(0.2).add(0.88)))

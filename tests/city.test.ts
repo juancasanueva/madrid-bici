@@ -86,6 +86,19 @@ describe('dice', () => {
   })
 })
 
+it('the kerbs of the whole city have no crumbs of a centimetre, which cost pictures everywhere', () => {
+  const { at, tag, faces } = pack('city/ground.bin.gz').of as { at: Float32Array; tag: Float32Array; faces: Uint32Array }
+  let all = 0, crumbs = 0
+  for (let i = 0; i < faces.length; i += 3) {
+    if (tag[faces[i]] !== 9) continue
+    const [a, b, c] = [faces[i] * 3, faces[i + 1] * 3, faces[i + 2] * 3], long = (p: number, q: number) => Math.hypot(at[p] - at[q], at[p + 2] - at[q + 2])
+    all++
+    if (Math.max(long(a, b), long(b, c), long(c, a)) < 0.02) crumbs++
+  }
+  expect(all).toBeGreaterThan(20000)
+  expect(crumbs / all).toBeLessThan(0.02)
+})
+
 it('the packed ground and roofs are whole', () => {
   const meta = JSON.parse(readFileSync('public/city/meta.json', 'utf8'))
   for (const name of ['ground', 'roof']) {
