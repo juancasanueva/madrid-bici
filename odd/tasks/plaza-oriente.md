@@ -25,8 +25,8 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - [x] T5 (S3, S9) The kings. Inline. bca628e.
 - [x] T6 (S5, S6, S9) The curve before the opera, lamps, benches, small fountains. Inline. be322a2.
 - [x] T7 (S7, S9) Side gardens with their monuments. Inline. c1d0f21.
-- [ ] T8 (S8) Opera, palace, houses. Inline.
-- [ ] T9 (S9) Light, people, pace, memory, comparison with photographs, README. Inline.
+- [x] T8 (S8) Opera, palace, houses. Inline. 8f7ca62, b33f2ee, 3459884.
+- [x] T9 (S9) Light, people, pace, memory, comparison with photographs, README. Inline. c119042, 6332176, 662ba9f, 3ee11f2.
 
 ## Log
 
@@ -38,3 +38,5 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - L6 T7: `sides.ts` with the monuments to Cabo Noval and Captain Melgar, a planter and the playground; six new figures in `tools/figures/soldiers.py` (models 2.9 MB packed). The rows of planes leave the officer and the planter free (`CLEAR`).
 - L7 T8: the opera is built in code (`src/city/oriente/opera`: plan, front, hall, roof; 78,000 triangles), only its masses stay in the city data for shade and collision; the palace gets its middle with half columns, arms, eight kings and urns, and the great door (`palace.ts`). Lamps on ledges (`LEDGE`), statues lit from below (`floodlit`). The houses of the curve needed nothing: cream, yellow and pink over grey stone since the first round.
 - L8 Faults found on the way, all of them older than this work: tall bays vanished when one stood under them (`herd.ts`, the test for hidden things looked behind the rider); daylight shone through joints of the palace (`CLOSED` in `tools/assets/pack.py`); faces seen from both sides were there twice and fought (`THIN` in `shape.ts`); black lines where two cells of the light have no air (`bake.ts`); people were put into beds, basins and ramps (`shut` of a `Thing`, `shut.ts`). The first and the fourth can only be seen in a picture: compared before and after by day.
+- L9 T9: the magnolias were the only costly addition (2,400 sprays each, 3 ms of the picture at 2560 x 1440 against 1 ms for all trees before): 1,680 larger ones, simplified sooner. Phones get fewer sides on round things and keep no hedge shapes. Night photographs show the monument lit from its foot, the bronze too: `lit` on its stone and on a `Figure`, which replaces the stuff `floodlit`. By that light a gap showed: the top step had no front and one saw under the platform; closed, with a test that shoots rays at it.
+- L10 Measured on the production build. PC: 60 pictures a second riding across the square both ways at 1280 x 720 with fixed scale, and in the widest view at 2560 x 1440 with the scale the game picks; with the scale held at full that view gives 45, against 53 before this work and 34 before the magnolias were cut. Phone version in Chromium: 793 MB riding (766 before), 795 to 862 at the peak (767 to 824). Not yet tried on a real iPhone or iPad. Tests: 797 passed; types clean; the baked light fits. Risk by the assessment: medium, no review due.
