@@ -44,7 +44,9 @@ for name, x, z, dx, dz, plan, cut in PLANS:
 # Small works of the records that stand where a model does: the platform in the pool of Debod, a sentry box on the steps of the Congress.
 out += [dict(name="pool", x=-1247, z=-681, r=34, solid=False, cut=True), dict(name="box", x=508.5, z=239, r=4, solid=False),
         # The lift of the car park under the Plaza de Oriente, built by the game.
-        dict(name="lift", x=-770.2, z=10.4, r=4, solid=False)]
+        dict(name="lift", x=-770.2, z=10.4, r=4, solid=False),
+        # The west end of the café in the Plaza de España, a plot of its own in the records.
+        dict(name="cafe", x=-848, z=-640.5, r=6, solid=False)]
 
 
 # Great houses drawn by hand in a few clear blocks, where the cadastre splits them into dozens: (part, metres up to the roof, outline).
@@ -109,7 +111,7 @@ MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
 FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it.
-MASSES["whale"] = [("opera", 4.4, Polygon(streets.line(streets.ways[1373418367])))]
+MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MASSES["asturiana"] = [("opera", 17.4, Polygon([(-827.3, -481.6), (-820.7, -471.2), (-843, -454.3), (-850.3, -458), (-854.5, -460.5)])), ("opera", 17.4, Polygon([(-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3), (-850.3, -458)])),
                        ("opera", 8.5, Polygon([(-820.7, -471.2), (-809.4, -452.8), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])), ("opera", 26.4, Point(-855.4, -457.2).buffer(4.2)), ("opera", 21.6, Point(-828.6, -477.2).buffer(3)), ("opera", 21.6, Point(-857.4, -432.4).buffer(3))]
 MASSES["gallardo"] = [("opera", 24, Polygon([(-986.8, -607.6), (-988.7, -606.1), (-1007.5, -592.7), (-989.7, -568), (-987.1, -567.5), (-965, -583.7), (-982.3, -607.1)])), ("opera", 33, Point(-985.4, -571.2).buffer(4.4)), ("opera", 28, Point(-992.3, -578.4).buffer(2.5)), ("opera", 28, Point(-975.6, -576.1).buffer(2.5))]

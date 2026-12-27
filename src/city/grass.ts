@@ -12,12 +12,12 @@ const APART = 0.24, MOST = Math.ceil(PLOT / APART) ** 2, LAWN = 4, REACH = PLOT 
 export interface Tuft { x: number; y: number; z: number; turn: number; size: number; chance: number }
 interface Ground { tag: number; at: (x: number, z: number) => number }
 
-/** What grows in a plot, the same whenever one comes by. */
-export function turf(floor: Ground, i: number, j: number): Tuft[] {
+/** What grows in a plot, the same whenever one comes by; covered: where stone lies on the lawn. */
+export function turf(floor: Ground, i: number, j: number, covered = (_x: number, _z: number) => false): Tuft[] {
   const out: Tuft[] = [], r = dice(((i * 73856093) ^ (j * 19349663)) >>> 0), n = Math.ceil(PLOT / APART)
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = i * PLOT + (a + r.next()) * APART, z = j * PLOT + (b + r.next()) * APART, turn = r.next() * 6.28, chance = r.next(), y = floor.at(x, z)
-    if (floor.tag !== LAWN) continue
+    if (floor.tag !== LAWN || covered(x, z)) continue
     // Mown, but never along the edges.
     let rim = 0
     for (const [dx, dz] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) { floor.at(x + dx, z + dz); if (floor.tag !== LAWN) rim = 1 }
@@ -55,7 +55,8 @@ export class Grass {
   readonly group = new THREE.Group()
   private readonly plots: { key: string; mesh: THREE.Mesh; place: THREE.InstancedBufferAttribute; more: THREE.InstancedBufferAttribute }[] = []
 
-  constructor(private readonly floor: Ground, light: Light) {
+  /** covered: where stone lies on the lawn. */
+  constructor(private readonly floor: Ground, light: Light, private readonly covered?: (x: number, z: number) => boolean) {
     const shape = tuft()
     this.group.name = 'grass'
     for (let n = 0; n < AROUND * AROUND; n++) {
@@ -81,7 +82,7 @@ export class Grass {
     if (!next) return
     const free = this.plots.find((p) => !keys.has(p.key))!
     free.key = String(next)
-    const tufts = turf(this.floor, ...next), g = free.mesh.geometry as THREE.InstancedBufferGeometry
+    const tufts = turf(this.floor, ...next, this.covered), g = free.mesh.geometry as THREE.InstancedBufferGeometry
     g.instanceCount = tufts.length
     if (!tufts.length) return
     let low = Infinity, high = -Infinity

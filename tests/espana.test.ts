@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Town } from '../src/city/data'
-import { edged, foot, resting } from '../src/city/espana/beds'
+import { EDGE, edged, foot, hemmed, resting } from '../src/city/espana/beds'
 import { MASTS, POSTS } from '../src/city/espana/masts'
 import { growing } from '../src/city/espana/patches'
 import { ARCS, HOLLOW, KNOTS, RING, TRACK } from '../src/city/espana/places'
 import { share, sown, within } from '../src/city/espana/planting'
 import { below, MOUTH, walls } from '../src/city/espana/tunnel'
 import { Floor } from '../src/city/floor'
+import { turf } from '../src/city/grass'
 import { Land } from '../src/city/map'
 import { pack } from './files'
 
@@ -52,6 +53,13 @@ describe('the beds of the Plaza de España', () => {
     for (const bed of town.beds) for (const list of sown(bed, floor)) for (const p of list) { many++; expect(within(bed[1], p.x, p.z)).toBeGreaterThan(edged(bed) ? 0.5 : 0) }
     expect(many).toBeGreaterThan(8000)
     for (const bed of town.beds) if (bed[0] === 'lawn') expect(sown(bed, floor).flat()).toEqual([])
+  })
+  it('have no grass that comes through their edges of stone', () => {
+    const covered = hemmed(town.beds)
+    let kept = 0, gone = 0
+    for (const [i, j] of [[-111, -91], [-112, -90], [-114, -93], [-117, -94]]) for (const { x, z } of turf(floor, i, j)) { const d = Math.max(...town.beds.filter(edged).map(([, edge]) => within(edge, x, z))); if (d > -0.2 && d < EDGE.wide + 0.1) { gone++; expect(covered(x, z), `${x}, ${z}`).toBe(true) } else if (d > EDGE.wide + 0.2) { kept++; expect(covered(x, z)).toBe(false) } }
+    expect(gone).toBeGreaterThan(20); expect(kept).toBeGreaterThan(200)
+    expect(turf(floor, -111, -91, covered).length).toBeLessThan(turf(floor, -111, -91).length)
   })
   it('grow the same for everybody', () => { const bed = town.beds.find(([kind]) => kind === 'shrub')!; expect(sown(bed, floor)).toEqual(sown(bed, floor)) })
   it('have patches of three kinds', () => { expect([0.2, 0.55, 0.8].map((v) => growing(() => v, 0, 0))).toEqual([0, 1, 2]) })

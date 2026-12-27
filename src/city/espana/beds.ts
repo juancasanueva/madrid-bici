@@ -20,6 +20,13 @@ const LIFT = 0.3
 /** Banks of planted earth and rows of shrubs have no edge of stone. */
 export const edged = ([kind]: Bed) => kind !== 'bank' && kind !== 'row'
 
+/** Where an edge of stone lies on a bed: nothing may grow through it. */
+export function hemmed(list: Bed[]) {
+  const boxes = list.filter(edged).map(([, edge]) => ({ edge, x0: Math.min(...edge.map((p) => p[0])), x1: Math.max(...edge.map((p) => p[0])), z0: Math.min(...edge.map((p) => p[1])), z1: Math.max(...edge.map((p) => p[1])) }))
+  // A tuft is so wide itself.
+  return (x: number, z: number) => boxes.some((b) => { if (x < b.x0 - 0.3 || x > b.x1 + 0.3 || z < b.z0 - 0.3 || z > b.z1 + 0.3) return false; const d = within(b.edge, x, z); return d > -0.3 && d < EDGE.wide + 0.16 })
+}
+
 /** The way to the left of a closed line at each of its points, and how far it has to go for its corners to stay as wide. */
 function across(line: Spot[]): Spot[] {
   const n = line.length

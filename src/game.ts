@@ -14,7 +14,10 @@ import { lively } from './city/lively'
 import { pierced } from './city/hole'
 import { mayor } from './city/mayor'
 import { espana } from './city/espana'
+import { hemmed } from './city/espana/beds'
+import { POLE } from './city/espana/pieces'
 import { Planting } from './city/espana/planting'
+import { buildFlags } from './city/flag'
 import { below } from './city/espana/tunnel'
 import { oriente } from './city/oriente'
 import { asThing, mouthsOf } from './city/mouths'
@@ -160,10 +163,11 @@ export async function start(title: Title, diary: Diary | null = null) {
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)), things.flatMap((t) => [...t.holes, ...(t.shut ?? [])]))
   await settled(people.herd.group)
   const wear = buildWear(city, floor, light)
-  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), planting = new Planting(city.town.beds, floor, light), sprigs = new Sprigs(landmarks.clipped, light, 260, 7000), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
+  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light, hemmed(city.town.beds)), planting = new Planting(city.town.beds, floor, light), sprigs = new Sprigs(landmarks.clipped, light, 260, 7000), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
+  const flags = buildFlags([{ x: POLE.x, y: floor.at(POLE.x, POLE.z) + POLE.high - 0.25, z: POLE.z, way: [-0.8, 0.6], long: 4.1 }], light)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
-  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, paint, wear, landmarks.group, beyond)
+  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, paint, wear, landmarks.group, flags, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -190,7 +194,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   rider.bicycle.visible = false
 
   await settled(scene)
-  bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
+  bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, flags, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun)
   title.say('lamps', 'lighting the lamps')
   diary?.note('getting the light right')
