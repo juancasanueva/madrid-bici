@@ -32,7 +32,7 @@ GROVES = [Polygon([(670, 228), (716, 228), (720, 246), (712, 255), (694, 260), (
 ROADS = {335735818: (4, 13.5), 302580241: (5, 16.7), 30674619: (4, 13.5)}
 MOVED = {1209330304: (0, 0.8), 3428425000: (0, 0.8), 26486548: (0, 0.7), 435728899: (0, 0.4)}
 PLANE, STREET, CYPRESS, HOLM, CEDAR = 0, 1, 2, 7, 8
-APART = 8.4
+APART = 9.9
 # The rows of planes along the museum's side of the road.
 ROWS = [((793.4, 387), (801, 437)), ((801.8, 444), (807, 482)), ((811.4, 507), (817.4, 546)), ((819, 553), (825, 588)), ((786, 391), (799.4, 480)), ((804.6, 508), (817, 588))]
 # Single trees before the museum and about Murillo's garden: x, z, kind, height.
@@ -123,7 +123,7 @@ def trees(streets):
             if what < 0.94 and wood.contains(Point(x, z)):
                 out.append([round(x, 2), round(z, 2), PLANE, round(15.5 + 5 * high, 1)])
     for a, b in ROWS:
-        many = round(math.dist(a, b) / 8.2)
+        many = round(math.dist(a, b) / 9.6)
         for k in range(many + 1):
             x, z = a[0] + (b[0] - a[0]) * k / many + chance.uniform(-0.4, 0.4), a[1] + (b[1] - a[1]) * k / many + chance.uniform(-0.5, 0.5)
             out.append([round(x, 2), round(z, 2), PLANE, round(14.5 + 4.5 * chance.random(), 1)])

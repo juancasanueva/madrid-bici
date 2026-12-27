@@ -8,8 +8,8 @@ const BUSY: [RegExp, number][] = [
   [/^(Calle de Alcalá|Calle de la Princesa|Calle de Hortaleza|Calle de Toledo|Carrera de San Jerónimo|Calle de las Huertas|Calle del Príncipe|Calle de la Cava Baja|Plaza de (Santa Ana|España|Oriente|Chueca|Santo Domingo|la Cibeles|la Independencia|Cánovas del Castillo|Dos de Mayo))$/, 0.45],
   [/^(Paseo de(l Prado| Recoletos)|Calle de Atocha|Calle de Bailén|Plaza .*)$/, 0.22],
 ]
-/** Squares that no street of that name leads across: middle, reach, how busy. The Plaza Mayor, San Miguel with its market, Santa Ana; the island of the Puerta de Alcalá, the square behind the gate of the Retiro and the avenue that leads on from it. */
-const SQUARES = [[-414, 295, 62, 1], [-553, 301, 36, 0.75], [150, 382, 46, 0.7], [1172, -200, 32, 0.45], [1254, -155.4, 28, 0.75], [1303, -127, 38, 0.45], [1340, -106, 26, 0.45]]
+/** Squares that no street of that name leads across: middle, reach, how busy. The Plaza Mayor, San Miguel with its market, Santa Ana; the island of the Puerta de Alcalá, the square behind the gate of the Retiro and the avenue that leads on from it; before the portico of the Prado Museum and its northern stairs, along its galleries, about Murillo. */
+const SQUARES = [[-414, 295, 62, 1], [-553, 301, 36, 0.75], [150, 382, 46, 0.7], [1172, -200, 32, 0.45], [1254, -155.4, 28, 0.75], [1303, -127, 38, 0.45], [1340, -106, 26, 0.45], [834.3, 490.6, 27, 0.9], [837.6, 370.6, 24, 0.75], [834.1, 457.2, 22, 0.45], [844.4, 522.4, 22, 0.45], [874.3, 601.7, 18, 0.45]]
 /** The quietest street, and what one shop adds to it, up to so much. */
 const QUIET = 0.035, SHOP = 0.015, MOST = 0.22
 const CELL = 8, COLS = Math.ceil(W / CELL), ROWS = Math.ceil(H / CELL)

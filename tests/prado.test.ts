@@ -52,7 +52,7 @@ describe('the traffic round Neptuno', () => {
 describe('the grounds of the Prado', () => {
   it('lie under the planes of the promenade and the cedars before the museum', () => {
     const wood = town.trees.filter(([x, z]) => x > 670 && x < 830 && z > -70 && z < 700)
-    expect(wood.filter((t) => t[2] === 0).length).toBeGreaterThan(300)
+    expect(wood.filter((t) => t[2] === 0).length).toBeGreaterThan(260)
     expect(wood.filter((t) => t[2] === 8 && t[3] > 14).length).toBeGreaterThan(4)
     for (const [x, z] of wood) expect(field.road(x, z), `${x}, ${z}`).toBeLessThan(0.3)
     // None in the forecourt of Velázquez, which is seen from the road.

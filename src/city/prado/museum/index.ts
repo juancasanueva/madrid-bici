@@ -34,6 +34,6 @@ export const museum: Thing = {
   ].map(({ at: [x, z], ...lamp }) => ({ x, z, ...lamp, tone: [1, 0.84, 0.62] as [number, number, number] })),
   build,
   leafy: (s) => box(s),
-  figures: (ground) => { if (!carved.list.length) build(new Shape(), ground); return carved.list.map((f) => ({ ...f, of: OF[f.name] ?? (/^(muse|shield)_/.test(f.name) ? 'white' : 'weathered'), lit: true })) },
+  figures: (ground) => { if (!carved.list.length) build(new Shape(), ground); return carved.list.map((f) => ({ ...f, of: OF[f.name] ?? (/^(muse|shield)_/.test(f.name) ? 'white' : 'weathered'), lit: f.name === 'homage' ? ('ledge' as const) : true })) },
   flags: () => [{ x: by(0, MAST.w)[0], y: FOOT + MAST.top - 0.15, z: by(0, MAST.w)[1], way: [Math.cos(MUSEUM.turn), Math.sin(MUSEUM.turn)].map((v) => v) as Spot, long: 3.6 }],
 }
