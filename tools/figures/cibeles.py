@@ -329,6 +329,8 @@ def putti():
             up = y - 0.12 + 1.5 * (q - 0.24) ** 2 - 0.014 * np.cos(a * 15) * np.clip(q * 4, 0, 1)
             return np.maximum(np.maximum(np.abs(up) - 0.03, q - 0.5 - 0.02 * np.cos(a * 15)), np.abs(a) - 1.05) * 0.6
         c.put(shell, (-0.5, -0.15, -0.28), (0.5, 0.22, 0.32), 0.01)
+    # Its hand holds the rim.
+    c.limb((0.235, 1.62, 0.02), (0.27, 1.72, 0.0), 0.035, 0.03, 0.01)
     # Reeds and leaves beside them.
     for i in range(5):
         leaf(c, (-0.95 + 0.06 * i, 0.16, -0.3 + 0.12 * i), (-0.5 + 0.15 * i, 0.9, -0.2 + 0.1 * i), (-0.6, 0.2, 0.5), 0.42, 0.1, 0.012, 4, 0.026)

@@ -19,7 +19,9 @@ A bicycle ride through the centre of Madrid in the browser. It begins before a w
 | ![The monument to Felipe IV with its basin, the Teatro Real behind](docs/oriente-monument.webp) | ![Two of the kings of white stone under the planes of the Plaza de Oriente](docs/kings.webp) |
 | ![The Plaza de España at dusk: Don Quixote and Sancho before the monument to Cervantes, the two towers behind](docs/espana.webp) | ![The Plaza de España by day: bands of cobbles run across its slabs to the café of green tiles](docs/espana-square.webp) |
 | ![The fountain of the birth of water before the church of Santa Teresa in the evening](docs/birth.webp) | ![The house of the Real Compañía Asturiana de Minas in the evening](docs/asturiana.webp) |
-| ![The Palacio de Cibeles behind a zebra crossing](docs/cibeles.webp) | ![The crowd on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
+| ![The Plaza de Cibeles in the evening: the goddess between her two jets of water, the palace behind](docs/cibeles.webp) | ![Cybele on her chariot with the two lions, from the lane that runs round the fountain](docs/cibeles-fountain.webp) |
+| ![The corner of the Banco de España at dusk, with its clock and its golden ball](docs/banco.webp) | ![The Palacio de Linares on the Plaza de Cibeles, mirrored in the wet street](docs/linares.webp) |
+| ![The great gate of the garden of Buenavista in the evening, a bench and the way down to the Metro before it](docs/buenavista.webp) | ![The crowd on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
 
 These are pictures of the running game.
 
@@ -78,6 +80,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/city/mayor` | The Plaza Mayor: one house round the whole square on open arcades, the ways in under their arches, the painted Casa de la Panadería and the Casa de la Carnicería, slate roofs, the four great lamps with their benches, and the net of bands in the paving. `tools/city/mayor.py` cuts the houses of the cadastre to fit |
 | `src/city/oriente` | The Plaza de Oriente: beds of clipped box with their yews and magnolias, the monument to Felipe IV with its fountains, twenty kings of stone, lanterns and benches, the curve with its flowers and the ways down to the car park, the side gardens, the Teatro Real (`opera`), and the middle of the Royal Palace with its half columns, arms and kings. `places.ts` holds the axes: the garden is turned by five degrees against the map |
 | `src/city/espana` | The Plaza de España: slabs, bands and light lines of its paving (`paving.ts`), beds with their edges and every plant in them (`beds.ts`, `planting.ts`), the road that dives under the pavement (`tunnel.ts`), the monument to Cervantes, the café of broken green tiles, sculptures, playground and ways down (`pieces.ts`), the two fountains, and four houses around (`houses`). `mould.ts` draws mouldings round any outline, over sloping ground, too |
+| `src/city/cibeles` | The Plaza de Cibeles: the goddess on her chariot in the three basins (`fountain.ts`), box, flags, tall lamps and the way down to the Metro about her (`square.ts`), the Palacio de Linares, the wall and gates of the garden of Buenavista with its palace, the front of the Palacio de Cibeles (`palace`) and the Banco de España with its corner, clock and golden ball (`bank`). `masonry.ts` holds what these great houses share. The level roofs behind their fronts come with the city (`tools/city/marks.py`) |
 | `src/city/flag.ts` | Flags that fly in the wind |
 | `src/city/sprigs.ts` | Single sprigs on the hedges near by |
 | `src/city/shut.ts` | The grounds nobody is put into: beds, basins, ramps and planters |
@@ -101,7 +104,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/ui` | Map, street names, speed, sights and settings. What is set there is kept in the browser (`settings.ts`) |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
 | `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle, the painting and the letters of the title page |
-| `tools/figures` | Python: the statues, shaped out of distance formulas after photographs of the real ones, in three finenesses each. `oriente.py` writes `public/models/oriente.bin.gz`, `espana.py` those about Cervantes and the nymphs of the fountain |
+| `tools/figures` | Python: the statues, shaped out of distance formulas after photographs of the real ones, in three finenesses each. `oriente.py` writes `public/models/oriente.bin.gz`, `espana.py` those about Cervantes and the nymphs of the fountain, `cibeles.py` the goddess, her lions and the children, `palaces.py` what is carved on the palaces and the bank. It says so when a piece hangs loose, for that would be left out |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks, and what Blender exports from them; `tools/assets/pack.py` turns the exports into the files of the game |
 | `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file, and `tools/assets/mend.py`, run after it, puts right a few faces the export gets wrong. `clutter.py` makes the kiosks, plants and other small things |
 

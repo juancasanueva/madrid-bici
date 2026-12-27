@@ -155,8 +155,8 @@ def material(m):
                 glow=m.get("extensions", {}).get("KHR_materials_emissive_strength", {}).get("emissiveStrength", 1) if sum(glow) > 0 else 0)
 
 
-# Drawn in Blender once, and since then shaped finer by tools/figures.
-REPLACED = {"king", "oriente", "teatro_a", "teatro_b"}
+# Drawn in Blender once, and since then shaped finer by tools/figures or built in the code of the game.
+REPLACED = {"king", "oriente", "teatro_a", "teatro_b", "cervantes", "cibeles", "cib_front", "cib_turret", "cib_corner", "cib_attic", "ban_corner", "ban_low", "ban_high"}
 # Daylight shines through the joints of these walls: a plate in the dark behind them, from its left and foot to its right and head, so far behind the wall.
 CLOSED = {"royal_a": (-2.8, 0, 2.8, 10.2, .62), "royal_b": (-2.8, 0, 2.8, 10.2, .62)}
 
