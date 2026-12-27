@@ -1,6 +1,6 @@
 # The game on phones and tablets
 
-Objective: the game runs on an iPhone 17 and an iPad, while computers keep all they have. First round: branch `feat/phone-limit`, merged as pull request #12. Second round: branch `feat/phone-memory` from `main` (`17407fe`), merged as pull request #13. Third round: branch `fix/phone-pedal` from `main` (`59aeca7`). Delivery: ask-on-risk, one pull request a round.
+Objective: the game runs on an iPhone 17 and an iPad, while computers keep all they have. First round: branch `feat/phone-limit`, merged as pull request #12. Second round: branch `feat/phone-memory` from `main` (`17407fe`), merged as pull request #13. Third round: branch `fix/phone-pedal`, merged as pull request #14. Fourth round: branch `feat/phone-stick` from `main` (`b477860`). Delivery: ask-on-risk, one pull request a round.
 Tests: `npx vitest run`, `npm run check`, `npm run build`; pages tried in a headless Chromium at the size of an iPhone (402x874 at 3). Only the user's own devices can prove S1.
 
 ## Specs
@@ -12,6 +12,7 @@ Tests: `npx vitest run`, `npm run check`, `npm run build`; pages tried in a head
 - **S5** The plan the user agreed to: "Your results decide the next step: If the limit is around 2 GB, as I expect, I'll make the phone version fit well below it: loading in turns first, then lighter landmarks and textures."
 - **S6** Budget for S5, my own reckoning: the iPhone 17 throws a page out at about 1950 MB, and Safari needs several hundred more than Chromium counts for the same page. So the lighter city stays below 1000 MB counted at its peak, better 800, and below 700 once open (`node tools/weigh.mjs`). Computers look as before.
 - **S7** "ok, it loads on the iphoine. How to I peddal?" and then "it does not work": a left thumb held on the screen rides on an iPhone, too.
+- **S8** What the user said yes to: "The stick would be visible on the left from the start, with 'Hold to pedal' next to it until they've ridden their first few metres. It's a small change, and only for phones and tablets."
 
 ## Tasks
 
@@ -25,8 +26,9 @@ Tests: `npx vitest run`, `npm run check`, `npm run build`; pages tried in a head
 - [x] **T8** (S5, S6) What the graphics card has is let go at once, lists as well; the heavy parts come one after another. Inline. `c49e1e4`, tests red before.
 - [x] **T9** (S1, S5) README, all checks, pictures of the computer version before and after. Inline. In the last commit.
 - [x] **T10** (S1, S5) Shorter shaders for the house fronts, because the iPhone stopped while making them. Inline. `0a1492e`.
-- [ ] **T11** (S1) The user tries the lighter city on the iPhone 17 and the iPad. It loads on the iPhone, see L12; riding there and the iPad wait for the user.
-- [x] **T12** (S1, S7) The thumb pedals on iPhones and iPads whatever number the touch has, and also when it rests on the round map. Inline. In the commit of `tests/controls.test.ts`, tests red before.
+- [ ] **T11** (S1) The user tries the lighter city on the iPhone 17 and the iPad. It loads and rides on the iPhone, see L12 and L13; a longer ride there and the iPad wait for the user.
+- [x] **T12** (S1, S7) The thumb pedals on iPhones and iPads whatever number the touch has, and also when it rests on the round map. Inline. `9870654`, tests red before.
+- [x] **T13** (S8) The stick lies on the left from the start, with "Hold to pedal" beside it for the first five metres. Inline. In the commit of `src/ui/stick.ts`, tests red before.
 
 ## Log
 
@@ -42,3 +44,4 @@ Tests: `npx vitest run`, `npm run check`, `npm run build`; pages tried in a head
 - **L10** The fragment shader of the house fronts was 243,000 letters long: choosing one of four channels with `select` wrote the reading of the sheet of signs down four times, in 22 places, and a search of ten steps was written out. Now 190,000 and 171,000 for the two of them, 132 readings instead of 228. Nine shop signs, one of each kind, look the same up close.
 - **L11** Checks: 683 tests, types, build, the light still belongs to the city, the pages after a crash, riding and changing the hour on the lighter city at 16.7 ms a picture. Computers: 8 views in the evening against the published version and 7 in the afternoon against the step before, only leaves and water differ. `tools/close.mjs` had stopped working for what stands still, because its places now lie on the graphics card only; it reads them back.
 - **L12** 2026-12-27, verbatim: "ok, it loads on the iphoine. How to I peddal?", then "it does not work". WebKit on iOS begins to count touches at `arc4random()` (`WKTouchEventsGestureRecognizer.mm`) and hands the number over as a signed `long`, so it is below nothing in about half of all starts of Safari. The controls took a number below nothing for "no thumb". Tried on the published page with such numbers: 0 km/h, no stick. Chromium only gives small numbers, so no check had seen it. The round map, where the left thumb rests, swallowed the touch as well and opened the map. Now "no thumb" is null, and a thumb held on the map rides while a short tap opens it. Checks: 701 tests, types, build, the built game ridden with both kinds of numbers.
+- **L13** 2026-12-27, verbatim: "yes, it pedals now", and to the stick: "yes, build that". The hint now begins with "Hold left thumb: pedal". On a phone on its side the round map is as small as on one held upright, or the stick would not fit over it, and the hint moves beside the stick. Stick and bell are gone while the large map is open. Looked at as a phone upright (402x740) and on its side (800x340), an iPad (820x1100) and a computer, which has no stick. 705 tests, types, build.
