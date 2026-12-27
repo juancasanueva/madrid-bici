@@ -196,6 +196,7 @@ const onMap = (line: Spot[]) => line.map(([u, w]) => turned(ORIGIN, u, w))
 export const monument: Thing = {
   name: 'Felipe IV',
   holes: [], lamps: [],
+  shut: [...HALVES, EDGE].map(onMap),
   posts: [...HALVES.flatMap((line) => fence(onMap(line), 0.42)), ...fence(onMap(EDGE), 0.42, true)],
   room: [{ x: ORIGIN.x, z: ORIGIN.z, r: 15 }],
   build(s, ground) {

@@ -16,6 +16,8 @@ export interface Thing {
   holes: Hole[]
   /** What wheels and feet keep out of. */
   posts: Pole[]
+  /** Grounds inside it that nobody can walk into: nobody is put there. Its holes count without being named. */
+  shut?: Spot[][]
   /** What it takes from other things of the street. */
   room: Pole[]
   lamps: Lamp[]

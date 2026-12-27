@@ -86,6 +86,7 @@ const ROWS = [NORTH, FLOWERS, SOUTH], map = (line: Spot[]) => line.map(([u, w]) 
 export const curve: Thing = {
   name: 'curve', holes: [], lamps: [],
   posts: [...ROWS.flatMap((r) => fence(map(divided(beside(r, -(KERB + HEDGE) / 2, END), 1.5)), 0.5)), ...STANDS.map(([u, w]) => { const [x, z] = at(u, w); return { x, z, r: 0.27 } }), ...RINGS.flatMap((edge) => fence(map([...edge, edge[0]]), 0.35))],
+  shut: RINGS.map(map),
   room: ROWS.flatMap((r) => r.map(([u, w]) => { const [x, z] = at(u, w); return { x, z, r: 2.6 } })),
   build(s, ground) {
     s.stand(0, 0, 0)

@@ -152,7 +152,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   await settled(landmarks.group, beyond)
   let lamps: Promise<Lit> | null = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
   diary?.note('bringing the people')
-  const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)))
+  const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)), things.flatMap((t) => [...t.holes, ...(t.shut ?? [])]))
   await settled(people.herd.group)
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), sprigs = new Sprigs(small ? [] : landmarks.clipped, light, 260, 7000), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)

@@ -110,7 +110,7 @@ const beds: Thing[] = BEDS.map(({ name, edge, open, scrolls, drums: cut }): Thin
   const drawn = (by: number): Line => { if (!open) return inset(edge, by); const [a, b, c, d] = inset(edge, by); return [[edge[0][0], a[1]], b, c, [edge[3][0], d[1]]] }
   const outer = drawn(0.42), inner = drawn(1.95)
   return {
-    ...empty, name: `bed ${name}`,
+    ...empty, name: `bed ${name}`, shut: [map(outer)],
     posts: [...fence(map(open ? outer : [...outer, outer[0]]), 0.42), ...drums.map(([u, w, r]) => ({ x: at(u, w)[0], z: at(u, w)[1], r: r + 0.05 }))],
     leafy(s, ground) {
       const low = ground(...at(edge[1][0], edge[1][1]))

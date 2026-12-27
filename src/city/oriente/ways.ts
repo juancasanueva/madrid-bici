@@ -97,6 +97,7 @@ export const ways: Thing = {
   name: 'ways down',
   holes: [...RAMPS.flatMap(pieces).map(map), ...STAIRS.map((p) => map(pit(p)))],
   posts: [...RAMPS.flatMap((r) => fence(map(outline(r)), 0.35, true)), ...STAIRS.flatMap((p) => fence(map(pit(p)), 0.4, true)), ...LIFTS.flatMap(([u, w]) => { const h = 1.3; return fence(map([[u - h, w - h], [u + h, w - h], [u + h, w + h], [u - h, w + h]]), 0.45, true) })],
+  shut: LIFTS.map(([u, w]) => map([[u - 1.3, w - 1.3], [u + 1.3, w - 1.3], [u + 1.3, w + 1.3], [u - 1.3, w + 1.3]])),
   room: [...RAMPS.flatMap(({ left, right }) => left.map((p, i) => { const [x, z] = at((p[0] + right[i][0]) / 2, (p[1] + right[i][1]) / 2); return { x, z, r: 4 } })), ...LIFTS.map(([u, w]) => { const [x, z] = at(u, w); return { x, z, r: 3 } }), ...STAIRS.map(([a, b]) => { const [x, z] = at(-58, (a + b) / 2); return { x, z, r: 4.5 } })],
   lamps: [...RAMPS.map(({ left, right }) => { const a = left[left.length - 1], b = right[right.length - 1], [x, z] = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return { x, z, high: 1, power: 0.25, tone: [1, 0.86, 0.62] as [number, number, number], reach: 6 } }), ...LIFTS.map(([u, w]) => { const [x, z] = at(u, w); return { x, z, high: 2.8, power: 0.3, tone: [1, 0.9, 0.72] as [number, number, number], reach: 7 } })],
   build(s, ground) {
