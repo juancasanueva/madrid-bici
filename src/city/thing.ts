@@ -23,6 +23,8 @@ export interface Thing {
   build(s: Shape, ground: (x: number, z: number) => number): P3[][] | void
   /** What is painted on its walls: corners that carry their place in the sheet of frescoes, see mayor/fresco.ts. */
   painted?(s: Shape): void
+  /** What is green and clipped about it, see leafy.ts. */
+  leafy?(s: Shape, ground: (x: number, z: number) => number): void
 }
 
 export type Spot = [number, number]

@@ -8,6 +8,7 @@ import { BLOCK, KERB, type City } from './data'
 import { fountains, without } from './jets'
 import { GLASS, lay, PART, shaded, stand, stock, straightened, wanted, type Dressed, type Piece } from './kits'
 import { cupolas, HOUSE, type Layout } from './layout'
+import { greenery } from './leafy'
 import { frescoed } from './mayor/fresco'
 import { Faces } from './models'
 import { clear, panes } from './panes'
@@ -175,8 +176,8 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const group = new THREE.Group(), poles: Pole[] = [], material = stone(light)
   const roofs = new Map<number, number>(), floors = new Map<number, number>()
   for (let b = 0; b < city.blocks.length; b += BLOCK.width) { const house = city.blocks[b + BLOCK.flags] >> 3; if (house) { roofs.set(house, Math.max(roofs.get(house) ?? -1e3, city.blocks[b + BLOCK.foot] + city.blocks[b + BLOCK.high])); floors.set(house, city.blocks[b + BLOCK.foot]) } }
-  const add = (shape: THREE.BufferGeometry, shadow: boolean) => {
-    const mesh = new THREE.Mesh(shape, material)
+  const add = (shape: THREE.BufferGeometry, shadow: boolean, of: THREE.Material = material) => {
+    const mesh = new THREE.Mesh(shape, of)
     mesh.castShadow = shadow
     mesh.receiveShadow = !shadow
     if (shadow) mesh.layers.set(SHADOW_LAYER)
@@ -232,11 +233,13 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const herd = new Herd(kinds, records, of, stride, (read) => read(3), (view) => { const m = bays(light, view); return kinds.map(() => [m]) })
   group.add(herd.group)
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
-  const placed = (shape: THREE.BufferGeometry, name: string) => { for (const shadow of [false, true]) { const mesh = add(shape, shadow); mesh.name = name; still(mesh); if (!shadow) hideable(mesh, shape) } }
+  const placed = (shape: THREE.BufferGeometry, name: string, of?: THREE.Material) => { for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) hideable(mesh, shape) } }
   const glass: P3[][] = [], pictures = new Shape()
   for (const thing of things) thing.painted?.(pictures)
   if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }
   for (const thing of things) { const s = new Shape(); glass.push(...thing.build(s, pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
+  const clipped: Shape[] = [], green = things.some((thing) => thing.leafy) ? greenery(light) : undefined
+  for (const thing of things) if (thing.leafy) { const s = new Shape(); thing.leafy(s, pavement); clipped.push(s); if (s.corners) placed(s.build(), `${thing.name}, green`, green) }
   if (glass.length) { const mesh = new THREE.Mesh(panes(glass), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }
   const works = new THREE.Mesh(masonry(city, made.gates, fronts, bare, poles), material)
   works.receiveShadow = true
@@ -246,5 +249,5 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
   shining.push(...things.flatMap((t) => t.lamps))
   lanterns.push(...things.flatMap((t) => t.halos ?? []))
-  return { group, herd, poles, parts, lanterns, shining, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
+  return { group, herd, poles, parts, lanterns, shining, clipped, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
 }

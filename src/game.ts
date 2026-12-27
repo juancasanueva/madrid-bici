@@ -13,6 +13,7 @@ import { buildLandmarks, Hiding } from './city/landmarks'
 import { lively } from './city/lively'
 import { pierced } from './city/hole'
 import { mayor } from './city/mayor'
+import { oriente } from './city/oriente'
 import { asThing, mouthsOf } from './city/mouths'
 import { People } from './city/people'
 import { buildProps, clock, passer } from './city/props'
@@ -47,6 +48,7 @@ import { Beams, buildHalos, Glows } from './look/glow'
 import { Herd } from './core/herd'
 import { bundlesFirst } from './core/order'
 import { Grass } from './city/grass'
+import { Sprigs } from './city/sprigs'
 import { Jets } from './city/jets'
 import { drying, puddles } from './city/rain'
 import { Spray } from './city/spray'
@@ -126,8 +128,8 @@ export async function start(title: Title, diary: Diary | null = null) {
   // Under the horizon it is dark, or the sky would shine through the finest cracks between kerb and pavement.
   ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))
 
-  // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol and the Plaza Mayor.
-  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls)]
+  // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol, the Plaza Mayor and the Plaza de Oriente.
+  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente]
   /** What is built goes to the graphics card now. A phone waits until it has arrived before more is built: it has no room for everything at once. */
   const settled = async (...parts: THREE.Object3D[]) => { parts.forEach(unburden); if (small) await arrived(renderer) }
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
@@ -153,10 +155,10 @@ export async function start(title: Title, diary: Diary | null = null) {
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)))
   await settled(people.herd.group)
   const wear = buildWear(city, floor, light)
-  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
+  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light), sprigs = new Sprigs(small ? [] : landmarks.clipped, light, 260, 7000), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
-  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, paint, wear, landmarks.group, beyond)
+  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, sprigs.group, paint, wear, landmarks.group, beyond)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
@@ -183,7 +185,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   rider.bicycle.visible = false
 
   await settled(scene)
-  bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
+  bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, sprigs.group, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun)
   title.say('lamps', 'lighting the lamps')
   diary?.note('getting the light right')
@@ -353,6 +355,7 @@ export async function start(title: Title, diary: Diary | null = null) {
     }
     if (focus.follow(middle())) fill()
     grass.follow(middle())
+    sprigs.follow(middle())
     clock.value += dt
     drying(dt)
     const rider_ = mode === 'ride' || flight?.landing ? bike : nobody
