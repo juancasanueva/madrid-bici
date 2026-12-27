@@ -229,10 +229,11 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const glass: P3[][] = [], pictures = new Shape()
   for (const thing of things) thing.painted?.(pictures)
   if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }
-  for (const thing of things) { const s = new Shape(); glass.push(...thing.build(s, pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
+  const s = new Shape()
+  for (const thing of things) { glass.push(...thing.build(s.clear(), pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
   // Only a large screen shows single sprigs on the hedges, see sprigs.ts: a small one need not keep the shapes they grow on.
   const clipped: Shape[] = [], green = things.some((thing) => thing.leafy) ? greenery(light) : undefined
-  for (const thing of things) if (thing.leafy) { const s = new Shape(); thing.leafy(s, pavement); if (!handheld) clipped.push(s); if (s.corners) placed(s.build(), `${thing.name}, green`, green) }
+  for (const thing of things) if (thing.leafy) { const all = handheld ? s.clear() : new Shape(); thing.leafy(all, pavement); if (!handheld) clipped.push(all); if (all.corners) placed(all.build(), `${thing.name}, green`, green) }
   const figures = await buildFigures(light, things.flatMap((thing) => thing.figures?.(pavement) ?? []))
   group.add(figures.group)
   if (glass.length) { const mesh = new THREE.Mesh(panes(glass), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }

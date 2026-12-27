@@ -42,7 +42,8 @@ export const IRON = paint([0.02, 0.024, 0.022], 'plain', { rough: 0.45, metal: 0
 /** What was built since corner `from` is lit by lamps on a ledge at height v. */
 export function ledge(s: Shape, from: number, y: number, v: number, cold = false) {
   const kinds: number[] = [STUFF.plain, STUFF.blocks, STUFF.stone, STUFF.brick]
-  for (let i = from; i < s.corners; i++) if (kinds.includes(s.feel[i * 4 + 3] % THIN)) { s.feel[i * 4] = Math.max(s.pos[i * 3 + 1] - y - v, 0.001) * (cold ? -1 : 1); s.feel[i * 4 + 3] += LEDGE }
+  const { pos, feel } = s
+  for (let i = from; i < s.corners; i++) if (kinds.includes(feel[i * 4 + 3] % THIN)) { feel[i * 4] = Math.max(pos[i * 3 + 1] - y - v, 0.001) * (cold ? -1 : 1); feel[i * 4 + 3] += LEDGE }
 }
 
 type Form = readonly (readonly [w: number, v: number])[]

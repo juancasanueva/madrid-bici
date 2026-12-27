@@ -12,8 +12,15 @@ const sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 export const unit = (a: P3): P3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
 
+/** Lists of plain numbers would be copied again and again as they grow, at eight bytes each: a phone has no room for what that leaves behind. */
 export class Shape {
-  pos: number[] = []; nor: number[] = []; tone: number[] = []; feel: number[] = []; idx: number[] = []
+  private many = 0; private at = new Float32Array(192); private out = new Float32Array(192); private hue = new Float32Array(192); private felt = new Float32Array(256)
+  idx: number[] = []
+  /** What there is so far. To be asked for again once more corners have come. */
+  get pos() { return this.at.subarray(0, this.many * 3) }
+  get nor() { return this.out.subarray(0, this.many * 3) }
+  get tone() { return this.hue.subarray(0, this.many * 3) }
+  get feel() { return this.felt.subarray(0, this.many * 4) }
   private x = 0; private y = 0; private z = 0; private c = 1; private s = 0
 
   /** What follows is built from here: u to the right, up, and out to the front; turn as in the façades. */
@@ -21,7 +28,13 @@ export class Shape {
   place([u, v, w]: P3): P3 { return [this.x + u * this.c - w * this.s, this.y + v, this.z + u * this.s + w * this.c] }
   private way([u, v, w]: P3): P3 { return [u * this.c - w * this.s, v, u * this.s + w * this.c] }
 
-  corner(p: P3, n: P3, { tone, feel }: Paint) { this.pos.push(...this.place(p)); this.nor.push(...this.way(n)); this.tone.push(tone[0], tone[1], tone[2]); this.feel.push(...feel); return this.pos.length / 3 - 1 }
+  corner(p: P3, n: P3, { tone, feel }: Paint) {
+    const k = this.many++, i = k * 3
+    if (i + 3 > this.at.length) { const more = (old: Float32Array) => { const wide = new Float32Array(old.length * 2); wide.set(old); return wide }; this.at = more(this.at); this.out = more(this.out); this.hue = more(this.hue); this.felt = more(this.felt) }
+    this.at.set(this.place(p), i); this.out.set(this.way(n), i)
+    this.hue[i] = tone[0]; this.hue[i + 1] = tone[1]; this.hue[i + 2] = tone[2]; this.felt.set(feel, k * 4)
+    return k
+  }
   /** Corners against the clock as seen from its front; both: seen from behind, too. */
   flat(points: P3[], { tone, feel }: Paint, both = false) {
     const n = unit(cross(sub(points[1], points[0]), sub(points[points.length - 1], points[0])))
@@ -106,8 +119,11 @@ export class Shape {
     for (let k = 0; k + 1 < form.length; k++) for (let i = 0; i + 1 < line.length; i++) this.flat([at(i, form[k]), at(i, form[k + 1]), at(i + 1, form[k + 1]), at(i + 1, form[k])], paint)
     return this
   }
-  get corners() { return this.pos.length / 3 }
-  build() { return geometry(this.pos, this.nor, this.tone, this.feel, this.idx) }
+  get corners() { return this.many }
+  /** A copy of what there is: the shape can be filled anew. */
+  build() { return geometry(this.pos.slice(), this.nor.slice(), this.tone.slice(), this.feel.slice(), this.idx) }
+  /** Starts afresh in the room it has already taken. */
+  clear() { this.many = 0; this.idx = []; return this.stand(0, 0, 0) }
 }
 
 /** What the shader of the landmarks knows by number, see landmarks.ts; of what is turning, rough says when in the round it lights up. */
