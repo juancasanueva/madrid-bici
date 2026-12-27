@@ -156,7 +156,9 @@ def material(m):
 
 
 # Drawn in Blender once, and since then shaped finer by tools/figures.
-REPLACED = {"king", "oriente"}
+REPLACED = {"king", "oriente", "teatro_a", "teatro_b"}
+# Daylight shines through the joints of these walls: a plate in the dark behind them, from its left and foot to its right and head, so far behind the wall.
+CLOSED = {"royal_a": (-2.8, 0, 2.8, 10.2, .62), "royal_b": (-2.8, 0, 2.8, 10.2, .62)}
 
 
 def models(source, target, grain=1 / 1024):
@@ -177,6 +179,11 @@ def models(source, target, grain=1 / 1024):
                 k.append(np.full(len(v), part["material"]))
                 f.append(export.numbers(part["indices"])[:, 0].astype(np.int64) + many)
                 many += len(v)
+        if name in CLOSED:
+            a, b, c, d, back = CLOSED[name]
+            p.append(np.array([(a, b, -back), (c, b, -back), (c, d, -back), (a, d, -back)], float)); n.append(np.tile([0., 0., 1.], (4, 1)))
+            s.append(np.full(4, .1)); k.append(np.full(4, k[0][0])); f.append(np.array([0, 1, 2, 0, 2, 3]) + many)
+            many += 4
         p, n, s, k, f = (np.concatenate(x) for x in (p, n, s, k, f))
         # Corners in the order of their first use are mostly just the next one.
         seen, when = np.unique(f, return_index=True)

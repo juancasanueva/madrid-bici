@@ -46,7 +46,7 @@ const KNOWN: Record<number, Partial<Style>> = {
   [HOUSE.cibeles]: { wall: 0xe6dfd2, trim: 0xeee8dc, frame: 0x3c3a37, slats: 0xbdb5a6 }, [HOUSE.banco]: { wall: 0xdacfba, trim: 0xe6decf, frame: 0x3c3a37 }, [HOUSE.telefonica]: { wall: 0xdbcfb9, trim: 0xe4dac8, frame: 0x4a4036 },
   [HOUSE.capitol]: { wall: 0xcfc2ab, trim: 0xd9cfbc, frame: 0x3c3a37 }, [HOUSE.metropolis]: { wall: 0xebe5da, trim: 0xf0ebe1, frame: 0xe6e0d2 }, [HOUSE.bellas]: { wall: 0xddd2bd, trim: 0xe4dccc, frame: 0x3c3a37 },
   [HOUSE.correos]: { wall: 0xcbb096, trim: 0xe7dfd0, frame: 0xefece2, layer: 4 },
-  [HOUSE.palacio]: { wall: 0xe2dccf, trim: 0xf0ebdf, frame: 0xefece2 }, [HOUSE.almudena]: { wall: 0xd9d2c4, trim: 0xe8e2d5, frame: 0x3c3a37 }, [HOUSE.teatro]: { wall: 0xdcc6a2, trim: 0xe9e0cd, frame: 0xefece2 },
+  [HOUSE.palacio]: { wall: 0xe2dccf, trim: 0xf0ebdf, frame: 0xefece2 }, [HOUSE.almudena]: { wall: 0xd9d2c4, trim: 0xe8e2d5, frame: 0x3c3a37 },
   [HOUSE.espana]: { wall: 0xb0705a, trim: 0xe9e2d3, frame: 0xefece2, layer: 6 }, [HOUSE.torre]: { wall: 0xddd8ce, trim: 0xe9e4da, frame: 0x8d9092, layer: 5 },
   [HOUSE.prado]: { wall: 0xb98872, trim: 0xdcd5c8, frame: 0xefece2, layer: 6 }, [HOUSE.francisco]: { wall: 0xcfc4b0, trim: 0xded5c3, frame: 0x3c3a37 },
   [HOUSE.congreso]: { wall: 0xd0c4ae, trim: 0xded5c3, frame: 0x3c3a37 },
@@ -58,7 +58,6 @@ const ARCADE: Kit = { over: 8, bays: ['arcade'], high: 9.1, wide: 4.8 }
 export const KITS: Record<number, Kit[]> = {
   [HOUSE.palacio]: [{ over: 20, bays: ['royal_a', 'royal_b'], pier: ['royal_c', 2], high: 31, wide: 5.6 }, ARCADE],
   [HOUSE.almudena]: [ARCADE],
-  [HOUSE.teatro]: [{ over: 25, bays: ['teatro_b'], high: 29, wide: 5 }, { over: 15, bays: ['teatro_a'], high: 20, wide: 5 }, ARCADE],
   [HOUSE.prado]: [{ over: 9, bays: ['prado_bay'], high: 16.5, wide: 5.4, ground: true }],
   [HOUSE.miguel]: [{ over: 5, bays: ['market'], high: 7, wide: 3.7 }],
   ...GREAT,

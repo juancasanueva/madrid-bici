@@ -92,9 +92,25 @@ MASSES = {
     "biblioteca": [
         ("bib_wing", 17.5, books(*rect(-59.4, 59.4, -121, -4.3))), *[("bib_pavilion", 20.3, books(*rect(a, a + 12.6, b, b + 12.6))) for a in (-60.6, 48) for b in (-121.7, -16.2)], ("bib_middle", 20.4, books(*rect(-10.4, 10.4, -20, .5)))],
 }
+# The opera, built in code (src/city/oriente/opera): only what it shades and what stops wheels. In the axes of the garden, metres over the pavement before it, as in plan.ts there.
+def garden(*pts):
+    c, s = math.cos(.0912), math.sin(.0912)
+    return shapely.transform(Polygon(pts), lambda p: np.column_stack([-820.2 + p[:, 0] * c - p[:, 1] * s, -33 + p[:, 0] * s + p[:, 1] * c]))
+
+
+def bow(a, b, sag, n=8):
+    """From a to b, swinging back in the middle."""
+    return [(a[0] + (b[0] - a[0]) * t + sag * (1 - (2 * t - 1) ** 2), a[1] + (b[1] - a[1]) * t) for t in (i / n for i in range(n + 1))]
+
+
+HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19.4), (157.2, -34.1))
+MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
+                    ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
+                    ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
+FOOT = {"teatro": -.87}
 for house, parts in MASSES.items():
     for part, high, shape in parts:
-        out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords]))
+        out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"foot": FOOT[house]} if house in FOOT else {})))
 (RAW.parent / "landmarks.json").write_text(json.dumps(out))
 for way in (16322055, 192107181, 1353629692, 254145873, 4291319):
     p = Polygon(streets.line(streets.ways[way]))

@@ -3,9 +3,10 @@ import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../../core/herd'
 import { packed, type Pack } from '../../core/load'
 import { small } from '../../core/small'
+import { flood } from '../../light/flood'
 import type { Light } from '../../look/lit'
 import { bend, S } from '../../look/surfaces'
-import { abs, attribute, cos, finding, flat, float, Fn, mix, normalize, positionGeometry, positionPrevious, positionWorld, select, sin, smoothstep, step, varying, vec2, vec3, type Node } from '../../look/tsl'
+import { abs, attribute, cos, finding, flat, float, Fn, fract, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, saturate, select, sin, smoothstep, step, varying, vec2, vec3, type Node } from '../../look/tsl'
 import { noise } from '../ground'
 
 /** What a statue is made of: its colour, how rough, how much metal, and how dark it has become in its hollows. */
@@ -14,6 +15,8 @@ export const OF = {
   white: { tone: [0.74, 0.725, 0.69], rough: 0.62, metal: 0, grime: 0.4 },
   /** The limestone of Colmenar, that has stood in the rain for centuries. */
   weathered: { tone: [0.63, 0.6, 0.53], rough: 0.8, metal: 0, grime: 0.9 },
+  /** The same, high on a great house whose walls are lit from below in the evening. */
+  floodlit: { tone: [0.63, 0.6, 0.53], rough: 0.8, metal: 0, grime: 0.9 },
   sandy: { tone: [0.6, 0.5, 0.36], rough: 0.66, metal: 0, grime: 0.75 },
   /** Of the monument to a corporal in the garden to the north. */
   sandstone: { tone: [0.6, 0.515, 0.375], rough: 0.88, metal: 0, grime: 0.95 },
@@ -49,7 +52,7 @@ export function forms({ of, about }: Pack, least = 0): Map<string, THREE.BufferG
   return out
 }
 
-/** Four groups of four numbers for each: place and turn; size, roughness, metal, grime; colour; the ball it fits in. */
+/** Four groups of four numbers for each: place and turn; size, roughness, metal, grime; colour and a number of its own, from 1 on where lamps shine up at it; the ball it fits in. */
 export function rows(list: Figure[], shapes: Map<string, THREE.BufferGeometry[]>) {
   const records = new Float32Array(list.length * 16), of = new Uint32Array(list.length)
   list.forEach(({ name, x, y, z, turn, size = 1, of: stuff }, i) => {
@@ -57,7 +60,7 @@ export function rows(list: Figure[], shapes: Map<string, THREE.BufferGeometry[]>
     if (!g.boundingSphere) g.computeBoundingSphere()
     const { center: m, radius } = g.boundingSphere!
     of[i] = FIGURES.indexOf(name)
-    records.set([x, y, z, turn, size, rough, metal, grime, ...tone, (i * 0.618) % 1, x + (m.x * c - m.z * s) * size, y + m.y * size, z + (m.x * s + m.z * c) * size, radius * size], i * 16)
+    records.set([x, y, z, turn, size, rough, metal, grime, ...tone, ((i * 0.618) % 1) + (stuff === 'floodlit' ? 1 : 0), x + (m.x * c - m.z * s) * size, y + m.y * size, z + (m.x * s + m.z * c) * size, radius * size], i * 16)
   })
   return { records, of }
 }
@@ -73,7 +76,7 @@ function paint(light: Light, view: View) {
   })()
   const skin = attribute('skin', 'vec4'), n = normalize(varying(turned(skin.xyz))), open = varying(skin.w), own = varying(positionGeometry), { y: rough, z: metal, w: grime } = flat(how) as any, tone = flat(hue), at = positionWorld
   const f = finding(() => {
-    const a = abs(n), face = select(a.y.greaterThan(0.7), own.xz, select(a.x.greaterThan(a.z), own.zy, own.xy)).toVar(), seed = tone.w.mul(37)
+    const a = abs(n), face = select(a.y.greaterThan(0.7), own.xz, select(a.x.greaterThan(a.z), own.zy, own.xy)).toVar(), seed = fract(tone.w).mul(37)
     const cloud = noise(face.mul(1.7).add(seed)), fine = noise(face.mul(9).add(seed)), runs = noise(vec2(face.x.mul(13).add(seed), face.y.mul(0.9))).mul(0.6).add(cloud.mul(0.4))
     const shut = float(1).sub(open).toVar(), up = smoothstep(0.35, 0.95, n.y), bronze = step(0.3, metal).toVar()
     const grain = look.grain(S.concrete, face.div(0.9))
@@ -85,12 +88,13 @@ function paint(light: Light, view: View) {
     const green = smoothstep(0.3, 0.85, shut.mul(0.9).add(runs.mul(0.62)).add(up.mul(0.16))).toVar()
     const metal_ = mix(tone.xyz.mul(mix(0.75, 1.35, cloud)), vec3(0.12, 0.2, 0.165).mul(mix(0.65, 1.2, fine)), green.mul(grime).mul(1.25).min(1))
     const colour = mix(stone, metal_, bronze)
+    const lamps = colour.mul(flood(max(at.y.sub(light.bake.ground(at.xz)), 0), at.x.add(at.z))).mul(saturate(float(0.5).sub(n.y.mul(0.95)))).mul(open).mul(step(1, tone.w))
     return {
-      colour, rough: mix(rough, 0.78, green.mul(bronze)).add(fine.sub(0.5).mul(0.12)), metal: metal.mul(float(1).sub(green.mul(0.75))),
+      glow: lamps, colour, rough: mix(rough, 0.78, green.mul(bronze)).add(fine.sub(0.5).mul(0.12)), metal: metal.mul(float(1).sub(green.mul(0.75))),
       slope: look.rough(S.concrete, face.div(0.9)).xy.mul(mix(0.28, 0.16, bronze)), crease: float(1).sub(shut.mul(0.62)).mul(mix(1, 0.75, smoothstep(0.1, -0.7, n.y))),
     }
   })
-  return light.dress(m, { at, albedo: f.colour, rough: f.rough, metal: f.metal, normal: bend(n, f.slope), face: n, crease: f.crease, shine: 0.045 })
+  return light.dress(m, { at, albedo: f.colour, rough: f.rough, metal: f.metal, normal: bend(n, f.slope), face: n, crease: f.crease, glow: f.glow, shine: 0.045 })
 }
 
 /** All statues of the list in one herd. */

@@ -23,7 +23,7 @@ const GREAT = { half: 2.5, from: 6.95, top: 10.5 }
 /** A place on an arch: a from 0 at its right end to 1 at its left. */
 const bend = (c: number, r: number, from: number, rise: number, t: number): [number, number] => [c + Math.cos(t * Math.PI) * r, from + Math.sin(t * Math.PI) * rise]
 /** A wall w1 before and w0 behind with an arch in it, from u0 to u1 and v0 to top: its faces, and what one sees going through. */
-function arch(s: Shape, a: { c: number; r: number; from: number; rise?: number; u0: number; u1: number; top: number; w0: number; w1: number }, paint_: Paint, n: number, faces = 'fk') {
+export function arch(s: Shape, a: { c: number; r: number; from: number; rise?: number; u0: number; u1: number; top: number; w0: number; w1: number }, paint_: Paint, n: number, faces = 'fk') {
   const { c, r, from, rise = r, u0, u1, top, w0, w1 } = a, at = Array.from({ length: n + 1 }, (_, i) => bend(c, r, from, rise, i / n))
   const face = (p: [number, number][], w: number, front: boolean) => { const q = p.map(([u, v]): P3 => [u, v, w]); s.flat(front ? q : q.reverse(), paint_) }
   for (const [w, front] of [[w1, true], [w0, false]] as const) if (faces.includes(front ? 'f' : 'k')) {

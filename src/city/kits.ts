@@ -190,7 +190,7 @@ function stout(p: Float32Array, a: number, b: number, c: number, sx: number, sy:
 }
 
 /** Parts of great houses drawn by hand in tools/city/marks.py: the numbers build.py gives them, in the order of PARTS there. */
-export const PART = { espanaWing: 40, espanaSide: 41, espana: 42, espanaTop: 43, torre: 44, torreTop: 45, torreWing: 46, capitol: 47, capitolProw: 48, capitolTop: 49, telefonica: 50, bellas: 51, bellasStep: 52, bellasTower: 53, cibWing: 54, cibAttic: 55, cibModel: 56, cerLow: 57, cerTop: 58, bibWing: 59, bibPavilion: 60, bibMiddle: 61, mayor: 62, panaderia: 63 }
+export const PART = { espanaWing: 40, espanaSide: 41, espana: 42, espanaTop: 43, torre: 44, torreTop: 45, torreWing: 46, capitol: 47, capitolProw: 48, capitolTop: 49, telefonica: 50, bellas: 51, bellasStep: 52, bellasTower: 53, cibWing: 54, cibAttic: 55, cibModel: 56, cerLow: 57, cerTop: 58, bibWing: 59, bibPavilion: 60, bibMiddle: 61, mayor: 62, panaderia: 63, opera: 64 }
 const one = (bay: string, high: number, ends?: string, few?: number): Tier => ({ bays: [bay], high, ends, few })
 const spain = (few: number, head: Tier, brick = 'esp_brick'): Kit[] => [{ over: 0, bays: [], high: 0, wide: 3.55, odd: true, pier: ['esp_white', 3.55], stack: { foot: [one('esp_shop', 8.4), { bays: ['esp_noble_a', 'esp_noble_b'], high: 6.2 }], body: [one(brick, 3.75, 'esp_white', few)], head: [head] } }]
 const storeys = (wide: number, foot: Tier[], body: Tier[], head: Tier[], more: Partial<Kit> = {}): Kit[] => [{ over: 0, bays: [], high: 0, wide, stack: { foot, body, head }, ...more }]
@@ -209,5 +209,5 @@ export const GREAT: Record<number, Kit[]> = {
   2: storeys(4.6, [one('ban_low', 13.8)], [], [one('ban_high', 6.7)], { over: 19 }), 5: [{ over: 25, bays: [], high: 0, wide: 1 }, { over: 20, bays: ['met_bay'], high: 23.1, wide: 4.2 }], 7: [{ over: 10, bays: ['cor_a', 'cor_b'], high: 19.4, wide: 4.6 }],
   [PART.bellas]: storeys(4.8, [one('bel_low', 25)], [], []), [PART.bellasStep]: storeys(4.8, [one('bel_low', 25)], [one('bel_step', 8.3)], []), [PART.bellasTower]: WHOLE,
   [PART.cerLow]: storeys(4, [one('cer_low', 19.6)], [], []), [PART.cerTop]: storeys(4, [one('cer_low', 22)], [], [one('cer_high', 6)]),
-  [PART.bibWing]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibPavilion]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibMiddle]: WHOLE,
+  [PART.bibWing]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibPavilion]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibMiddle]: WHOLE, [PART.opera]: WHOLE,
 }
