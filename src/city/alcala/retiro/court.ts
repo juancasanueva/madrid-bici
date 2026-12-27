@@ -20,7 +20,7 @@ const [LEFT, RIGHT] = [COURT.flights[0][1], COURT.flights[1][0]]
 const WALL = { front: 30.4, back: 31.65, high: 1.5, coping: 0.24 } as const, ARCH = { at: (LEFT + RIGHT) / 2, half: 1.75, from: 0.28, rise: 0.78 } as const
 /** The outline of the pool, its corners towards the gate cut off; how far in the water begins; heights over the ground at its middle. */
 const CUT = 0.85, RIM: Spot[] = flat([[POOL.from, -POOL.side + CUT], [POOL.from, POOL.side - CUT], [POOL.from + CUT, POOL.side], [POOL.to, POOL.side], [POOL.to, -POOL.side], [POOL.from + CUT, -POOL.side]])
-const KERB = 0.34, EDGE = 0.4, IN = 0.86, LEVEL = 0.1, SPRING = { a: 24.3, v: 0 } as const
+const KERB = 0.34, EDGE = 0.29, IN = 0.86, LEVEL = 0.1, SPRING = { a: 24.3, v: 0 } as const
 const SEAT = 0.45
 
 /** How high the last step before a place lies. */
@@ -86,8 +86,8 @@ function pool(s: Shape, ground: Ground, y: number) {
   run(s, bed, [[0, -0.3], [0, KERB - 0.03], [-0.025, KERB], [-0.3, KERB], [-0.32, KERB - 0.02], [-0.32, -0.05]], SMOOTH, true, up)
   if (!small) for (let i = 0; i < bed.length; i++) { const [a, b] = [bed[i], bed[(i + 1) % bed.length]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.5)), [x, z] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; for (let k = 1; k < n; k++) { const u = a[0] + (b[0] - a[0]) * (k / n), w = a[1] + (b[1] - a[1]) * (k / n), v = up(u, w), at = (o: number, h: number, d: number): P3 => [u + x * d - z * o, v + h, w + z * d + x * o]; s.flat([at(0.004, 0, -0.006), at(0.004, 0, 0.006), at(0.004, KERB - 0.03, 0.006), at(0.004, KERB - 0.03, -0.006)], DARK, true).flat([at(-0.02, KERB + 0.003, -0.006), at(-0.02, KERB + 0.003, 0.006), at(-0.3, KERB + 0.003, 0.006), at(-0.3, KERB + 0.003, -0.006)], DARK, true) } }
   // A low kerb, pebbles between, and the edge of the pool, brick on its inner side.
-  run(s, RIM, [[0, -0.3], [0, 0.3], [-0.02, 0.32], [-0.2, 0.32], [-0.22, 0.3], [-0.22, 0.2]], SMOOTH, true, up); run(s, RIM, [[-0.19, 0.22], [-0.43, 0.22]], PEBBLES, true, up)
-  run(s, RIM, [[-0.42, 0.18], [-0.42, EDGE - 0.02], [-0.44, EDGE], [-IN + 0.02, EDGE], [-IN, EDGE - 0.02], [-IN, EDGE - 0.12]], SMOOTH, true, up); run(s, RIM, [[-IN - 0.03, EDGE - 0.1], [-IN - 0.03, -0.1]], BRICK, true, up)
+  run(s, RIM, [[0, -0.3], [0, 0.19], [-0.02, 0.21], [-0.2, 0.21], [-0.22, 0.19], [-0.22, 0.12]], SMOOTH, true, up); run(s, RIM, [[-0.19, 0.15], [-0.43, 0.15]], PEBBLES, true, up)
+  run(s, RIM, [[-0.42, 0.12], [-0.42, EDGE - 0.02], [-0.44, EDGE], [-IN + 0.02, EDGE], [-IN, EDGE - 0.02], [-IN, EDGE - 0.12]], SMOOTH, true, up); run(s, RIM, [[-IN - 0.03, EDGE - 0.1], [-IN - 0.03, -0.1]], BRICK, true, up)
   lid(s, grown(RIM, -IN - 0.02), LEVEL, WATER)
 }
 /** The white stone in the pool the water leaps from. */

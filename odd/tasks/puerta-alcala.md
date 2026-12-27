@@ -17,7 +17,7 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - [x] T1 (S2, S3, S4, S5) The floor: island, beds, paths, pavements, trees, the square behind the railing in the city data. Inline. Commit `6163611`.
 - [x] T2 (S1, S5) The gate in stone, both fronts, vaults and doors; the old model leaves the pack. Inline. Commit `c2a54ec`.
 - [x] T3 (S1, S5) Its statues: arms, children, trophies, lions' heads, masks and reliefs. Inline. Commit `c2a54ec`.
-- [x] T4 (S2, S4, S5) What grows and stands on the island and the pavements: lamps in the beds and in the floor, the stone, the milestone, beds with round outlines. Inline. Commit: the one that adds `src/city/alcala/island.ts`.
+- [x] T4 (S2, S4, S5) What grows and stands on the island and the pavements: lamps in the beds and in the floor, the stone, the milestone, beds with round outlines. Inline. Commit `331fc8a`.
 - [x] T5 (S3, S5) The entrance to the Retiro: piers, leaves, railing, pool, wall of water, steps. Inline. Commit `5a27f85`.
 - [ ] T6 (S5) Light, people, pace, memory, comparison with photographs, README. Inline.
 
@@ -28,3 +28,4 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - L3 2026-12-27, T1 to T3: floor and gate with statues built; 926 tests passed, `npm run check` clean after both commits.
 - L4 2026-12-27, T5: seen from the photographs the lintel hangs about 4.1 m high, the great piers reach 8.2 m to the top of the cornice and 9 m to the feet of the children; the leaves are 1.6 m wide and stand open to the park. Measuring the heights of the ground showed that `walked` in `places.ts` was the mirror image of the one in `tools/city/alcala.py`; it is the same now. RED: the module did not exist; GREEN: 8 new tests, 934 in all, `npm run check` clean.
 - L5 2026-12-27, T4: the outlines of the beds had corners two metres apart; they are drawn in bows now and kept to 3 cm instead of 15 cm in the floor. City built anew, light baked anew. 3 new tests, 937 in all, `npm run check` clean.
+- L6 2026-12-27, T6 so far: light baked after the last change of the city; evening and phone version looked at; four pictures in the README; compared side by side with the photographs of the gate and the pool, after which the kerbs of the pool were made lower. Memory with `small=1`, production build: 929 MB at the peak and 852 MB riding (before this round 924 and 835). The low walls of the Retiro are no longer lit from below in the evening.
