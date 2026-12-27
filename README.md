@@ -86,6 +86,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/core/pack.ts` | Reads what `tools/assets/pack.py` writes: numbers as small steps from one to the next, which weigh a fraction of plain ones |
 | `src/core/lean.ts` | Hands the graphics card only what is meant, at once, and lets go of what it has |
 | `src/core/small.ts` | Phones and tablets: who gets the lighter city, and which pictures lie smaller in `public/small` |
+| `src/core/fresh.ts` | A browser may start from an old copy of the page while the city comes from the server: asks which program belongs to it, and loads the page afresh once if it is another |
 | `src/core/diary.ts` | Phones and tablets: notes how far the game gets, for the start after a crash |
 | `src/limit` | The page `limit.html`: how much memory a device allows |
 | `src/core/order.ts` | Halos, spray and fountains are drawn after the recorded groups; three.js alone would paint the houses over them |
