@@ -18,7 +18,7 @@ const PEDESTAL = { wide: 1.42, deep: 0.98, high: 1.5 }
 const ring = CONES.map((a) => about(ON, a)), poles = POLES.map((a) => about(ON, a))
 
 /** Six arms spring from one point, bow outwards, and carry a lamp like the head of a snake at their ends. */
-function mast(s: Shape) {
+export function mast(s: Shape) {
   const top = HIGH.mast, neck = top - 1.9
   s.lathe([[0.3, -0.1], [0.3, 0.05], [0.17, 0.1], [0.15, 1.1], [0.17, 1.12], [0.17, 1.2], [0.125, 1.26], [0.075, neck], [0.1, neck + 0.02], [0.1, neck + 0.16], [0, neck + 0.2]], small ? 8 : 14, GREEN)
   for (let i = 0; i < 6; i++) {
