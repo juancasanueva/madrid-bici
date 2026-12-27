@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { send } from '../core/lean'
 import { floats, json, packed, picture } from '../core/load'
+import { parted } from '../core/pieces'
 import { SUN } from '../light/bake'
 import type { Light } from '../look/lit'
 import { evening, horizon } from '../light/hour'
@@ -44,7 +45,8 @@ export async function buildBeyond(light: Light) {
   const add = (g: THREE.BufferGeometry, m: THREE.Material) => {
     const mesh = new THREE.Mesh(g, m)
     mesh.matrixAutoUpdate = false
-    group.add(mesh)
+    if (g.index && !(g as THREE.InstancedBufferGeometry).isInstancedBufferGeometry) group.add(...parted(mesh).children)
+    else group.add(mesh)
     return mesh
   }
   const lift = (p: Node) => {

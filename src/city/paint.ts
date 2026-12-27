@@ -1,5 +1,6 @@
 /** Road markings: lines, crossings, arrows and bicycle signs, laid on the street and worn by the traffic. */
 import * as THREE from 'three/webgpu'
+import { parted } from '../core/pieces'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
 import { attribute, Discard, finding, float, mix, normalWorldGeometry, positionWorld, smoothstep, step, vec3 } from '../look/tsl'
@@ -78,5 +79,5 @@ export function buildPaint(city: City, floor: Floor, light: Light) {
   mesh.name = 'paint'
   mesh.matrixAutoUpdate = false
   mesh.receiveShadow = true
-  return mesh
+  return parted(mesh)
 }

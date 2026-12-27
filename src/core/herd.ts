@@ -142,6 +142,7 @@ export class Herd {
         g.setIndirect(calls, slot * 20)
         const mesh = new THREE.Mesh(g, material)
         mesh.userData.start = starts[slot]
+        mesh.userData.fine = slot % levels
         mesh.frustumCulled = false
         mesh.matrixAutoUpdate = false
         mesh.receiveShadow = !shadow
@@ -155,6 +156,8 @@ export class Herd {
       const s = kind.shadow ?? -1
       if (s >= 0 && kind.shapes[s]) add(kind.shapes[s]!, k * levels + levels - 1, materials[k][Math.min(s, materials[k].length - 1)], true)
     })
+    // Near ones are drawn finely: they come first, so that nothing is lit that they hide.
+    still.children.sort((a, b) => a.userData.fine - b.userData.fine)
     const counts = storage(calls, 'uint', kinds.length * levels * 5).toAtomic()
     const write = storage(lists, 'uint', room)
     const kindAt = storage(of, 'uint', count).toReadOnly()

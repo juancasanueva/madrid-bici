@@ -9,7 +9,7 @@ import { buildPaint } from './city/paint'
 import { Driving } from './city/driving'
 import { Fleet } from './city/fleet'
 import { buildParked } from './city/parked'
-import { buildLandmarks, Hiding } from './city/landmarks'
+import { buildLandmarks, Hiding, partOf } from './city/landmarks'
 import { lively } from './city/lively'
 import { pierced } from './city/hole'
 import { mayor } from './city/mayor'
@@ -205,7 +205,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   await day.begin(await lamps, (s) => title.say('light', `getting the light right ${Math.round(s * 100)}%`), query.get('light') === 'anew')
   lamps = null
   aside.dismiss()
-  const hiding = new Hiding(landmarks.parts, await bake.skyline(renderer), city.town.gates)
+  const hiding = new Hiding([...landmarks.parts, ...[paint, wear, ...['ground', 'roofs', 'facades'].map((n) => scene.getObjectByName(n)!)].flatMap((group) => (group.children as THREE.Mesh[]).filter((m) => m.isMesh && m.frustumCulled && !m.castShadow && m.geometry.boundingBox).map(partOf))], await bake.skyline(renderer), city.town.gates)
 
   const post = new Post(renderer, scene, camera, light, sun, { ...STEPS[0], ...(query.has('scale') && { scale: Number(query.get('scale')), points: 99 }), hollows: query.get('ao') !== '0', shafts: query.get('shafts') !== '0', mirrors: query.get('mirrors') !== '0' })
   const ease = query.has('scale') ? null : new Ease(beat())

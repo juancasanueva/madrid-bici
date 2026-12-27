@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { Hiding } from '../src/city/landmarks'
+import { Hiding, partOf } from '../src/city/landmarks'
 import { Skyline } from '../src/core/skyline'
 
 /** 400 by 200 metres, one point a metre: a street along z = 100, a row of houses 20 m high from z = 40 to 80, a yard inside it. */
@@ -28,6 +28,18 @@ describe('what houses hide', () => {
     expect(sees(eye(100, 100), 100, 20, 5, 12, [[x, z0, x, z1, 5]])).toBe(true)
     expect(sees(eye(180, 100), 180, 20, 5, 12, [[x, z0, x, z1, 5]])).toBe(false)
   })
+  it('is nothing for an eye that is in such a way, under the house', () => {
+    const [x, z0] = at(100, 80), [, z1] = at(100, 40), way: [number, number, number, number, number][] = [[x, z0, x, z1, 5]]
+    for (const z of [78, 60, 50, 41]) { expect(sees(eye(100, z), 100, 20, 5, 12, way), `${z}`).toBe(true); expect(sees(eye(100, z), 100, 120, 5, 12, way), `${z}`).toBe(true) }
+  })
+  it('is all behind a way that is hidden itself', () => {
+    // From the yard behind the row the way through another row, farther on, leads nowhere one could look.
+    const two = Float32Array.from(map)
+    for (let z = 110; z < 130; z++) for (let x = 0; x < wide; x++) two[z * wide + x] = 20
+    const [x, z0] = at(100, 80), [, z1] = at(100, 40), both = new Skyline(wide, high).lay(two, 0, high, 1), from = eye(100, 150), [a, b] = at(100, 20)
+    expect(both.hides(from, a, b, 5, 12, [[x, z0, x, z1, 5]])).toBe(true)
+    expect(both.hides(from, a, b, 60, 12, [[x, z0, x, z1, 5]])).toBe(true)
+  })
   it('comes out the same from strips, finer points and padded rows', () => {
     const same = new Skyline(wide, high), long = wide * 2 + 32
     for (const from of [0, 50, 100, 150]) {
@@ -49,6 +61,14 @@ describe('heights as half floats', () => {
   })
 })
 
+describe('what can be hidden', () => {
+  it('knows its middle, its reach and its top from its shape and its place', () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 8))
+    mesh.position.set(100, 5, -20); mesh.updateMatrixWorld()
+    expect(partOf(mesh)).toEqual({ what: mesh, x: 100, z: -20, r: 5, top: 7 })
+  })
+})
+
 describe('Hiding', () => {
   const parts = Array.from({ length: 30 }, (_, i) => ({ what: new THREE.Object3D(), x: i, z: 0, r: 1, top: 10 }))
   const all = { hides: () => true }, seen = () => parts.filter((p) => p.what.visible).length
@@ -61,6 +81,14 @@ describe('Hiding', () => {
     expect(seen()).toBeGreaterThan(20)
     for (let i = 0; i < 12; i++) h.look(new THREE.Vector3(0.1, 2, 0), 2)
     expect(seen()).toBe(0)
+  })
+  it('leaves the finest parts out of what is far away', () => {
+    const shape = new THREE.BufferGeometry(), what = new THREE.Mesh(shape), h = new Hiding([{ what, x: 500, z: 0, r: 20, top: 10 }], { hides: () => false }, [])
+    shape.userData.steps = [60, 30, 12]
+    h.look(new THREE.Vector3(480, 2, 0), 2)
+    expect(shape.drawRange.count).toBe(60)
+    h.look(new THREE.Vector3(0, 2, 0), 2)
+    expect(shape.drawRange.count).toBe(12)
   })
   it('shows everything from above', () => {
     new Hiding(parts, all, []).look(new THREE.Vector3(0, 40, 0), 38)

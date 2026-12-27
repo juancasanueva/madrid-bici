@@ -60,10 +60,15 @@ export class Skyline {
       const side = r * ((2 * k) / n - 1)
       if (!this.blocked(eye, x - (dz / long) * side, top, z + (dx / long) * side, r + CLOSE)) return false
     }
-    // Through a way under a house one may see its foot.
-    return !throughs(gates, eye.x, eye.z).some(([gx, gz, half]) => {
-      const wx = gx - eye.x, wz = gz - eye.z, t = Math.min(Math.max((wx * dx + wz * dz) / (long * long), 0), 1)
-      return t > 0 && Math.hypot(wx - dx * t, wz - dz * t) < half + r * t + 0.8
+    // Through a way under a house one may see its foot, if one sees that way.
+    return !throughs(gates, eye.x, eye.z).some(([gx, gz, half, deep]) => {
+      const wx = gx - eye.x, wz = gz - eye.z, t = Math.min(Math.max((wx * dx + wz * dz) / (long * long), 0), 1), to = Math.hypot(wx, wz)
+      // In such a way there is a roof overhead, but nothing is hidden.
+      if (to < deep + half + 2.5) return true
+      if (t === 0 || Math.hypot(wx - dx * t, wz - dz * t) >= half + r * t + 0.8) return false
+      // As high as the line to the top of the thing, where it stands nearest, runs over the way.
+      const y = eye.y + Math.max(top - eye.y, 0) * Math.min(to / (long - r), 1)
+      return [-1, 0, 1].some((side) => !this.blocked(eye, gx - (wz / to) * half * side, y, gz + (wx / to) * half * side, deep + half + CLOSE))
     })
   }
 }

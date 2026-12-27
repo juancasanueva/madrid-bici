@@ -3,6 +3,7 @@ import { small as handheld } from '../core/small'
 import * as THREE from 'three/webgpu'
 import type { Lamp } from '../light/lamps'
 import { Herd, SHADOW_LAYER } from '../core/herd'
+import { cut, thinned } from '../core/pieces'
 import type { Skyline } from '../core/skyline'
 import type { Light } from '../look/lit'
 import { BLOCK, KERB, type City } from './data'
@@ -132,6 +133,12 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
 
 /** A thing that can be left out while houses hide it: its middle, how far it reaches to the sides, its top. */
 interface Part { what: THREE.Object3D; x: number; z: number; r: number; top: number }
+/** What has its place already, as a thing to be left out. */
+export function partOf(what: THREE.Mesh): Part {
+  if (!what.geometry.boundingBox) what.geometry.computeBoundingBox()
+  const { min, max } = what.geometry.boundingBox!.clone().applyMatrix4(what.matrixWorld)
+  return { what, x: (min.x + max.x) / 2, z: (min.z + max.z) / 2, r: Math.hypot(max.x - min.x, max.z - min.z) / 2, top: max.y }
+}
 /** In so many pictures every part is looked at once. */
 const ROUND = 12
 /** Metres over the ground from which everything is drawn. */
@@ -149,6 +156,8 @@ export class Hiding {
     for (let k = 0; k < many; k++) {
       const p = parts[this.at]
       p.what.visible = over > ALOFT || !this.skyline.hides(eye, p.x, p.z, p.r, p.top, this.gates)
+      const { geometry } = p.what as THREE.Mesh
+      if (geometry) thinned(geometry, Math.hypot(p.x - eye.x, p.z - eye.z) - p.r)
       this.at = (this.at + 1) % parts.length
     }
   }
@@ -166,13 +175,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
     if (shadow) mesh.layers.set(SHADOW_LAYER)
     return mesh
   }
-  const parts: Part[] = [], box = new THREE.Box3(), size_ = new THREE.Vector3()
-  /** To be left out where it is hidden. The object has its place already. */
-  const hideable = (what: THREE.Object3D, shape: THREE.BufferGeometry) => {
-    if (!shape.boundingBox) shape.computeBoundingBox()
-    box.copy(shape.boundingBox!).applyMatrix4(what.matrixWorld).getSize(size_)
-    parts.push({ what, x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r: Math.hypot(size_.x, size_.z) / 2, top: box.max.y })
-  }
+  const parts: Part[] = []
   const still = (o: THREE.Object3D) => { o.updateMatrixWorld(true); o.traverse((c) => (c.matrixAutoUpdate = false)); group.add(o) }
   const block = (name: string, x: number, z: number, turn: number) => { const c = Math.cos(turn), s = Math.sin(turn); for (const p of outline(name)) poles.push({ x: x + p.x * c - p.z * s, z: z + p.x * s + p.z * c, r: p.r }) }
   for (const { name, x, z, turn, up, roof, floor, before = 0, size = 1, deep } of SPOTS) {
@@ -186,7 +189,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
       mesh.name = name
       if (deep) mesh.userData.recess = new THREE.Vector4(-Math.sin(turn), Math.cos(turn), z * Math.cos(turn) - x * Math.sin(turn), deep)
       still(mesh)
-      if (!shadow) hideable(mesh, mesh.geometry)
+      if (!shadow) parts.push(partOf(mesh))
     }
     block(name, x, z, turn)
   }
@@ -215,7 +218,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const herd = new Herd(kinds, records, of, stride, (read) => read(3), (view) => { const m = bays(light, view); return kinds.map(() => [m]) })
   group.add(herd.group)
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
-  const placed = (shape: THREE.BufferGeometry, name: string, of?: THREE.Material) => { for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) hideable(mesh, shape) } }
+  const placed = (whole: THREE.BufferGeometry, name: string, of?: THREE.Material) => { for (const shape of cut(whole)) for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) parts.push(partOf(mesh)) } }
   const glass: P3[][] = [], pictures = new Shape()
   for (const thing of things) thing.painted?.(pictures)
   if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }

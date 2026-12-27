@@ -1,6 +1,7 @@
 /** What the years leave in a street: lids and drains, mended places, seams of tar. */
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
+import { parted } from '../core/pieces'
 import type { Light } from '../look/lit'
 import { S } from '../look/surfaces'
 import { abs, attribute, dot, finding, flat, float, floor as down, If, max, min, mix, mod, normalize, normalWorldGeometry, positionWorld, smoothstep, step, texture, vec2, vec3, type Node } from '../look/tsl'
@@ -168,6 +169,6 @@ export function buildWear(city: City, floor: Floor, light: Light) {
   mesh.name = 'wear'
   mesh.matrixAutoUpdate = false
   mesh.receiveShadow = true
-  return mesh
+  return parted(mesh)
 }
 void max
