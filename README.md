@@ -41,7 +41,7 @@ npm run dev      # then open http://localhost:5199
 | Puddles or dry streets | In the settings, top right |
 | Look around | Mouse |
 
-On a phone the left thumb rides and steers, the right side looks around. Phones and tablets get a lighter city: pictures half as wide and high or less, half the cars and people, and every part goes to the graphics card before the next one is built. An iPhone 17 gives a page about 2 GB for everything; the lighter city takes about 800 MB at its peak as Chromium counts, Safari takes more. Whether it now runs there is still to be tried. `limit.html` measures what a device allows: it takes more and more until the browser throws the page out, comes back and tells. Phones and tablets also note how far the game gets, and say so at the next start after a crash; nothing is sent anywhere. Safari on a Mac needs about a minute for its shaders the first time.
+On a phone the bike rides as long as the left thumb stays on the screen: sideways it steers, pulled down it brakes, pushed far up it sprints. The right side looks around. Phones and tablets get a lighter city: pictures half as wide and high or less, half the cars and people, and every part goes to the graphics card before the next one is built. An iPhone 17 gives a page about 2 GB for everything; the lighter city takes about 800 MB at its peak as Chromium counts, Safari takes more. Whether it now runs there is still to be tried. `limit.html` measures what a device allows: it takes more and more until the browser throws the page out, comes back and tells. Phones and tablets also note how far the game gets, and say so at the next start after a crash; nothing is sent anywhere. Safari on a Mac needs about a minute for its shaders the first time.
 
 ### Chromium on Linux
 

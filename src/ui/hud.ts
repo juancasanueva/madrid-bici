@@ -35,7 +35,9 @@ export class Hud {
     const button = make('button', 'round', corner)
     button.setAttribute('aria-label', 'Open the map')
     button.append(this.round.canvas)
-    button.onclick = () => this.toggle()
+    // It lies where the left thumb rests.
+    controls.rideOn(button)
+    button.onclick = () => { if (!controls.rode) this.toggle() }
     const names = make('div', 'names', corner)
     this.street = make('div', 'street', names)
     this.place = make('div', 'place', names)

@@ -10,7 +10,7 @@ button:focus-visible { outline: 2px solid #f6c65b; outline-offset: 3px; }
 #ui:not(.riding) * { pointer-events: none; }
 
 .corner { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px; }
-.round { width: 148px; height: 148px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 2px #ffffff2e, 0 4px 18px #0007; }
+.round { width: 148px; height: 148px; border-radius: 50%; overflow: hidden; flex: none; touch-action: none; box-shadow: 0 0 0 2px #ffffff2e, 0 4px 18px #0007; }
 .round canvas { width: 100%; height: 100%; display: block; }
 .names, .pace { text-shadow: 0 1px 3px #000a, 0 0 12px #0006; }
 .street { font-size: 21px; font-weight: 700; line-height: 1.2; }
