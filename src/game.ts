@@ -13,6 +13,7 @@ import { buildLandmarks, Hiding } from './city/landmarks'
 import { lively } from './city/lively'
 import { pierced } from './city/hole'
 import { mayor } from './city/mayor'
+import { cibeles } from './city/cibeles'
 import { espana } from './city/espana'
 import { hemmed } from './city/espana/beds'
 import { POLE } from './city/espana/pieces'
@@ -135,7 +136,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))
 
   // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol, the Plaza Mayor and the Plaza de Oriente.
-  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z))]
+  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles]
   /** What is built goes to the graphics card now. A phone waits until it has arrived before more is built: it has no room for everything at once. */
   const settled = async (...parts: THREE.Object3D[]) => { parts.forEach(unburden); if (small) await arrived(renderer) }
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
@@ -151,7 +152,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   diary?.note('bringing the cars')
   // Cars pass under the Plaza de España, where the uppermost ground is not theirs.
   const deep = below(city.town.tunnel)
-  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles), driving = new Driving(roads, { at: (x, z) => deep(x, z) ?? floor.at(x, z) }, fleet, Number(query.get('cars') ?? (small ? 130 : 260)), { lively: lively(city.town), stops: city.town.stops })
+  const fleet = await Fleet.load(light), parked = buildParked(city, floor, fleet, props.poles, things.flatMap((t) => t.room)), driving = new Driving(roads, { at: (x, z) => deep(x, z) ?? floor.at(x, z) }, fleet, Number(query.get('cars') ?? (small ? 130 : 260)), { lively: lively(city.town), stops: city.town.stops })
   stow(parked.herd.data)
   await settled(parked.herd.group, driving.herd.group)
   diary?.note('building the landmarks')

@@ -30,7 +30,6 @@ const SPAIN = before(-728.9, -662.5, -0.8176, 0.5757), POST = before(876.25, -95
 
 export const SPOTS: Spot[] = [
   { name: 'alcala', x: 1171.9, z: -199.8, turn: facing(0.988, -0.157) },
-  { name: 'cibeles', x: 801.2, z: -131.3, turn: facing(-0.993, 0.116) },
   { name: 'neptuno', x: 707.8, z: 320.5, turn: facing(-0.93, -0.366) },
   { name: 'carlos', x: -130.3, z: 147.8, turn: facing(-0.63, 0.777) },
   { name: 'felipe', x: -414.3, z: 295.2, turn: facing(0.998, -0.055) },
@@ -67,7 +66,7 @@ const RAILS: [number, number, number, number][] = [[-957.5, 162.3, -1065.5, 153.
 /** What stands on the ground: from x to x, half the depth, 1 for round. The gate is open between its piers. */
 const FEET: Record<string, [number, number, number, number][]> = {
   alcala: [[-24.4, -21.45, 3.6, 0], [-17.75, -12.35, 4.3, 0], [-6.85, -2.75, 4.6, 0], [2.75, 6.85, 4.6, 0], [12.35, 17.75, 4.3, 0], [21.45, 24.4, 3.6, 0]],
-  cibeles: [[-5.2, 5.2, 7.4, 1]], neptuno: [[-7.7, 7.7, 7.7, 1]], carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], cib_front: [[-7.4, 7.4, 4.2, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
+  neptuno: [[-7.7, 7.7, 7.7, 1]], carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], cib_front: [[-7.4, 7.4, 4.2, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
 }
 
 /** Small round posts along the outline, for wheels and feet alike. */
@@ -164,8 +163,8 @@ export class Hiding {
 
 export async function buildLandmarks(city: City, light: Light, made: Layout, things: Thing[] = [], pavement = (x: number, z: number) => city.land.at(x, z) + KERB) {
   const shapes = await shaded('models/landmarks.bin.gz', (m) => TEXTURE[m] ?? 0)
-  // The water of the great fountains flies (see jets.ts); in the models it stands still.
-  for (const name of ['cibeles', 'neptuno']) shapes.set(name, without(shapes.get(name)!, TEXTURE.jet))
+  // The water of the great fountain flies (see jets.ts); in the model it stands still.
+  shapes.set('neptuno', without(shapes.get('neptuno')!, TEXTURE.jet))
   const group = new THREE.Group(), poles: Pole[] = [], material = stone(light)
   const roofs = new Map<number, number>(), floors = new Map<number, number>()
   for (let b = 0; b < city.blocks.length; b += BLOCK.width) { const house = city.blocks[b + BLOCK.flags] >> 3; if (house) { roofs.set(house, Math.max(roofs.get(house) ?? -1e3, city.blocks[b + BLOCK.foot] + city.blocks[b + BLOCK.high])); floors.set(house, city.blocks[b + BLOCK.foot]) } }

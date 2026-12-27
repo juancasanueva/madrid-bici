@@ -1,4 +1,4 @@
-/** Statues of marble, stone and bronze, of the Plaza de Oriente and the Plaza de España: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
+/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España and the Plaza de Cibeles: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
 import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../../core/herd'
 import { packed, type Pack } from '../../core/load'
@@ -18,6 +18,9 @@ export const OF = {
   sandy: { tone: [0.6, 0.5, 0.36], rough: 0.66, metal: 0, grime: 0.75 },
   /** Of the monument to a corporal in the garden to the north. */
   sandstone: { tone: [0.6, 0.515, 0.375], rough: 0.88, metal: 0, grime: 0.95 },
+  /** The rock under the goddess of the Plaza de Cibeles, and her lions, whom the water has turned the colour of honey. */
+  rock: { tone: [0.33, 0.265, 0.185], rough: 0.88, metal: 0, grime: 0.95 },
+  honey: { tone: [0.6, 0.485, 0.325], rough: 0.6, metal: 0, grime: 0.8 },
   bronze: { tone: [0.075, 0.082, 0.07], rough: 0.5, metal: 0.62, grime: 0.95 },
   /** Bronze nearly black, with a breath of green. */
   patina: { tone: [0.05, 0.082, 0.066], rough: 0.52, metal: 0.45, grime: 0.42 },
@@ -28,15 +31,19 @@ export type Stuff = keyof typeof OF
 
 export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_f', 'horse', 'lion', 'god', 'god_child', 'mask', 'relief_a', 'relief_b', 'frieze', 'trophy', 'soldier', 'glory', 'fray_a', 'fray_b', 'bust', 'reaching',
   // About Cervantes, from the pack of the Plaza de España.
-  'cervantes', 'quixote', 'sancho', 'dulcinea', 'aldonza', 'literature', 'resting', 'warrior', 'gypsy', 'rogues', 'helm', 'plume', 'jar', 'arms', 'nymph'] as const
+  'cervantes', 'quixote', 'sancho', 'dulcinea', 'aldonza', 'literature', 'resting', 'warrior', 'gypsy', 'rogues', 'helm', 'plume', 'jar', 'arms', 'nymph',
+  // Of the Plaza de Cibeles.
+  'cybele', 'strider_a', 'strider_b', 'wheel', 'car', 'putti', 'mound'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean }
 
 /** Up to which distance the fine and the middling form are drawn, and from where on nobody sees it at all, metres. */
 const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260], glory: [15, 46, 420], fray_a: [14, 42, 300], fray_b: [14, 42, 300], bust: [9, 28, 220], reaching: [9, 28, 220],
-  cervantes: [28, 85, 700], quixote: [26, 80, 600], sancho: [26, 80, 600], dulcinea: [18, 55, 450], aldonza: [18, 55, 450], literature: [18, 55, 450], resting: [16, 50, 400], warrior: [16, 50, 400], gypsy: [24, 75, 500], rogues: [24, 75, 500], helm: [16, 70, 700], plume: [16, 70, 700], jar: [16, 70, 700], nymph: [16, 70, 500], arms: [10, 40, 400] }
+  cervantes: [28, 85, 700], quixote: [26, 80, 600], sancho: [26, 80, 600], dulcinea: [18, 55, 450], aldonza: [18, 55, 450], literature: [18, 55, 450], resting: [16, 50, 400], warrior: [16, 50, 400], gypsy: [24, 75, 500], rogues: [24, 75, 500], helm: [16, 70, 700], plume: [16, 70, 700], jar: [16, 70, 700], nymph: [16, 70, 500], arms: [10, 40, 400],
+  // One rides round them at sixteen metres and more.
+  cybele: [32, 90, 700], strider_a: [30, 85, 650], strider_b: [30, 85, 650], wheel: [26, 75, 500], car: [28, 80, 700], putti: [28, 80, 600], mound: [32, 95, 700] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
