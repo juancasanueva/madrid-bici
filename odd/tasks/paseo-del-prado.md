@@ -19,8 +19,8 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - [x] T1 (S2, S6, S7) The floor: pool, islands, beds, lawns, paths, hedges, trees and masses in the city data. Inline.
 - [x] T2 (S1, S7) Neptuno's fountain: drums, water, jets and the figures; the old model leaves the pack. Inline.
 - [x] T3 (S2, S7) What stands round the fountain: flowers, clipped balls and columns, flagpoles, masts. Inline.
-- [ ] T4 (S3, S7) The museum in stone and brick: all fronts and roofs; the old bays leave the pack. Inline.
-- [ ] T5 (S4, S5, S6, S7) Frieze, statues, medallions, the three monuments and the garden's furniture. Inline.
+- [x] T4 (S3, S7) The museum in stone and brick: all fronts and roofs; the old bays leave the pack. Inline.
+- [x] T5 (S4, S5, S6, S7) Frieze, statues, medallions, the three monuments and the garden's furniture. Inline.
 - [ ] T6 (S7) Light, people, pace, memory, comparison with photographs, README. Inline.
 
 ## Log
@@ -30,3 +30,8 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - L3 2026-12-27, T1: RED first (a mast stood on the asphalt, three roads ran over the new kerbs), then GREEN: three roads got the lanes that fit between the kerbs, four of their points moved less than a metre. The whole suite then showed crumbs of kerb round the pool again: outlines that come out of a round buffer are now simplified by 6 mm. Rebuilt city, 389,000 triangles of ground.
 - L4 2026-12-27, T2: figures in clay (`tools/figures/neptuno.py`, 1.51 MB), the old model left the pack (1.35 to 1.02 MB). Falling water made of single drops disappeared in the smoothing of the picture; both falls are now thin transparent sheets with running threads (`src/city/jets.ts`), blue-white in the evening.
 - L5 2026-12-27, T1 to T3 checked: 948 tests, type check, light baked anew; pictures from the air, by day and in the evening beside photographs.
+- L6 2026-12-28, T4: the museum after photographs (`src/city/prado/museum`): portico, both galleries with arches, niches and colonnade, Goya's and Murillo's blocks, the round back and all roofs; the plain masses under its stairs and porch were trimmed in `tools/city/marks.py`. Commits `b155a23`, `5dfb8d1`; tests in `tests/museum.test.ts`.
+- L7 2026-12-28, T5: the relief, sixteen statues, urns, medallions and capitals in `tools/figures/museo.py` (3.77 MB); Velázquez, Goya and Murillo with their pedestals, lawns, yews, red hedges and lanterns. The figure on Goya's pedestal is the dressed one. Commits `5dfb8d1`, `47f47c5`; tests in `tests/painters.test.ts`.
+- L8 2026-12-28, T6, pace: on the road beside the museum a picture took 16.5 ms at 1280x720 against 12.7 on `main`. Most of it was triangles, not points of the picture. Planes stand 9.9 m apart now (8.4 before); near trees are drawn first; great shapes are cut into squares, hidden by houses one by one, and drawn without what is thinner than half a point from afar; ground, roofs, walls, paint and wear are hidden behind houses, too. After it: 13.5 ms there, and 6.3 on the Gran Vía against 8.2 on `main`. At 1920x1080: 49 to 52 pictures a second on that road (`main` 51 to 56), 60 before the museum and at Neptuno. Tried and left out: simpler trees in the middle of a wood (0.3 ms), a cheaper light on leaves (they turned foggy). Commit `0cbf10f`.
+- L9 2026-12-28, nothing went missing by it: pictures from 36 places with and without what is left out differ only in leaves, water and signs that blink. One gap showed up on the way: an eye under an archway past its middle; fixed, with a test.
+- L10 2026-12-28, people wait before the museum, on its northern stairs and at the fountain; the relief is lit. Phones: 918 MB at the peak, as before the round (920). Loading takes 0.7 s longer on the PC, 0.2 of it for the cutting. 978 tests, type check, build and light pass. Commits `c3bbced` and the README.
