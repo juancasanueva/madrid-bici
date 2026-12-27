@@ -82,6 +82,8 @@ const front = arc(13.7, 6.6 - 13.7, HALF, steps(20)), end = Array.from({ length:
 /** The rim of the basin: a wide bow on either side, a round at both ends, and a corner where they meet. */
 export const BASIN: Spot[] = [...front, ...end, ...back(front), ...back(end)]
 const inner = arc(6.87, 4.4 - 6.87, 0.5174, steps(14)), side: Spot[] = [[3.3, 2.3], [3.24, 0], [3.3, -2.3]]
+/** The step round it: as far out everywhere, also where the rounds and the bows meet. */
+export const STEP: Spot[] = (() => { const far = 0.95, near = (p: Spot) => Math.min(...BASIN.map((a, i) => { const b = BASIN[(i + 1) % BASIN.length], d = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1] || 1))); return Math.hypot(p[0] - a[0] - d[0] * t, p[1] - a[1] - d[1] * t) })); return grown(BASIN, far).filter((p) => near(p) > far - 0.03) })()
 /** The basin of old stone in its middle. */
 const BOWL: Spot[] = [...inner, ...side, ...back(inner), ...back(side)]
 const HIGH = 0.62, WATER = 0.46, UPPER = 1.46, SHELL = { off: 5.35, r: 2.12, n: 15 }
@@ -110,7 +112,8 @@ export const birth: Thing = {
   build(s, ground) {
     const y = birthAt(ground)
     s.stand(BIRTH.x, y, BIRTH.z, BIRTH.turn)
-    run(s, BASIN, [[0.95, -0.3], [0.95, 0.1], [0.92, 0.13], [-0.1, 0.14]], GRANITE, true, (u, w) => { const [x, z] = turned(BIRTH, u, w); return ground(x, z) - y })
+    const lift = (u: number, w: number) => { const [x, z] = turned(BIRTH, u, w); return ground(x, z) - y }
+    run(s, STEP, [[0, -0.3], [0, 0.1], [-0.03, 0.135]], GRANITE, true, lift); lid(s, grown(STEP, -0.03), 0.135, GRANITE, false, lift)
     run(s, BASIN, [[0, -0.75], [0, 0.2], [0.02, 0.27], [0.1, 0.4], [0.13, 0.42], [0.13, HIGH - 0.05], [0.09, HIGH], [-0.36, HIGH], [-0.4, HIGH - 0.04], [-0.4, 0.1]], GRANITE)
     lid(s, grown(BASIN, -0.38), WATER, GREEN)
     run(s, BOWL, [[0.28, 0.1], [0.28, 0.6], [0.2, 0.66], [0.06, 0.7], [0, 0.76], [0, 0.98], [0.05, 1.02], [0.09, 1.08], [0.2, 1.17], [0.31, 1.22], [0.36, 1.28], [0.36, 1.36], [0.3, 1.39], [0.3, UPPER - 0.03], [0.27, UPPER], [-0.12, UPPER], [-0.15, UPPER - 0.03], [-0.15, 1.1]], OLD)

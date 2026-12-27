@@ -47,7 +47,7 @@ HALF_W, HALF_H = W / 2, H / 2
 # Houses everybody knows, by a place inside them; layout.ts dresses them in the same order, counted from one.
 KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 444, -77), ("bellas", 509, -6), ("correos", -110, 171),
          ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299), ("cervantes", 578, -122), ("biblioteca", 1120, -590),
-         ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486)]
+         ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486), ("hotel", -770, -505)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
 STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,), "banco": (5, 7.5, 12, 14, 20.5, 20.5, 24)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
@@ -655,7 +655,7 @@ def main():
     green = lambda t: t.get("landuse") in ("grass", "flowerbed", "meadow", "forest") or t.get("leisure") == "garden" and t.get("access") != "private" or t.get("natural") in ("scrub", "shrubbery")
     lawn = unary_union([p for p, t in streets.areas(green)])
     park = unary_union([p for p, t in streets.areas(lambda t: t.get("leisure") == "park")] + parks())
-    water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")]).difference(oriente.GROUND).union(oriente.WATER).difference(unary_union([Point(*at).buffer(9) for at in (espana.CLOUD, espana.SHELL)]))
+    water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")]).difference(oriente.GROUND).union(oriente.WATER).difference(unary_union([Point(*at).buffer(12) for at in (espana.CLOUD, espana.SHELL)]))
     plaza = unary_union([p for p, t in streets.areas(lambda t: t.get("highway") == "pedestrian" or t.get("place") == "square")]
                         + [line(dict(nodes=[n for n in w["nodes"] if n in streets.at])).buffer(5) for w in streets.ways.values()
                            if w.get("tags", {}).get("highway") == "pedestrian" and w.get("tags", {}).get("area") != "yes" and w.get("tags", {}).get("layer", "0") in ("0", "1") and len([n for n in w["nodes"] if n in streets.at]) > 1])

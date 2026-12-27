@@ -41,7 +41,7 @@ export const IRON = paint([0.02, 0.024, 0.022], 'plain', { rough: 0.45, metal: 0
 
 /** What was built since corner `from` is lit by lamps on a ledge at height v. */
 export function ledge(s: Shape, from: number, y: number, v: number, cold = false) {
-  const kinds: number[] = [STUFF.plain, STUFF.blocks, STUFF.stone]
+  const kinds: number[] = [STUFF.plain, STUFF.blocks, STUFF.stone, STUFF.brick]
   for (let i = from; i < s.corners; i++) if (kinds.includes(s.feel[i * 4 + 3] % THIN)) { s.feel[i * 4] = Math.max(s.pos[i * 3 + 1] - y - v, 0.001) * (cold ? -1 : 1); s.feel[i * 4 + 3] += LEDGE }
 }
 
@@ -88,11 +88,11 @@ export function pane(s: Shape, [a, b, c, d]: number[], w: number, own: number) {
 /** A dark room behind the glass, by day and by night; and one that is lit in the evening. Numbers out of which stone.ts reads that there are no curtains and no blind. */
 export const DARK = 0.7, LIVELY = 0.789
 /** A pane with its frame: so many panes across, and bars at these parts of its height. */
-export function glazed(s: Shape, hole: number[], w: number, own: number, cols = 2, rows: number[] = [0.7], thick = 0.05) {
+export function glazed(s: Shape, hole: number[], w: number, own: number, cols = 2, rows: number[] = [0.7], thick = 0.05, of = FRAME) {
   const [a, b, c, d] = hole
   pane(s, hole, w, own)
-  for (let i = 0; i <= cols; i++) { const u = a + ((b - a) * i) / cols, k = i % cols ? 0.5 : 1; s.box(u - thick * (i ? k : 0), c, w, u + thick * (i < cols ? k : 0), d, w + 0.05, FRAME, i % cols ? 'ktblr' : 'ktb') }
-  for (const r of [0, ...rows, 1]) { const v = c + (d - c) * r; s.box(a, v - (r ? thick * 0.5 : 0), w, b, v + (r < 1 ? thick * 0.5 : 0), w + 0.045, FRAME, r % 1 ? 'klrtb' : 'klr') }
+  for (let i = 0; i <= cols; i++) { const u = a + ((b - a) * i) / cols, k = i % cols ? 0.5 : 1; s.box(u - thick * (i ? k : 0), c, w, u + thick * (i < cols ? k : 0), d, w + 0.05, of, i % cols ? 'ktblr' : 'ktb') }
+  for (const r of [0, ...rows, 1]) { const v = c + (d - c) * r; s.box(a, v - (r ? thick * 0.5 : 0), w, b, v + (r < 1 ? thick * 0.5 : 0), w + 0.045, of, r % 1 ? 'klrtb' : 'klr') }
 }
 /** A flat frame round an opening; sill: a ledge under it. */
 export function framed(s: Shape, [a, b, c, d]: number[], w: number, wide: number, out: number, what: Paint, sill = 0) {

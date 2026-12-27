@@ -37,9 +37,9 @@ export function run(s: Shape, line: Spot[], form: readonly (readonly [number, nu
 /** An outline pushed out by so much. */
 export const grown = (line: Spot[], by: number): Spot[] => outwards(line).map(([x, y], i) => [line[i][0] + x * by, line[i][1] + y * by])
 
-/** A level floor over an outline, whatever its shape; down: a ceiling, seen from below. */
-export function lid(s: Shape, line: Spot[], v: number, what: Paint, down = false) {
-  const points = line.map(([u, w]) => new Vector2(u, w)), k = line.map(([u, w]) => s.corner([u, v, w], [0, down ? -1 : 1, 0], what))
+/** A level floor over an outline, whatever its shape; down: a ceiling, seen from below. lift: as with `run`. */
+export function lid(s: Shape, line: Spot[], v: number, what: Paint, down = false, lift: (u: number, w: number) => number = () => 0) {
+  const points = line.map(([u, w]) => new Vector2(u, w)), k = line.map(([u, w]) => s.corner([u, v + lift(u, w), w], [0, down ? -1 : 1, 0], what))
   for (const [a, b, c] of ShapeUtils.triangulateShape(points, [])) {
     const [p, q, r] = [points[a], points[b], points[c]], up = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) < 0
     s.idx.push(k[a], ...(up !== down ? [k[b], k[c]] : [k[c], k[b]]))

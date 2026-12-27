@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BASIN, BIRTH, birth, CLOUD, cloud } from '../src/city/espana/fountains'
+import { BASIN, BIRTH, birth, CLOUD, cloud, STEP } from '../src/city/espana/fountains'
 import { run } from '../src/city/espana/mould'
 import { paint, Shape } from '../src/city/shape'
 import { inside } from '../src/city/streets'
@@ -64,5 +64,13 @@ describe('a moulding that follows the ground', () => {
   it('lies level unless told otherwise, and rises with it else', () => {
     const level = draw(), risen = draw((u) => u * 0.5)
     for (let i = 0; i < level.length; i += 3) { expect(level[i + 1] === 0 || level[i + 1] === 1).toBe(true); expect(risen[i + 1]).toBeCloseTo(level[i + 1] + level[i] * 0.5, 6) }
+  })
+})
+
+describe('the step round the birth of water', () => {
+  it('never folds over itself: one turn about the middle, the same way all along', () => {
+    let turn = 0
+    STEP.forEach(([u, w], i) => { const [p, q] = STEP[(i + 1) % STEP.length], d = Math.atan2(u * q - w * p, u * p + w * q); turn += d; expect(Math.sign(d), `${u}, ${w}`).toBe(Math.sign(area(BASIN))) })
+    expect(Math.abs(turn)).toBeCloseTo(Math.PI * 2, 6); expect(Math.abs(area(STEP))).toBeGreaterThan(Math.abs(area(BASIN)) + 40)
   })
 })
