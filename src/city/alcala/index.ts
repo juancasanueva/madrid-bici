@@ -1,5 +1,7 @@
 /** What stands on the Plaza de la Independencia and nowhere else. */
 import type { Thing } from '../thing'
 import { gate } from './gate'
+import { retiro } from './retiro'
 
-export const alcala = (): Thing[] => [gate]
+/** land: how high the country lies at a place. */
+export const alcala = (land: (x: number, z: number) => number): Thing[] => [gate, ...retiro(land)]

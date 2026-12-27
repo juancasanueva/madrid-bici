@@ -15,10 +15,11 @@ export const POSTS: [number, number][] = [1, -1].flatMap((side) => ([[-53, 57], 
 /** Before the palace as the map has them, the same in the north, and two before the opera. */
 export const GREAT: [number, number][] = [[-87.8, 47.8], [-87.8, 64.3], [-88.1, 78.5], [-69.9, 48], [-70, 63.9], [-70.1, 78.7], [-88, 20.4], [-87.8, -47.8], [-87.8, -64.3], [-88.1, -78.5], [-69.9, -48], [-70, -63.9], [-70.1, -78.7], [-88, -20.4], [65.8, -11.6], [65.8, 12]]
 /** How high the lanterns stand, from the ground to the foot of the glass. */
-const HIGH = 4.05, ARMS = 4.3, REACH = 0.92, OVER = 5.05
+export const HIGH = 4.05
+const ARMS = 4.3, REACH = 0.92, OVER = 5.05
 
 /** Glass that opens upwards between bars, under a gallery of leaves, a dome and a crown; r: how large. */
-function lantern(s: Shape, u: number, v: number, w: number, k = 1) {
+export function lantern(s: Shape, u: number, v: number, w: number, k = 1) {
   const at = (line: [number, number][]) => line.map(([r, y]): [number, number] => [r * k, v + y * k])
   s.lathe(at([[0.02, -0.16], [0.05, -0.12], [0.03, -0.08], [0.06, -0.04], [0.15, 0]]), 10, IRON, u, w).lathe(at([[0.145, 0], [0.215, 0.5]]), 12, GLASS, u, w)
   s.lathe(at([[0.225, 0.49], [0.245, 0.5], [0.25, 0.54], [0.225, 0.56], [0.225, 0.61], [0.262, 0.63], [0.262, 0.655], [0.23, 0.67], [0.215, 0.74], [0.17, 0.82], [0.095, 0.88], [0.085, 0.92], [0.1, 0.935], [0.1, 0.96], [0.05, 0.965], [0, 0.97]]), 14, IRON, u, w)
@@ -30,7 +31,7 @@ function lantern(s: Shape, u: number, v: number, w: number, k = 1) {
 /** A star of flutes, one ring of the shaft. */
 const star = (r: number, y: number): P3[] => around(small ? 14 : 24).map((a, i) => { const d = i % 2 ? r * 0.86 : r; return [Math.cos(a) * d, y, -Math.sin(a) * d] })
 /** The foot and the shaft, up to `top`; k: how stout. */
-function post(s: Shape, top: number, k: number) {
+export function post(s: Shape, top: number, k: number) {
   s.lathe(([[0.27, -0.2], [0.27, 0.1], [0.24, 0.14], [0.2, 0.17], [0.18, 0.22], [0.165, 0.7], [0.19, 0.74], [0.19, 0.79], [0.15, 0.83], [0.12, 0.9], [0.135, 1.0], [0.125, 1.12], [0.1, 1.2], [0.115, 1.23], [0.115, 1.27], [0.085, 1.3]] as [number, number][]).map(([r, y]) => [r * k, y]), 16, IRON)
   for (const a of around(8)) { const c = Math.cos(a), z = Math.sin(a); s.bar([c * 0.172 * k, 0.26, z * 0.172 * k], [c * 0.16 * k, 0.66, z * 0.16 * k], 0.05 * k, 0.014, IRON, [c, 0, z]).tube([[c * 0.1 * k, 1.25, z * 0.1 * k], [c * 0.105 * k, 1.42, z * 0.105 * k], [c * 0.118 * k, 1.5, z * 0.118 * k]], [0.026 * k, 0.02 * k, 0.004], IRON, 4) }
   s.skin([star(0.078 * k, 1.28), star(0.074 * k, 2.2), star(0.058 * k, top - 0.42)], IRON)

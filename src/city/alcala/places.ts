@@ -13,8 +13,8 @@ export const GREY = { u: 34, w: 16.4 } as const
 
 /** The gate of the Retiro. */
 export const PARK = { x: 1238.4, z: -164.4, turn: (Math.PI * 2) / 3 }
-/** A place so many metres walked in through it, and metres to the right of the way. */
-export const walked = (a: number, v: number): Spot => turned(PARK, -v, -a)
+/** A place so many metres walked in through it, and metres to the right of the way. In the frame of the gate u is v, and w is -a. */
+export const walked = (a: number, v: number): Spot => turned(PARK, v, -a)
 /** Its small square: how far the floor reaches in and to the sides, the two flights of steps, the lawn between them. */
 export const COURT = { from: 0.6, to: 30.4, side: 15.4, flights: [[-15.1, -6.2], [5.8, 15.1]], lawn: [31.6, 40, -5.7, 5.3] } as const
 /** Where each step begins, and how deep the last one is. */

@@ -19,7 +19,7 @@ export function isle(ground: Node, ragged: Node) {
 
 /** The square of the Retiro: x to the right and y inwards from its gate; slab: one on a slab; cell: which one; white: the marks of white stone. */
 export function court(ground: Node) {
-  const { blur, below, from } = edges(ground), c = Math.cos(PARK.turn), s = Math.sin(PARK.turn), d = ground.sub(vec2(PARK.x, PARK.z)), p = vec2(d.x.mul(c).add(d.y.mul(s)).negate(), d.x.mul(s).sub(d.y.mul(c))).toVar(), v = p.x, a = p.y
+  const { blur, below, from } = edges(ground), c = Math.cos(PARK.turn), s = Math.sin(PARK.turn), d = ground.sub(vec2(PARK.x, PARK.z)), p = vec2(d.x.mul(c).add(d.y.mul(s)), d.x.mul(s).sub(d.y.mul(c))).toVar(), v = p.x, a = p.y
   // Slabs in rows across the way, every second row moved by half; between them two hands of pebbles.
   const wide = 1.42, deep = 0.92, row = floor(a.div(deep)), x = v.div(wide).add(fract(row.mul(0.5))), cell = vec2(floor(x), row).toVar()
   const gap = min(min(fract(x), float(1).sub(fract(x))).mul(wide).sub(0.13), min(fract(a.div(deep)), float(1).sub(fract(a.div(deep)))).mul(deep).sub(0.1)), slab = mix(below(gap.negate(), 0), 0.68, smoothstep(0.1, 0.45, blur)).toVar()

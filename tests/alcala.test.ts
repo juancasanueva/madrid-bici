@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { gate } from '../src/city/alcala/gate'
-import { by, COURT, GATE, LAWNS, POOL, STEPS, walked } from '../src/city/alcala/places'
+import { retiro } from '../src/city/alcala/retiro'
+import { tread } from '../src/city/alcala/retiro/court'
+import { BENCHES, by, COURT, GATE, LAWNS, PARK, POOL, RAILING, STEPS, walked } from '../src/city/alcala/places'
 import { Field, type Town } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
 import { Floor } from '../src/city/floor'
@@ -104,5 +106,53 @@ describe('the Puerta de Alcalá', () => {
     // Ten columns to the east, two to the west; the flat piers behind them have heads, too.
     expect(of('ionic').length).toBeGreaterThanOrEqual(12)
     for (const f of on) expect(f.v, f.name).toBeGreaterThan(8.5)
+  })
+})
+
+describe('the entrance to the Retiro', () => {
+  const s = new Shape(), ground = (x: number, z: number) => floor.at(x, z), things = retiro(ground); for (const t of things) t.build(s, ground)
+  const posts = things.flatMap((t) => t.posts), figures = things.flatMap((t) => t.figures?.(ground) ?? []), base = ground(...walked(0, 0))
+  const free = (x: number, z: number) => Math.min(...posts.map((p) => Math.hypot(p.x - x, p.z - z) - p.r))
+  const own = Array.from({ length: s.corners }, (_, i) => { const x = s.pos[i * 3] - PARK.x, z = s.pos[i * 3 + 2] - PARK.z, c = Math.cos(PARK.turn), d = Math.sin(PARK.turn); return [x * c + z * d, s.pos[i * 3 + 1], z * c - x * d] })
+  it('lies on the ground as the city has it, the same way round', () => {
+    // The lawn reaches a little further to the left than to the right.
+    expect(tag(...walked(35, -5.55))).toBe(LAWN); expect(tag(...walked(35, 5.55))).not.toBe(LAWN)
+    expect(tag(...walked(35, 5.95))).toBe(SLAB); expect(tag(...walked(35, -5.95))).not.toBe(SLAB)
+  })
+  it('lets riders in between its posts and at both sides of its great piers', () => {
+    for (let a = -4; a <= 5; a += 0.25) for (const v of [-9.4, -3.5, 0, 3.5, 9.4]) expect(free(...walked(a, v)), `${a}, ${v}`).toBeGreaterThan(1.1)
+    for (const v of [-11.7, -6.5, 6.5, 11.7]) expect(things.some((t) => t.shut?.some((foot) => within(foot, ...walked(0, v)) > 0)), `${v}`).toBe(true)
+    for (const c of [-9.4, -3.5, 0, 3.5, 9.4]) expect(own.filter(([u, y, w]) => Math.abs(u - c) < 1.15 && Math.abs(w) < 0.6 && y > base + 0.12 && y < base + 3.9), `${c}`).toEqual([])
+  })
+  it('is closed everywhere else by a railing that stands beside the streets', () => {
+    for (const line of RAILING) for (let i = 0; i + 1 < line.length; i++) {
+      const [a, b] = [line[i], line[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5)
+      for (let k = 0; k <= n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n; expect(free(x, z), `${x}, ${z}`).toBeLessThan(0.1); expect(field.road(x, z), `${x}, ${z}`).toBeLessThan(0) }
+    }
+    // Nor is there a gap between the railing and the outer piers.
+    for (const [p, v] of [[RAILING[0].at(-1)!, 11.7], [RAILING[1][0], -11.7]] as const) { const q = walked(0, v); for (let t = 0; t <= 1; t += 0.05) expect(free(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)).toBeLessThan(0.3) }
+  })
+  it('has steps that lie over the ground and never far over it', () => {
+    for (const [v0, v1] of COURT.flights) for (let a = 30.5; a < 40; a += 0.13) for (const v of [v0 + 0.3, (v0 + v1) / 2, v1 - 0.3]) { const over = tread(ground, a, v) - ground(...walked(a, v)); expect(over, `${a}, ${v}`).toBeGreaterThan(0); expect(over, `${a}, ${v}`).toBeLessThan(0.19) }
+    for (let i = 0; i + 1 < STEPS.length; i++) expect(tread(ground, STEPS[i + 1] + 0.1, 8) - tread(ground, STEPS[i] + 0.1, 8)).toBeCloseTo((ground(...walked(40.2, 8)) - ground(...walked(30.2, 8))) / STEPS.length, 2)
+  })
+  it('keeps wheels out of the bed, the pool and the wall behind it', () => {
+    for (const [a, v] of [[17.2, 0], [19, -3.6], [25, 4], [25, -4], [30, 0], [31, 5], [31, -5.5], [36, -6], [36, 5.6]]) expect(free(...walked(a, v)), `${a}, ${v}`).toBeLessThan(0.45)
+    expect(things.some((t) => t.shut?.some((plot) => within(plot, ...walked(24, 0)) > 0))).toBe(true)
+    for (const [a, v] of [[10, 0], [20, 8], [20, -8], [35, 10], [35, -10], [42, 0]]) expect(free(...walked(a, v)), `${a}, ${v}`).toBeGreaterThan(1.5)
+  })
+  it('has water that leaps in the pool and falls back into it', () => {
+    const jets = things.flatMap((t) => t.jets?.(ground) ?? []).flatMap((f) => f.jets); expect(jets.length).toBeGreaterThan(4)
+    const back = ([x, y, z]: readonly number[]) => { const c = Math.cos(PARK.turn), d = Math.sin(PARK.turn); return [-((z - PARK.z) * c - (x - PARK.x) * d), (x - PARK.x) * c + (z - PARK.z) * d, y - ground(x, z)] }
+    for (const { a, b } of jets) for (const p of [a, b]) { const [deep, side, high] = back(p); expect(deep).toBeGreaterThan(POOL.from); expect(deep).toBeLessThan(31.6); expect(Math.abs(side)).toBeLessThan(POOL.side); expect(high).toBeGreaterThan(-0.05); expect(high).toBeLessThan(1.8) }
+  })
+  it('has children on its two great piers and seats on its benches, all looking to where one walks', () => {
+    expect(figures.map((f) => f.name).sort()).toEqual(['children_a', 'children_b']); for (const f of figures) { expect(f.y - base).toBeGreaterThan(8.5); expect(f.y - base).toBeLessThan(9.8) }
+    const seats = things.flatMap((t) => t.seats?.(ground) ?? []); expect(seats.length).toBeGreaterThanOrEqual(BENCHES.length * 4)
+    for (const q of seats) { const [mx, mz] = walked(20, 0), to = [q.x + Math.sin(q.look), q.z - Math.cos(q.look)]; expect(Math.hypot(to[0] - mx, to[1] - mz)).toBeLessThan(Math.hypot(q.x - mx, q.z - mz)) }
+  })
+  it('is made of numbers, and of no more faces than the PC can bear', () => {
+    expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite) && s.tone.every(Number.isFinite)).toBe(true)
+    expect(s.idx.length / 3).toBeLessThan(110000)
   })
 })
