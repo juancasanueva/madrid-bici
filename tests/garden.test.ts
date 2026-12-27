@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { BOX, clipped, divided, drum, hedge } from '../src/city/leafy'
+import { BOX, clipped, drum, hedge } from '../src/city/leafy'
 import { BEDS, garden, inset, LAWNS, TABLES } from '../src/city/oriente/garden'
 import { own } from '../src/city/oriente/places'
 import { Shape } from '../src/city/shape'
 import { PLOT, sorted, sprouting } from '../src/city/sprigs'
+import { divided } from '../src/city/thing'
 
 const posts = garden.flatMap((thing) => thing.posts.map((p) => { const [u, w] = own(p.x, p.z); return { u, w, r: p.r } }))
 /** Whether anything stands in a box of the garden, from and to along u and w. */

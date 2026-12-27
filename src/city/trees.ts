@@ -69,12 +69,17 @@ export interface Spec {
   shape: 'crown' | 'column'
   bark: number
   evergreen?: boolean
+  /** Stems that leave the ground together, one if left out. */
+  stems?: number
+  /** Leaves with undersides like rust, some turned over. */
+  rusty?: boolean
 }
 const PLANE: Spec = { high: 14.5, clear: 4.6, wide: 5.2, lean: 0.9, trunk: 0.27, limbs: 5, branches: 4, twigs: 4, sprays: 9, card: 1.05, sheet: 0, belly: 0.45, shape: 'crown', bark: S.plane }
 const ELM: Spec = { high: 11.8, clear: 3.6, wide: 3.9, lean: 1, trunk: 0.17, limbs: 5, branches: 4, twigs: 4, sprays: 8, card: 0.82, sheet: 1, belly: 0.6, shape: 'crown', bark: S.bark }
 const ACACIA: Spec = { high: 10.2, clear: 3.4, wide: 3.7, lean: 1.1, trunk: 0.14, limbs: 4, branches: 4, twigs: 4, sprays: 8, card: 0.88, sheet: 2, belly: 0.62, shape: 'crown', bark: S.bark }
 const CYPRESS: Spec = { high: 11, clear: 0.7, wide: 1.25, lean: 0, trunk: 0.16, limbs: 9, branches: 3, twigs: 2, sprays: 9, card: 0.75, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true }
 const OAK: Spec = { high: 8.6, clear: 2.6, wide: 3.6, lean: 0.3, trunk: 0.2, limbs: 6, branches: 4, twigs: 4, sprays: 9, card: 0.78, sheet: 4, belly: 0.5, shape: 'crown', bark: S.bark, evergreen: true }
+const MAGNOLIA: Spec = { high: 9, clear: 0.95, wide: 4.6, lean: 0, trunk: 0.19, limbs: 12, branches: 5, twigs: 4, sprays: 10, card: 0.92, sheet: 4, belly: 0.34, shape: 'crown', bark: S.plane, evergreen: true, stems: 4, rusty: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -82,6 +87,7 @@ export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
   { name: 'elm', spec: ELM, seed: 5 }, { name: 'elm', spec: ELM, seed: 17 }, { name: 'elm', spec: thin(ELM), seed: 29 },
   { name: 'acacia', spec: ACACIA, seed: 41 }, { name: 'acacia', spec: thin(ACACIA), seed: 53 },
   { name: 'cypress', spec: CYPRESS, seed: 3 }, { name: 'oak', spec: OAK, seed: 61 },
+  { name: 'magnolia', spec: MAGNOLIA, seed: 71 },
 ]
 const KINDS = (name: string) => SPECIES.flatMap((s, i) => (s.name === name ? [i] : []))
 const PLANES = KINDS('plane'), ELMS = KINDS('elm'), ACACIAS = KINDS('acacia')
@@ -116,13 +122,21 @@ export function grow(seed: number, s: Spec) {
   // Wider at the foot, where the roots begin.
   const girth = (t: number) => s.trunk * (0.55 * Math.exp(-t * 16) + 1 - (column ? 0.9 : 0.34) * t)
   forms.forEach((g, l) => g.tube(l === 2 ? [trunk[0], trunk[4], trunk[9]] : trunk, girth, [14, 7, 4][l], 0))
+  // Several stems lean away from one another, their limbs begin low.
+  const stems = Array.from({ length: (s.stems ?? 1) - 1 }, (_, i) => {
+    const turn = i * 2.2 + r.range(0.3, 1.1), out = r.range(0.2, 0.3) * s.wide, high = s.clear + tall * r.range(0.24, 0.42)
+    const stem = curve(v(Math.cos(turn) * s.trunk * 0.7, 0, Math.sin(turn) * s.trunk * 0.7), v(Math.cos(turn) * out, high, Math.sin(turn) * out), v(Math.cos(turn) * out * 0.22, 0, Math.sin(turn) * out * 0.22), 9, 0.06, r)
+    forms.forEach((g, l) => g.tube(l === 2 ? [stem[0], stem[4], stem[9]] : stem, (t) => girth(t) * 0.78, [11, 6, 4][l], 0))
+    return { stem, turn }
+  })
 
   type Tip = { from: V; to: V; size: number }
   const twigs: Tip[] = [], boughs: Tip[] = []
   for (let b = 0; b < s.limbs; b++) {
     const turn = b * 2.39996 + r.range(-0.3, 0.3), lift = (b + 0.5) / s.limbs
-    const end = column ? rim(turn, s.clear + tall * (0.12 + 0.72 * lift), 0.7) : rim(turn, s.clear + tall * (0.3 + 0.64 * ((b * 0.618 + 0.35) % 1)), 0.72)
-    const root = column ? v(0, Math.max(end.y - 1.1, 0.5), 0) : along(trunk, r.range(0.8, 1))
+    const end = column ? rim(turn, s.clear + tall * (0.12 + 0.72 * lift), 0.7) : rim(turn, s.clear + tall * (stems.length ? 0.03 + 0.88 * ((b * 0.618 + 0.35) % 1) : 0.3 + 0.64 * ((b * 0.618 + 0.35) % 1)), 0.72)
+    const nearest = stems.reduce<{ stem: V[]; turn: number } | null>((best, one) => (Math.cos(one.turn - turn) > (best ? Math.cos(best.turn - turn) : 0.35) ? one : best), null)
+    const root = column ? v(0, Math.max(end.y - 1.1, 0.5), 0) : along(nearest?.stem ?? trunk, stems.length ? Math.min(Math.max((end.y / s.high) * 1.25, 0.35), 1) : r.range(0.8, 1))
     const far = end.distanceTo(root)
     // Limbs climb steeply first and then bend outwards.
     const limb = curve(root, end, v(-(end.x - root.x) * 0.2, far * 0.1, -(end.z - root.z) * 0.2), 9, far * 0.03, r)
@@ -201,6 +215,7 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   const chance = r.next()
   let kind: number
   if (sort === 2) kind = KINDS('cypress')[0]
+  else if (sort === 5) kind = KINDS('magnolia')[0]
   else if (green && r.chance(0.16)) kind = KINDS('oak')[0]
   else if (room >= 4 && (sort === 0 || around.avenue ? r.chance(0.86) : green && r.chance(0.45))) kind = r.pick(PLANES)
   else kind = r.chance(0.6) ? r.pick(ELMS) : r.pick(ACACIAS)
@@ -235,7 +250,7 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
   list.forEach((spot, i) => {
     const [x, z] = spot, y = floor.at(x, z), { tag } = floor
     const t = plant(spot, i, { wall: (a, b) => city.field.wall(a, b), avenue: onAvenue(x, z), tag }), { spec } = SPECIES[t.kind]
-    rows.set([x, y, z, t.turn, t.size, t.chance, t.wide, tag === 2 || tag === 8 ? 1 : 0, spec.sheet, spec.bark === S.plane ? 1 : 0, spec.evergreen ? 1 : 0, 0], i * 12)
+    rows.set([x, y, z, t.turn, t.size, t.chance, t.wide, tag === 2 || tag === 8 ? 1 : 0, spec.sheet, spec.bark === S.plane ? 1 : 0, spec.evergreen ? 1 : 0, spec.rusty ? 1 : 0], i * 12)
     of[i] = t.kind
     const over = spec.lean * t.size * t.wide
     crowns.push({ x: x + Math.cos(t.turn) * over, z: z + Math.sin(t.turn) * over, y: y + ((spec.high + spec.clear) / 2) * t.size, r: spec.wide * t.size * t.wide, seed: i, evergreen: !!spec.evergreen, high: spec.high * t.size, clear: spec.clear * t.size, chance: t.chance })
@@ -286,11 +301,13 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
         const turned_ = saturate(seed.mul(1.25).sub(0.12).add(chance.sub(0.5).mul(0.42)).add(shade.sub(0.7).mul(0.3))).toVar()
         const green = vec3(0.34, 0.6, 0.3), gold = vec3(1.12, 0.98, 0.42), ochre = vec3(1.08, 0.74, 0.32), russet = vec3(0.88, 0.5, 0.26)
         const tone = mix(mix(mix(green, vec3(0.78, 0.88, 0.4), smoothstep(0.08, 0.34, turned_)), gold, smoothstep(0.32, 0.55, turned_)), mix(ochre, russet, smoothstep(0.86, 1, turned_)), smoothstep(0.68, 0.92, turned_))
-        const own_ = leaf.rgb.mul(mix(1, bit.mul(0.95).add(0.5), broken)).mul(mix(tone, mix(vec3(0.5, 0.62, 0.5), vec3(0.72, 0.8, 0.6), chance), sort.z)).toVar()
+        const ever = mix(vec3(0.5, 0.62, 0.5), vec3(0.72, 0.8, 0.6), chance), glossy = mix(mix(vec3(0.4, 0.42, 0.28), vec3(0.74, 0.66, 0.36), chance), vec3(1.35, 0.78, 0.4), smoothstep(0.7, 0.9, fract(chance.mul(5.3).add(other.mul(0.35)))).mul(0.75))
+        const own_ = leaf.rgb.mul(mix(1, bit.mul(0.95).add(0.5), broken)).mul(mix(tone, mix(ever, glossy, sort.w), sort.z)).toVar()
         // Every leaf hangs its own way.
         slope.assign(vec2(bit, other).sub(0.5).mul(mix(0.5, 1.5, broken)))
         colour.assign(own_.mul(mix(0.78, 1.08, fract(chance.mul(7.7)))))
-        rough.assign(0.58)
+        // Turned away from the eye they would shine like the sky.
+        rough.assign(mix(0.58, 0.88, sort.w))
         crease.assign(shade)
         // Sun that comes through from behind.
         const way = normalize(positionWorld.sub(cameraPosition))

@@ -45,23 +45,38 @@ SOUTH = [oblong(-39.4, 63.1, -2.8, 76.6), oblong(1.5, 63.1, 33.5, 76.3),
          laid([(-44.5, 62.9), (-44.5, 76.4), (-52.4, 76.4), (-52.2, 102.9), (-46.2, 102.9), (-46.1, 115.7), (-68.6, 115.9), (-68.6, 62.9)])]
 WOODS = unary_union(NORTH + SOUTH)
 SIDES = unary_union([oblong(-70.5, -128, 43.5, -62), oblong(-69.5, 56, 38, 125)])
-LAWNS = unary_union([oblong(u0, w0, u1, w1) for w0, w1 in ((-55.8, -46.3), (45.3, 54.8)) for u0, u1 in ((-49.6, -15.6), (-9.8, 9.2), (14.8, 37.4))])
-# Bare beds by the palace, and the squares of earth in the raised beds of the curve.
-EARTH = unary_union([oblong(-69.3, -56, -55.6, -46.2), oblong(-69.3, 46, -55.6, 54.6)])
+LAWNS = unary_union([oblong(u0, w0, u1, w1) for w0, w1 in ((-55.9, -46.3), (45.7, 55.3)) for u0, u1 in ((-49.9, -16), (-10.1, 8.9), (14.9, 37))])
+# The beds along the curve before the opera: middle, how far its long side is turned, half its length. Flowers in the middle ones, lawn in the others.
+BEDS = [(56.4, -12.4, 1.354), (57.2, -7.45, 1.441), (57.6, -2.5, 1.527), (57.6, 2.5, 1.614), (57.2, 7.45, 1.7), (56.4, 12.4, 1.787)]
+TURF = [(54.2, -20.9, 1.13, 1.95), (51.9, -25.9, 1.13, 1.95), (49.5, -30.6, 1.07, 1.95), (46.9, -35.2, 1.07, 1.95), (45, -39.5, 1.5, 1.5), (44.4, -43.4, 1.571, 1.3),
+        (53.8, 20.7, 1.99, 1.95), (51.8, 25.5, 2.0, 1.95), (49.4, 30.2, 2.07, 1.95), (46.5, 34.9, 2.12, 1.95), (44.8, 39.4, 1.64, 1.5), (44.3, 43.1, 1.571, 1.3)]
+
+
+def bed(u, w, turn, long=2.0, deep=1.32):
+    c, s = math.cos(turn), math.sin(turn)
+    return laid([(u + a * c - b * s, w + a * s + b * c) for a, b in ((-long, -deep), (long, -deep), (long, deep), (-long, deep))])
+
+
+# Beds of box with rings, before the ramps of the car park, and two more like leaves where the curve ends.
+RINGS = [laid([(56.7, -19.3), (64.6, -21), (64.9, -23), (62.9, -31.2), (58.4, -30.9), (60, -26.6), (56.5, -23)]), laid([(56.4, 19.6), (64.6, 21.9), (61.1, 32.4), (58.6, 31.4), (60, 26.3), (56.4, 24.7)]),
+         laid([(43.6, -46), (47.6, -46), (47.6, -49.5), (46, -52.3), (44.3, -53.6), (43.2, -53)]), laid([(42.9, 45.6), (47.2, 45.6), (47, 49), (46, 51.5), (43.6, 53.4), (42.9, 52.5)])]
+GREENS = unary_union([bed(*b) for b in TURF])
+# Bare beds by the palace, those with flowers and those with rings.
+EARTH = unary_union([oblong(-69.3, -56, -55.6, -46.2), oblong(-69.3, 46, -55.6, 54.6), *[bed(*b) for b in BEDS], *RINGS])
 # From the palace to the monument one walks on slabs.
 WAY = oblong(-56, -4.15, -4.4, 4.15)
 PLATFORM = oblong(-4.7, -13, 4.7, 13)
 BAILEN = oblong(-116, -82, -55.4, 82).difference(SIDES)
 OPERA = unary_union([ring(CURVE, 90, 63), oblong(41, -62, 60, -36), oblong(39, 36, 60, 62)]).difference(GARDEN)
-SQUARE = unary_union([BAILEN, OPERA, WAY, PLATFORM]).difference(EARTH).buffer(0)
+# Cobbles in waves about the basins.
+OVAL = laid([(14.9 * math.cos(a), 10.4 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 73)[:-1]])
+SQUARE = unary_union([BAILEN, OPERA, WAY, PLATFORM, OVAL]).difference(unary_union([EARTH, GREENS])).buffer(0)
 SAND = unary_union([GARDEN, SIDES]).difference(unary_union([SQUARE, EARTH])).buffer(0)
-GROUND = unary_union([SQUARE, SAND, EARTH, LAWNS, WOODS]).buffer(0.02)
+GROUND = unary_union([SQUARE, SAND, EARTH, LAWNS, WOODS, GREENS]).buffer(0.02)
 
-# What grows in the beds: magnolias in the middle, and trees cut round between the garden and the outer beds. u, w, how high.
-MAGNOLIA, ROUND = 5, 6
+# What grows in the beds: magnolias. u, w, how high.
+MAGNOLIA = 5
 MAGNOLIAS = [(-42, -25, 8.2), (-22.5, -25.8, 8.8), (0, -25, 9), (31, -23, 9.4), (38, 0, 8.8), (-43, 24, 8.8), (-24, 24.5, 9), (0, 24.5, 9.4), (32, 23.5, 9.6)]
-ROUNDS = [(-43, -43, 5.6), (-31, -43, 6.6), (-18.5, -43, 5.8), (-10, -43, 5.8), (15.5, -43, 5.4), (22, -43, 5.8), (29.5, -43, 5.6),
-          (-50, 42, 6.2), (-38, 42, 5.4), (-25, 42.5, 6.4), (-4, 42.4, 6.6), (5, 42.4, 6.6), (17.5, 42.5, 6.4), (31.5, 42.5, 4.8), (36, 42, 4.4)]
 # The woods on both sides are planes set in rows; south of them single trees stand on the sand.
 PLANE, STREET, APART = 0, 1, 7.1
 SINGLE = [(-30, 92, 12), (-17, 86, 9), (24, 89, 10), (6, 97, 9), (11, 105, 9), (-6, 111, 8), (6, 118, 9), (25, 107, 9), (28, 117, 9), (-37, 115, 8), (-26, 119, 7), (15, 119, 8)]
@@ -80,7 +95,7 @@ def rows():
 
 def trees():
     """Those of the square, as the list of the city keeps them: x, z, kind, height."""
-    some = ((MAGNOLIA, MAGNOLIAS), (ROUND, ROUNDS), (PLANE, rows()), (STREET, SINGLE))
+    some = ((MAGNOLIA, MAGNOLIAS), (PLANE, rows()), (STREET, SINGLE))
     return [[*(round(float(v), 2) for v in place(u, w)), kind, high] for kind, list_ in some for u, w, high in list_]
 
 
@@ -88,3 +103,8 @@ def ours(x, z):
     """Whether a tree of the lists would stand where the garden has its own, or where the square is open."""
     p = Point(x, z)
     return GARDEN.contains(p) or LAWNS.contains(p) or EARTH.contains(p) or SIDES.contains(p) or BAILEN.contains(p)
+
+
+def open_(x, z):
+    """Whether a lamp or a bench of the lists would stand where the square is furnished piece by piece, see src/city/oriente/."""
+    return GROUND.contains(Point(x, z))

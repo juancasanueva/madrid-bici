@@ -31,6 +31,13 @@ export type Spot = [number, number]
 /** A place u to the right of a thing and w before it, on the map. */
 export const turned = (m: { x: number; z: number; turn: number }, u: number, w: number): Spot => [m.x + u * Math.cos(m.turn) - w * Math.sin(m.turn), m.z + u * Math.sin(m.turn) + w * Math.cos(m.turn)]
 
+/** A line with a point at least every so many metres, its corners kept. */
+export function divided(line: Spot[], step: number): Spot[] {
+  const out: Spot[] = [line[0]]
+  for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]) }
+  return out
+}
+
 /** Posts of radius r along a line of places, so close that no wheel fits between two. */
 export function fence(line: Spot[], r: number, closed = false): Pole[] {
   const out: Pole[] = [], step = r * 1.7

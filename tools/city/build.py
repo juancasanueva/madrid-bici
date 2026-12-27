@@ -660,7 +660,7 @@ def main():
     plaza = plaza.difference(unary_union([p for p in polygons(park) if p.area > 40000]))
     # The Plaza de Oriente is laid as it was measured.
     shared, plaza = shared.difference(oriente.GROUND), plaza.difference(oriente.GROUND)
-    lawn, park = lawn.difference(oriente.GROUND).union(oriente.LAWNS).union(oriente.WOODS), park.difference(oriente.GROUND).union(oriente.SAND)
+    lawn, park = lawn.difference(oriente.GROUND).union(oriente.LAWNS).union(oriente.WOODS).union(oriente.GREENS), park.difference(oriente.GROUND).union(oriente.SAND)
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
     layers["asphalt"] = carriage
@@ -973,9 +973,9 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             out.append([r2(x), r2(z), r2(math.atan2(d[1], d[0])), tags])
         return out
     bare = lambda rows: [row[:3] for row in rows]
-    lamps = bare(spots(lambda t: t.get("highway") == "street_lamp"))
+    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1])]
     signals = bare(spots(lambda t: "traffic_signals" in str(t.get("highway", "")) or t.get("crossing") == "traffic_signals"))
-    benches = bare(spots(lambda t: t.get("amenity") == "bench"))
+    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1])]
     bins = bare(spots(lambda t: t.get("amenity") == "waste_basket"))
     stops = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("highway") == "bus_stop", 1.4)]
     metro = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("railway") == "subway_entrance")]

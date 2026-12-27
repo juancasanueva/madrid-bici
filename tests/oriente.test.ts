@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Town } from '../src/city/data'
 import { Floor } from '../src/city/floor'
 import { Land } from '../src/city/map'
+import { BEDS } from '../src/city/oriente/garden'
 import { at, own } from '../src/city/oriente/places'
 import { pack } from './files'
 
@@ -29,21 +30,31 @@ describe('the floor of the Plaza de Oriente', () => {
     for (const [u, w] of [[-20, -70], [30, -70], [-20, 70], [-60, 100]]) expect(tag(u, w), `${u}, ${w}`).toBe(LAWN)
     expect(tag(-60, 50)).toBe(EARTH)
   })
+  it('has flowers and lawn in the beds along the curve, and earth where the rings of box grow', () => {
+    for (const [u, w] of [[57.6, -2.5], [57.6, 2.5], [56.4, 12.4], [62, 22], [62, -22], [45, -49], [45, 48]]) expect(tag(u, w), `${u}, ${w}`).toBe(EARTH)
+    for (const [u, w] of [[54.2, -20.9], [46.9, -35.2], [49.4, 30.2], [44.3, 43.1]]) expect(tag(u, w), `${u}, ${w}`).toBe(LAWN)
+    for (const [u, w] of [[57.6, 0], [55.4, 0], [59.6, 5], [53.4, -23.4]]) expect(tag(u, w), `${u}, ${w}`).toBe(SLAB)
+  })
   it('has water in both basins and in the two small fountains', () => { for (const [u, w] of [[-9, 0], [9, 0], [-32.9, -25.2], [-32.9, 24.6]]) expect(tag(u, w), `${u}, ${w}`).toBe(WATER) })
   it('lies level', () => { for (let u = -55; u <= 55; u += 10) for (let w = -40; w <= 40; w += 10) expect(land.at(...at(u, w)), `${u}, ${w}`).toBeCloseTo(-1, 0) })
 })
 
 describe('the trees of the Plaza de Oriente', () => {
   const trees = town.trees.map(([x, z, kind, high]) => ({ kind, high, u: own(x, z)[0], w: own(x, z)[1] }))
-  it('has nine magnolias in the beds and trees cut round before the outer beds', () => {
-    expect(trees.filter((t) => t.kind === 5)).toHaveLength(9)
-    const round = trees.filter((t) => t.kind === 6)
-    expect(round).toHaveLength(15)
-    for (const t of round) expect(Math.abs(Math.abs(t.w) - 42.5), `${t.u}`).toBeLessThan(1)
+  it('has nine magnolias in the beds', () => {
+    const own_ = trees.filter((t) => t.kind === 5)
+    expect(own_).toHaveLength(9)
+    for (const { u, w } of own_) expect(BEDS.some(({ edge }) => u > Math.min(...edge.map((p) => p[0])) - 0.1 && u < Math.max(...edge.map((p) => p[0])) && Math.abs(w) < 36), `${u}, ${w}`).toBe(true)
   })
   it('has a wood on both sides and nothing else in the garden', () => {
     expect(trees.filter((t) => t.w < -64 && t.w > -125 && t.u > -70 && t.u < 42).length).toBeGreaterThan(60)
     expect(trees.filter((t) => t.w > 63 && t.w < 116 && t.u > -69 && t.u < 34).length).toBeGreaterThan(25)
     expect(trees.filter((t) => t.kind < 5 && Math.abs(t.w) < 56 && t.u > -100 && t.u < 50)).toEqual([])
+  })
+})
+
+describe('what the lists of the city leave to the square', () => {
+  it('has no bench and no lamp of theirs between the palace and the opera', () => {
+    for (const list of [town.lamps, town.benches]) expect(list.filter(([x, z]) => { const [u, w] = own(x, z); return u > -90 && u < 60 && Math.abs(w) < 60 })).toEqual([])
   })
 })
