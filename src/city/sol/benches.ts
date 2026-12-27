@@ -1,19 +1,13 @@
 /** Benches of granite as long as a bus along the curve of the houses, light under their lip, room for many who sit back to back. */
 import type { Seat } from '../seats'
 import { paint, type Shape } from '../shape'
-import { fence, type Spot, type Thing } from '../thing'
+import { divided, fence, type Spot, type Thing } from '../thing'
 import { BENCHES } from './places'
 
 /** Half as wide, how high one sits, how far the slab reaches over its foot. */
 const HALF = 0.4, HIGH = 0.45, LIP = 0.11
 const SLAB = paint([0.33, 0.32, 0.305], 'stone', { rough: 0.5 }), FOOT = paint([0.13, 0.125, 0.12], 'stone', { rough: 0.8, shade: 0.35 }), JOINT = paint([0.05, 0.05, 0.048], 'plain', { rough: 0.9 }), LIGHT = paint([1, 0.5, 0.13], 'lamp', { glow: 1.9 })
 
-/** A line with a point at least every so many metres. */
-export function divided(line: Spot[], step: number): Spot[] {
-  const out: Spot[] = [line[0]]
-  for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]) }
-  return out
-}
 const lines = BENCHES.map((line) => divided(line, 1.4))
 
 /** How far a place is from the middle of a bench. */

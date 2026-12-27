@@ -5,15 +5,15 @@ import { flood } from '../light/flood'
 import { evening } from '../light/hour'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
-import { dot, abs, attribute, cameraPosition, cos, finding, flat, float, floor as down, Fn, fract, fwidth, max, mix, normalGeometry, normalize, normalWorldGeometry, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, time, uniform, varying, vec2, vec3, type Node } from '../look/tsl'
+import { dot, abs, attribute, cameraPosition, cos, finding, flat, float, floor as down, Fn, fract, frontFacing, fwidth, max, mix, mod, normalGeometry, normalize, normalWorldGeometry, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, time, uniform, varying, vec2, vec3, type Node } from '../look/tsl'
 import { noise, ripples } from './ground'
 import { GLASS } from './kits'
-import { FREE, STUFF } from './shape'
+import { FREE, LEDGE, STUFF, THIN } from './shape'
 
 /** n: which way the surface looks; other_: a number that tells the panes of a bay from those of the same bay elsewhere. */
 function surface(light: Light, n: Node, other_?: Node) {
   const look = light.look, at = positionWorld, feel = varying(attribute('feel', 'vec4')), tone = varying(attribute('tone', 'vec3'))
-  const free = step(FREE - 0.5, feel.w), kind = feel.w.sub(free.mul(FREE)), is = (k: number) => step(abs(kind.sub(k)), 0.5)
+  const marks = mod(feel.w, THIN), aloft = step(LEDGE - 0.5, marks), free = step(FREE - 0.5, marks).sub(aloft), kind = marks.sub(free.mul(FREE)).sub(aloft.mul(LEDGE)), is = (k: number) => step(abs(kind.sub(k)), 0.5)
   const f = finding(() => {
     // Laid on from the side the surface looks to.
     const a = abs(n), flat_ = select(a.y.greaterThan(0.7), at.xz, select(a.x.greaterThan(a.z), at.zy, at.xy)).toVar(), upright = step(a.y, 0.7)
@@ -59,11 +59,13 @@ function surface(light: Light, n: Node, other_?: Node) {
     const over = max(at.y.sub(light.bake.ground(at.xz)), 0).toVar()
     // Joints and worn blocks stand out in light that comes from below.
     const under = saturate(float(0.5).sub(n.y.mul(0.95)).sub(relief.y.add(worn.y).mul(0.9)))
-    const lit = flood(over, flat_.x, upright).mul(under).mul(pow(saturate(float(1).sub(shut)), 1.6)).mul(float(1).sub(water)).mul(float(1).sub(free))
+    // On a front of several storeys each has lamps of its own on the ledge below it.
+    const high = mix(over, abs(feel.x), aloft), cold = aloft.mul(step(feel.x, 0))
+    const lit = flood(high, flat_.x, upright, cold).mul(under).mul(pow(saturate(float(1).sub(shut)), 1.6)).mul(float(1).sub(water)).mul(float(1).sub(free))
     const turning = is(STUFF.turning)
     // Cloth lets a third of the sun through that falls on its other side.
     const { sun, sunColour, skyColour } = light.bake, through = colour.mul(sunColour.mul(saturate(dot(n.negate(), sun))).mul(light.bake.shaded(at.add(vec3(0, 0.5, 0)))).mul(1.1).add(skyColour.mul(0.16))).mul(is(STUFF.cloth))
-    return { colour, rough: mix(feel.x.add(grout.mul(tile).mul(0.5)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning)).add(colour.mul(lit)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
+    return { colour, rough: mix(mix(feel.x, 0.8, aloft).add(grout.mul(tile).mul(0.5)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning)).add(colour.mul(lit)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
   })
   return { f, shine: mix(0.04, 0.09, is(GLASS)) }
 }
@@ -72,7 +74,8 @@ const NONE = new THREE.Vector4()
 
 /** For what has its place by itself. */
 export function stone(light: Light) {
-  const at = positionWorld, n = normalWorldGeometry, { f, shine } = surface(light, n)
+  const thin = step(THIN - 0.5, varying(attribute('feel', 'vec4')).w)
+  const at = positionWorld, n = normalWorldGeometry.mul(select(frontFacing, 1, mix(1, -1, thin))), { f, shine } = surface(light, n)
   // The air inside a house has no light, and a deep doorway lies inside: such places take theirs from the street before the front.
   // Which way the front looks, where it stands along that way, and how deep it goes.
   const recess = uniform(new THREE.Vector4()).onObjectUpdate(({ object }: { object: THREE.Object3D }) => object.userData.recess ?? NONE)

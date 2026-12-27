@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GLASS, glazed, GREAT, lay, mitre, place, stand, stock, straightened, wanted, type Dressed, type Kit } from '../src/city/kits'
-import { KINGS, SPOTS } from '../src/city/landmarks'
+import { SPOTS } from '../src/city/landmarks'
 import { BLOCK, WALL, type City } from '../src/city/data'
 import { cupolas, KITS, type Style } from '../src/city/layout'
 import { Faces, things } from '../src/city/models'
@@ -123,11 +123,10 @@ describe('window panes', () => {
 })
 
 describe('the models file', () => {
-  it('has every landmark, king and bay that is asked for', () => {
+  it('has every landmark and bay that is asked for', () => {
     const names = new Set(things(pack('models/landmarks.bin.gz')).keys())
-    const asked = [...SPOTS.map((s) => s.name), 'rail', 'king', ...[...Object.values(KITS), ...Object.values(GREAT)].flat().flatMap(wanted)]
+    const asked = [...SPOTS.map((s) => s.name), 'rail', ...[...Object.values(KITS), ...Object.values(GREAT)].flat().flatMap(wanted)]
     expect(asked.filter((n) => !names.has(n))).toEqual([])
-    expect(KINGS.length).toBeGreaterThan(20)
   })
 })
 

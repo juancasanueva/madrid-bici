@@ -1,6 +1,8 @@
 /** Things built in code that stand free in the streets, each with all that the rest of the city has to know of it. */
 import type { Lamp } from '../light/lamps'
 import type { Hole } from './hole'
+import type { Fountain } from './jets'
+import type { Figure } from './oriente/figures'
 import type { Pole } from './props'
 import type { Seat } from './seats'
 import type { P3, Shape } from './shape'
@@ -14,6 +16,8 @@ export interface Thing {
   holes: Hole[]
   /** What wheels and feet keep out of. */
   posts: Pole[]
+  /** Grounds inside it that nobody can walk into: nobody is put there. Its holes count without being named. */
+  shut?: Spot[][]
   /** What it takes from other things of the street. */
   room: Pole[]
   lamps: Lamp[]
@@ -23,11 +27,24 @@ export interface Thing {
   build(s: Shape, ground: (x: number, z: number) => number): P3[][] | void
   /** What is painted on its walls: corners that carry their place in the sheet of frescoes, see mayor/fresco.ts. */
   painted?(s: Shape): void
+  /** What is green and clipped about it, see leafy.ts. */
+  leafy?(s: Shape, ground: (x: number, z: number) => number): void
+  /** Its statues, see oriente/figures.ts. */
+  figures?(ground: (x: number, z: number) => number): Figure[]
+  /** Its water, where it leaps and falls. */
+  jets?(ground: (x: number, z: number) => number): Fountain[]
 }
 
 export type Spot = [number, number]
 /** A place u to the right of a thing and w before it, on the map. */
 export const turned = (m: { x: number; z: number; turn: number }, u: number, w: number): Spot => [m.x + u * Math.cos(m.turn) - w * Math.sin(m.turn), m.z + u * Math.sin(m.turn) + w * Math.cos(m.turn)]
+
+/** A line with a point at least every so many metres, its corners kept. */
+export function divided(line: Spot[], step: number): Spot[] {
+  const out: Spot[] = [line[0]]
+  for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]) }
+  return out
+}
 
 /** Posts of radius r along a line of places, so close that no wheel fits between two. */
 export function fence(line: Spot[], r: number, closed = false): Pole[] {

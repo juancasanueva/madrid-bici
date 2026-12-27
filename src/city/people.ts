@@ -17,6 +17,8 @@ import { lively, type Lively } from './lively'
 import type { Pole } from './props'
 import type { Roads } from './roads'
 import type { Seat } from './seats'
+import { shut } from './shut'
+import type { Spot } from './thing'
 import type { Rider } from './traffic'
 
 export interface Head {
@@ -52,12 +54,12 @@ export class People {
   private readonly passed = shared(0)
   private time = 0
 
-  static async load(city: City, floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number) {
+  static async load(city: City, floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, closed: Spot[][] = []) {
     const { of, about } = await moving('models/people.bin.gz')
-    return new People(city, floor, light, roads, poles, seats, count, about, of)
+    return new People(city, floor, light, roads, poles, seats, count, about, of, shut(closed))
   }
 
-  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, pack: Pack['of']) {
+  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, pack: Pack['of'], closed: (x: number, z: number) => boolean) {
     const given: Record<string, THREE.BufferAttribute> = {
       position: new THREE.BufferAttribute(pack.position, 3), normal: new THREE.BufferAttribute(pack.normal, 4, true), uv: new THREE.BufferAttribute(pack.uv, 2, true),
       joints: new THREE.BufferAttribute(pack.joints, 4), weights: new THREE.BufferAttribute(pack.weights, 4, true),
@@ -79,7 +81,7 @@ export class People {
     this.rows = new Float32Array(count * 16)
     const size = Array.from(this.of, () => r.range(0.94, 1.045)), walk = Array.from(this.of, () => pick(2))
     const much = lively(city.town)
-    this.crowd = new Crowd({ walks: city.town.walks, places: meeting(city, much), crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: ground(city, floor), poles, seats, lively: much }, Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)))
+    this.crowd = new Crowd({ walks: city.town.walks, places: meeting(city, much), crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: ground(city, floor, closed), poles, seats, lively: much }, Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)))
     this.walk = Uint8Array.from(this.crowd.walkers, (w, i) => (w.phone ? TYPING : walk[i]))
     this.of.forEach((k, i) => {
       const w = this.crowd.walkers[i], { name, paces } = head.people[k]
@@ -256,10 +258,10 @@ export class People {
   crossing(): Rider[] { return this.crowd.walkers.filter((w) => w.doing === 'cross').map((w) => ({ x: w.x, z: w.z, heading: w.heading, speed: Math.hypot(w.vx, w.vz) })) }
 }
 
-const ground = (city: City, floor: Floor) => ({
+const ground = (city: City, floor: Floor, closed = (_x: number, _z: number) => false) => ({
   wall: (x: number, z: number) => city.field.wall(x, z), road: (x: number, z: number) => city.field.road(x, z),
-  // Neither lawn nor water.
-  firm: (x: number, z: number) => { floor.at(x, z); return floor.tag !== 4 && floor.tag !== 6 },
+  // Neither lawn nor water, nor behind a hedge.
+  firm: (x: number, z: number) => { floor.at(x, z); return floor.tag !== 4 && floor.tag !== 6 && !closed(x, z) },
 })
 /** Where people wait or look about: at bus stops, stairs to the metro, terraces. */
 function meeting(city: City, much: Lively): Place[] {

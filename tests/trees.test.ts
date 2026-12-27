@@ -56,3 +56,18 @@ describe('a grown tree', () => {
     for (let i = 0; i < p.count; i++) if (own.getX(i) === 1) expect(p.getY(i)).toBeGreaterThan(2.1)
   })
 })
+
+describe('a magnolia', () => {
+  const planted = plant([5, 5, 5, 9], 1, { ...open, tag: 5 }), { spec, seed } = SPECIES[planted.kind], forms = grow(seed, spec)
+  it('grows where it is known, as high as it is known to be', () => { expect(name(planted)).toBe('magnolia'); expect(spec.high * planted.size).toBeCloseTo(9, 0) })
+  it('stands on several stems and hangs low', () => {
+    const p = forms[0].attributes.position, own = forms[0].attributes.own, wood: number[] = []
+    let low = Infinity, far = 0
+    for (let i = 0; i < p.count; i++) {
+      if (own.getX(i) === 1) { low = Math.min(low, p.getY(i)); far = Math.max(far, Math.hypot(p.getX(i), p.getZ(i))) }
+      if (own.getX(i) === 0 && p.getY(i) > 0.9 && p.getY(i) < 1.1) wood.push(Math.atan2(p.getZ(i), p.getX(i)))
+    }
+    expect(low).toBeLessThan(1); expect(far).toBeGreaterThan(4); expect(far).toBeLessThan(6.6)
+    expect(Math.max(...wood) - Math.min(...wood)).toBeGreaterThan(3)
+  })
+})

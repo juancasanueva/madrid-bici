@@ -7,13 +7,16 @@ import { SUN } from '../light/bake'
 import { attribute, cameraPosition, cross, dot, exp, float, floor, fract, hash, length, max, min, mix, mrt, normalize, positionGeometry, sin, step, time, uv, varying, vec3, vec4 } from '../look/tsl'
 
 type Point = [number, number, number]
-/** From a to b, rising so many metres over the line between them. */
-export interface Jet { a: Point; b: Point; top: number }
+/** From a to b, rising so many metres over the line between them; share: how much of the drops of a full jet it has; fine: in small drops, as they fall from a rim. */
+export interface Jet { a: Point; b: Point; top: number; share?: number; fine?: boolean }
 export interface Fountain { x: number; z: number; jets: Jet[] }
 interface Great { name: string; x: number; z: number; turn: number }
 
 /** How long a drop is in the air that rises so high. */
 export const flight = (top: number) => Math.sqrt((8 * top) / 9.81)
+
+/** Water that runs over an edge and falls: from rest it is a quarter of the height over the straight line, half way down in time. */
+export const fall = (a: Point, b: Point, share = 1, fine = false): Jet => ({ a, b, top: (a[1] - b[1]) / 4, share, fine })
 
 /** Rings of jets as they stand in the models: how many, from which ellipse to which, how high above the foot, how high they leap. */
 const RINGS: Record<string, { n: number; from: [number, number]; to: [number, number]; up: number; top: number }> = {
@@ -55,7 +58,7 @@ export function without(shape: THREE.BufferGeometry, mark: number) {
 }
 
 /** Of every jet: drops on the way, drops that leap up where it falls, and the mist over that. */
-const FLYING = 190, LEAPING = 40, MIST = 8, EACH = FLYING + LEAPING + MIST
+const DROPS = [190, 40, 8]
 const FAR = 170
 
 export class Jets {
@@ -63,7 +66,7 @@ export class Jets {
 
   constructor(light: Light, private readonly made: Fountain[]) {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), { bake } = light
-    const a = attribute('start', 'vec4'), b = attribute('fall', 'vec4'), kind = attribute('kind', 'vec2'), seed = b.w, leaps = step(0.5, kind.x).mul(step(kind.x, 1.5)), mist = step(1.5, kind.x), flies = float(1).sub(leaps).sub(mist)
+    const a = attribute('start', 'vec4'), b = attribute('fall', 'vec4'), kind = attribute('kind', 'vec2'), seed = b.w, leaps = step(0.5, kind.x).mul(step(kind.x, 1.5)), mist = step(1.5, kind.x), fine = step(0.1, fract(kind.x)), flies = float(1).sub(leaps).sub(mist)
     // The pump breathes a little, every jet in its own time.
     const top = a.w.mul(sin(time.mul(2.3).add(kind.y.mul(9))).mul(0.025).add(sin(time.mul(5.1).add(kind.y.mul(31))).mul(0.015)).add(1))
     const lasts = mix(top.mul(8 / 9.81).sqrt(), 1.3, mist), life = time.div(lasts).add(seed), t = fract(life), own = seed.mul(8191).add(floor(life))
@@ -74,9 +77,9 @@ export class Jets {
     const at = on.add(strays.mul(flies)).add(side.mul(vec3(0.16, 0.05, 0.16)).mul(mist)).add(vec3(0, t.mul(0.35).mul(mist), 0)).toVar()
     const speed = b.xyz.sub(a.xyz).add(vec3(0, top.mul(4).mul(t.mul(2).oneMinus()), 0)).div(lasts), eye = cameraPosition.sub(at), away = length(eye)
     // Never thinner than a point of the picture, but fainter then.
-    const thick = mix(0.019, 0.013, leaps).mul(chance(5).mul(0.8).add(0.6)), wide = max(thick, away.mul(0.0014))
+    const thick = mix(mix(0.019, 0.0085, fine), 0.013, leaps).mul(chance(5).mul(0.8).add(0.6)), wide = max(thick, away.mul(0.0014))
     const upright = vec3(0, 1, 0), way = normalize(mix(speed, upright, mist)), across = normalize(cross(way, eye)), puff = chance(6).mul(0.12).add(0.16).mul(t.mul(1.4).add(0.6))
-    m.positionNode = at.add(across.mul(positionGeometry.x).mul(mix(wide.mul(2), puff.mul(2), mist))).add(way.mul(positionGeometry.y).mul(mix(max(length(speed).mul(0.034), wide.mul(2)), puff.mul(1.6), mist)))
+    m.positionNode = at.add(across.mul(positionGeometry.x).mul(mix(wide.mul(2), puff.mul(2), mist))).add(way.mul(positionGeometry.y).mul(mix(max(length(speed).mul(mix(0.034, 0.016, fine)), wide.mul(2)), puff.mul(1.6), mist)))
     // White against the light, with a glint now and then.
     const toSun = max(dot(normalize(eye).negate(), bake.sun), 0), glint = step(0.95, chance(7)).mul(1.6).mul(flies)
     const sun = bake.sunColour.mul(bake.sunlit(at, 0.5)).mul(SUN).mul(toSun.pow(6).mul(0.8).add(0.5).add(glint))
@@ -89,15 +92,18 @@ export class Jets {
   }
 
   private mesh({ jets }: Fountain, material: THREE.Material) {
-    const r = dice(41), n = jets.length * EACH, from = new Float32Array(n * 4), to = new Float32Array(n * 4), kind = new Float32Array(n * 2), g = new THREE.InstancedBufferGeometry(), plane = new THREE.PlaneGeometry(1, 1), box = new THREE.Box3()
-    jets.forEach(({ a, b, top }, j) => {
-      for (let i = 0; i < EACH; i++) {
-        const k = j * EACH + i, own = i < FLYING ? 0 : i < FLYING + LEAPING ? 1 : 2, w = r.range(0, Math.PI * 2), out = r.range(0.05, 0.32)
-        // What leaps up starts where the jet comes down.
-        from.set(own ? [...b, r.range(0.05, 0.22)] : [...a, top], k * 4)
-        to.set([own === 1 ? b[0] + Math.cos(w) * out : b[0], b[1], own === 1 ? b[2] + Math.sin(w) * out : b[2], own ? r.range(0, 1) : (i + r.range(0, 1)) / FLYING], k * 4)
-        kind.set([own, j / jets.length], k * 2)
-      }
+    const r = dice(41), many = jets.map(({ share = 1, fine }, j) => DROPS.map((d, own) => (own === 2 && fine ? Number(j % 4 === 0) : Math.round(d * share)))), n = many.flat().reduce((a, b) => a + b, 0), from = new Float32Array(n * 4), to = new Float32Array(n * 4), kind = new Float32Array(n * 2), g = new THREE.InstancedBufferGeometry(), plane = new THREE.PlaneGeometry(1, 1), box = new THREE.Box3()
+    let k = 0
+    jets.forEach(({ a, b, top, fine }, j) => {
+      many[j].forEach((count, own) => {
+        for (let i = 0; i < count; i++, k++) {
+          const w = r.range(0, Math.PI * 2), out = r.range(0.05, 0.32)
+          // What leaps up starts where the jet comes down.
+          from.set(own ? [...b, r.range(0.05, 0.22)] : [...a, top], k * 4)
+          to.set([own === 1 ? b[0] + Math.cos(w) * out : b[0], b[1], own === 1 ? b[2] + Math.sin(w) * out : b[2], own ? r.range(0, 1) : (i + r.range(0, 1)) / count], k * 4)
+          kind.set([own + (fine ? 0.25 : 0), j / jets.length], k * 2)
+        }
+      })
       for (const p of [a, b]) box.expandByPoint(new THREE.Vector3(...p)).expandByPoint(new THREE.Vector3(p[0], p[1] + top + 0.3, p[2]))
     })
     g.index = plane.index

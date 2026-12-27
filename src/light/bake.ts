@@ -139,7 +139,8 @@ export class Bake {
     const p = vec3(at.xz.div(vec2(W, H)).add(0.5), w)
     const a = texture3D(this.sight, p).toVar()
     const b = this.bounce.sample(p).toVar()
-    const share = max(b.w, 0.02)
+    // How much of the air around the place lies outside of houses. Cut off early, the edge between two cells without any air would show as a dark line.
+    const share = max(b.w, 0.001)
     const open = a.div(share).toVar()
     const sky = clamp(open.x.add(dot(open.yzw, normal).mul(2)), 0.015, 1)
     const facing = clamp(float(1).sub(dot(normal, normalize(open.yzw.add(vec3(0, 1e-4, 0)))).mul(0.45)), 0.4, 1.5)

@@ -1,6 +1,6 @@
 # The game on phones and tablets
 
-Objective: the game runs on an iPhone 17 and an iPad, while computers keep all they have. First round: branch `feat/phone-limit`, merged as pull request #12. Second round: branch `feat/phone-memory` from `main` (`17407fe`), merged as pull request #13. Third round: branch `fix/phone-pedal`, merged as pull request #14. Fourth round: branch `feat/phone-stick` from `main` (`b477860`). Delivery: ask-on-risk, one pull request a round.
+Objective: the game runs on an iPhone 17 and an iPad, while computers keep all they have. First round: branch `feat/phone-limit`, merged as pull request #12. Second round: branch `feat/phone-memory` from `main` (`17407fe`), merged as pull request #13. Third round: branch `fix/phone-pedal`, merged as pull request #14. Fourth round: branch `feat/phone-stick`, merged as pull request #15. Done: the user plays it on both, see L14. Delivery: ask-on-risk, one pull request a round.
 Tests: `npx vitest run`, `npm run check`, `npm run build`; pages tried in a headless Chromium at the size of an iPhone (402x874 at 3). Only the user's own devices can prove S1.
 
 ## Specs
@@ -19,16 +19,16 @@ Tests: `npx vitest run`, `npm run check`, `npm run build`; pages tried in a head
 - [x] **T1** (S2, S4) The diary: stages, crash or left on purpose, the card after a crash. Inline. `f443e7c`, tests red before.
 - [x] **T2** (S3, S4) The test page: graphics memory, script memory, both together; goes on after a crash. Inline. `7cbcf0f`, tests red before.
 - [x] **T3** (S2, S3) README, all checks, both pages tried with real crashes. Inline. In the commit after them.
-- [ ] **T4** (S3) The numbers of the user's iPhone and iPad. iPhone 17 done, see L7; the iPad waits for the user.
+- [ ] **T4** (S3) The numbers of the user's iPhone and iPad. iPhone 17 done, see L7. The iPad's were never sent and are no longer needed, for the game runs there.
 - [x] **T5** (S6) `tools/weigh.mjs` measures the peak, stage by stage, and what the largest pieces are. Inline. `5c77386`.
 - [x] **T6** (S5, S6) Bays of the great houses are kept once, with a short record for every place (a herd), instead of a copy each. Inline. `b80391a`, tests red before.
 - [x] **T7** (S5, S6) Smaller maps on phones: lamplight, marks, signs, picture from the air, shadow, movements of the people. Inline. `c49e1e4`, `9c5a71e`, tests red before.
 - [x] **T8** (S5, S6) What the graphics card has is let go at once, lists as well; the heavy parts come one after another. Inline. `c49e1e4`, tests red before.
 - [x] **T9** (S1, S5) README, all checks, pictures of the computer version before and after. Inline. In the last commit.
 - [x] **T10** (S1, S5) Shorter shaders for the house fronts, because the iPhone stopped while making them. Inline. `0a1492e`.
-- [ ] **T11** (S1) The user tries the lighter city on the iPhone 17 and the iPad. It loads and rides on the iPhone, see L12 and L13; a longer ride there and the iPad wait for the user.
+- [x] **T11** (S1) The user tries the lighter city on the iPhone 17 and the iPad. See L12 to L14.
 - [x] **T12** (S1, S7) The thumb pedals on iPhones and iPads whatever number the touch has, and also when it rests on the round map. Inline. `9870654`, tests red before.
-- [x] **T13** (S8) The stick lies on the left from the start, with "Hold to pedal" beside it for the first five metres. Inline. In the commit of `src/ui/stick.ts`, tests red before.
+- [x] **T13** (S8) The stick lies on the left from the start, with "Hold to pedal" beside it for the first five metres. Inline. `facb564`, tests red before.
 
 ## Log
 
@@ -45,3 +45,4 @@ Tests: `npx vitest run`, `npm run check`, `npm run build`; pages tried in a head
 - **L11** Checks: 683 tests, types, build, the light still belongs to the city, the pages after a crash, riding and changing the hour on the lighter city at 16.7 ms a picture. Computers: 8 views in the evening against the published version and 7 in the afternoon against the step before, only leaves and water differ. `tools/close.mjs` had stopped working for what stands still, because its places now lie on the graphics card only; it reads them back.
 - **L12** 2026-12-27, verbatim: "ok, it loads on the iphoine. How to I peddal?", then "it does not work". WebKit on iOS begins to count touches at `arc4random()` (`WKTouchEventsGestureRecognizer.mm`) and hands the number over as a signed `long`, so it is below nothing in about half of all starts of Safari. The controls took a number below nothing for "no thumb". Tried on the published page with such numbers: 0 km/h, no stick. Chromium only gives small numbers, so no check had seen it. The round map, where the left thumb rests, swallowed the touch as well and opened the map. Now "no thumb" is null, and a thumb held on the map rides while a short tap opens it. Checks: 701 tests, types, build, the built game ridden with both kinds of numbers.
 - **L13** 2026-12-27, verbatim: "yes, it pedals now", and to the stick: "yes, build that". The hint now begins with "Hold left thumb: pedal". On a phone on its side the round map is as small as on one held upright, or the stick would not fit over it, and the hint moves beside the stick. Stick and bell are gone while the large map is open. Looked at as a phone upright (402x740) and on its side (800x340), an iPad (820x1100) and a computer, which has no stick. 705 tests, types, build.
+- **L14** 2026-12-27, verbatim: "it plays weel on both", after being asked for a ride of about five minutes on the iPhone 17 and for the game on the iPad. S1 is met.

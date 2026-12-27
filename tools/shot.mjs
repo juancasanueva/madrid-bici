@@ -10,15 +10,16 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', headless: true, ignoreDefaultArgs: ['--headless', '--headless=old', '--disable-gpu'],
   args: ['--headless=new', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ozone-platform=headless', '--no-sandbox', '--mute-audio'],
 })
-const plain = (q) => /^view=[-\d.,]+$/.test(q)
-/** Views need the city loaded only once: the page that has it, as long as nothing went wrong there. */
+/** What a view asks for besides its place, the hour for one; undefined where it is no view. */
+const besides = (q) => q.match(/^view=[-\d.,]+(&hour=\w+)?$/) ? q.replace(/^view=[-\d.,]+/, '') : undefined
+/** Views of the same hour need the city loaded only once: the page that has it, as long as nothing went wrong there. */
 let open = null
 const shoot = (page, name) => page.screenshot({ path: `shots/${name}.jpg`, type: 'jpeg', quality: 85, timeout: 20000 })
 for (const [name, query] of jobs) {
-  if (open && plain(query)) {
+  if (open && besides(query) === open.besides) {
     open.name(name)
     try {
-      await open.page.evaluate((v) => { window.game.lookFrom(v); window.game.from = window.frames }, query.slice(5).split(',').map(Number))
+      await open.page.evaluate((v) => { window.game.lookFrom(v); window.game.from = window.frames }, query.slice(5).split('&')[0].split(',').map(Number))
       await open.page.waitForFunction((n) => window.frames > window.game.from + n, Number(process.env.FRAMES ?? 30), { timeout: 40000, polling: 100 }).catch(() => console.log(`[${name}] slow`))
       await shoot(open.page, name)
       if (!open.broken()) continue
@@ -27,6 +28,8 @@ for (const [name, query] of jobs) {
     await open.page.close().catch(() => {})
     open = null
   }
+  // Never two cities at once for views.
+  if (open && besides(query) !== undefined) { await open.page.close().catch(() => {}); open = null }
   const page = await browser.newPage({ viewport: { width, height } })
   const seen = new Set()
   let now = name
@@ -48,7 +51,7 @@ for (const [name, query] of jobs) {
     console.log(`[${name}] ready ${Date.now() - from} ms, ${(((b[0] - a[0]) * 1000) / (b[1] - a[1])).toFixed(1)} fps`, await page.evaluate(() => JSON.stringify(window.stats ?? '')))
   } catch { console.log(`[${name}] not ready:`, await page.evaluate(() => document.getElementById('line')?.textContent).catch(() => 'the page is gone')) }
   await shoot(page, name).catch((e) => console.log(String(e).slice(0, 200)))
-  if (plain(query) && ready && !broken) open = { page, name: (next) => { now = next; seen.clear() }, broken: () => broken }
+  if (besides(query) !== undefined && ready && !broken) open = { page, besides: besides(query), name: (next) => { now = next; seen.clear() }, broken: () => broken }
   else await page.close()
 }
 await browser.close()

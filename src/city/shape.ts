@@ -1,4 +1,5 @@
 /** Building in code: boxes, bars, tubes and things turned on a lathe, each put where the thing stands. */
+import { sides, strands } from '../core/small'
 import { geometry } from './models'
 import { band } from './strokes'
 
@@ -22,12 +23,11 @@ export class Shape {
 
   corner(p: P3, n: P3, { tone, feel }: Paint) { this.pos.push(...this.place(p)); this.nor.push(...this.way(n)); this.tone.push(tone[0], tone[1], tone[2]); this.feel.push(...feel); return this.pos.length / 3 - 1 }
   /** Corners against the clock as seen from its front; both: seen from behind, too. */
-  flat(points: P3[], paint: Paint, both = false) {
+  flat(points: P3[], { tone, feel }: Paint, both = false) {
     const n = unit(cross(sub(points[1], points[0]), sub(points[points.length - 1], points[0])))
-    for (const side of both ? [1, -1] : [1]) {
-      const k = points.map((p) => this.corner(p, [n[0] * side, n[1] * side, n[2] * side], paint))
-      for (let i = 1; i + 1 < k.length; i++) this.idx.push(k[0], ...(side > 0 ? [k[i], k[i + 1]] : [k[i + 1], k[i]]))
-    }
+    // One face for both sides: two in one place would fight over which of them is seen.
+    const paint: Paint = { tone, feel: both ? [feel[0], feel[1], feel[2], feel[3] + THIN] : feel }, k = points.map((p) => this.corner(p, n, paint))
+    for (let i = 1; i + 1 < k.length; i++) this.idx.push(k[0], k[i], k[i + 1])
     return this
   }
   /** skip: faces nobody sees: f front, k back, l left, r right, t top, b bottom. */
@@ -49,12 +49,13 @@ export class Shape {
     return this
   }
   /** A round tube along points, as thick all along or so thick at each. */
-  tube(points: P3[], thick: number | number[], paint: Paint, n = 6): this {
+  tube(points: P3[], thick: number | number[], paint: Paint, round = 6): this {
     // At a sharp corner one tube ends and the next one begins.
     for (let i = 1; i + 1 < points.length; i++) {
       const u = unit(sub(points[i], points[i - 1])), v = unit(sub(points[i + 1], points[i]))
-      if (u[0] * v[0] + u[1] * v[1] + u[2] * v[2] < 0.6) { const own = (a: number, b?: number) => (typeof thick === 'number' ? thick : thick.slice(a, b)); return this.tube(points.slice(0, i + 1), own(0, i + 1), paint, n).tube(points.slice(i), own(i), paint, n) }
+      if (u[0] * v[0] + u[1] * v[1] + u[2] * v[2] < 0.6) { const own = (a: number, b?: number) => (typeof thick === 'number' ? thick : thick.slice(a, b)); return this.tube(points.slice(0, i + 1), own(0, i + 1), paint, round).tube(points.slice(i), own(i), paint, round) }
     }
+    const n = strands(round)
     let side: P3 = [0, 0, 0]
     const rings = points.map((p, i) => {
       const a = points[Math.max(i - 1, 0)], b = points[Math.min(i + 1, points.length - 1)], on = unit(sub(b, a)), d = side[0] * on[0] + side[1] * on[1] + side[2] * on[2]
@@ -69,12 +70,13 @@ export class Shape {
     for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < n; k++) { const j = (k + 1) % n, [a, b, c, d] = [rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k]]; this.idx.push(a, c, b, a, d, c) }
     return this
   }
-  /** Turned on a lathe: [metres from the axis, height] from below upwards; stretched to an oval by `deep`. */
-  lathe(line: readonly (readonly [number, number])[], n: number, paint: Paint, u = 0, w = 0, deep = 1) {
+  /** Turned on a lathe: [metres from the axis, height] from below upwards; stretched to an oval by `deep`; `part` of the round: from 0.5 on it looks to the front. */
+  lathe(line: readonly (readonly [number, number])[], round: number, paint: Paint, u = 0, w = 0, deep = 1, [from, to]: readonly [number, number] = [0, 1]) {
+    const n = sides(round)
     for (let i = 0; i + 1 < line.length; i++) {
       const [r0, y0] = line[i], [r1, y1] = line[i + 1], l = Math.hypot(r1 - r0, y1 - y0)
       if (l < 1e-6) continue
-      const row = [line[i], line[i + 1]].map(([r, y]) => Array.from({ length: n + 1 }, (_, k) => { const t = (k / n) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return this.corner([u + c * r, y, w - s * r * deep], unit([(c * (y1 - y0)) / l, (r0 - r1) / l, (-s * (y1 - y0)) / l / deep]), paint) }))
+      const row = [line[i], line[i + 1]].map(([r, y]) => Array.from({ length: n + 1 }, (_, k) => { const t = (from + (k / n) * (to - from)) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return this.corner([u + c * r, y, w - s * r * deep], unit([(c * (y1 - y0)) / l, (r0 - r1) / l, (-s * (y1 - y0)) / l / deep]), paint) }))
       for (let k = 0; k < n; k++) {
         if (r0 > 1e-6) this.idx.push(row[0][k], row[0][k + 1], row[1][k + 1])
         if (r1 > 1e-6) this.idx.push(row[0][k], row[1][k + 1], row[1][k])
@@ -112,5 +114,9 @@ export class Shape {
 export const STUFF = { plain: 0, blocks: 1, slate: 2, water: 3, brick: 4, stone: 5, glass: 6, tile: 8, cloth: 9, lamp: 10, turning: 11 } as const
 /** Added where a thing stands free in a square: no lamps at its foot shine up at it, as they do at the great houses. */
 export const FREE = 32
+/** Added where lamps stand on a ledge high up a wall: instead of how rough it is, `feel` then tells how high over that ledge a place lies, less than nothing where they shine cold and white. */
+export const LEDGE = 64
+/** Added to a face that is seen from both sides: it always looks to whoever looks at it. */
+export const THIN = 128
 /** glow: light of its own; shade: 0 to 1, how much is kept from it by what stands around. */
 export const paint = (tone: readonly number[], of: keyof typeof STUFF = 'plain', { rough = 0.7, metal = 0, glow = 0, shade = 0 } = {}): Paint => ({ tone, feel: [rough, metal, glow || -shade, STUFF[of] + FREE] })
