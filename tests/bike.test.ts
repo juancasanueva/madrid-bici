@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Bike, type World } from '../src/ride/bike'
+import { Bike, HOLD, type World } from '../src/ride/bike'
 
 const open: World = { floor: () => 0, wall: () => 16, road: () => 5, posts: () => [] }
 const ride = (bike: Bike, seconds: number, input: Partial<{ go: number; brake: number; steer: number; sprint: boolean }>) => {
@@ -56,5 +56,25 @@ describe('Bike', () => {
     const bike = ride(new Bike(open), 2, { brake: 1 })
     expect(bike.speed).toBeLessThan(0)
     expect(bike.speed).toBeGreaterThan(-1.6)
+  })
+  // As under the large map: 90 and 10 steps a second, on the flat, uphill and downhill.
+  for (const hill of [0, -0.08, 0.08]) for (const step of [1 / 90, 0.1]) it(`comes to a stand and stays there while it is held: hill ${hill}, steps of ${step.toFixed(3)} s`, () => {
+    const bike = ride(new Bike({ ...open, floor: (_, z) => z * hill }), 12, { go: 1 }), from = bike.z
+    expect(bike.speed).toBeGreaterThan(3)
+    let least = 9
+    for (let t = 0; t < 5; t += step) { bike.step(step, HOLD); least = Math.min(least, bike.speed) }
+    expect(least).toBe(0)
+    expect(bike.speed).toBe(0)
+    expect(from - bike.z).toBeGreaterThan(1)
+    expect(from - bike.z).toBeLessThan(25)
+    const { x, z } = bike
+    for (let t = 0; t < 60; t += step) bike.step(step, HOLD)
+    expect([bike.x, bike.z, bike.speed]).toEqual([x, z, 0])
+  })
+  it('stops rolling backwards when it is held', () => {
+    const bike = ride(new Bike(open), 2, { brake: 1 })
+    expect(bike.speed).toBeLessThan(-0.5)
+    for (let i = 0; i < 90; i++) bike.step(1 / 90, HOLD)
+    expect(bike.speed).toBe(0)
   })
 })

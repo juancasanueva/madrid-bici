@@ -39,7 +39,7 @@ import { Ease, STEPS, listen } from './look/ease'
 import { Post } from './look/post'
 import { Look } from './look/surfaces'
 import { normalize, normalWorldGeometry, smoothstep } from './look/tsl'
-import { Bike, type Post as Pole } from './ride/bike'
+import { Bike, HOLD, type Post as Pole } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
@@ -336,7 +336,7 @@ export async function start(title: Title, diary: Diary | null = null) {
       if (there || (high && flight.landing)) clear()
       if (there) { flight = null; begin() }
     } else if (mode === 'ride') {
-      const input = hud.open ? { go: 0, brake: 0.6, steer: 0, sprint: false } : controls.read(dt)
+      const input = hud.open ? { ...HOLD } : controls.read(dt)
       if (demo) { input.go = demo[0]; input.steer = demo[1] ?? 0; input.sprint = !!demo[2] }
       // Small steps keep the wheels on the ground when the picture is slow.
       const steps = Math.ceil(dt / (1 / 90))
