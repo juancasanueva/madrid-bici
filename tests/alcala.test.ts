@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { gate } from '../src/city/alcala/gate'
+import { FLOODS, FLUSH, island, MILE, STONE } from '../src/city/alcala/island'
 import { retiro } from '../src/city/alcala/retiro'
 import { tread } from '../src/city/alcala/retiro/court'
 import { BENCHES, by, COURT, GATE, LAWNS, PARK, POOL, RAILING, STEPS, walked } from '../src/city/alcala/places'
@@ -107,6 +108,20 @@ describe('the Puerta de Alcalá', () => {
     expect(of('ionic').length).toBeGreaterThanOrEqual(12)
     for (const f of on) expect(f.v, f.name).toBeGreaterThan(8.5)
   })
+})
+
+describe('what stands on the island', () => {
+  const s = new Shape(); island.build(s, (x, z) => floor.at(x, z))
+  const free = (x: number, z: number) => Math.min(...gate.posts.map((p) => Math.hypot(p.x - x, p.z - z) - p.r))
+  it('lights the gate from the grey beds and from the floor before its piers, on either side', () => {
+    for (const [u, w] of FLOODS) expect(holding(...by(u, w)), `${u}, ${w}`).toBe('silver')
+    for (const [u, w] of FLUSH) { const p = by(u, w); expect(free(...p), `${u}, ${w}`).toBeGreaterThan(0.1); expect(gate.shut!.some((foot) => within(foot, ...p) > 0), `${u}, ${w}`).toBe(false); expect(holding(...p), `${u}, ${w}`).toBeUndefined() }
+  })
+  it('has the stone beside the way from Cibeles and the milestone on the pavement, neither on the road nor in the middle of the way', () => {
+    for (const [x, z] of [by(STONE.u, STONE.w), [MILE.x, MILE.z]]) { expect(field.road(x, z)).toBeLessThan(-0.5); expect([ISLE, SOIL, SLAB]).toContain(tag(x, z)) }
+    expect(Math.abs(STONE.u)).toBeGreaterThan(3.5); for (let w = -33; w < -6; w += 1) { const [x, z] = by(0, w); expect(Math.min(...island.posts.map((p) => Math.hypot(p.x - x, p.z - z) - p.r))).toBeGreaterThan(2) }
+  })
+  it('is made of numbers and of few faces', () => { expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true); expect(s.idx.length / 3).toBeLessThan(9000) })
 })
 
 describe('the entrance to the Retiro', () => {

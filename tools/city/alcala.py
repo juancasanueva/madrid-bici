@@ -97,6 +97,16 @@ def strips(shape):
     return [shapely.intersection(shape, plot(a, b, -20, 20)) for a, b in zip(ends, ends[1:])]
 
 
+def bent(shape, rounds=3, sharp=55):
+    """The same outline with its flat bends drawn round, its sharp corners kept."""
+    line = np.asarray(shape.exterior.coords)[:-1]
+    for _ in range(rounds):
+        before, after = line - np.roll(line, 1, 0), np.roll(line, -1, 0) - line
+        turn = np.abs(np.degrees(np.arctan2(before[:, 0] * after[:, 1] - before[:, 1] * after[:, 0], (before * after).sum(1))))
+        line = np.array([q for p, b, a, t in zip(line, before, after, turn) for q in ([p] if t > sharp else [p - b / 4, p + a / 4])])
+    return Polygon(line).buffer(0).simplify(0.015)
+
+
 @lru_cache(1)
 def laid(streets):
     line = lambda i: streets.line(streets.ways[i])
@@ -107,7 +117,7 @@ def laid(streets):
     # Between a pavement and the island of its bus stop runs the way for bicycles, on the same kerb.
     closed = unary_union([paved.union(PATCH).buffer(1.7).buffer(-1.7), islet, island, median, half])
     cycles = unary_union([LineString(line(i)).buffer(1.15, cap_style=2) for i in CYCLES]).difference(paved.buffer(-0.4)).intersection(Point(GATE).buffer(140))
-    beds = [(kind, area(i).intersection(closed.buffer(-0.35))) for kind, ways in (("rosemary", ROSEMARY), ("silver", SILVER)) for i in ways] + [("rosemary", median.buffer(-0.35))]
+    beds = [(kind, bent(area(i)).intersection(closed.buffer(-0.35))) for kind, ways in (("rosemary", ROSEMARY), ("silver", SILVER)) for i in ways] + [("rosemary", median.buffer(-0.35))]
     return SimpleNamespace(island=island, islet=islet, median=median, half=half, paved=paved, closed=closed, cycles=cycles, beds=[(k, q) for k, p in beds for q in getattr(p, "geoms", [p]) if q.area > 2] + [("flower", p) for p in getattr(FLOWERS, "geoms", [FLOWERS])],
                            soil=unary_union([p for _, p in beds] + [FLOWERS]), isle=unary_union([island, islet]))
 
@@ -124,7 +134,7 @@ def edges(streets):
     """The outlines the game plants: kind and corners against the clock as seen from above."""
     out = []
     for kind, p in laid(streets).beds:
-        p = shapely.geometry.polygon.orient(shapely.simplify(p, 0.06), -1)
+        p = shapely.geometry.polygon.orient(shapely.simplify(p, 0.03), -1)
         out.append([kind, [[round(x, 2), round(z, 2)] for x, z in p.exterior.coords[:-1]]])
     return out
 

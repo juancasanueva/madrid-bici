@@ -694,8 +694,10 @@ def main():
     edge = carriage.buffer(0.28, join_style=2).difference(carriage)
     layers["kerb"] = edge.intersection(rest)
     rest = rest.difference(edge)
-    for name, shape in (("bank", bank.intersection(gate.soil)), ("isle", gate.isle), ("court", alcala.COURT), ("stairs", alcala.STAIRS), ("terrace", alcala.TERRACE), ("track", gate.cycles), ("water", water), ("sett", shared), ("grass", lawn), ("square", oriente.SQUARE), ("earth", oriente.EARTH), ("turf", spain.turf), ("soil", spain.soil), ("bank", bank), ("track", spain.track), ("bare", spain.sand), ("paved", spain.ground), ("slab", plaza), ("sand", park)):
-        shape = shapely.simplify(shape, 0.15).buffer(0)
+    curved = bank.intersection(gate.soil)
+    for name, shape in (("bank", curved), ("isle", gate.isle), ("court", alcala.COURT), ("stairs", alcala.STAIRS), ("terrace", alcala.TERRACE), ("track", gate.cycles), ("water", water), ("sett", shared), ("grass", lawn), ("square", oriente.SQUARE), ("earth", oriente.EARTH), ("turf", spain.turf), ("soil", spain.soil), ("bank", bank), ("track", spain.track), ("bare", spain.sand), ("paved", spain.ground), ("slab", plaza), ("sand", park)):
+        # The beds about the Puerta de Alcalá are drawn in bows, and one walks right beside them.
+        shape = shapely.simplify(shape, 0.03 if shape is curved or name == "isle" else 0.15).buffer(0)
         layers[name] = unary_union([layers.get(name, Polygon()), shape.intersection(rest)]).buffer(0)
         rest = rest.difference(shape)
     layers["walk"] = rest
