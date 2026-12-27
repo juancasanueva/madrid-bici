@@ -10,7 +10,7 @@ from shapely.ops import unary_union
 from area import RAW
 from build import Map
 
-WAYS = {"alcala": 174805987, "cibeles": 1346140195, "neptuno": 553098274, "carlos": 1221366184, "felipe": 1221372149, "oso": 1221366732}
+WAYS = {"alcala": 174805987, "cibeles": 1346140195, "carlos": 1221366184, "felipe": 1221372149, "oso": 1221366732}
 streets = Map()
 out = []
 for name, way in WAYS.items():
@@ -34,9 +34,11 @@ almudena = unary_union([box(-20.3, -48, 20.3, .4), box(-34, -65, 34, -47.3), box
 francisco = unary_union([Point(0, 0).buffer(30.4), box(-25.6, 15, 25.6, 26)])
 PLANS = [
     ("almudena", -1017, 208.8, .113, -.9936, almudena, True), ("francisco", -1021.5, 843, .945, -.327, francisco, True),
-    ("velazquez", 846, 488.6, -.98, .196, box(-10.2, -6.2, 10.2, 3.2), True), ("congreso", 511.7, 221.3, -.363, .932, box(-10.4, .2, 10.4, 9), True),
+    ("congreso", 511.7, 221.3, -.363, .932, box(-10.4, .2, 10.4, 9), True),
     ("debod", -1284.6, -669.9, .966, -.26, box(-6.3, -12.5, 6.3, 5.5), False), ("cervantes", -849.75, -572.7, -.82, .572, unary_union([box(-8.6, -6.5, 8.6, 12), box(-1.3, 11, 1.3, 15.4), Point(0, -6.5).buffer(7.2)]), False),
     ("oriente", -820.2, -33, .99, -.1, box(-5.1, -3.8, 5.1, 3.8), False),
+    # The gate of the botanical garden towards the museum, which the records take for a house of four storeys.
+    ("murillo", 889.5, 640.3, -.152, -.988, box(-9.4, -2, 9.4, 2), True),
 ]
 for name, x, z, dx, dz, plan, cut in PLANS:
     shape = turned(x, z, dx, dz, plan)
@@ -111,7 +113,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
@@ -134,6 +136,20 @@ YARD = Polygon([(601, -38.7), (619.1, -2.5), (622.7, 2.1), (627, 2.7), (661.1, -
 SLOT = Polygon([(676.5, -37.4), (673, -20.7), (665.1, -22.4), (667.6, -34.8)])
 HALL = Polygon([(631.2, -14.6), (624.3, -18.4), (618.6, -37.5), (622.6, -44.3), (641.6, -49.9), (648.5, -46.1), (654, -27), (650.2, -20.1)])
 MASSES["banco"] = [("opera", 16.5, BANK.buffer(-1.45, join_style=2).difference(BANK.buffer(-6, join_style=2))), ("opera", 23.3, BANK.buffer(-4.25, join_style=2).difference(unary_union([YARD, SLOT, HALL]))), ("opera", 21.5, HALL), ("opera", 22.5, Polygon([(624, 23.6), (626.8, 14.5), (638.3, 10.7), (649.4, 13.9), (650.7, 19.5), (647.8, 32), (632.3, 28.6)]))]
+# The Prado Museum (src/city/prado/museum), in its own axes: along its front from north to south, and outwards. The two blocks with the porch and the round hall between the arms of the northern one, the long gallery with
+# its lower colonnade before it, the block of the portico, the apse, the wings behind; last the two small houses, the stairs, and the box garden over the new halls.
+prado = local(844.2, 489, -.9876, .1568)
+ROUNDED = [(-9.9, -25), (9.9, -25)] + [(9.9 * math.cos(math.radians(a)), -45.8 - 9.9 * math.sin(math.radians(a))) for a in range(0, 181, 12)]
+MASSES["prado"] = [
+    ("opera", 19, prado(*rect(57, 99.2, -42.1, 1.05)).difference(prado(*rect(70.5, 85, -27.4, -12.6)))),
+    ("opera", 19, unary_union([prado(*rect(-100, -57.2, -11.9, 1.05)), prado(*rect(-100, -57.2, -41.9, -28.9)), prado(*rect(-92, -57.2, -30, -10.6))]).buffer(0)),
+    ("opera", 17.2, prado(*rect(-58, 58, -26, -12.6))), ("opera", 12.9, prado(*rect(-58, 58, -12.7, -10.25))), ("opera", 17.2, prado(*rect(-9.4, 9.4, -13, -5.9))),
+    ("opera", 17.4, prado(*ROUNDED)), ("opera", 12, prado(*rect(-17.6, 17.6, -50.6, -25))),
+    ("opera", 15.4, prado(*rect(-58.2, -17.2, -58.6, -25))), ("opera", 15.4, prado(*rect(16.9, 57.4, -58.6, -25))),
+    ("opera", 8.8, prado((-100.4, -50.2), (-100.4, -55.8), (-98, -58.4), (-76.9, -58.6), (-77.1, -50.1))), ("opera", 8.8, prado((76, -50.7), (76, -59), (97.2, -59.1), (99.8, -56.1), (99.8, -50.8))),
+    ("opera", 6.8, prado(*rect(-106.5, -91, -29.2, -11.6))), ("opera", 4, unary_union([prado(*rect(-106.5, -99, -39.4, -1.4)), prado(*rect(-110, -105, -7.2, -1.4)), prado(*rect(-110, -105, -39.4, -33.6))])),
+    ("opera", 6.1, prado((-51.6, -64.7), (62.4, -64.7), (62.4, -72.6), (24, -78.4), (-51.6, -85.6))),
+]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
         out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))
