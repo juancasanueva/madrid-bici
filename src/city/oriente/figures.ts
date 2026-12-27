@@ -15,16 +15,20 @@ export const OF = {
   /** The limestone of Colmenar, that has stood in the rain for centuries. */
   weathered: { tone: [0.63, 0.6, 0.53], rough: 0.8, metal: 0, grime: 0.9 },
   sandy: { tone: [0.6, 0.5, 0.36], rough: 0.66, metal: 0, grime: 0.75 },
+  /** Of the monument to a corporal in the garden to the north. */
+  sandstone: { tone: [0.6, 0.515, 0.375], rough: 0.88, metal: 0, grime: 0.95 },
   bronze: { tone: [0.075, 0.082, 0.07], rough: 0.5, metal: 0.62, grime: 0.95 },
+  /** Bronze gone green. */
+  verdigris: { tone: [0.13, 0.2, 0.155], rough: 0.66, metal: 0.3, grime: 0.9 },
 } as const
 export type Stuff = keyof typeof OF
 
-export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_f', 'horse', 'lion', 'god', 'god_child', 'mask', 'relief_a', 'relief_b', 'frieze', 'trophy'] as const
+export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_f', 'horse', 'lion', 'god', 'god_child', 'mask', 'relief_a', 'relief_b', 'frieze', 'trophy', 'soldier', 'glory', 'fray_a', 'fray_b', 'bust', 'reaching'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff }
 
 /** Up to which distance the fine and the middling form are drawn, and from where on nobody sees it at all, metres. */
-const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260] }
+const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260], glory: [15, 46, 420], fray_a: [14, 42, 300], fray_b: [14, 42, 300], bust: [9, 28, 220], reaching: [9, 28, 220] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */

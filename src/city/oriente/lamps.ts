@@ -8,7 +8,9 @@ const IRON = paint([0.018, 0.022, 0.021], 'plain', { rough: 0.44, metal: 0.5 }),
 const around = (n: number, by = 0) => Array.from({ length: n }, (_, i) => ((i + by) / n) * Math.PI * 2)
 
 /** Along the paths of the garden, on both sides of the middle way. */
-export const POSTS: [number, number][] = [1, -1].flatMap((side) => ([[-53, 57], [-33, 57], [-13, 57], [12, 57], [38.4, 57], [-32.6, 37.9], [-13, 37.9], [12.4, 37.9], [-53, 13.8], [-13, 14.4], [22, 10.4], [50.6, 15.6], [46.8, 27.1]] as const).map(([u, w]): [number, number] => [u, w * side]))
+/** Along the avenue of the northern garden, and two in the southern one. */
+const ASIDE: [number, number][] = [[-44, -92.5], [-30.2, -95.2], [-16.4, -95.2], [-6.2, -98.8], [6, -98.8], [-41.5, 97], [-14.5, 97.5]]
+export const POSTS: [number, number][] = [1, -1].flatMap((side) => ([[-53, 57], [-33, 57], [-13, 57], [12, 57], [38.4, 57], [-32.6, 37.9], [-13, 37.9], [12.4, 37.9], [-53, 13.8], [-13, 14.4], [22, 10.4], [50.6, 15.6], [46.8, 27.1]] as const).map(([u, w]): [number, number] => [u, w * side])).concat(ASIDE)
 /** Before the palace as the map has them, the same in the north, and two before the opera. */
 export const GREAT: [number, number][] = [[-87.8, 47.8], [-87.8, 64.3], [-88.1, 78.5], [-69.9, 48], [-70, 63.9], [-70.1, 78.7], [-88, 20.4], [-87.8, -47.8], [-87.8, -64.3], [-88.1, -78.5], [-69.9, -48], [-70, -63.9], [-70.1, -78.7], [-88, -20.4], [65.8, -11.6], [65.8, 12]]
 /** How high the lanterns stand, from the ground to the foot of the glass. */

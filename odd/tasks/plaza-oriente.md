@@ -23,7 +23,7 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - [x] T3 (S1, S7, S9) Trees: magnolias, round trees of the outer beds, planes of the side gardens. Inline. 6cbb420.
 - [x] T4 (S2, S9) The monument. Inline. 241b642.
 - [x] T5 (S3, S9) The kings. Inline. bca628e.
-- [ ] T6 (S5, S6, S9) The curve before the opera, lamps, benches, small fountains. Inline.
+- [x] T6 (S5, S6, S9) The curve before the opera, lamps, benches, small fountains. Inline. be322a2.
 - [ ] T7 (S7, S9) Side gardens with their monuments. Inline.
 - [ ] T8 (S8) Opera, palace, houses. Inline.
 - [ ] T9 (S9) Light, people, pace, memory, comparison with photographs, README. Inline.
@@ -34,3 +34,4 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - L2 Before: flat lawns on slabs, one block of stone with a small rider, kings like cones, plain iron benches, few trees, no hedges at all.
 - L3 Measured: the axes of the garden are turned by 0.0912 (5.2 degrees) against the map, origin at the monument (-820.2, -33). In them, u to the opera and w to the south, metres: beds from -50 to -15.5, -10 to 9.5, 14.5 to about 45, each from 15 to 35 on both sides of the middle; the seventh from 29 to 49 between -11 and 11; the basins an oval of 25.5 x 18; the band of slabs from w -4 to 4.
 - L4 T4 and T5: the figures (six kings, horse, lion, two river gods, mask, reliefs, frieze, trophy) are shaped from distance formulas in `tools/figures` (numpy, marching cubes), kept in three forms each, 2.2 MB packed; a phone leaves out the finest. The old models of the monument and of the king left the landmarks file (2.39 to 2.25 MB). Compared with photographs by day: they match closely. Risk by the assessment: medium, no review due.
+- L5 T6: `lamps`, `benches`, `basins`, `curve`, `ways` in `src/city/oriente`. The brick house the land register has on the southern lift is left out of the city data (`lift` in `tools/city/marks.py`). `pierced` cuts only holes whose corners all point outwards, so the ramps are cut in pieces. Tests: 759 passed. Open: a thin dark seam on the floor of the southern ramp comes from the provisional light (a border of its grid), to be looked at again after the bake in T9.

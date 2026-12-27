@@ -87,13 +87,17 @@ PLANE, STREET, APART = 0, 1, 7.1
 SINGLE = [(-30, 92, 12), (-17, 86, 9), (24, 89, 10), (6, 97, 9), (11, 105, 9), (-6, 111, 8), (6, 118, 9), (25, 107, 9), (28, 117, 9), (-37, 115, 8), (-26, 119, 7), (15, 119, 8)]
 
 
+# Where no tree of a row may stand: the officer's monument, the stone planter.
+CLEAR = [(-56.6, 92.4, 3.4), (4.85, -70.1, 4)]
+
+
 def rows():
     """A tree every seven metres, never quite in line."""
     dice, inner, out = np.random.default_rng(12), WOODS.buffer(-1.4), []
     for w in np.arange(-122, 116, APART):
         for u in np.arange(-68, 42, APART):
             du, dw = dice.uniform(-0.5, 0.5, 2)
-            if inner.contains(Point(place(u + du, w + dw))):
+            if inner.contains(Point(place(u + du, w + dw))) and all(math.dist((u + du, w + dw), c[:2]) > c[2] for c in CLEAR):
                 out.append((u + du, w + dw, 0))
     return out
 

@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
 from clay import Clay, along, rot, steps  # noqa: E402
+import soldiers  # noqa: E402
 from person import Person, ridges, TURN  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -409,6 +410,8 @@ KINGS = {f"king_{k}": (f, 1.52, (22000, 5000, 1100)) for k, f in zip("abcdef", (
 FIGURES = {
     **KINGS, "horse": (horse, 1.0, (60000, 16000, 2600)), "lion": (lion, 1.0, (30000, 7000, 1100)), "god": (god, 1.0, (30000, 7000, 1100)), "god_child": (lambda: god(True, 9), 1.0, (36000, 8000, 1200)),
     "mask": (mask, 1.0, (12000, 3000, 500)), "relief_a": (lambda: relief(3), 1.0, (30000, 7000, 400)), "relief_b": (lambda: relief(4), 1.0, (30000, 7000, 400)), "frieze": (frieze, 1.0, (2600, 700, 200)), "trophy": (trophy, 1.0, (9000, 2200, 400)),
+    "soldier": (soldiers.soldier, 1.22, (20000, 5000, 1100)), "glory": (soldiers.glory, 1.1, (20000, 5000, 1100)), "fray_a": (lambda: soldiers.fray(3), 1.0, (21000, 5400, 1200)), "fray_b": (lambda: soldiers.fray(8), 1.0, (21000, 5400, 1200)),
+    "bust": (soldiers.bust, 1.5, (13000, 3200, 700)), "reaching": (lambda: soldiers.soldier(True), 0.62, (11000, 2800, 600)),
 }
 
 

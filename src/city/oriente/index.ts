@@ -8,6 +8,7 @@ import { garden } from './garden'
 import { kings } from './kings'
 import { lamps } from './lamps'
 import { monument } from './monument'
+import { sides } from './sides'
 import { ways } from './ways'
 
-export const oriente: Thing[] = [...garden, monument, kings, basins, benches, ...lamps, curve, pansies(small ? 300 : 1500), ways]
+export const oriente: Thing[] = [...garden, monument, kings, basins, benches, ...lamps, curve, pansies(small ? 300 : 1500), ways, ...sides]

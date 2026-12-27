@@ -8,7 +8,10 @@ import { row } from './seating'
 const WOOD = paint([0.32, 0.125, 0.045], 'plain', { rough: 0.5 }), IRON = paint([0.022, 0.026, 0.024], 'plain', { rough: 0.45, metal: 0.5 }), STONE = paint([0.52, 0.505, 0.46], 'stone', { rough: 0.72 }), FOOT = paint([0.42, 0.405, 0.37], 'stone', { rough: 0.8, shade: 0.2 })
 
 /** Their middles, and the way they look when it is not at the monument. */
-export const WOODEN: [number, number, number?][] = [[53, 10.5], [53.4, 0.3], [52.6, -11], [49.1, 22], [45.1, 29.8], [49.5, -21.4], [44.4, -31.3], [41.8, -50.6, Math.PI / 2], [41.6, 50.7, Math.PI / 2], [13.6, 50.9, Math.PI / 2], [-11.3, 51.1, Math.PI / 2], [13.6, -51, Math.PI / 2], [-11.3, -51, Math.PI / 2]]
+export const WOODEN: [number, number, number?][] = [[53, 10.5], [53.4, 0.3], [52.6, -11], [49.1, 22], [45.1, 29.8], [49.5, -21.4], [44.4, -31.3], [41.8, -50.6, Math.PI / 2], [41.6, 50.7, Math.PI / 2], [13.6, 50.9, Math.PI / 2], [-11.3, 51.1, Math.PI / 2], [13.6, -51, Math.PI / 2], [-11.3, -51, Math.PI / 2],
+  // Those of the gardens to both sides.
+  ...[-41.6, -31, -22.7, -12, 17.6].map((u): [number, number, number] => [u, -80.2, Math.PI]), ...[-41.6, -28.1, -16.8, -6.1, 9.8].map((u): [number, number, number] => [u, -107.3, 0]), [21, -87.3, Math.PI / 2], [-56.2, -94.8, -Math.PI / 2],
+  [-40.8, 90.5, -Math.PI / 2], [-24, 100.5, 0], [-12.5, 90, 0], [-7.6, 103.6, Math.PI / 2], [6, 91.2, 0], [29.8, 111.5, Math.PI / 2]]
 export const STONES: Spot[] = [...[1, -1].flatMap((side) => [-49.2, -41, -33, -24.8, -16.8, 15.8, 23.6].map((u): Spot => [u, 12.1 * side])).filter(([u, w]) => !(u === 23.6 && w < 0)), [25.8, -5.1], [25.9, 4.7]]
 /** Half as long and deep, and how high one sits. */
 const LONG = 0.95, HIGH = 0.45, SLAB = { long: 1.3, deep: 0.42, high: 0.46 }
