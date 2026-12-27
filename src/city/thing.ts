@@ -1,6 +1,8 @@
 /** Things built in code that stand free in the streets, each with all that the rest of the city has to know of it. */
 import type { Lamp } from '../light/lamps'
 import type { Hole } from './hole'
+import type { Fountain } from './jets'
+import type { Figure } from './oriente/figures'
 import type { Pole } from './props'
 import type { Seat } from './seats'
 import type { P3, Shape } from './shape'
@@ -25,6 +27,10 @@ export interface Thing {
   painted?(s: Shape): void
   /** What is green and clipped about it, see leafy.ts. */
   leafy?(s: Shape, ground: (x: number, z: number) => number): void
+  /** Its statues, see oriente/figures.ts. */
+  figures?(ground: (x: number, z: number) => number): Figure[]
+  /** Its water, where it leaps and falls. */
+  jets?(ground: (x: number, z: number) => number): Fountain[]
 }
 
 export type Spot = [number, number]

@@ -15,6 +15,7 @@ import { clear, panes } from './panes'
 import type { Pole } from './props'
 import { Shape, type P3 } from './shape'
 import { BASIN } from './sol/places'
+import { buildFigures } from './oriente/figures'
 import { bays, stone } from './stone'
 import type { Halo, Thing } from './thing'
 
@@ -44,7 +45,6 @@ export const SPOTS: Spot[] = [
   { name: 'congreso', x: 511.7, z: 221.3, turn: facing(-0.363, 0.932), before: 10 },
   { name: 'debod', x: -1284.6, z: -669.9, turn: facing(0.966, -0.26) },
   { name: 'cervantes', x: -851, z: -571.5, turn: facing(-0.81, 0.59) },
-  { name: 'oriente', x: -820.2, z: -33, turn: facing(0.99, -0.1), size: 0.8 },
   { name: 'cib_front', ...POST(0, 0), floor: PART.cibWing, deep: 4.5 }, { name: 'cib_turret', x: 891.7, z: -119.3, turn: facing(-0.782, -0.624), floor: PART.cibWing }, { name: 'cib_turret', x: 857, z: -76.4, turn: facing(-0.782, -0.624), floor: PART.cibWing },
   { name: 'cib_corner', x: 896.1, z: -127.5, turn: facing(-0.1, -0.995), floor: PART.cibWing }, { name: 'cib_corner', x: 850.2, z: -70.1, turn: facing(-0.12, -0.993), floor: PART.cibWing }, { name: 'cib_corner', x: 845, z: -23.6, turn: facing(-0.995, 0.1), floor: PART.cibWing },
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
@@ -240,6 +240,8 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   for (const thing of things) { const s = new Shape(); glass.push(...thing.build(s, pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
   const clipped: Shape[] = [], green = things.some((thing) => thing.leafy) ? greenery(light) : undefined
   for (const thing of things) if (thing.leafy) { const s = new Shape(); thing.leafy(s, pavement); clipped.push(s); if (s.corners) placed(s.build(), `${thing.name}, green`, green) }
+  const figures = await buildFigures(light, things.flatMap((thing) => thing.figures?.(pavement) ?? []))
+  group.add(figures.group)
   if (glass.length) { const mesh = new THREE.Mesh(panes(glass), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }
   const works = new THREE.Mesh(masonry(city, made.gates, fronts, bare, poles), material)
   works.receiveShadow = true
@@ -249,5 +251,5 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
   shining.push(...things.flatMap((t) => t.lamps))
   lanterns.push(...things.flatMap((t) => t.halos ?? []))
-  return { group, herd, poles, parts, lanterns, shining, clipped, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
+  return { group, herd, figures, poles, parts, lanterns, shining, clipped, fountains: [...fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB), ...things.flatMap((t) => t.jets?.(pavement) ?? [])] }
 }

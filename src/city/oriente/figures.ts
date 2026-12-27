@@ -1,0 +1,99 @@
+/** Statues of marble, stone and bronze: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
+import * as THREE from 'three/webgpu'
+import { Herd, reader, type Kind, type View } from '../../core/herd'
+import { packed, type Pack } from '../../core/load'
+import { small } from '../../core/small'
+import type { Light } from '../../look/lit'
+import { bend, S } from '../../look/surfaces'
+import { abs, attribute, cos, finding, flat, float, Fn, mix, normalize, positionGeometry, positionPrevious, positionWorld, select, sin, smoothstep, step, varying, vec2, vec3, type Node } from '../../look/tsl'
+import { noise } from '../ground'
+
+/** What a statue is made of: its colour, how rough, how much metal, and how dark it has become in its hollows. */
+export const OF = {
+  marble: { tone: [0.72, 0.69, 0.63], rough: 0.55, metal: 0, grime: 0.55 },
+  white: { tone: [0.74, 0.725, 0.69], rough: 0.62, metal: 0, grime: 0.4 },
+  /** The limestone of Colmenar, that has stood in the rain for centuries. */
+  weathered: { tone: [0.63, 0.6, 0.53], rough: 0.8, metal: 0, grime: 0.9 },
+  sandy: { tone: [0.6, 0.5, 0.36], rough: 0.66, metal: 0, grime: 0.75 },
+  bronze: { tone: [0.075, 0.082, 0.07], rough: 0.5, metal: 0.62, grime: 0.95 },
+} as const
+export type Stuff = keyof typeof OF
+
+export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_f', 'horse', 'lion', 'god', 'god_child', 'mask', 'relief_a', 'relief_b', 'frieze', 'trophy'] as const
+/** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped. */
+export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff }
+
+/** Up to which distance the fine and the middling form are drawn, and from where on nobody sees it at all, metres. */
+const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260] }
+const KING: [number, number, number] = [13, 42, 420]
+
+/** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
+export function forms({ of, about }: Pack, least = 0): Map<string, THREE.BufferGeometry[]> {
+  const out = new Map<string, THREE.BufferGeometry[]>()
+  for (const { name, corners: [first, many], faces: [from, long] } of about.things as { name: string; corners: [number, number]; faces: [number, number] }[]) {
+    const cut = name.lastIndexOf('_'), level = Number(name.slice(cut + 1)), list = out.get(name.slice(0, cut)) ?? []
+    out.set(name.slice(0, cut), list)
+    // A phone gets along without the finest.
+    if (level < least) continue
+    const skin = new Int8Array(many * 4), g = new THREE.BufferGeometry()
+    for (let i = 0; i < many; i++) { for (let k = 0; k < 3; k++) skin[i * 4 + k] = of.normal[(first + i) * 3 + k] * 2; skin[i * 4 + 3] = of.shade[first + i] * 2 }
+    g.setAttribute('position', new THREE.BufferAttribute(of.at.slice(first * 3, (first + many) * 3), 3))
+    g.setAttribute('skin', new THREE.BufferAttribute(skin, 4, true))
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(of.faces.subarray(from, from + long)), 1))
+    list.push(g)
+  }
+  return out
+}
+
+/** Four groups of four numbers for each: place and turn; size, roughness, metal, grime; colour; the ball it fits in. */
+export function rows(list: Figure[], shapes: Map<string, THREE.BufferGeometry[]>) {
+  const records = new Float32Array(list.length * 16), of = new Uint32Array(list.length)
+  list.forEach(({ name, x, y, z, turn, size = 1, of: stuff }, i) => {
+    const g = shapes.get(name)![0], { tone, rough, metal, grime } = OF[stuff], c = Math.cos(turn), s = Math.sin(turn)
+    if (!g.boundingSphere) g.computeBoundingSphere()
+    const { center: m, radius } = g.boundingSphere!
+    of[i] = FIGURES.indexOf(name)
+    records.set([x, y, z, turn, size, rough, metal, grime, ...tone, (i * 0.618) % 1, x + (m.x * c - m.z * s) * size, y + m.y * size, z + (m.x * s + m.z * c) * size, radius * size], i * 16)
+  })
+  return { records, of }
+}
+
+function paint(light: Light, view: View) {
+  const read = reader(view), foot = read(0), how = read(1), hue = read(2), c = cos(foot.w), s = sin(foot.w), look = light.look
+  const turned = (d: Node) => vec3(d.x.mul(c).sub(d.z.mul(s)), d.y, d.x.mul(s).add(d.z.mul(c)))
+  const m = new THREE.MeshStandardNodeMaterial()
+  ;(m as any).positionNode = Fn(() => {
+    const p = turned(positionGeometry.mul(how.x)).add(foot.xyz).toVar()
+    positionPrevious.assign(p)
+    return p
+  })()
+  const skin = attribute('skin', 'vec4'), n = normalize(varying(turned(skin.xyz))), open = varying(skin.w), own = varying(positionGeometry), { y: rough, z: metal, w: grime } = flat(how) as any, tone = flat(hue), at = positionWorld
+  const f = finding(() => {
+    const a = abs(n), face = select(a.y.greaterThan(0.7), own.xz, select(a.x.greaterThan(a.z), own.zy, own.xy)).toVar(), seed = tone.w.mul(37)
+    const cloud = noise(face.mul(1.7).add(seed)), fine = noise(face.mul(9).add(seed)), runs = noise(vec2(face.x.mul(13).add(seed), face.y.mul(0.9))).mul(0.6).add(cloud.mul(0.4))
+    const shut = float(1).sub(open).toVar(), up = smoothstep(0.35, 0.95, n.y), bronze = step(0.3, metal).toVar()
+    const grain = look.grain(S.concrete, face.div(0.9))
+    // Stone: washed white where the rain runs, dark where it never comes, with grey lichen on what lies flat.
+    const stone = tone.xyz.mul(mix(vec3(1), grain, 0.55)).mul(mix(0.86, 1.06, cloud)).toVar()
+    stone.mulAssign(mix(vec3(1), vec3(0.42, 0.37, 0.31), smoothstep(0.12, 0.85, shut.add(runs.sub(0.5).mul(0.5))).mul(grime)))
+    stone.mulAssign(mix(vec3(1), vec3(0.6, 0.59, 0.53), up.mul(smoothstep(0.35, 0.75, fine.mul(0.5).add(cloud.mul(0.5)))).mul(grime)))
+    // Bronze: brown where it is bare, green where water runs and stands.
+    const green = smoothstep(0.3, 0.85, shut.mul(0.9).add(runs.mul(0.62)).add(up.mul(0.16))).toVar()
+    const metal_ = mix(tone.xyz.mul(mix(0.75, 1.35, cloud)), vec3(0.12, 0.2, 0.165).mul(mix(0.65, 1.2, fine)), green.mul(grime).mul(1.25).min(1))
+    const colour = mix(stone, metal_, bronze)
+    return {
+      colour, rough: mix(rough, 0.78, green.mul(bronze)).add(fine.sub(0.5).mul(0.12)), metal: metal.mul(float(1).sub(green.mul(0.75))),
+      slope: look.rough(S.concrete, face.div(0.9)).xy.mul(mix(0.28, 0.16, bronze)), crease: float(1).sub(shut.mul(0.62)).mul(mix(1, 0.75, smoothstep(0.1, -0.7, n.y))),
+    }
+  })
+  return light.dress(m, { at, albedo: f.colour, rough: f.rough, metal: f.metal, normal: bend(n, f.slope), face: n, crease: f.crease, shine: 0.045 })
+}
+
+/** All statues of the list in one herd. */
+export async function buildFigures(light: Light, list: Figure[]): Promise<Herd> {
+  const least = small ? 1 : 0, shapes = forms(await packed('models/oriente.bin.gz'), least), { records, of } = rows(list, shapes)
+  const kinds: Kind[] = FIGURES.map((name) => ({ name, shapes: shapes.get(name)!, until: (UNTIL[name] ?? KING).slice(least), shadow: 1 }))
+  const herd = new Herd(kinds, records, of, 4, (read) => read(3), (view) => { const m = paint(light, view); return kinds.map(() => [m]) })
+  herd.group.name = 'figures'
+  return herd
+}

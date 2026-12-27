@@ -148,7 +148,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   await settled(parked.herd.group, driving.herd.group)
   diary?.note('building the landmarks')
   const landmarks = await buildLandmarks(city, light, facades.made, things, (x, z) => floor.at(x, z)), beyond = await around_
-  stow(landmarks.herd.data)
+  stow(landmarks.herd.data, landmarks.figures.data)
   await settled(landmarks.group, beyond)
   let lamps: Promise<Lit> | null = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
   diary?.note('bringing the people')
@@ -279,7 +279,7 @@ export async function start(title: Title, diary: Diary | null = null) {
     if (query.has('fly')) { flight.at(Number(query.get('fly')), camera); flight = null; mode = 'still' }
   }
 
-  const herds = [facades.herd, landmarks.herd, trees.herd, props.herd, parked.herd, driving.herd, people.herd]
+  const herds = [facades.herd, landmarks.herd, landmarks.figures, trees.herd, props.herd, parked.herd, driving.herd, people.herd]
   const middle = () => (mode === 'ride' ? bike : camera.position), focus = new Focus(middle()), nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
   /** Brings traffic and people to where one is now, but nobody onto the landing spot. */
   const fill = () => {
