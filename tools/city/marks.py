@@ -137,7 +137,7 @@ SLOT = Polygon([(676.5, -37.4), (673, -20.7), (665.1, -22.4), (667.6, -34.8)])
 HALL = Polygon([(631.2, -14.6), (624.3, -18.4), (618.6, -37.5), (622.6, -44.3), (641.6, -49.9), (648.5, -46.1), (654, -27), (650.2, -20.1)])
 MASSES["banco"] = [("opera", 16.5, BANK.buffer(-1.45, join_style=2).difference(BANK.buffer(-6, join_style=2))), ("opera", 23.3, BANK.buffer(-4.25, join_style=2).difference(unary_union([YARD, SLOT, HALL]))), ("opera", 21.5, HALL), ("opera", 22.5, Polygon([(624, 23.6), (626.8, 14.5), (638.3, 10.7), (649.4, 13.9), (650.7, 19.5), (647.8, 32), (632.3, 28.6)]))]
 # The Prado Museum (src/city/prado/museum), in its own axes: along its front from north to south, and outwards. The two blocks with the porch and the round hall between the arms of the northern one, the long gallery with
-# its lower colonnade before it, the block of the portico, the apse, the wings behind; last the two small houses, the stairs, and the box garden over the new halls.
+# its lower colonnade before it, the block of the portico, the apse, the wings behind; last the two small houses, the terrace and the landings of the stairs, and the box garden over the new halls.
 prado = local(844.2, 489, -.9876, .1568)
 ROUNDED = [(-9.9, -25), (9.9, -25)] + [(9.9 * math.cos(math.radians(a)), -45.8 - 9.9 * math.sin(math.radians(a))) for a in range(0, 181, 12)]
 MASSES["prado"] = [
@@ -147,7 +147,7 @@ MASSES["prado"] = [
     ("opera", 17.4, prado(*ROUNDED)), ("opera", 12, prado(*rect(-17.6, 17.6, -50.6, -25))),
     ("opera", 15.4, prado(*rect(-58.2, -17.2, -58.6, -25))), ("opera", 15.4, prado(*rect(16.9, 57.4, -58.6, -25))),
     ("opera", 8.8, prado((-100.4, -50.2), (-100.4, -55.8), (-98, -58.4), (-76.9, -58.6), (-77.1, -50.1))), ("opera", 8.8, prado((76, -50.7), (76, -59), (97.2, -59.1), (99.8, -56.1), (99.8, -50.8))),
-    ("opera", 6.8, prado(*rect(-106.5, -91, -29.2, -11.6))), ("opera", 4, unary_union([prado(*rect(-106.5, -99, -39.4, -1.4)), prado(*rect(-110, -105, -7.2, -1.4)), prado(*rect(-110, -105, -39.4, -33.6))])),
+    ("opera", 6.8, prado(*rect(-106.5, -91, -27.1, -13.5))), ("opera", 3.4, prado(*rect(-106.5, -99, -39.2, -1.4))),
     ("opera", 6.1, prado((-51.6, -64.7), (62.4, -64.7), (62.4, -72.6), (24, -78.4), (-51.6, -85.6))),
 ]
 for house, parts in MASSES.items():
