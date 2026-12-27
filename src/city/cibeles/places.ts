@@ -18,3 +18,12 @@ export const BEDS = { flower: [[777.5, -118.6], [754, -126.8], [861, -147]], row
 export const PALE = [[720, -139], [748, -150], [690, -131], [770, -153], [736.6, -123.1], [818.5, -145.5]] as const
 /** The strip of pavement between the two roads of the Calle de Alcalá. */
 export const STRIP: readonly Spot[] = [[728, -121], [700, -116.7], [686, -113.4], [657, -106.3], [616, -96.2]]
+/** Tall lamps with six arms, each on the pavement nearest to where the street map has it. */
+export const MASTS: readonly Spot[] = [[801.8, -90.3], [785.3, -93.8], [764.6, -95.9], [826.6, -80.9], [749.9, -119.6]]
+/** The flame for the dead of the pandemic, on its island. */
+export const FLAME = { x: 738.4, z: -123.1 } as const
+/** Two children with a vase on the Paseo del Prado, who look up towards the fountain; the shafts of two old columns beside them. */
+export const CHILDREN = { x: 814.5, z: -49.4, turn: Math.PI - 0.12 } as const
+export const SHAFTS: readonly Spot[] = [[809.6, -46.6], [819.2, -45.4]]
+/** The great lantern with four smaller ones on its arms, by the corner of the bank. */
+export const LANTERN = { x: 708, z: -101 } as const

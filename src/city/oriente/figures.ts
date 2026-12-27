@@ -33,7 +33,7 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // About Cervantes, from the pack of the Plaza de España.
   'cervantes', 'quixote', 'sancho', 'dulcinea', 'aldonza', 'literature', 'resting', 'warrior', 'gypsy', 'rogues', 'helm', 'plume', 'jar', 'arms', 'nymph',
   // Of the Plaza de Cibeles.
-  'cybele', 'strider_a', 'strider_b', 'wheel', 'car', 'putti', 'mound'] as const
+  'cybele', 'strider_a', 'strider_b', 'wheel', 'car', 'putti', 'mound', 'vasekids'] as const
 /** Where they are kept. */
 export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening. */
@@ -43,7 +43,7 @@ export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; 
 const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260], glory: [15, 46, 420], fray_a: [14, 42, 300], fray_b: [14, 42, 300], bust: [9, 28, 220], reaching: [9, 28, 220],
   cervantes: [28, 85, 700], quixote: [26, 80, 600], sancho: [26, 80, 600], dulcinea: [18, 55, 450], aldonza: [18, 55, 450], literature: [18, 55, 450], resting: [16, 50, 400], warrior: [16, 50, 400], gypsy: [24, 75, 500], rogues: [24, 75, 500], helm: [16, 70, 700], plume: [16, 70, 700], jar: [16, 70, 700], nymph: [16, 70, 500], arms: [10, 40, 400],
   // One rides round them at sixteen metres and more.
-  cybele: [32, 90, 700], strider_a: [30, 85, 650], strider_b: [30, 85, 650], wheel: [26, 75, 500], car: [28, 80, 700], putti: [28, 80, 600], mound: [32, 95, 700] }
+  cybele: [32, 90, 700], strider_a: [30, 85, 650], strider_b: [30, 85, 650], wheel: [26, 75, 500], car: [28, 80, 700], putti: [28, 80, 600], mound: [32, 95, 700], vasekids: [16, 50, 350] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */

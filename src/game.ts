@@ -16,7 +16,6 @@ import { mayor } from './city/mayor'
 import { cibeles } from './city/cibeles'
 import { espana } from './city/espana'
 import { hemmed } from './city/espana/beds'
-import { POLE } from './city/espana/pieces'
 import { Planting } from './city/espana/planting'
 import { buildFlags } from './city/flag'
 import { below } from './city/espana/tunnel'
@@ -136,7 +135,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))
 
   // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol, the Plaza Mayor and the Plaza de Oriente.
-  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles]
+  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles((x, z) => city.land.at(x, z))]
   /** What is built goes to the graphics card now. A phone waits until it has arrived before more is built: it has no room for everything at once. */
   const settled = async (...parts: THREE.Object3D[]) => { parts.forEach(unburden); if (small) await arrived(renderer) }
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
@@ -165,7 +164,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   await settled(people.herd.group)
   const wear = buildWear(city, floor, light)
   const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light, hemmed(city.town.beds)), planting = new Planting(city.town.beds, floor, light), sprigs = new Sprigs(landmarks.clipped, light, 260, 7000), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
-  const flags = buildFlags([{ x: POLE.x, y: floor.at(POLE.x, POLE.z) + POLE.high - 0.25, z: POLE.z, way: [-0.8, 0.6], long: 4.1 }], light)
+  const flags = buildFlags(things.flatMap((t) => t.flags?.((x, z) => floor.at(x, z)) ?? []), light)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
   scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, paint, wear, landmarks.group, flags, beyond)

@@ -18,8 +18,8 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 ## Tasks
 
 - [x] T1 (S2, S8) The floor: pool, islands, beds and trees in the city data. Inline. Commit 3fdd518; RED 10 of 11 failing before the rebuild, GREEN 11 of 11.
-- [ ] T2 (S1, S8) The fountain with its figures and its water. Inline.
-- [ ] T3 (S2, S7, S8) Flowers, cones, flags, lamps, metro, children with the vase, memorial. Inline.
+- [x] T2 (S1, S8) The fountain with its figures and its water. Inline. Commit 6a863a8; `tests/cybele.test.ts` 5 of 5.
+- [x] T3 (S2, S7, S8) Flowers, cones, flags, lamps, metro, children with the vase, memorial. Inline. Commit: the one after 6a863a8; full suite 890 of 890.
 - [ ] T4 (S3, S8) The Palacio de Linares. Inline.
 - [ ] T5 (S4, S8) The wall and the garden of Buenavista, and its palace. Inline.
 - [ ] T6 (S5, S8) The front of the Palacio de Cibeles. Inline.
@@ -33,3 +33,4 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - L3 (2026-12-27) Measured in the picture from the air and in a photograph from the tower of the palace, whose camera was fitted to the map (rim of the pool within 0.6 m): middle of the fountain (801.2, -131.6), pool to 14.8 m, lower drum to 11.9 m, upper drum to 10.3 m, bed of flowers to 16.6 m, jets at (799.8, -136.8) and (802.0, -125.6) about 7 m high, flagpoles and cones on a ring of 15.8 m. The street map gives the whole monument 8 m.
 - L4 (2026-12-27) Forecast: about 2,500 authored lines, one pull request on the user's word, as in the rounds before.
 - 2026-12-27 T1: the street north of the fountain has four lanes, not the five of the street map: with five its inner lane ran over the flowers. Beds of flowers are planted with pansies of their own shape. The plots of the Palacio de Linares and of Buenavista are cut out of the drawn houses and wait as plain masses for T4 and T5.
+- 2026-12-27 T3: photographs show the ten poles with the flag of the country, so all ten fly it; all flags of the city are one mesh now. The way down to the metro (Banco de España) stands where the street map has it, as those of the other squares. The flame of the memorial is a plain bowl of black steel, its inscription is not copied.
