@@ -79,7 +79,7 @@ const ELM: Spec = { high: 11.8, clear: 3.6, wide: 3.9, lean: 1, trunk: 0.17, lim
 const ACACIA: Spec = { high: 10.2, clear: 3.4, wide: 3.7, lean: 1.1, trunk: 0.14, limbs: 4, branches: 4, twigs: 4, sprays: 8, card: 0.88, sheet: 2, belly: 0.62, shape: 'crown', bark: S.bark }
 const CYPRESS: Spec = { high: 11, clear: 0.7, wide: 1.25, lean: 0, trunk: 0.16, limbs: 9, branches: 3, twigs: 2, sprays: 9, card: 0.75, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true }
 const OAK: Spec = { high: 8.6, clear: 2.6, wide: 3.6, lean: 0.3, trunk: 0.2, limbs: 6, branches: 4, twigs: 4, sprays: 9, card: 0.78, sheet: 4, belly: 0.5, shape: 'crown', bark: S.bark, evergreen: true }
-const MAGNOLIA: Spec = { high: 9, clear: 0.95, wide: 4.6, lean: 0, trunk: 0.19, limbs: 12, branches: 5, twigs: 4, sprays: 10, card: 0.92, sheet: 4, belly: 0.34, shape: 'crown', bark: S.plane, evergreen: true, stems: 4, rusty: true }
+const MAGNOLIA: Spec = { high: 9, clear: 0.95, wide: 4.6, lean: 0, trunk: 0.19, limbs: 12, branches: 5, twigs: 4, sprays: 7, card: 1.02, sheet: 4, belly: 0.34, shape: 'crown', bark: S.plane, evergreen: true, stems: 4, rusty: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -238,7 +238,8 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
   sheet.generateMipmaps = true
   sheet.minFilter = THREE.LinearMipmapLinearFilter
 
-  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: [38, 92, 5000], shadow: 1 }))
+  // A crown of several stems has three times the leaves of a plane and hides most of them: it is simplified sooner.
+  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: spec.stems ? [26, 62, 5000] : [38, 92, 5000], shadow: 1 }))
 
   const avenue = new Set<string>()
   for (const s of city.town.streets) if (AVENUES.includes(city.town.names[s.n])) for (const [x, z] of s.c) avenue.add(`${Math.round(x / 40)},${Math.round(z / 40)}`)
