@@ -155,10 +155,16 @@ def material(m):
                 glow=m.get("extensions", {}).get("KHR_materials_emissive_strength", {}).get("emissiveStrength", 1) if sum(glow) > 0 else 0)
 
 
+# Drawn in Blender once, and since then shaped finer by tools/figures.
+REPLACED = {"king", "oriente"}
+
+
 def models(source, target, grain=1 / 1024):
     """All things of a file in one list of corners, in the order in which the triangles ask for them."""
     export, things, at, normal, shade, made_of, faces, first = Export(source), [], [], [], [], [], [], 0
     for name, meshes in export.placed():
+        if name in REPLACED:
+            continue
         p, n, s, k, f, many = [], [], [], [], [], 0
         for m, mesh in meshes:
             for part in mesh["primitives"]:

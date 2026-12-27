@@ -61,20 +61,13 @@ const PINS: { roof: number; x: number; z: number; turn: number }[] = [
   ...[-29.7, 29.7].flatMap((x) => [-0.6, -5, -39.2].map((o) => ({ roof: PART.espana, ...SPAIN(x, o) }))),
   ...[-35.2, 35.2].flatMap((x) => [-6.8, -33.2].map((o) => ({ roof: PART.espanaSide, ...SPAIN(x, o) }))),
 ]
-const EAST = facing(1, 0.05), NORTH = facing(0.05, -1), SOUTH = facing(-0.05, 1)
-/** Kings of stone, made for the cornice of the palace and too heavy for it, in the Plaza de Oriente and the Sabatini gardens. */
-export const KINGS: [number, number, number][] = [
-  ...[[-788.9, -93.7], [-780.7, -93], [-798.1, -94.5], [-827.1, -97], [-821.7, -96.4], [-853.7, -99.4], [-877.3, -101.3], [-870.8, -100.6], [-846.9, -98.6]].map(([x, z]) => [x, z, SOUTH] as [number, number, number]),
-  ...[[-887.3, 22.5], [-879.9, 23.2], [-859.7, 25.1], [-855.2, 25.5], [-837.9, 27.1], [-832.7, 27.4], [-818.1, 29.1], [-807.8, 29.9], [-799.3, 30.6]].map(([x, z]) => [x, z, NORTH] as [number, number, number]),
-  [-965, -205.9, SOUTH], [-991.9, -208.3, SOUTH], [-993.4, -189.5, NORTH], [-966.8, -186.6, EAST],
-]
 /** The railing before the Plaza de la Armería, and how high the lanterns on its pillars hang. */
 const LANTERN = 6
 const RAILS: [number, number, number, number][] = [[-957.5, 162.3, -1065.5, 153.2]]
 /** What stands on the ground: from x to x, half the depth, 1 for round. The gate is open between its piers. */
 const FEET: Record<string, [number, number, number, number][]> = {
   alcala: [[-24.4, -21.45, 3.6, 0], [-17.75, -12.35, 4.3, 0], [-6.85, -2.75, 4.6, 0], [2.75, 6.85, 4.6, 0], [12.35, 17.75, 4.3, 0], [21.45, 24.4, 3.6, 0]],
-  cibeles: [[-5.2, 5.2, 7.4, 1]], neptuno: [[-7.7, 7.7, 7.7, 1]], carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], king: [[-0.95, 0.95, 0.95, 0]], cib_front: [[-7.4, 7.4, 4.2, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
+  cibeles: [[-5.2, 5.2, 7.4, 1]], neptuno: [[-7.7, 7.7, 7.7, 1]], carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], cib_front: [[-7.4, 7.4, 4.2, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
 }
 
 /** Small round posts along the outline, for wheels and feet alike. */
@@ -207,7 +200,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
     }
     block(name, x, z, turn)
   }
-  // The great houses, bay by bay, then the railings and the kings.
+  // The great houses, bay by bay, then the railings.
   const fronts = straightened(made.dressed)
   for (const d of fronts) if (d.kit.ground) {
     const long = Math.hypot(d.x1 - d.x0, d.z1 - d.z0), nx = (d.z1 - d.z0) / long, nz = -(d.x1 - d.x0) / long
@@ -228,7 +221,6 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   for (const p of PINS) small.push(stand(shapes.get('esp_pin')!, p.x, roofs.get(p.roof)!, p.z, p.turn))
   // The glass over the passage of the Palacio de Cibeles.
   for (let z = -136; z < -14; z += 5) small.push(stand(shapes.get('cib_glass')!, 929.8, floors.get(PART.cibWing)! + 1.2, z, 0))
-  for (const [x, z, turn] of KINGS) { small.push(stand(shapes.get('king')!, x, city.land.at(x, z) + KERB, z, turn)); block('king', x, z, turn) }
   const { kinds, records, of, stride } = stock([[pieces, 120], [small, 160]])
   const herd = new Herd(kinds, records, of, stride, (read) => read(3), (view) => { const m = bays(light, view); return kinds.map(() => [m]) })
   group.add(herd.group)
