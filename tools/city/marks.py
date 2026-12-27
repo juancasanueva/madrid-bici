@@ -42,7 +42,9 @@ for name, x, z, dx, dz, plan, cut in PLANS:
     shape = turned(x, z, dx, dz, plan)
     out.append(dict(name=name, x=x, z=z, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], cut=cut))
 # Small works of the records that stand where a model does: the platform in the pool of Debod, a sentry box on the steps of the Congress.
-out += [dict(name="pool", x=-1247, z=-681, r=34, solid=False, cut=True), dict(name="box", x=508.5, z=239, r=4, solid=False)]
+out += [dict(name="pool", x=-1247, z=-681, r=34, solid=False, cut=True), dict(name="box", x=508.5, z=239, r=4, solid=False),
+        # The lift of the car park under the Plaza de Oriente, built by the game.
+        dict(name="lift", x=-770.2, z=10.4, r=4, solid=False)]
 
 
 # Great houses drawn by hand in a few clear blocks, where the cadastre splits them into dozens: (part, metres up to the roof, outline).

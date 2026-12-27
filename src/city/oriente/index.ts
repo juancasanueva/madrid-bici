@@ -1,7 +1,13 @@
 /** What stands in the Plaza de Oriente and nowhere else. */
+import { small } from '../../core/small'
 import type { Thing } from '../thing'
+import { basins } from './basins'
+import { benches } from './benches'
+import { curve, pansies } from './curve'
 import { garden } from './garden'
 import { kings } from './kings'
+import { lamps } from './lamps'
 import { monument } from './monument'
+import { ways } from './ways'
 
-export const oriente: Thing[] = [...garden, monument, kings]
+export const oriente: Thing[] = [...garden, monument, kings, basins, benches, ...lamps, curve, pansies(small ? 300 : 1500), ways]

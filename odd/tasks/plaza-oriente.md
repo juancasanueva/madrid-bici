@@ -18,11 +18,11 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 
 ## Tasks
 
-- [ ] T1 (S4, S9) The floor: sand, slabs, bands in the city data and the ground shader. Inline.
-- [ ] T2 (S1, S9) Hedges, scrolls, drums; what they are made of. Inline.
-- [ ] T3 (S1, S7, S9) Trees: magnolias, round trees of the outer beds, planes of the side gardens. Inline.
-- [ ] T4 (S2, S9) The monument. Inline.
-- [ ] T5 (S3, S9) The kings. Inline.
+- [x] T1 (S4, S9) The floor: sand, slabs, bands in the city data and the ground shader. Inline. e18b1ed.
+- [x] T2 (S1, S9) Hedges, scrolls, drums; what they are made of. Inline. 5915556.
+- [x] T3 (S1, S7, S9) Trees: magnolias, round trees of the outer beds, planes of the side gardens. Inline. 6cbb420.
+- [x] T4 (S2, S9) The monument. Inline. 241b642.
+- [x] T5 (S3, S9) The kings. Inline. bca628e.
 - [ ] T6 (S5, S6, S9) The curve before the opera, lamps, benches, small fountains. Inline.
 - [ ] T7 (S7, S9) Side gardens with their monuments. Inline.
 - [ ] T8 (S8) Opera, palace, houses. Inline.
@@ -33,3 +33,4 @@ Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes
 - L1 2026-12-27, verbatim: "I want to improve the Plaza de Oriente, like we did for plaza mayor, with full details."
 - L2 Before: flat lawns on slabs, one block of stone with a small rider, kings like cones, plain iron benches, few trees, no hedges at all.
 - L3 Measured: the axes of the garden are turned by 0.0912 (5.2 degrees) against the map, origin at the monument (-820.2, -33). In them, u to the opera and w to the south, metres: beds from -50 to -15.5, -10 to 9.5, 14.5 to about 45, each from 15 to 35 on both sides of the middle; the seventh from 29 to 49 between -11 and 11; the basins an oval of 25.5 x 18; the band of slabs from w -4 to 4.
+- L4 T4 and T5: the figures (six kings, horse, lion, two river gods, mask, reliefs, frieze, trophy) are shaped from distance formulas in `tools/figures` (numpy, marching cubes), kept in three forms each, 2.2 MB packed; a phone leaves out the finest. The old models of the monument and of the king left the landmarks file (2.39 to 2.25 MB). Compared with photographs by day: they match closely. Risk by the assessment: medium, no review due.

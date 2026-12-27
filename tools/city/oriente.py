@@ -72,10 +72,10 @@ OPERA = unary_union([ring(CURVE, 90, 63), oblong(41, -62, 60, -36), oblong(39, 3
 OVAL = laid([(14.9 * math.cos(a), 10.4 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 73)[:-1]])
 SQUARE = unary_union([BAILEN, OPERA, WAY, PLATFORM, OVAL]).difference(unary_union([EARTH, GREENS])).buffer(0)
 SAND = unary_union([GARDEN, SIDES]).difference(unary_union([SQUARE, EARTH])).buffer(0)
-# Water: two halves of an oval with the monument on its platform between them, and two small basins with four arms.
+# Water: two halves of an oval with the monument on its platform between them, and two small basins with eight sides.
 HALF = [(13.3 * math.cos(a), 8.9 * math.sin(a)) for a in np.linspace(-1, 1, 41) * math.acos(4.5 / 13.3)]
-ARMS = [(2.05, -1.1), (2.05, 1.1), (1.25, 1.25), (1.1, 2.05), (-1.1, 2.05), (-1.25, 1.25), (-2.05, 1.1), (-2.05, -1.1), (-1.25, -1.25), (-1.1, -2.05), (1.1, -2.05), (1.25, -1.25)]
-BASINS = [laid(HALF), laid([(-u, w) for u, w in HALF[::-1]]), *[laid([(-32.9 + u, middle + w) for u, w in ARMS]) for middle in (-25.3, 24.6)]]
+EIGHT = [(1.7 / math.cos(math.pi / 8) * math.cos((k + 0.5) * math.pi / 4), 1.7 / math.cos(math.pi / 8) * math.sin((k + 0.5) * math.pi / 4)) for k in range(8)]
+BASINS = [laid(HALF), laid([(-u, w) for u, w in HALF[::-1]]), *[laid([(-32.9 + u, middle + w) for u, w in EIGHT]) for middle in (-25.3, 24.6)]]
 WATER = unary_union(BASINS)
 GROUND = unary_union([SQUARE, SAND, EARTH, LAWNS, WOODS, GREENS]).buffer(0.02)
 
