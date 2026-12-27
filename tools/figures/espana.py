@@ -444,6 +444,32 @@ def resting(warrior=False):
     return c
 
 
+def nymph():
+    """One of the two that kneel on the rim of the fountain of the birth of water: wrapped in a wet dress, a shell in her hands, her eyes on the water that runs from it."""
+    p = Person(cell=0.0086, low=(-0.5, -0.06, -0.5), high=(0.5, 1.28, 0.66), pelvis=(0, 0.33, -0.1), waist=(0, 0.5, -0.06), chest=(0, 0.72, 0.0), neck=(0, 0.885, 0.03), head=(0.0, 1.035, 0.09), hipR=(-0.1, 0.31, -0.08), hipL=(0.1, 0.31, -0.08),
+               kneeR=(-0.14, 0.1, 0.36), kneeL=(0.13, 0.12, 0.38), footR=(-0.11, 0.07, -0.26), footL=(0.12, 0.07, -0.24), shoulderR=(-0.185, 0.83, 0.02), shoulderL=(0.185, 0.83, 0.02),
+               elbowR=(-0.27, 0.58, 0.12), elbowL=(0.27, 0.6, 0.12), handR=(-0.13, 0.47, 0.38), handL=(0.15, 0.49, 0.38))
+    c = p.c
+    p.body(full=0.95).robe(0.855, 0.015, ((0, 0.165), (0.42, 0.135), (0.66, 0.2), (1, 0.265)), ((0, 0.11), (0.42, 0.115), (0.62, 0.21), (0.8, 0.33), (1, 0.37)), 14, 15, (0.0, 0.012, 0.03, 0.045), front=0.06)
+    for s in (-1, 1):
+        c.ball(p.j["chest"] + (0.08 * s, 0.02, 0.09), (0.072, 0.07, 0.07), 0.045)
+        # Her thighs under the cloth.
+        c.limb((0.095 * s, 0.31, -0.04), (0.125 * s, 0.13, 0.33), 0.115, 0.098, 0.1)
+    p.pull((0.35, 0.95, 0), 0.05, 0.008, (-0.17, 0.46, 0.02), (0.17, 0.8, 0.3), 14)
+    p.arm("R", None, ((0.2, 0.9, 0.1), (0.6, 0.05, 0.7)), 0.92).arm("L", None, ((-0.2, 0.9, 0.1), (-0.6, 0.05, 0.7)), 0.92)
+
+    def shell(x, y, z):
+        a, r = np.arctan2(x, z + 0.17), np.hypot(x, z + 0.17)
+        rib = 0.007 * np.cos(a * 17)
+        up = y + 0.05 - 1.5 * (r - 0.17) ** 2 - rib * np.clip(r * 5, 0, 1)
+        return np.maximum(np.maximum(np.abs(up) - 0.013, r - 0.34 - 0.012 * np.cos(a * 17)), np.abs(a) - 1.02) * 0.7
+    with c.within(rot(0, 0.2), (0.01, 0.55, 0.42)):
+        c.put(shell, (-0.34, -0.12, -0.2), (0.34, 0.16, 0.24), 0.008)
+    c.line([(-0.12, 0.86, 0.09), (-0.02, 0.8, 0.13), (0.1, 0.86, 0.1)], 0.018, 0.01)
+    p.face(0.06, 0.5, hair="neck", seed=14, size=0.95)
+    return c
+
+
 def crowd(who, seed, low, high, cell=0.0112, ledge=0.3):
     """A group on one ledge: each told by a function that gets its place and builds itself."""
     c = Clay(low, high, cell)
@@ -643,7 +669,7 @@ def arms():
 FIGURES = {
     "cervantes": (cervantes, 2.62, (44000, 10000, 1800)), "quixote": (quixote, 1.68, (56000, 14000, 2600)), "sancho": (sancho, 1.45, (46000, 11000, 2200)), "dulcinea": (dulcinea, 1.72, (26000, 6000, 1200)), "aldonza": (aldonza, 1.72, (28000, 6400, 1200)),
     "literature": (literature, 1.78, (26000, 6000, 1200)), "resting": (resting, 1.3, (20000, 5000, 1000)), "warrior": (lambda: resting(True), 1.3, (22000, 5200, 1000)), "gypsy": (gypsy, 1.72, (52000, 13000, 2600)), "rogues": (rogues, 1.72, (52000, 13000, 2600)),
-    "helm": (lambda: part("helm"), 2.05, (18000, 4600, 1100)), "plume": (lambda: part("plume"), 2.05, (18000, 4600, 1100)), "jar": (lambda: part("jar"), 2.05, (18000, 4600, 1100)), "arms": (arms, 1.0, (9000, 2400, 300)),
+    "helm": (lambda: part("helm"), 2.05, (18000, 4600, 1100)), "plume": (lambda: part("plume"), 2.05, (18000, 4600, 1100)), "jar": (lambda: part("jar"), 2.05, (18000, 4600, 1100)), "arms": (arms, 1.0, (9000, 2400, 300)), "nymph": (nymph, 1.22, (22000, 5200, 1000)),
 }
 
 if __name__ == "__main__":

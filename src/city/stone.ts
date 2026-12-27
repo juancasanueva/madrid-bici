@@ -6,7 +6,7 @@ import { evening } from '../light/hour'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import { dot, abs, attribute, cameraPosition, cos, finding, flat, float, floor as down, Fn, fract, frontFacing, fwidth, max, mix, mod, normalGeometry, normalize, normalWorldGeometry, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, time, uniform, varying, vec2, vec3, type Node } from '../look/tsl'
-import { dice, noise, ripples } from './ground'
+import { dice, noise, ripples, stones } from './ground'
 import { GLASS } from './kits'
 import { FREE, LEDGE, STUFF, THIN } from './shape'
 
@@ -48,6 +48,9 @@ function surface(light: Light, n: Node, other_?: Node) {
     const swept = noise(vec2(laid.x.mul(0.9).add(laid.y.mul(1.2)).add(wander.x.mul(0.35)), laid.y.mul(0.6).sub(laid.x.mul(0.3)).add(wander.y.mul(0.3))).mul(vec2(4.2, 1.1))).mul(0.42).add(noise(laid.mul(vec2(9, 5))).mul(0.16)).add(noise(laid.mul(vec2(0.6, 1.1)).add(wander.mul(0.3))).mul(0.22)).add(noise(laid.mul(0.17).add(5)).mul(0.2)), greens = smoothstep(0.3, 0.72, swept.add(hue.sub(0.5).mul(near.mul(0.42).add(0.1))))
     const glazed = mix(tone, tone.mul(mix(vec3(0.42, 0.72, 0.52), vec3(0.17, 0.46, 0.27), hue.mul(near).add(float(1).sub(near).mul(0.5)))), greens.mul(0.85)).mul(mix(1, hue.mul(0.3).add(0.85), near)).mul(coarse.mul(0.16).add(0.92))
     colour.assign(mix(colour, mix(glazed, vec3(0.44, 0.45, 0.41), seam), shards))
+    // Setts of grey granite, a finger's breadth of water over them.
+    const setts = is(STUFF.setts), sett = stones(at.xz.add(noise(at.xz.mul(1.3)).mul(0.12)).add(noise(at.xz.mul(7)).mul(0.022)), 0.13, 0.12, 0.009)
+    colour.assign(mix(colour, tone.mul(dice(sett.cell).mul(0.55).add(0.72)).mul(mix(1, 0.34, sett.joint)).mul(coarse.mul(0.3).add(0.8)), setts))
     // Rain leaves the bronze green where it runs.
     const metal = step(0.3, feel.y).mul(step(feel.y, 0.9))
     colour.assign(mix(colour, vec3(0.11, 0.17, 0.13), metal.mul(smoothstep(0.45, 0.85, fine)).mul(smoothstep(-0.2, 0.7, n.y)).mul(0.6)))
@@ -58,7 +61,7 @@ function surface(light: Light, n: Node, other_?: Node) {
     const cloth = mix(vec3(0.03, 0.032, 0.036), vec3(0.4, 0.38, 0.33).mul(folds), drawn), inside = mix(cloth, vec3(0.44, 0.42, 0.37).mul(slats), blind)
     colour.assign(mix(colour, inside, pane))
     const lamp = step(mix(0.88, 0.62, evening), fract(own.mul(57.9))).mul(mix(0.35, 1, max(drawn, blind))).mul(mix(1, 0.55, v)).mul(pane)
-    const wave = ripples(at.xz, cameraPosition.sub(at).length()).mul(water)
+    const wave = ripples(at.xz, cameraPosition.sub(at).length()).mul(water.add(setts.mul(0.8)))
     const relief = look.rough(S.concrete, flat_.div(1.9)).xy.mul(solid).mul(0.35)
     const worn = vec2(smoothstep(0.485, 0.5, edge.x).mul(e.x.sign()).mul(0.5), smoothstep(0.47, 0.5, edge.y).mul(e.y.sign()).mul(0.5)).mul(stone).mul(upright).mul(sharp)
     // After sunset lamps at the foot of the walls shine up: never on what looks to the sky.

@@ -17,12 +17,12 @@ export function outwards(line: Spot[], closed = true): Spot[] {
   })
 }
 
-/** Goes round an outline: `form` from below upwards, metres out from it, and up. Bends are drawn smooth, edges sharp, both ways. */
-export function run(s: Shape, line: Spot[], form: readonly (readonly [number, number])[], what: Paint, closed = true) {
+/** Goes round an outline: `form` from below upwards, metres out from it, and up. Bends are drawn smooth, edges sharp, both ways. lift: how much higher it lies there, where it follows the ground. */
+export function run(s: Shape, line: Spot[], form: readonly (readonly [number, number])[], what: Paint, closed = true, lift: (u: number, w: number) => number = () => 0) {
   const n = line.length, out = outwards(line, closed), many = closed ? n : n - 1, on = (i: number) => way(line[i % n], line[(i + 1) % n])
   /** Which way a piece of the section looks: out, and up. */
   const face = form.slice(1).map((b, k): Spot => { const a = form[k], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, (a[0] - b[0]) / l] })
-  const at = (i: number, [o, v]: readonly [number, number]): P3 => [line[i % n][0] + out[i % n][0] * o, v, line[i % n][1] + out[i % n][1] * o]
+  const at = (i: number, [o, v]: readonly [number, number]): P3 => { const u = line[i % n][0] + out[i % n][0] * o, w = line[i % n][1] + out[i % n][1] * o; return [u, v + lift(u, w), w] }
   for (let i = 0; i < many; i++) {
     const own = on(i), left = closed || i > 0 ? mean(on(i + n - 1), own) : own, right = closed || i + 1 < many ? mean(on(i + 1), own) : own
     for (let k = 0; k + 1 < form.length; k++) {
