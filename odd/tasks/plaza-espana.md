@@ -1,0 +1,33 @@
+# A richer Plaza de España
+
+Objective: build the Plaza de España after photographs, as was done with the Puerta del Sol, the Plaza Mayor and the Plaza de Oriente. Branch `feat/plaza-espana` from `main` (`17d258f`). Delivery: single-pr, one pull request for the round.
+Tests: `npx vitest run`, `npm run check`, `npm run build`; pictures with `tools/shot.mjs` against the dev server on port 5217; memory with `tools/weigh.mjs`.
+Places come from `data/raw/osm.json` and the picture from the air (PNOA), shapes from photographs (only looked at, nothing copied into the game).
+
+## Specs
+
+- S1 "like we did for Playa Mayor, Plaza de Oriente": the floor. The great circle with its bands of red cobbles in arcs, slabs with joints in zigzag, the ring of brick, the sunken oval; slabs and sand on the ways between the beds, the paths for bicycles; the ground as open or green as it is.
+- S2 "like we did for Playa Mayor, Plaza de Oriente": the green. Every bed in its place with its edge of white stone, lawns and shrubs, the old planes with sand under them, the great pine on its round lawn, cypresses, young trees.
+- S3 "like we did for Playa Mayor, Plaza de Oriente": the monument to Cervantes. The tapering tower with its cornice, the globe with the five parts of the world, Cervantes on his round pedestal, Don Quixote and Sancho in bronze, Aldonza and Dulcinea, Rinconete and Cortadillo, the little gypsy, Literature over the fountain with its bowls.
+- S4 "improve the Plaza de España": what stands on it. The café like a green whale with round skylights, the way down to the metro and its lift, tall masts of rusty steel with spotlights, lamps, wooden seats on the edges, three sculptures of steel loops, the flag, stairs and skylights over what lies below, the playground.
+- S5 "improve the Plaza de España": the two other fountains, the cloud of pale marble before the Sabatini gardens and the bronze shell with its nymphs before the church.
+- S6 "improve the Plaza de España": the mouth of the tunnel on the Cuesta de San Vicente, where the road ends in a bank of grass today.
+- S7 "improve the Plaza de España": what closes the view. The Real Compañía Asturiana de Minas (brick, white stone, slate, two domed corners), the Casa Gallardo, the church of Santa Teresa, the white hotel; the Edificio España and the Torre de Madrid stay as they are.
+- S8 Assumptions, from standing rules: no real trademarks or shop names; openly licensed sources only, credited; nobody rides or walks through beds, walls, statues or basins; 60 pictures a second on the PC; phones stay within the memory they have (about 860 MB at the peak before this work) and get a lighter version where needed; the light is baked anew; pictures and README.
+
+## Tasks
+
+- [ ] T1 (S1, S2, S8) The floor and the trees: shapes in the city data, the pattern in the ground shader. Inline.
+- [ ] T2 (S2, S4, S8) The edges of the beds, shrubs and flowers, seats on the edges, masts and lamps. Inline.
+- [ ] T3 (S3, S8) The monument with its figures and its fountain. Inline.
+- [ ] T4 (S4, S8) Café, metro, lift, sculptures, flag, stairs, skylights, playground. Inline.
+- [ ] T5 (S5, S8) The marble cloud and the bronze shell. Inline.
+- [ ] T6 (S6, S8) The tunnel mouth. Inline.
+- [ ] T7 (S7, S8) The houses around. Inline.
+- [ ] T8 (S8) Light, people, pace, memory, comparison with photographs, README. Inline.
+
+## Log
+
+- L1 2026-12-27, verbatim: "lets improve the Plaza de España like we did for Playa Mayor, Plaza de Oriente."
+- L2 Before: lawns with blots of sand over the whole square, a plain obelisk with two small riders, a flat box for the café, no beds, no masts; the road of the Cuesta de San Vicente ends in a bank of grass with cars standing in it; the Real Compañía Asturiana is a glass box, the Casa Gallardo and the church are plain houses.
+- L3 Measured, metres on the map: a photograph from the tower was laid flat on the ground (camera solved from the corners of the beds, fits the street map to a metre). The ring: centre (-816.5, -601.7), inner edge 35.9, outer light band 38.3. The arcs share one centre (-867.4, -485.9): solid bands every 10 m from 104.2 to 154.4, light bands 3 m nearer to it. The ground falls about six metres from the Gran Vía to the south-west.
