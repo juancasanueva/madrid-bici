@@ -71,6 +71,8 @@ export interface Spec {
   evergreen?: boolean
   /** Stems that leave the ground together, one if left out. */
   stems?: number
+  /** Limbs that leave a trunk as tall as the tree all the way up and reach out level, their leaves in flat layers. */
+  shelves?: boolean
   /** Leaves with undersides like rust, some turned over. */
   rusty?: boolean
 }
@@ -82,6 +84,8 @@ const OAK: Spec = { high: 8.6, clear: 2.6, wide: 3.6, lean: 0.3, trunk: 0.2, lim
 const MAGNOLIA: Spec = { high: 9, clear: 0.95, wide: 4.6, lean: 0, trunk: 0.19, limbs: 12, branches: 5, twigs: 4, sprays: 7, card: 1.02, sheet: 4, belly: 0.34, shape: 'crown', bark: S.plane, evergreen: true, stems: 4, rusty: true }
 /** An old pine that leans, with bare boughs and flat clouds of needles above them. */
 const PINE: Spec = { high: 12, clear: 5, wide: 6.6, lean: 1.9, trunk: 0.34, limbs: 7, branches: 4, twigs: 4, sprays: 9, card: 1.05, sheet: 3, belly: 0.42, shape: 'crown', bark: S.bark, evergreen: true }
+/** An old cedar: a straight trunk, and long boughs that lie one over the other like shelves. */
+const CEDAR: Spec = { high: 16, clear: 2.2, wide: 6.4, lean: 0, trunk: 0.36, limbs: 13, branches: 2, twigs: 3, sprays: 10, card: 1.42, sheet: 3, belly: 0.2, shape: 'crown', bark: S.bark, evergreen: true, shelves: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -89,7 +93,7 @@ export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
   { name: 'elm', spec: ELM, seed: 5 }, { name: 'elm', spec: ELM, seed: 17 }, { name: 'elm', spec: thin(ELM), seed: 29 },
   { name: 'acacia', spec: ACACIA, seed: 41 }, { name: 'acacia', spec: thin(ACACIA), seed: 53 },
   { name: 'cypress', spec: CYPRESS, seed: 3 }, { name: 'oak', spec: OAK, seed: 61 },
-  { name: 'magnolia', spec: MAGNOLIA, seed: 71 }, { name: 'pine', spec: PINE, seed: 83 },
+  { name: 'magnolia', spec: MAGNOLIA, seed: 71 }, { name: 'pine', spec: PINE, seed: 83 }, { name: 'cedar', spec: CEDAR, seed: 97 },
 ]
 const KINDS = (name: string) => SPECIES.flatMap((s, i) => (s.name === name ? [i] : []))
 const PLANES = KINDS('plane'), ELMS = KINDS('elm'), ACACIAS = KINDS('acacia')
@@ -107,22 +111,22 @@ const along = (path: V[], t: number) => { const u = Math.min(Math.max(t, 0), 0.9
 /** One tree in three finenesses: every twig, fewer and larger sprays, a handful of whole boughs. */
 export function grow(seed: number, s: Spec) {
   const r = dice(seed), forms = [new Growth(), new Growth(), new Growth()]
-  const tall = s.high - s.clear, column = s.shape === 'column'
+  const tall = s.high - s.clear, column = s.shape === 'column', shelves = !!s.shelves, straight = column || shelves
   // No crown is round: each has its bulges and gaps.
   const p1 = r.range(0, 6.28), p2 = r.range(0, 6.28), p3 = r.range(0, 6.28)
   const middle = (y: number) => v(s.lean * Math.sin(Math.min(Math.max((y - s.clear * 0.4) / tall, 0), 1) * 1.6), y, 0)
   const reach = (turn: number, y: number) => {
     const h = Math.min(Math.max((y - s.clear) / tall, 0), 1)
-    const profile = h < s.belly ? 0.5 + 0.5 * Math.sin((h / s.belly) * Math.PI * 0.5) : Math.pow(Math.max(Math.cos(((h - s.belly) / (1 - s.belly)) * Math.PI * 0.5), 0), 0.6)
+    const profile = shelves ? (h < s.belly ? 0.78 + (0.22 * h) / s.belly : Math.max((1 - (h - s.belly) / (1 - s.belly)), 0.07)) : h < s.belly ? 0.5 + 0.5 * Math.sin((h / s.belly) * Math.PI * 0.5) : Math.pow(Math.max(Math.cos(((h - s.belly) / (1 - s.belly)) * Math.PI * 0.5), 0), 0.6)
     return s.wide * profile * (column ? 1 : 0.86 + 0.13 * Math.sin(2 * turn + p1) + 0.12 * Math.sin(3 * turn + p2 + h * 3) + 0.08 * Math.sin(5 * turn + p3 - h * 5))
   }
   /** The place at the rim of the crown in this direction and height, or a share of the way there. */
   const rim = (turn: number, y: number, share = 1) => { const m = middle(y), k = reach(turn, y) * share; return v(m.x + Math.cos(turn) * k, y, m.z + Math.sin(turn) * k) }
 
-  const tip = column ? v(0, s.high * 0.95, 0) : middle(s.clear + tall * 0.16).add(v(r.range(-0.15, 0.15), 0, r.range(-0.15, 0.15)))
+  const tip = straight ? v(0, s.high * 0.95, 0) : middle(s.clear + tall * 0.16).add(v(r.range(-0.15, 0.15), 0, r.range(-0.15, 0.15)))
   const trunk = curve(v(), tip, v(r.range(-0.12, 0.12) - s.lean * 0.12, 0, r.range(-0.16, 0.16)), 9, column ? 0 : 0.05, r)
   // Wider at the foot, where the roots begin.
-  const girth = (t: number) => s.trunk * (0.55 * Math.exp(-t * 16) + 1 - (column ? 0.9 : 0.34) * t)
+  const girth = (t: number) => s.trunk * (0.55 * Math.exp(-t * 16) + 1 - (straight ? 0.9 : 0.34) * t)
   forms.forEach((g, l) => g.tube(l === 2 ? [trunk[0], trunk[4], trunk[9]] : trunk, girth, [14, 7, 4][l], 0))
   // Several stems lean away from one another, their limbs begin low.
   const stems = Array.from({ length: (s.stems ?? 1) - 1 }, (_, i) => {
@@ -136,18 +140,18 @@ export function grow(seed: number, s: Spec) {
   const twigs: Tip[] = [], boughs: Tip[] = []
   for (let b = 0; b < s.limbs; b++) {
     const turn = b * 2.39996 + r.range(-0.3, 0.3), lift = (b + 0.5) / s.limbs
-    const end = column ? rim(turn, s.clear + tall * (0.12 + 0.72 * lift), 0.7) : rim(turn, s.clear + tall * (stems.length ? 0.03 + 0.88 * ((b * 0.618 + 0.35) % 1) : 0.3 + 0.64 * ((b * 0.618 + 0.35) % 1)), 0.72)
+    const end = shelves ? rim(turn, s.clear + tall * (0.05 + 0.91 * lift) + 0.35, 0.8) : column ? rim(turn, s.clear + tall * (0.12 + 0.72 * lift), 0.7) : rim(turn, s.clear + tall * (stems.length ? 0.03 + 0.88 * ((b * 0.618 + 0.35) % 1) : 0.3 + 0.64 * ((b * 0.618 + 0.35) % 1)), 0.72)
     const nearest = stems.reduce<{ stem: V[]; turn: number } | null>((best, one) => (Math.cos(one.turn - turn) > (best ? Math.cos(best.turn - turn) : 0.35) ? one : best), null)
-    const root = column ? v(0, Math.max(end.y - 1.1, 0.5), 0) : along(nearest?.stem ?? trunk, stems.length ? Math.min(Math.max((end.y / s.high) * 1.25, 0.35), 1) : r.range(0.8, 1))
+    const root = straight ? v(0, Math.max(end.y - (shelves ? 0.45 : 1.1), 0.5), 0) : along(nearest?.stem ?? trunk, stems.length ? Math.min(Math.max((end.y / s.high) * 1.25, 0.35), 1) : r.range(0.8, 1))
     const far = end.distanceTo(root)
     // Limbs climb steeply first and then bend outwards.
-    const limb = curve(root, end, v(-(end.x - root.x) * 0.2, far * 0.1, -(end.z - root.z) * 0.2), 9, far * 0.03, r)
-    const thick = s.trunk * (column ? 0.22 : 0.56)
+    const limb = curve(root, end, shelves ? v(0, far * 0.03, 0) : v(-(end.x - root.x) * 0.2, far * 0.1, -(end.z - root.z) * 0.2), 9, far * 0.03, r)
+    const thick = s.trunk * (column ? 0.22 : shelves ? 0.34 * (1.15 - lift) : 0.56)
     forms.forEach((g, l) => { if (l < 2 || !column) g.tube(l === 2 ? [limb[0], limb[4], limb[9]] : l === 1 ? limb.filter((_, i) => i % 3 === 0) : limb, (t) => thick * (1 - 0.8 * t), [8, 5, 3][l], 0.25) })
     for (let k = 0; k <= s.branches; k++) {
       const last = k === s.branches, t = last ? 0.97 : 0.3 + (0.62 * (k + r.next() * 0.6)) / s.branches
       const at = along(limb, t), side = turn + (last ? r.range(-0.2, 0.2) : (k % 2 ? 1 : -1) * r.range(0.45, 1.15))
-      const goal = rim(side, Math.min(Math.max(at.y + r.range(-0.12, 0.34) * tall * (column ? 0.3 : 1), s.clear + 0.3), s.high * 0.985), r.range(0.8, 1.02))
+      const goal = rim(side, Math.min(Math.max(at.y + r.range(-0.12, 0.34) * (shelves ? 1.1 : tall * (column ? 0.3 : 1)), s.clear + 0.3), s.high * 0.985), r.range(0.8, 1.02))
       const long = goal.distanceTo(at)
       const branch = curve(at, goal, v(0, long * r.range(0.02, 0.13), 0), 6, long * 0.05, r)
       forms[0].tube(branch, (u) => thick * 0.4 * (1 - 0.78 * u), 5, 0.5)
@@ -156,7 +160,7 @@ export function grow(seed: number, s: Spec) {
       for (let w = 0; w < s.twigs; w++) {
         const u = 0.34 + (0.66 * (w + 0.9)) / s.twigs, foot = along(branch, u)
         const out = foot.clone().sub(middle(foot.y)).normalize()
-        const go = goal.clone().sub(at).normalize().multiplyScalar(0.7).addScaledVector(out, 0.5).add(v(r.range(-0.8, 0.8), r.range(-0.35, 0.6), r.range(-0.8, 0.8))).normalize()
+        const go = goal.clone().sub(at).normalize().multiplyScalar(0.7).addScaledVector(out, 0.5).add(v(r.range(-0.8, 0.8), r.range(-0.35, 0.6) * (shelves ? 0.3 : 1), r.range(-0.8, 0.8))).normalize()
         const span = s.card * r.range(0.9, 1.5), to = foot.clone().addScaledVector(go, span)
         const twig = curve(foot, to, v(0, -span * 0.08, 0), 3)
         forms[0].tube(twig, (q) => thick * 0.12 * (1 - 0.7 * q), 3, 0.75)
@@ -167,7 +171,8 @@ export function grow(seed: number, s: Spec) {
 
   /** A spray of leaves grown from a spot: the picture's foot sits there, its head points `way`. */
   const spray = (g: Growth, at: V, way: V, size: number, column_: number, even: number) => {
-    const side = v(r.range(-1, 1), r.range(-0.35, 0.35), r.range(-1, 1)).cross(way).normalize()
+    // On a shelf they lie nearly flat.
+    const side = (shelves ? v(r.range(-0.75, 0.75), 1, r.range(-0.75, 0.75)) : v(r.range(-1, 1), r.range(-0.35, 0.35), r.range(-1, 1))).cross(way).normalize()
     const face = way.clone().cross(side)
     const end = at.clone().addScaledVector(way, size * 0.55), m = middle(end.y)
     const from = v((end.x - m.x) / s.wide, (end.y - s.clear - tall * 0.5) / (tall * 0.5), (end.z - m.z) / s.wide)
@@ -190,7 +195,7 @@ export function grow(seed: number, s: Spec) {
     for (const t of tips) for (let i = 0; i < count; i++) {
       const at = t.from.clone().lerp(t.to, 0.15 + (0.85 * (i + r.next())) / count)
       const go = t.to.clone().sub(t.from).normalize(), out = at.clone().sub(middle(at.y)).normalize()
-      const way = go.multiplyScalar(0.55).addScaledVector(out, 0.45).add(v(r.range(-0.85, 0.85), r.range(-0.75, 0.5), r.range(-0.85, 0.85))).normalize()
+      const way = go.multiplyScalar(0.55).addScaledVector(out, 0.45).add(v(r.range(-0.85, 0.85), r.range(-0.75, 0.5) * (shelves ? 0.3 : 1), r.range(-0.85, 0.85))).normalize()
       // The larger the piece, the less it may differ from the next one.
       spray(g, at, way, s.card * size * r.range(0.78, 1.2), column_(), 1 / size)
     }
@@ -220,6 +225,7 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   else if (sort === 5) kind = KINDS('magnolia')[0]
   else if (sort === 6) kind = KINDS('pine')[0]
   else if (sort === 7) kind = KINDS('oak')[0]
+  else if (sort === 8) kind = KINDS('cedar')[0]
   else if (green && r.chance(0.16)) kind = KINDS('oak')[0]
   else if (room >= 4 && (sort === 0 || around.avenue ? r.chance(0.86) : green && r.chance(0.45))) kind = r.pick(PLANES)
   else kind = r.chance(0.6) ? r.pick(ELMS) : r.pick(ACACIAS)

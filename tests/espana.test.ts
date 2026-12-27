@@ -15,6 +15,8 @@ import { pack } from './files'
 const town = JSON.parse(readFileSync('public/city/town.json', 'utf8')) as Town, meta = JSON.parse(readFileSync('public/city/meta.json', 'utf8'))
 const land = new Land(pack('city/terrain.bin.gz').of.high as Float32Array), mesh = pack('city/ground.bin.gz').of
 const floor = new Floor({ pos: mesh.at as Float32Array, tag: mesh.tag as Float32Array, idx: mesh.faces as Uint32Array, info: meta.ground }, land)
+/** The beds of this square: others lie at the Plaza de Cibeles. */
+const own = town.beds.filter(([, [[x]]]) => x < 0)
 const SLAB = 12, BROWN = 13, SOIL = 14, LAWN = 4, SAND = 5, ROAD = 0
 const tag = (x: number, z: number) => { floor.at(x, z); return floor.tag }
 /** The place farthest from all edges, and from the monument. */
@@ -28,11 +30,11 @@ describe('the floor of the Plaza de España', () => {
   it('has a brown path for bicycles north of it', () => { for (const [x, z] of TRACK.slice(1, -1)) expect(tag(x, z), `${x}, ${z}`).toBe(BROWN) })
   it('has sand under the old planes', () => { for (const [x, z] of [[-905, -565], [-900, -500], [-935, -545]]) expect(tag(x, z), `${x}, ${z}`).toBe(SAND) })
   it('has a bed of soil or lawn wherever the lists say so', () => {
-    expect(town.beds.length).toBe(36)
-    for (const [kind, edge] of town.beds) { const [x, z] = middle(edge); expect(tag(x, z), `${kind} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(kind === 'lawn' || kind === 'meadow' ? LAWN : SOIL) }
+    expect(own.length).toBe(36)
+    for (const [kind, edge] of own) { const [x, z] = middle(edge); expect(tag(x, z), `${kind} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(kind === 'lawn' || kind === 'meadow' ? LAWN : SOIL) }
   })
   it('lies higher in the beds with edges of stone', () => {
-    for (const bed of town.beds.filter(edged)) { const [x, z] = middle(bed[1]); expect(floor.at(x, z) - land.at(x, z), `${bed[0]} at ${x}, ${z}`).toBeGreaterThan(0.38) }
+    for (const bed of own.filter(edged)) { const [x, z] = middle(bed[1]); expect(floor.at(x, z) - land.at(x, z), `${bed[0]} at ${x}, ${z}`).toBeGreaterThan(0.38) }
   })
   it('has bands that share one far middle, inside the circle', () => { for (let r = ARCS.first; r < 155; r += ARCS.next) expect(Math.abs(Math.hypot(RING.x - ARCS.x, RING.z - ARCS.z) - r)).toBeLessThan(RING.r) })
 })
@@ -43,25 +45,25 @@ describe('the beds of the Plaza de España', () => {
     expect(within(square, 2, 2)).toBeCloseTo(2); expect(within(square, 1, 2)).toBeCloseTo(1); expect(within(square, 6, 2)).toBeCloseTo(-2)
   })
   it('run against the clock, so that the stone lies inside', () => {
-    for (const [kind, edge] of town.beds) { const area = edge.reduce((s, p, i) => { const q = edge[(i + 1) % edge.length]; return s + p[0] * q[1] - q[0] * p[1] }, 0); expect(area, kind).toBeLessThan(0) }
+    for (const [kind, edge] of own) { const area = edge.reduce((s, p, i) => { const q = edge[(i + 1) % edge.length]; return s + p[0] * q[1] - q[0] * p[1] }, 0); expect(area, kind).toBeLessThan(0) }
   })
   it('have a foot without steps', () => {
-    for (const bed of town.beds.filter(edged)) { const low = foot(bed[1], (x, z) => floor.at(x, z)); low.forEach((v, i) => { const [a, b] = [bed[1][i], bed[1][(i + 1) % low.length]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); expect(Math.abs(low[(i + 1) % low.length] - v), `${a}`).toBeLessThan(0.16 + l * 0.12) }) }
+    for (const bed of own.filter(edged)) { const low = foot(bed[1], (x, z) => floor.at(x, z)); low.forEach((v, i) => { const [a, b] = [bed[1][i], bed[1][(i + 1) % low.length]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); expect(Math.abs(low[(i + 1) % low.length] - v), `${a}`).toBeLessThan(0.16 + l * 0.12) }) }
   })
   it('are planted inside their edges and nowhere else', () => {
     let many = 0
-    for (const bed of town.beds) for (const list of sown(bed, floor)) for (const p of list) { many++; expect(within(bed[1], p.x, p.z)).toBeGreaterThan(edged(bed) ? 0.5 : 0) }
+    for (const bed of own) for (const list of sown(bed, floor)) for (const p of list) { many++; expect(within(bed[1], p.x, p.z)).toBeGreaterThan(edged(bed) ? 0.5 : 0) }
     expect(many).toBeGreaterThan(8000)
-    for (const bed of town.beds) if (bed[0] === 'lawn') expect(sown(bed, floor).flat()).toEqual([])
+    for (const bed of own) if (bed[0] === 'lawn') expect(sown(bed, floor).flat()).toEqual([])
   })
   it('have no grass that comes through their edges of stone', () => {
-    const covered = hemmed(town.beds)
+    const covered = hemmed(own)
     let kept = 0, gone = 0
-    for (const [i, j] of [[-111, -91], [-112, -90], [-114, -93], [-117, -94]]) for (const { x, z } of turf(floor, i, j)) { const d = Math.max(...town.beds.filter(edged).map(([, edge]) => within(edge, x, z))); if (d > -0.2 && d < EDGE.wide + 0.1) { gone++; expect(covered(x, z), `${x}, ${z}`).toBe(true) } else if (d > EDGE.wide + 0.2) { kept++; expect(covered(x, z)).toBe(false) } }
+    for (const [i, j] of [[-111, -91], [-112, -90], [-114, -93], [-117, -94]]) for (const { x, z } of turf(floor, i, j)) { const d = Math.max(...own.filter(edged).map(([, edge]) => within(edge, x, z))); if (d > -0.2 && d < EDGE.wide + 0.1) { gone++; expect(covered(x, z), `${x}, ${z}`).toBe(true) } else if (d > EDGE.wide + 0.2) { kept++; expect(covered(x, z)).toBe(false) } }
     expect(gone).toBeGreaterThan(20); expect(kept).toBeGreaterThan(200)
     expect(turf(floor, -111, -91, covered).length).toBeLessThan(turf(floor, -111, -91).length)
   })
-  it('grow the same for everybody', () => { const bed = town.beds.find(([kind]) => kind === 'shrub')!; expect(sown(bed, floor)).toEqual(sown(bed, floor)) })
+  it('grow the same for everybody', () => { const bed = own.find(([kind]) => kind === 'shrub')!; expect(sown(bed, floor)).toEqual(sown(bed, floor)) })
   it('have patches of three kinds', () => { expect([0.2, 0.55, 0.8].map((v) => growing(() => v, 0, 0))).toEqual([0, 1, 2]) })
   it('thin out with the distance, never all at once', () => {
     expect(share(0)).toBe(1)
@@ -70,14 +72,14 @@ describe('the beds of the Plaza de España', () => {
     expect(last).toBeGreaterThan(0.2)
   })
   it('have seats that look out over pavement', () => {
-    const list = resting(town.beds)
+    const list = resting(own)
     expect(list.length).toBeGreaterThan(8); expect(list.length).toBeLessThan(60)
     for (const [a, b] of list) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[0] + b[0]) / 2 - ((b[1] - a[1]) / l) * 0.8, z = (a[1] + b[1]) / 2 + ((b[0] - a[0]) / l) * 0.8; expect([SLAB, SAND, BROWN], `${x}, ${z}`).toContain(tag(x, z)) }
   })
 })
 
 describe('masts and lamps of the Plaza de España', () => {
-  it('stand on pavement, not in a bed and not on the road', () => { for (const [x, z] of [...MASTS, ...POSTS]) { expect([SLAB, SAND], `${x}, ${z}`).toContain(tag(x, z)); for (const [, edge] of town.beds) expect(within(edge, x, z), `${x}, ${z}`).toBeLessThan(0) } })
+  it('stand on pavement, not in a bed and not on the road', () => { for (const [x, z] of [...MASTS, ...POSTS]) { expect([SLAB, SAND], `${x}, ${z}`).toContain(tag(x, z)); for (const [, edge] of own) expect(within(edge, x, z), `${x}, ${z}`).toBeLessThan(0) } })
   it('leave no lamp and no bench of the lists of the city in the square', () => { for (const list of [town.lamps, town.benches]) expect(list.filter(([x, z]) => Math.hypot(x - RING.x, z - RING.z) < 38)).toEqual([]) })
 })
 

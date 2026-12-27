@@ -23,6 +23,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
 from area import CX, CY, H, OUT, RAW, W, WORK, X0, X1, Y0, Y1, local
+import cibeles
 import mayor
 import espana
 import oriente
@@ -47,12 +48,15 @@ HALF_W, HALF_H = W / 2, H / 2
 # Houses everybody knows, by a place inside them; layout.ts dresses them in the same order, counted from one.
 KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 444, -77), ("bellas", 509, -6), ("correos", -110, 171),
          ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299), ("cervantes", 578, -122), ("biblioteca", 1120, -590),
-         ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486), ("hotel", -770, -505)]
+         ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486), ("hotel", -770, -505),
+         ("linares", 890, -190), ("buenavista", 676, -255)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
 STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,), "banco": (5, 7.5, 12, 14, 20.5, 20.5, 24)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
 PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia", "opera"]
 FIRST_PART = 40
+# Houses that share their plot with others.
+ALONE = ("linares", "buenavista")
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
@@ -450,13 +454,15 @@ def main():
     for name in dict.fromkeys(l["house"] for l in marks if "house" in l):
         spot = Point(next(k[1:] for k in KNOWN if k[0] == name))
         plot = min(blocks, key=lambda b: b[2].distance(spot))[0]
-        blocks = [b for b in blocks if b[0] != plot]
+        # In a plot with several houses only the one that is drawn goes.
+        whole = unary_union([Polygon(l["ring"]) for l in marks if l.get("house") == name])
+        blocks = [b for b in blocks if b[0] != plot or name in ALONE and b[2].intersection(whole).area < 4]
         higher = Polygon()
         for l in sorted((l for l in marks if l.get("house") == name), key=lambda l: -l["high"]):
             for shape in polygons(Polygon(l["ring"], l.get("holes", [])).difference(higher)):
                 if shape.area > 1:
                     own.append((l, [plot, max(2, round(l["high"] / 3.6)), shape]))
-            higher = higher.union(Polygon(l["ring"]).buffer(0.01))
+            higher = higher.union(Polygon(l["ring"], l.get("holes", [])).buffer(0.01))
     # Counted before anything is taken away: by its number a house gets its looks.
     plots = sorted({b[0] for b in blocks + [b for _, b in own]})
     blocks, drawn = mayor.drawn(blocks)
@@ -634,6 +640,7 @@ def main():
     solid = solid.difference(unary_union([mayor.WALK] + [mayor.opening(*a) for a in arches])).buffer(0)
     say("passages", len(gates), "into the Plaza Mayor", len(arches))
     line = lambda w: LineString([streets.at[n] for n in w["nodes"]])
+    cibeles.shifting(streets, ways)
     bays(ways, streets, solid)
     say("bays", sum(1 for w in ways if w["parking"]))
     carriage = unary_union([line(w).buffer(w["width"] / 2, cap_style=2 if len(w["nodes"]) > 1 else 1, join_style=1) for w in ways if not w["flush"]]
@@ -650,12 +657,13 @@ def main():
     carriage = carriage.difference(box(-895, -560, espana.START, -455)).difference(espana.COVER).union(espana.DIVES).buffer(0)
     espana.turning(streets, ways)
     spain.bank = spain.bank.difference(espana.DIVES)
+    carriage = carriage.difference(cibeles.KERBED).buffer(0)
     shared = unary_union([line(w).buffer(w["width"] / 2, cap_style=2) for w in ways if w["flush"]]).difference(solid.buffer(0.9)).difference(carriage.buffer(0.3))
     say('carriage')
     green = lambda t: t.get("landuse") in ("grass", "flowerbed", "meadow", "forest") or t.get("leisure") == "garden" and t.get("access") != "private" or t.get("natural") in ("scrub", "shrubbery")
     lawn = unary_union([p for p, t in streets.areas(green)])
     park = unary_union([p for p, t in streets.areas(lambda t: t.get("leisure") == "park")] + parks())
-    water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")]).difference(oriente.GROUND).union(oriente.WATER).difference(unary_union([Point(*at).buffer(12) for at in (espana.CLOUD, espana.SHELL)]))
+    water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")]).difference(oriente.GROUND).union(oriente.WATER).difference(unary_union([Point(*at).buffer(12) for at in (espana.CLOUD, espana.SHELL)])).difference(cibeles.BASIN)
     plaza = unary_union([p for p, t in streets.areas(lambda t: t.get("highway") == "pedestrian" or t.get("place") == "square")]
                         + [line(dict(nodes=[n for n in w["nodes"] if n in streets.at])).buffer(5) for w in streets.ways.values()
                            if w.get("tags", {}).get("highway") == "pedestrian" and w.get("tags", {}).get("area") != "yes" and w.get("tags", {}).get("layer", "0") in ("0", "1") and len([n for n in w["nodes"] if n in streets.at]) > 1])
@@ -671,6 +679,8 @@ def main():
     # So is the Plaza de España.
     water, shared, plaza, park = (shape.difference(spain.ground) for shape in (water, shared, plaza, park))
     lawn = lawn.difference(spain.ground)
+    # And the Plaza de Cibeles.
+    plaza, lawn, bank = plaza.union(cibeles.SLABS), lawn.difference(cibeles.BASIN.union(cibeles.SOIL)).union(cibeles.GREEN), spain.bank.union(cibeles.SOIL)
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
     layers["asphalt"], layers["dive"] = carriage.difference(espana.DIVES), espana.DIVES
@@ -678,7 +688,7 @@ def main():
     edge = carriage.buffer(0.28, join_style=2).difference(carriage)
     layers["kerb"] = edge.intersection(rest)
     rest = rest.difference(edge)
-    for name, shape in (("water", water), ("sett", shared), ("grass", lawn), ("square", oriente.SQUARE), ("earth", oriente.EARTH), ("turf", spain.turf), ("soil", spain.soil), ("bank", spain.bank), ("track", spain.track), ("bare", spain.sand), ("paved", spain.ground), ("slab", plaza), ("sand", park)):
+    for name, shape in (("water", water), ("sett", shared), ("grass", lawn), ("square", oriente.SQUARE), ("earth", oriente.EARTH), ("turf", spain.turf), ("soil", spain.soil), ("bank", bank), ("track", spain.track), ("bare", spain.sand), ("paved", spain.ground), ("slab", plaza), ("sand", park)):
         shape = shapely.simplify(shape, 0.15).buffer(0)
         layers[name] = shape.intersection(rest).buffer(0)
         rest = rest.difference(shape)
@@ -922,11 +932,11 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
         kind = (tags.get("species", "") + tags.get("genus", "") + tags.get("taxon", "")).lower()
         k = 0 if "platan" in kind else 2 if any(s in kind for s in ("cupres", "cedr", "pin", "abies")) or tags.get("leaf_type") == "needleleaved" else 3 if any(s in kind for s in ("olea", "ligustr", "prunus", "citrus", "magnol", "lagerst")) else 4 if any(s in kind for s in ("phoenix", "trachy", "washing")) else 1
         trees.append([r2(x), r2(z), k, number(tags.get("height"), 0)])
-    for t in oriente.trees() + espana.trees(streets):
+    for t in oriente.trees() + espana.trees(streets) + cibeles.trees():
         taken.add((round(t[0] / 1.5), round(t[1] / 1.5)))
         trees.append(t)
     for _, (x, z), tags in streets.points(lambda t: t.get("natural") == "tree"):
-        if not oriente.ours(x, z) and not espana.ours(streets, x, z):
+        if not oriente.ours(x, z) and not espana.ours(streets, x, z) and not cibeles.ours(x, z):
             plant(x, z, tags)
     for w in streets.ways.values():
         if w.get("tags", {}).get("natural") == "tree_row" and len(streets.line(w)) > 1:
@@ -934,7 +944,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             for at in np.arange(0, row.length, 7):
                 plant(*row.interpolate(at).coords[0], w["tags"])
     # Parks are woods the street map hardly knows: their trees are those seen from the air, clear of the paths.
-    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")]).difference(oriente.GROUND).difference(espana.laid(streets).ground)
+    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")]).difference(oriente.GROUND).difference(espana.laid(streets).ground).difference(unary_union([cibeles.GARDEN, cibeles.BASIN, cibeles.KERBED]))
     paths = [LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1]
     wood = park.intersection(AREA).difference(unary_union([solid.buffer(2.5), *paths]))
     shapely.prepare(wood)
@@ -986,9 +996,9 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             out.append([r2(x), r2(z), r2(math.atan2(d[1], d[0])), tags])
         return out
     bare = lambda rows: [row[:3] for row in rows]
-    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1])]
+    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1])]
     signals = bare(spots(lambda t: "traffic_signals" in str(t.get("highway", "")) or t.get("crossing") == "traffic_signals"))
-    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1])]
+    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1])]
     bins = bare(spots(lambda t: t.get("amenity") == "waste_basket"))
     stops = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("highway") == "bus_stop", 1.4)]
     metro = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("railway") == "subway_entrance")]
@@ -1031,9 +1041,9 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
                         c = [[r2(x), r2(z)] for x, z in piece.coords]
                         if all(inside(*q, 4) for q in c):
                             walks.append(c)
-    ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0]) and not oriente.open_(*p.centroid.coords[0]) and not espana.open_(streets, *p.centroid.coords[0])]
+    ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0]) and not oriente.open_(*p.centroid.coords[0]) and not espana.open_(streets, *p.centroid.coords[0]) and not cibeles.open_(*p.centroid.coords[0])]
     data = dict(names=names, streets=lines, trees=trees, lamps=lamps, signals=signals, benches=benches, bins=bins, stops=stops, metro=metro,
-                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates, beds=espana.edges(espana.laid(streets)), tunnel=espana.tunnel(ground), arches=[[side, r2(u), wide] for side, u, wide in arches])
+                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates, beds=espana.edges(espana.laid(streets)) + cibeles.edges(), tunnel=espana.tunnel(ground), arches=[[side, r2(u), wide] for side, u, wide in arches])
     say({k: len(v) for k, v in data.items()})
     (OUT / "town.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 

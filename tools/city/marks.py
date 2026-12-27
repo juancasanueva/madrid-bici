@@ -109,7 +109,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "linares": 4.65, "buenavista": 13.45}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
@@ -121,9 +121,14 @@ MASSES["teresa"] = [("opera", 16.4, COURT), ("opera", 13, Polygon([(-1041, -503.
                     ("opera", 11.8, Polygon([(-1021.7, -499.1), (-1036.5, -510.3), (-1041.8, -503.9), (-1041, -503.2), (-1057.2, -481.9), (-1054, -479.6), (-1061.4, -469.6), (-1049.8, -460.8), (-1042.2, -470.8)]))]
 WHITE = Polygon([(-751.2, -538.6), (-787.4, -511.6), (-771.3, -481.9), (-744.9, -498.1), (-749.5, -506.8), (-755.6, -514.3), (-761.6, -515.3), (-743.9, -528.6)])
 MASSES["hotel"] = [("opera", 32.5, WHITE.buffer(-.4, join_style=2)), ("opera", 54.2, WHITE.buffer(-4.6, join_style=2).buffer(0).intersection(Polygon([(-755, -536.1), (-784.8, -513.8), (-772, -496.6), (-752, -512)])))]
+# On the Plaza de Cibeles (src/city/cibeles): the Palacio de Linares, its round middle between the two streets, and the Palacio de Buenavista about its two courts.
+LINARES = Polygon([(876.5, -215.7), (868.5, -192.2), (872, -187.7), (871.9, -185.2), (872.8, -182.8), (874.4, -180.7), (876.8, -179.2), (879.6, -178.7), (884.2, -173.5), (908.6, -177.7), (907.9, -189.8), (903.3, -189.2), (901.3, -200.3), (900.3, -203.2), (897.7, -205.1), (898.3, -207.8)])
+MASSES["linares"] = [("opera", 18.7, LINARES.buffer(-.55, join_style=2)), ("opera", 7.6, Polygon([(883.4, -213.6), (884, -214.4), (887, -215.6), (890.2, -214.3), (891.4, -211.6), (891.1, -210.8)]))]
+BUENA = Polygon([(642.2, -248.5), (639.6, -378.5), (710.2, -378.7), (709.2, -250)], [[(657.1, -270.2), (690.6, -271), (690.6, -286.9), (657.4, -286.9)], [(653.7, -306), (693, -306), (693.4, -360.2), (653.2, -360)]])
+MASSES["buenavista"] = [("opera", 20.3, BUENA.buffer(-.6, join_style=2)), ("opera", 23.2, BUENA.buffer(-5, join_style=2))]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
-        out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"foot": FOOT[house]} if house in FOOT else {})))
+        out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))
 (RAW.parent / "landmarks.json").write_text(json.dumps(out))
 for way in (16322055, 192107181, 1353629692, 254145873, 4291319):
     p = Polygon(streets.line(streets.ways[way]))
