@@ -9,8 +9,10 @@ export class Controls {
   readonly touch = matchMedia('(pointer: coarse)').matches
   private readonly down = new Set<string>()
   private readonly doing: ((a: Action) => void)[] = []
-  private readonly thumb = { id: -1, x: 0, y: 0, dx: 0, dy: 0 }
-  private readonly gaze = { id: -1, x: 0, y: 0 }
+  /** The number of a touch says nothing: an iPhone begins at random, often below nothing. Without a touch it is null. */
+  private readonly thumb = { id: null as number | null, x: 0, y: 0, dx: 0, dy: 0, since: 0, far: false }
+  private readonly gaze = { id: null as number | null, x: 0, y: 0 }
+  private lifted = -Infinity
   private held = 0
   private pads = new Set<number>()
   /** The stick drawn under the thumb. */
@@ -28,17 +30,29 @@ export class Controls {
     })
     addEventListener('keyup', (e) => this.down.delete(e.code))
     addEventListener('blur', () => this.down.clear())
-    view.addEventListener('pointerdown', (e) => {
-      view.setPointerCapture(e.pointerId)
-      if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.55 && this.thumb.id < 0) Object.assign(this.thumb, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 })
-      else if (this.gaze.id < 0) Object.assign(this.gaze, { id: e.pointerId, x: e.clientX, y: e.clientY })
+    this.feel(view, () => true)
+    view.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
+
+  /** A thumb may lie on this, too, and rides all the same; see `rode`. */
+  rideOn(button: HTMLElement) { this.feel(button, (e) => e.pointerType === 'touch') }
+  /** Whether the click that comes now only ends a ride, and was not meant for the button under the thumb. */
+  get rode() { return performance.now() - this.lifted < 400 }
+
+  private feel(on: HTMLElement, meant: (e: PointerEvent) => boolean) {
+    on.addEventListener('pointerdown', (e) => {
+      if (!meant(e)) return
+      if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.55 && this.thumb.id === null) Object.assign(this.thumb, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, since: performance.now(), far: false })
+      else if (this.gaze.id === null) Object.assign(this.gaze, { id: e.pointerId, x: e.clientX, y: e.clientY })
       this.showThumb()
+      on.setPointerCapture(e.pointerId)
     })
-    view.addEventListener('pointermove', (e) => {
+    on.addEventListener('pointermove', (e) => {
       if (e.pointerId === this.thumb.id) {
-        const reach = 62
-        this.thumb.dx = Math.max(-1, Math.min(1, (e.clientX - this.thumb.x) / reach))
-        this.thumb.dy = Math.max(-1, Math.min(1, (e.clientY - this.thumb.y) / reach))
+        const reach = 62, x = e.clientX - this.thumb.x, y = e.clientY - this.thumb.y
+        this.thumb.dx = clamp(x / reach, -1, 1)
+        this.thumb.dy = clamp(y / reach, -1, 1)
+        this.thumb.far ||= Math.hypot(x, y) > 12
         this.showThumb()
       } else if (e.pointerId === this.gaze.id) {
         this.look.turn = clamp(this.look.turn + (e.clientX - this.gaze.x) * 0.0042, -2.6, 2.6)
@@ -48,24 +62,28 @@ export class Controls {
       }
     })
     const up = (e: PointerEvent) => {
-      if (e.pointerId === this.thumb.id) { this.thumb.id = -1; this.thumb.dx = this.thumb.dy = 0; this.showThumb() }
-      if (e.pointerId === this.gaze.id) this.gaze.id = -1
+      if (e.pointerId === this.thumb.id) {
+        const now = performance.now()
+        if (this.thumb.far || now - this.thumb.since > 300) this.lifted = now
+        this.thumb.id = null; this.thumb.dx = this.thumb.dy = 0
+        this.showThumb()
+      }
+      if (e.pointerId === this.gaze.id) this.gaze.id = null
     }
-    view.addEventListener('pointerup', up)
-    view.addEventListener('pointercancel', up)
-    view.addEventListener('contextmenu', (e) => e.preventDefault())
+    on.addEventListener('pointerup', up)
+    on.addEventListener('pointercancel', up)
   }
 
   on(what: (a: Action) => void) { this.doing.push(what) }
   tell(a: Action) { this.doing.forEach((f) => f(a)) }
-  private showThumb() { this.onThumb(this.thumb.x, this.thumb.y, this.thumb.dx, this.thumb.dy, this.thumb.id >= 0) }
+  private showThumb() { this.onThumb(this.thumb.x, this.thumb.y, this.thumb.dx, this.thumb.dy, this.thumb.id !== null) }
   private is(...codes: string[]) { return codes.some((c) => this.down.has(c)) }
 
   read(dt: number): Input {
     let go = this.is('KeyW', 'ArrowUp', 'KeyZ') ? 1 : 0, brake = this.is('KeyS', 'ArrowDown') ? 1 : 0
     let steer = (this.is('KeyD', 'ArrowRight') ? 1 : 0) - (this.is('KeyA', 'KeyQ', 'ArrowLeft') ? 1 : 0)
     let sprint = this.is('ShiftLeft', 'ShiftRight')
-    if (this.thumb.id >= 0) {
+    if (this.thumb.id !== null) {
       const t = this.thumb
       // A thumb laid on the screen pedals; pulled down it brakes, pushed far up it sprints.
       if (t.dy > 0.35) brake = Math.min(1, (t.dy - 0.35) * 2); else go = 1
@@ -83,7 +101,7 @@ export class Controls {
       if (pad.buttons[9]?.pressed) { if (!this.pads.has(9)) this.tell('map'); this.pads.add(9) } else this.pads.delete(9)
     }
     // Eyes come back to the road by themselves once the hand lets go.
-    if (this.gaze.id < 0) {
+    if (this.gaze.id === null) {
       this.held -= dt
       if (this.held < 0) { const k = Math.exp(-3 * dt); this.look.turn *= k; this.look.tilt *= k }
     }
