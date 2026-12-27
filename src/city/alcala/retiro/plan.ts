@@ -7,9 +7,12 @@ import { PARK, walked } from '../places'
 
 export type Ground = (x: number, z: number) => number
 
-export const GRANITE = lit(paint([0.42, 0.408, 0.385], 'blocks', { rough: 0.82 })), SMOOTH = lit(paint([0.45, 0.438, 0.415], 'stone', { rough: 0.78 })), DARK = lit(paint([0.24, 0.232, 0.218], 'stone', { rough: 0.9, shade: 0.3 }))
-export const BRICK = lit(paint([0.36, 0.125, 0.068], 'brick', { rough: 0.85 })), WHITE = lit(paint([0.6, 0.59, 0.565], 'stone', { rough: 0.7 })), PEBBLES = paint([0.17, 0.155, 0.135], 'stone', { rough: 0.95, shade: 0.2 })
-export const IRON = paint([0.016, 0.018, 0.019], 'plain', { rough: 0.42, metal: 0.5 }), GILT = paint([0.46, 0.33, 0.12], 'plain', { rough: 0.35, metal: 0.75 })
+/** The piers of the gate are lit from below in the evening, the low walls behind it only by the lamps that stand there. */
+const granite = paint([0.42, 0.408, 0.385], 'blocks', { rough: 0.82 }), smooth = paint([0.45, 0.438, 0.415], 'stone', { rough: 0.78 })
+export const PIER = { rough: lit(granite), smooth: lit(smooth) } as const
+export const GRANITE = granite, SMOOTH = smooth, DARK = paint([0.24, 0.232, 0.218], 'stone', { rough: 0.9, shade: 0.3 }), BRICK = paint([0.36, 0.125, 0.068], 'brick', { rough: 0.85 })
+export const WHITE = paint([0.6, 0.59, 0.565], 'stone', { rough: 0.7 }), PEBBLES = paint([0.17, 0.155, 0.135], 'stone', { rough: 0.95, shade: 0.2 })
+export const IRON = paint([0.016, 0.018, 0.019], 'plain', { rough: 0.42, metal: 0.5 }), GILT = paint([0.64, 0.43, 0.12], 'plain', { rough: 0.4, metal: 0.4 })
 export const WATER = paint([0.045, 0.04, 0.02], 'water', { rough: 0.08 })
 
 /** From here on things are built in the frame of the gate, their heights measured from the ground at a place so many metres in. */
