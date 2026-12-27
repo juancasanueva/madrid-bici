@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it, vi } from 'vitest'
-import { handOver, send, sparing, stow, tight, unburden } from '../src/core/lean'
+import { forget, handOver, send, sparing, stow, tight, unburden } from '../src/core/lean'
 
 describe('what is handed to the graphics card', () => {
   const made = () => { const writeTexture = vi.fn(), queue = { writeTexture }; sparing({ backend: { device: { queue } } } as any); return { queue: queue as any, writeTexture } }
@@ -118,4 +118,14 @@ describe('a shape for a small city', () => {
     for (const name of ['position', 'normal', 'tone', 'feel']) expect(far.attributes[name]).toBe(near.attributes[name])
     expect(tight(near).attributes.tone).toBe(far.attributes.tone)
   })
+})
+
+it('forgets the numbers of a shape that was drawn for the last time', () => {
+  const g = new THREE.PlaneGeometry(1, 1, 300, 300), gone = vi.fn()
+  g.addEventListener('dispose', gone)
+  const kind = g.index!.array.constructor
+  forget(g)
+  expect(gone).toHaveBeenCalledOnce()
+  expect([...Object.values(g.attributes), g.index!].map((a) => a.array.length)).toEqual([0, 0, 0, 0])
+  expect(g.index!.array.constructor).toBe(kind)
 })

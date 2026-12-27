@@ -10,7 +10,7 @@ import * as THREE from 'three/webgpu'
 import { H, W, type City } from '../city/data'
 import { FLOOR } from '../city/mayor/places'
 import { unsettle } from '../core/herd'
-import { send } from '../core/lean'
+import { forget, send } from '../core/lean'
 import { json, picture } from '../core/load'
 import { CEILING, clear, roofed, under } from '../city/mayor/under'
 import { Skyline } from '../core/skyline'
@@ -197,7 +197,7 @@ export class Bake {
     scene.background = before.background
     hide.forEach((o, i) => (o.visible = was[i]))
     scene.remove(land)
-    land.geometry.dispose()
+    forget(land.geometry)
   }
 
   /** What burns in the evening. anew: the light is worked out here, whatever lies ready. */

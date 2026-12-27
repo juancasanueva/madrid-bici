@@ -62,13 +62,20 @@ export function tight(g: THREE.BufferGeometry) {
   return g
 }
 
+/** Its kind tells the shaders how to read the numbers, so that is kept. */
+const empty = (a: THREE.BufferAttribute) => { a.array = new (a.array.constructor as Float32ArrayConstructor)(0) }
+/** A shape that was drawn for the last time. What three notes of every drawing would hold on to its numbers for good. */
+export function forget(g: THREE.BufferGeometry) {
+  g.dispose()
+  for (const a of [...Object.values(g.attributes), g.index]) if (a) empty(a as THREE.BufferAttribute)
+}
+
 /** What three calls lists of corners, of triangles and for the shaders. */
 const CORNERS = 1, TRIANGLES = 2, SHADERS = 3
 function pass(a: THREE.BufferAttribute, as: number) {
   if (!card || !a.array.length) return
   card._attributes.update(a, as)
-  // Its kind tells the shaders how to read the numbers.
-  a.array = new (a.array.constructor as Float32ArrayConstructor)(0)
+  empty(a)
 }
 
 /** For lists that only the shaders read from now on. */
@@ -78,7 +85,7 @@ export const stow = (...lists: THREE.StorageBufferAttribute[]) => { for (const a
 function shrink(shapes: Iterable<THREE.BufferGeometry>) {
   const lists = (g: THREE.BufferGeometry) => [...Object.values(g.attributes), g.index] as (THREE.BufferAttribute | null)[], before = new Set<THREE.BufferAttribute | null>(), after = new Set<THREE.BufferAttribute | null>()
   for (const g of shapes) { for (const a of lists(g)) before.add(a); tight(g); for (const a of lists(g)) after.add(a) }
-  for (const a of before) if (a && !after.has(a)) a.array = new (a.array.constructor as Float32ArrayConstructor)(0)
+  for (const a of before) if (a && !after.has(a)) empty(a)
 }
 
 /** Hands over all shapes of a part of the city and lets go of them, as soon as it is built. Those that move with the ride are left alone: they are handed over again and again. */
