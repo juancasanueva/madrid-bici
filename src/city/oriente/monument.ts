@@ -3,15 +3,17 @@
  * their urns into shell bowls, four lions of bronze on blocks of granite, a platform with steps and railings between two halves of a basin.
  */
 import { fall, type Jet } from '../jets'
+import { lit } from '../mayor/arcades'
 import { paint, type P3, type Paint, type Shape } from '../shape'
 import { write } from '../strokes'
 import { fence, turned, type Spot, type Thing } from '../thing'
 import type { Figure } from './figures'
 import { ORIGIN, OVAL } from './places'
 
-export const GRANITE = paint([0.36, 0.352, 0.33], 'blocks', { rough: 0.78 }), PALE = paint([0.52, 0.5, 0.45], 'stone', { rough: 0.72 })
-const CAP = paint([0.5, 0.485, 0.445], 'stone', { rough: 0.7 }), FLOOR = paint([0.44, 0.425, 0.39], 'stone', { rough: 0.75 })
-const WHITE = paint([0.72, 0.705, 0.665], 'stone', { rough: 0.6 }), RED = paint([0.47, 0.27, 0.17], 'stone', { rough: 0.85 }), SHELL = paint([0.58, 0.49, 0.35], 'stone', { rough: 0.55 }), DAMP = paint([0.4, 0.33, 0.225], 'stone', { rough: 0.35 })
+/** In the evening lamps at its foot and in the basins shine up at it; steps, piers and the wall round the water lie outside them. */
+export const GRANITE = lit(paint([0.36, 0.352, 0.33], 'blocks', { rough: 0.78 })), PALE = paint([0.52, 0.5, 0.45], 'stone', { rough: 0.72 })
+const STEP = paint([0.5, 0.485, 0.445], 'stone', { rough: 0.7 }), CAP = lit(STEP), FLOOR = paint([0.44, 0.425, 0.39], 'stone', { rough: 0.75 })
+const PIER = paint([0.72, 0.705, 0.665], 'stone', { rough: 0.6 }), WHITE = lit(PIER), RED = lit(paint([0.47, 0.27, 0.17], 'stone', { rough: 0.85 })), SHELL = lit(paint([0.58, 0.49, 0.35], 'stone', { rough: 0.55 })), DAMP = lit(paint([0.4, 0.33, 0.225], 'stone', { rough: 0.35 }))
 const IRON = paint([0.022, 0.024, 0.024], 'plain', { rough: 0.5, metal: 0.5 }), POOL = paint([0.016, 0.034, 0.03], 'water', { rough: 0.08 }), LETTERS = paint([0.035, 0.034, 0.03], 'plain', { rough: 0.6, metal: 0.4 }), JOINT = paint([0.2, 0.19, 0.165], 'plain', { rough: 0.95 })
 
 /** The water of the great basin lies so high over the pavement, see tools/city/build.py. */
@@ -78,16 +80,17 @@ function deck(s: Shape, side: (k: number) => void) {
   for (const k of [PALACE, OPERA]) {
     side(k)
     for (const m of [-1, 1]) {
-      const [a, b] = m > 0 ? [WING.to, w] : [-w, -WING.to]
+      // Wall and coping end inside the pier.
+      const [a, b] = m > 0 ? [WING.to, w - 0.3] : [0.3 - w, -WING.to]
       s.flat([[a, -0.3, u], [b, -0.3, u], [b, high, u], [a, high, u]], GRANITE)
       s.box(a, high, u - 0.44, b, high + 0.12, u + 0.05, CAP)
       const [r0, r1] = m > 0 ? [WING.to + 0.12, w - 0.56] : [-w + 0.56, -WING.to - 0.12]
       railing(s, r0, r1, u - 0.2, high + 0.12)
       // A pier where the railing ends, white, with a flat roof.
       const p = m * (w - 0.28)
-      s.box(p - 0.29, -0.2, u - 0.53, p + 0.29, 0.2, u + 0.07, CAP).box(p - 0.25, 0.2, u - 0.49, p + 0.25, high + 1.05, u + 0.03, WHITE, 'b').box(p - 0.31, high + 1.05, u - 0.55, p + 0.31, high + 1.16, u + 0.09, WHITE)
-      s.flat([[p - 0.31, high + 1.16, u + 0.09], [p + 0.31, high + 1.16, u + 0.09], [p, high + 1.24, u - 0.23]], WHITE).flat([[p + 0.31, high + 1.16, u - 0.55], [p - 0.31, high + 1.16, u - 0.55], [p, high + 1.24, u - 0.23]], WHITE)
-      s.flat([[p + 0.31, high + 1.16, u + 0.09], [p + 0.31, high + 1.16, u - 0.55], [p, high + 1.24, u - 0.23]], WHITE).flat([[p - 0.31, high + 1.16, u - 0.55], [p - 0.31, high + 1.16, u + 0.09], [p, high + 1.24, u - 0.23]], WHITE)
+      s.box(p - 0.29, -0.2, u - 0.53, p + 0.29, 0.2, u + 0.07, STEP).box(p - 0.25, 0.2, u - 0.49, p + 0.25, high + 1.05, u + 0.03, PIER, 'b').box(p - 0.31, high + 1.05, u - 0.55, p + 0.31, high + 1.16, u + 0.09, PIER)
+      s.flat([[p - 0.31, high + 1.16, u + 0.09], [p + 0.31, high + 1.16, u + 0.09], [p, high + 1.24, u - 0.23]], PIER).flat([[p + 0.31, high + 1.16, u - 0.55], [p - 0.31, high + 1.16, u - 0.55], [p, high + 1.24, u - 0.23]], PIER)
+      s.flat([[p + 0.31, high + 1.16, u + 0.09], [p + 0.31, high + 1.16, u - 0.55], [p, high + 1.24, u - 0.23]], PIER).flat([[p - 0.31, high + 1.16, u - 0.55], [p - 0.31, high + 1.16, u + 0.09], [p, high + 1.24, u - 0.23]], PIER)
       // A long bench without a back, on two feet.
       const [c, d] = m > 0 ? [5, 7.4] : [-7.4, -5]
       s.box(c, high + 0.38, u - 1.35, d, high + 0.5, u - 0.85, PALE)
@@ -97,7 +100,8 @@ function deck(s: Shape, side: (k: number) => void) {
   for (const k of [SOUTH, NORTH]) {
     side(k)
     const n = 5, rise = high / n, tread = 0.34
-    for (let i = 1; i < n; i++) s.box(-u + 0.06, -0.2, w, u - 0.06, high - rise * i, w + tread * i, CAP, 'bk')
+    for (let i = 1; i < n; i++) s.box(-u + 0.06, -0.2, w, u - 0.06, high - rise * i, w + tread * i, STEP, 'bk')
+    s.flat([[-u, high - rise, w], [u, high - rise, w], [u, high, w], [-u, high, w]], STEP)
     s.flat([[-u, high, w], [u, high, w], [u, high, 2.4], [-u, high, 2.4]], FLOOR)
   }
 }
@@ -209,7 +213,7 @@ export const monument: Thing = {
   },
   figures(ground) {
     const foot = ground(ORIGIN.x, ORIGIN.z), out: Figure[] = []
-    const put = (name: Figure['name'], of: Figure['of'], k: number, u: number, v: number, w: number, size = 1, turn = 0) => { const [x, z] = before(k, u, w); out.push({ name, x, y: foot + v, z, turn: facing(k) + turn, size, of }) }
+    const put = (name: Figure['name'], of: Figure['of'], k: number, u: number, v: number, w: number, size = 1, turn = 0) => { const [x, z] = before(k, u, w); out.push({ name, x, y: foot + v, z, turn: facing(k) + turn, size, of, lit: true }) }
     put('horse', 'bronze', OPERA, 0, TOP + 0.06, 0.3)
     put('god_child', 'marble', PALACE, 0, LEDGE.high + 0.03, 2.2)
     put('god', 'marble', OPERA, 0, LEDGE.high + 0.03, 2.2)

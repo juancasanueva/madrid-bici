@@ -130,5 +130,5 @@ export const palace: Thing = {
     for (const [p, q] of TORCHES) { s.stand(p, ground(p, q), q, ORIGIN.turn); torch(s) }
     s.stand(0, 0, 0)
   },
-  figures: () => SKYLINE.filter((p) => p.king).map(({ u, w }, i): Figure => { const [x, z] = at(u, w); return { name: `king_${WHO[i % WHO.length]}` as Figure['name'], x, y: FLOOR + RAIL + 0.42, z, turn: ORIGIN.turn + Math.PI * 1.5, size: 1.05, of: 'floodlit' } }),
+  figures: () => SKYLINE.filter((p) => p.king).map(({ u, w }, i): Figure => { const [x, z] = at(u, w); return { name: `king_${WHO[i % WHO.length]}` as Figure['name'], x, y: FLOOR + RAIL + 0.42, z, turn: ORIGIN.turn + Math.PI * 1.5, size: 1.05, of: 'weathered', lit: true } }),
 }

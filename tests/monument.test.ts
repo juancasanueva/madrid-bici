@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { FIGURES, forms, rows } from '../src/city/oriente/figures'
 import { DECK, monument, rim } from '../src/city/oriente/monument'
-import { ORIGIN, own } from '../src/city/oriente/places'
-import { Shape } from '../src/city/shape'
+import { at, ORIGIN, own } from '../src/city/oriente/places'
+import { FREE, Shape, STUFF } from '../src/city/shape'
 import { pack } from './files'
 
 const file = pack('models/oriente.bin.gz'), shapes = forms(file), flat = () => 5
@@ -30,6 +30,10 @@ describe('the statues of the Plaza de Oriente', () => {
       }
     }
   })
+  it('know which of them lamps shine up at after sunset', () => {
+    const [dark, bright] = [false, true].map((lit) => rows([{ name: 'lion', x: 0, y: 0, z: 0, turn: 0, of: 'bronze', lit }], shapes).records[11])
+    expect(dark).toBeLessThan(1); expect(bright).toBeGreaterThanOrEqual(1); expect(bright % 1).toBeCloseTo(dark)
+  })
   it('fit into the balls by which they are left out', () => {
     const { records, of } = rows([{ name: 'lion', x: 10, y: 2, z: -4, turn: 1.1, size: 1.5, of: 'bronze' }], shapes), p = shapes.get('lion')![0].attributes.position, c = Math.cos(1.1), s = Math.sin(1.1)
     expect(FIGURES[of[0]]).toBe('lion')
@@ -46,6 +50,20 @@ describe('the monument to Felipe IV', () => {
     expect(horse.look[0]).toBeCloseTo(1); expect(horse.y - 5).toBeGreaterThan(7)
     expect(lions).toHaveLength(4)
     for (const l of lions) { expect(l.look[1] * Math.sign(l.w)).toBeCloseTo(1); expect(Math.abs(l.u)).toBeGreaterThan(2.6) }
+  })
+  it('is lit from its foot in the evening, the wall of the basin is not', () => {
+    expect(figures.every((f) => f.lit)).toBe(true)
+    const high = (i: number) => s.pos[i * 3 + 1] - 5, dark = Array.from({ length: s.corners }, (_, i) => i).filter((i) => { const stuff = s.feel[i * 4 + 3] % 128; return stuff === FREE + STUFF.stone || stuff === FREE + STUFF.blocks })
+    expect(dark.length).toBeGreaterThan(100); expect(Math.max(...dark.map(high))).toBeLessThan(2.3)
+  })
+  it('has no gap on any side below the platform', () => {
+    const mesh = new THREE.Mesh(s.build(), new THREE.MeshBasicMaterial()), ray = new THREE.Raycaster()
+    for (const side of [1, -1]) for (const u of [-4.2, -2, 0, 3.1]) for (let v = 0.04; v < DECK.high; v += 0.06) {
+      const [x, z] = at(u, side * 14), [p, q] = at(u, 0)
+      ray.set(new THREE.Vector3(x, 5 + v, z), new THREE.Vector3(p - x, 0, q - z).normalize())
+      const [hit] = ray.intersectObject(mesh)
+      expect(hit?.distance, `${u} ${v.toFixed(2)}`).toBeLessThan(14 - DECK.w + 0.01)
+    }
   })
   it('has a river god on both sides that looks over his shells', () => {
     const gods = placed.filter((f) => f.name.startsWith('god'))

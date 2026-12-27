@@ -15,8 +15,6 @@ export const OF = {
   white: { tone: [0.74, 0.725, 0.69], rough: 0.62, metal: 0, grime: 0.4 },
   /** The limestone of Colmenar, that has stood in the rain for centuries. */
   weathered: { tone: [0.63, 0.6, 0.53], rough: 0.8, metal: 0, grime: 0.9 },
-  /** The same, high on a great house whose walls are lit from below in the evening. */
-  floodlit: { tone: [0.63, 0.6, 0.53], rough: 0.8, metal: 0, grime: 0.9 },
   sandy: { tone: [0.6, 0.5, 0.36], rough: 0.66, metal: 0, grime: 0.75 },
   /** Of the monument to a corporal in the garden to the north. */
   sandstone: { tone: [0.6, 0.515, 0.375], rough: 0.88, metal: 0, grime: 0.95 },
@@ -27,8 +25,8 @@ export const OF = {
 export type Stuff = keyof typeof OF
 
 export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_f', 'horse', 'lion', 'god', 'god_child', 'mask', 'relief_a', 'relief_b', 'frieze', 'trophy', 'soldier', 'glory', 'fray_a', 'fray_b', 'bust', 'reaching'] as const
-/** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped. */
-export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff }
+/** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening. */
+export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean }
 
 /** Up to which distance the fine and the middling form are drawn, and from where on nobody sees it at all, metres. */
 const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260], glory: [15, 46, 420], fray_a: [14, 42, 300], fray_b: [14, 42, 300], bust: [9, 28, 220], reaching: [9, 28, 220] }
@@ -55,12 +53,12 @@ export function forms({ of, about }: Pack, least = 0): Map<string, THREE.BufferG
 /** Four groups of four numbers for each: place and turn; size, roughness, metal, grime; colour and a number of its own, from 1 on where lamps shine up at it; the ball it fits in. */
 export function rows(list: Figure[], shapes: Map<string, THREE.BufferGeometry[]>) {
   const records = new Float32Array(list.length * 16), of = new Uint32Array(list.length)
-  list.forEach(({ name, x, y, z, turn, size = 1, of: stuff }, i) => {
+  list.forEach(({ name, x, y, z, turn, size = 1, of: stuff, lit }, i) => {
     const g = shapes.get(name)![0], { tone, rough, metal, grime } = OF[stuff], c = Math.cos(turn), s = Math.sin(turn)
     if (!g.boundingSphere) g.computeBoundingSphere()
     const { center: m, radius } = g.boundingSphere!
     of[i] = FIGURES.indexOf(name)
-    records.set([x, y, z, turn, size, rough, metal, grime, ...tone, ((i * 0.618) % 1) + (stuff === 'floodlit' ? 1 : 0), x + (m.x * c - m.z * s) * size, y + m.y * size, z + (m.x * s + m.z * c) * size, radius * size], i * 16)
+    records.set([x, y, z, turn, size, rough, metal, grime, ...tone, ((i * 0.618) % 1) + (lit ? 1 : 0), x + (m.x * c - m.z * s) * size, y + m.y * size, z + (m.x * s + m.z * c) * size, radius * size], i * 16)
   })
   return { records, of }
 }
@@ -88,7 +86,8 @@ function paint(light: Light, view: View) {
     const green = smoothstep(0.3, 0.85, shut.mul(0.9).add(runs.mul(0.62)).add(up.mul(0.16))).toVar()
     const metal_ = mix(tone.xyz.mul(mix(0.75, 1.35, cloud)), vec3(0.12, 0.2, 0.165).mul(mix(0.65, 1.2, fine)), green.mul(grime).mul(1.25).min(1))
     const colour = mix(stone, metal_, bronze)
-    const lamps = colour.mul(flood(max(at.y.sub(light.bake.ground(at.xz)), 0), at.x.add(at.z))).mul(saturate(float(0.5).sub(n.y.mul(0.95)))).mul(open).mul(step(1, tone.w))
+    // Metal throws back far more of a lamp near by than its colour tells.
+    const lamps = colour.mul(mix(1, 2.5, bronze)).mul(flood(max(at.y.sub(light.bake.ground(at.xz)), 0), at.x.add(at.z))).mul(saturate(float(0.5).sub(n.y.mul(0.95)))).mul(open.pow(0.6)).mul(step(1, tone.w))
     return {
       glow: lamps, colour, rough: mix(rough, 0.78, green.mul(bronze)).add(fine.sub(0.5).mul(0.12)), metal: metal.mul(float(1).sub(green.mul(0.75))),
       slope: look.rough(S.concrete, face.div(0.9)).xy.mul(mix(0.28, 0.16, bronze)), crease: float(1).sub(shut.mul(0.62)).mul(mix(1, 0.75, smoothstep(0.1, -0.7, n.y))),
