@@ -127,7 +127,9 @@ def asphalt(streets, carriage):
     here = laid(streets)
     carriage = carriage.union(ROUND).difference(here.closed)
     near = ROUND.buffer(12)
-    return unary_union([carriage.difference(near), carriage.intersection(near).buffer(-0.8, quad_segs=4).buffer(0.8, quad_segs=4)]).buffer(0.01).buffer(-0.01)
+    # Rounded a little farther out than it is needed, and set in to the millimetre: the kerbs of the rest of the city keep the corners they have.
+    smooth = carriage.intersection(near.buffer(4)).buffer(-0.8, quad_segs=4).buffer(0.8, quad_segs=4)
+    return shapely.union_all([carriage.difference(near), smooth.intersection(near)], grid_size=0.001)
 
 
 def edges(streets):
