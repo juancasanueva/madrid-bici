@@ -15,6 +15,8 @@ A bicycle ride through the centre of Madrid in the browser. It begins before a w
 | ![The Metrópolis building at dusk, a table outside a restaurant and pigeons around a bench](docs/metropolis.webp) | ![The Casa de la Panadería with its painted front on the Plaza Mayor](docs/panaderia.webp) |
 | ![The Plaza Mayor in the evening: people on the bench round one of the great lamps](docs/plaza-mayor.webp) | ![Under the arcades of the Plaza Mayor](docs/arcades.webp) |
 | ![The Puerta del Sol at dusk: the glass dome over the way down to the trains, benches and awnings](docs/sol.webp) | ![The neon sign over the Puerta del Sol, mirrored in the puddles](docs/sol-sign.webp) |
+| ![The Plaza de Oriente at dusk: the fountain under the rider of Felipe IV, the Royal Palace behind](docs/oriente.webp) | ![The Teatro Real in the evening, seen from the curve of the Plaza de Oriente](docs/opera.webp) |
+| ![The monument to Felipe IV with its basin, the Teatro Real behind](docs/oriente-monument.webp) | ![Two of the kings of white stone under the planes of the Plaza de Oriente](docs/kings.webp) |
 | ![The Palacio de Cibeles behind a zebra crossing](docs/cibeles.webp) | ![The crowd on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
 
 These are pictures of the running game.
@@ -41,7 +43,7 @@ npm run dev      # then open http://localhost:5199
 | Puddles or dry streets | In the settings, top right |
 | Look around | Mouse |
 
-On a phone a stick waits on the left, and the bike rides as long as the left thumb stays on the screen: sideways it steers, pulled down it brakes, pushed far up it sprints. The right side looks around. Phones and tablets get a lighter city: pictures half as wide and high or less, half the cars and people, and every part goes to the graphics card before the next one is built. An iPhone 17 gives a page about 2 GB for everything; the lighter city takes about 800 MB at its peak as Chromium counts, Safari takes more. Whether it now runs there is still to be tried. `limit.html` measures what a device allows: it takes more and more until the browser throws the page out, comes back and tells. Phones and tablets also note how far the game gets, and say so at the next start after a crash; nothing is sent anywhere. Safari on a Mac needs about a minute for its shaders the first time.
+On a phone a stick waits on the left, and the bike rides as long as the left thumb stays on the screen: sideways it steers, pulled down it brakes, pushed far up it sprints. The right side looks around. Phones and tablets get a lighter city: pictures half as wide and high or less, half the cars and people, and every part goes to the graphics card before the next one is built. An iPhone 17 gives a page about 2 GB for everything; the lighter city takes 800 to 860 MB at its peak as Chromium counts, Safari takes more. It has been ridden on an iPhone 17 and on an iPad. `limit.html` measures what a device allows: it takes more and more until the browser throws the page out, comes back and tells. Phones and tablets also note how far the game gets, and say so at the next start after a crash; nothing is sent anywhere. Safari on a Mac needs about a minute for its shaders the first time.
 
 ### Chromium on Linux
 
@@ -72,6 +74,9 @@ npm run build    # static files in dist/, ready for any web host
 | `src/city/mouths.ts` | The ways down to the Metro, all over the city: a hole in the pavement, steps, a railing and an arch |
 | `src/city/sol` | The Puerta del Sol: the station under its glass dome, long benches, awnings, the Mariblanca, kiosks, kilometre zero, the lights in the basin and the neon sign. The places are those of the street map |
 | `src/city/mayor` | The Plaza Mayor: one house round the whole square on open arcades, the ways in under their arches, the painted Casa de la Panadería and the Casa de la Carnicería, slate roofs, the four great lamps with their benches, and the net of bands in the paving. `tools/city/mayor.py` cuts the houses of the cadastre to fit |
+| `src/city/oriente` | The Plaza de Oriente: beds of clipped box with their yews and magnolias, the monument to Felipe IV with its fountains, twenty kings of stone, lanterns and benches, the curve with its flowers and the ways down to the car park, the side gardens, the Teatro Real (`opera`), and the middle of the Royal Palace with its half columns, arms and kings. `places.ts` holds the axes: the garden is turned by five degrees against the map |
+| `src/city/sprigs.ts` | Single sprigs on the hedges near by |
+| `src/city/shut.ts` | The grounds nobody is put into: beds, basins, ramps and planters |
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
 | `src/core/load.ts`, `loader.ts`, `src/needs.ts` | Every file of the first picture is asked for at once; workers fetch, unpack and decode it beside the main thread while the city is built |
 | `src/core/pack.ts` | Reads what `tools/assets/pack.py` writes: numbers as small steps from one to the next, which weigh a fraction of plain ones |
@@ -91,6 +96,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/ui` | Map, street names, speed, sights and settings. What is set there is kept in the browser (`settings.ts`) |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
 | `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle, the painting and the letters of the title page |
+| `tools/figures` | Python: the statues, shaped out of distance formulas after photographs of the real ones, in three finenesses each. `oriente.py` writes `public/models/oriente.bin.gz` |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks, and what Blender exports from them; `tools/assets/pack.py` turns the exports into the files of the game |
 | `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file, and `tools/assets/mend.py`, run after it, puts right a few faces the export gets wrong. `clutter.py` makes the kiosks, plants and other small things |
 
@@ -143,7 +149,7 @@ uv run --with numpy,pillow,opencv-python-headless,fonttools,brotli,cairosvg pyth
 
 ## Licence
 
-The code, and what was made for this game (bicycle, street furniture, façades, landmarks and the painted tiles), is under the [MIT licence](LICENSE). The rest keeps the licence of its authors:
+The code, and what was made for this game (bicycle, street furniture, façades, landmarks, statues and the painted tiles), is under the [MIT licence](LICENSE). The rest keeps the licence of its authors:
 
 | What | Licence |
 | --- | --- |
