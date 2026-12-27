@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { by, COURT, LAWNS, POOL, STEPS, walked } from '../src/city/alcala/places'
+import { gate } from '../src/city/alcala/gate'
+import { by, COURT, GATE, LAWNS, POOL, STEPS, walked } from '../src/city/alcala/places'
 import { Field, type Town } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
 import { Floor } from '../src/city/floor'
 import { Land } from '../src/city/map'
+import { Shape } from '../src/city/shape'
 import { pack } from './files'
 
 const town = JSON.parse(readFileSync('public/city/town.json', 'utf8')) as Town, meta = JSON.parse(readFileSync('public/city/meta.json', 'utf8'))
@@ -66,5 +68,41 @@ describe('the trees of the Plaza de la Independencia', () => {
     expect(at.filter(([x, z]) => field.road(x, z) < 0 && Math.hypot(x - 1172, z + 200) < 80).length).toBeGreaterThan(70)
     expect(at.filter(([x, z]) => Math.hypot(x - 1172, z + 200) < 31)).toEqual([])
     for (let a = -8; a < 42; a += 1) for (const v of [-4, 0, 4]) { const [x, z] = walked(a, v); expect(Math.min(...at.map((t) => Math.hypot(t[0] - x, t[1] - z))), `${a}, ${v}`).toBeGreaterThan(2.4) }
+  })
+})
+
+describe('the Puerta de Alcalá', () => {
+  const s = new Shape(), y = floor.at(...by(0, 0)); gate.build(s, (x, z) => floor.at(x, z))
+  const { x, z, turn } = GATE, own = Array.from({ length: s.corners }, (_, i) => { const [a, b, c] = [s.pos[i * 3] - x, s.pos[i * 3 + 1] - y, s.pos[i * 3 + 2] - z]; return [a * Math.cos(turn) + c * Math.sin(turn), b, c * Math.cos(turn) - a * Math.sin(turn)] })
+  const free = (u: number, w: number) => { const [a, b] = by(u, w); return Math.min(...gate.posts.map((p) => Math.hypot(p.x - a, p.z - b) - p.r)) }
+  it('is as long and as high as the books say', () => {
+    const on = own.filter(([, v]) => v < 11), long = Math.max(...on.map(([u]) => u)) - Math.min(...on.map(([u]) => u))
+    expect(long).toBeGreaterThan(43.3); expect(long).toBeLessThan(44.4)
+    // The books measure to the point of the gable; the round roof behind it is a little higher.
+    const high = Math.max(...own.filter(([u, , w]) => Math.abs(u) < 0.5 && w < -4.5).map(([, v]) => v)); expect(high).toBeGreaterThan(21.6); expect(high).toBeLessThan(22.3)
+  })
+  it('lets riders through its three arches and walkers through its two doors, but not through its piers', () => {
+    for (let w = -8; w <= 8; w += 0.25) { for (const u of [-11, 0, 11]) expect(free(u, w), `${u}, ${w}`).toBeGreaterThan(1.7); for (const u of [-17.9, 17.9]) expect(free(u, w), `${u}, ${w}`).toBeGreaterThan(1) }
+    for (const u of [-20.8, -14.9, -5.5, 5.5, 14.9, 20.8]) for (const w of [-2.6, 3.7]) { const [a, b] = by(u, w); expect(gate.shut!.some((foot) => within(foot, a, b) > 0), `${u}, ${w}`).toBe(true) }
+  })
+  it('has nothing hanging in its openings', () => {
+    for (const [c, half, high] of [[-11, 2.2, 7], [0, 2.2, 7], [11, 2.2, 7], [-17.9, 1.35, 6], [17.9, 1.35, 6]]) expect(own.filter(([u, v]) => Math.abs(u - c) < half && v > 0.05 && v < high), `${c}`).toEqual([])
+  })
+  it('stands on its feet, and every corner of it is a number', () => {
+    expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite) && s.tone.every(Number.isFinite)).toBe(true)
+    expect(Math.min(...own.map(([, v]) => v))).toBeLessThan(-0.5)
+    expect(s.idx.length / 3).toBeLessThan(90000)
+  })
+  it('wears its statues: the arms and four children to the east, four trophies to the west, a head on every column', () => {
+    const { x, z, turn } = GATE, on = gate.figures!((a, b) => floor.at(a, b)).map((f) => ({ ...f, u: (f.x - x) * Math.cos(turn) + (f.z - z) * Math.sin(turn), w: (f.z - z) * Math.cos(turn) - (f.x - x) * Math.sin(turn), v: f.y - y }))
+    const of = (name: string) => on.filter((f) => f.name.startsWith(name))
+    expect(of('majesty')).toHaveLength(1); expect(of('majesty')[0].w).toBeGreaterThan(5)
+    expect(of('seated').map((f) => f.name.slice(-1)).join('')).toBe('abcd')
+    for (const f of of('seated')) { expect(f.w).toBeGreaterThan(3); expect(f.v).toBeGreaterThan(15) }
+    expect(of('panoply')).toHaveLength(6); for (const f of of('panoply')) { expect(f.w).toBeLessThan(-2); expect(f.v).toBeGreaterThan(15) }
+    expect(of('satyr')).toHaveLength(3); expect(of('lionhead')).toHaveLength(3); expect(of('festoon')).toHaveLength(2); expect(of('horns')).toHaveLength(2)
+    // Ten columns to the east, two to the west; the flat piers behind them have heads, too.
+    expect(of('ionic').length).toBeGreaterThanOrEqual(12)
+    for (const f of on) expect(f.v, f.name).toBeGreaterThan(8.5)
   })
 })

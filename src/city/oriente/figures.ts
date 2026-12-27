@@ -1,4 +1,4 @@
-/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España and the Plaza de Cibeles: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
+/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles and the Puerta de Alcalá: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
 import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../../core/herd'
 import { packed, type Pack } from '../../core/load'
@@ -25,6 +25,8 @@ export const OF = {
   cream: { tone: [0.63, 0.545, 0.385], rough: 0.78, metal: 0, grime: 0.5 },
   /** The white stone of the Palacio de Cibeles and of the Banco de España. */
   chalk: { tone: [0.72, 0.685, 0.61], rough: 0.78, metal: 0, grime: 0.32 },
+  /** The white stone of Colmenar on the Puerta de Alcalá, cleaned a few years ago. */
+  colmenar: { tone: [0.76, 0.728, 0.66], rough: 0.76, metal: 0, grime: 0.42 },
   bronze: { tone: [0.075, 0.082, 0.07], rough: 0.5, metal: 0.62, grime: 0.95 },
   /** Bronze nearly black, with a breath of green. */
   patina: { tone: [0.05, 0.082, 0.066], rough: 0.52, metal: 0.45, grime: 0.42 },
@@ -41,9 +43,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // On the palaces about it.
   'mantle', 'victory_a', 'victory_b', 'urn', 'bracket', 'scrolls', 'shell', 'cartouche', 'band', 'escut', 'crest', 'royal',
   // And on the Banco de España.
-  'medusa', 'medal_a', 'medal_b', 'pillar', 'maid', 'genius_a', 'genius_b', 'wealth'] as const
+  'medusa', 'medal_a', 'medal_b', 'pillar', 'maid', 'genius_a', 'genius_b', 'wealth',
+  // Of the Puerta de Alcalá and the gate of the Retiro.
+  'ionic', 'satyr', 'lionhead', 'festoon', 'horns', 'swag', 'drop', 'majesty', 'seated_a', 'seated_b', 'seated_c', 'seated_d', 'panoply_a', 'panoply_b', 'panoply_c', 'panoply_d', 'children_a', 'children_b'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -54,7 +58,10 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   cybele: [32, 90, 700], strider_a: [30, 85, 650], strider_b: [30, 85, 650], wheel: [26, 75, 500], car: [28, 80, 700], putti: [28, 80, 600], mound: [32, 95, 700], vasekids: [16, 50, 350],
   // High up on the walls: nobody comes nearer than their height.
   mantle: [40, 110, 900], victory_a: [40, 110, 900], victory_b: [40, 110, 900], urn: [26, 75, 700], bracket: [18, 50, 260], scrolls: [18, 50, 220], shell: [18, 50, 260], cartouche: [18, 50, 260], band: [22, 60, 360], escut: [24, 60, 360], crest: [26, 75, 500], royal: [30, 85, 600],
-  medusa: [28, 80, 700], medal_a: [18, 50, 300], medal_b: [18, 50, 300], pillar: [32, 90, 600], maid: [24, 70, 500], genius_a: [34, 95, 700], genius_b: [34, 95, 700], wealth: [40, 110, 900] }
+  medusa: [28, 80, 700], medal_a: [18, 50, 300], medal_b: [18, 50, 300], pillar: [32, 90, 600], maid: [24, 70, 500], genius_a: [34, 95, 700], genius_b: [34, 95, 700], wealth: [40, 110, 900],
+  // On the Puerta de Alcalá: ten metres up and more.
+  ionic: [17, 48, 420], satyr: [17, 48, 300], lionhead: [18, 50, 340], festoon: [18, 52, 320], horns: [18, 52, 320], swag: [24, 60, 340], drop: [24, 60, 300], majesty: [36, 100, 1000],
+  seated_a: [26, 75, 700], seated_b: [26, 75, 700], seated_c: [26, 75, 700], seated_d: [26, 75, 700], panoply_a: [28, 80, 800], panoply_b: [28, 80, 800], panoply_c: [32, 88, 800], panoply_d: [32, 88, 800], children_a: [18, 55, 450], children_b: [18, 55, 450] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
