@@ -1,4 +1,4 @@
-"""Makes the pictures for phones and tablets: half as wide and half as high, into public/small. Which ones, says HALVED in src/core/small.ts.
+"""Makes the pictures for phones and tablets: half as wide and high or a quarter, into public/small. Which ones, says LESSER in src/core/small.ts.
 
 Run it again whenever one of them has changed:
 
@@ -30,16 +30,22 @@ def halved(points):
 
 
 if __name__ == "__main__":
-    listed = re.search(r"HALVED = \[(.*?)\]", (ROOT / "src/core/small.ts").read_text(), re.S)[1]
-    for path in re.findall(r"'([^']+)'", listed):
+    listed = re.search(r"LESSER: .*? = \{(.*?)\}", (ROOT / "src/core/small.ts").read_text(), re.S)[1]
+    for path, by in re.findall(r"'([^']+)': (\d)", listed):
         name = Path(path).stem
         if sys.argv[1:] and name not in sys.argv[1:]:
             continue
-        image = Image.fromarray((halved(np.asarray(Image.open(PUBLIC / path))) + 0.5).clip(0, 255).astype(np.uint8))
+        points = np.asarray(Image.open(PUBLIC / path))
+        for _ in range(int(by) // 2):
+            points = halved(points)
+        image = Image.fromarray((points + 0.5).clip(0, 255).astype(np.uint8))
         out = PUBLIC / "small" / path
         out.parent.mkdir(parents=True, exist_ok=True)
-        if out.suffix == ".webp":
-            # The skies, as in surfaces.py.
+        if name == "signs":
+            # Every colour of it is a picture of its own.
+            image.save(out, lossless=True, quality=90, method=6)
+        elif out.suffix == ".webp":
+            # The skies as in surfaces.py, and what the bus and the posters are painted with.
             image.save(out, quality=97, method=4, use_sharp_yuv=True)
         else:
             image.save(out, quality=QUALITY.get(name, 62), subsampling="4:4:4" if name in SHARP else "4:2:0", speed=4, max_threads=4)

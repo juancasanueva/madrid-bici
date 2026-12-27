@@ -8,7 +8,7 @@ export class SunShadow {
   private readonly right = new THREE.Vector3()
   private readonly up = new THREE.Vector3()
 
-  constructor(private readonly light: THREE.DirectionalLight, private readonly sun: THREE.Vector3, size = 2048) {
+  constructor(private readonly light: THREE.DirectionalLight, private readonly sun: THREE.Vector3, size: number) {
     light.castShadow = true
     const c = light.shadow.camera
     c.left = c.bottom = -this.reach

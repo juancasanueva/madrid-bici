@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { HALVED, handheld, lesser } from '../src/core/small'
+import { handheld, LESSER, lesser } from '../src/core/small'
 
 const IPAD = { vendor: 'Apple Computer, Inc.', maxTouchPoints: 5 }, MAC = { vendor: 'Apple Computer, Inc.', maxTouchPoints: 0 }, PC = { vendor: 'Google Inc.', maxTouchPoints: 10 }, ANDROID = { vendor: 'Google Inc.', maxTouchPoints: 5 }
 describe('the small city', () => {
@@ -20,7 +20,7 @@ describe('the small city', () => {
     expect(lesser({ path: 'city/meta.json', kind: 'bytes' }, true)).toEqual({ path: 'city/meta.json', kind: 'bytes' })
   })
   it('leaves a computer the whole pictures', () => {
-    for (const path of HALVED) expect([lesser({ path, kind: 'picture' }, false).path, lesser({ path, kind: 'picture' }).path]).toEqual([path, path])
+    for (const path of Object.keys(LESSER)) expect([lesser({ path, kind: 'picture' }, false).path, lesser({ path, kind: 'picture' }).path]).toEqual([path, path])
   })
 })
 
@@ -28,13 +28,15 @@ describe('the small city', () => {
 function size(path: string): [number, number] {
   const b = readFileSync(join(__dirname, '../public', path))
   if (path.endsWith('.avif')) { const at = b.indexOf('ispe'); return [b.readUInt32BE(at + 8), b.readUInt32BE(at + 12)] }
+  // Without loss: after a mark of one byte fourteen bits each, less one.
+  if (b.toString('latin1', 12, 16) === 'VP8L') { const n = b.readUInt32LE(21); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1] }
   const at = b.indexOf(Buffer.from([0x9d, 0x01, 0x2a]))
   return [b.readUInt16LE(at + 3) & 0x3fff, b.readUInt16LE(at + 5) & 0x3fff]
 }
-describe('every halved picture', () => {
-  for (const path of HALVED) it(`${path} is there and half the size`, () => {
+describe('every smaller picture', () => {
+  for (const [path, by] of Object.entries(LESSER)) it(`${path} is there, ${by === 2 ? 'half' : 'a quarter of'} the size`, () => {
     expect(existsSync(join(__dirname, '../public/small', path))).toBe(true)
     const [w, h] = size(path)
-    expect(size(`small/${path}`)).toEqual([w / 2, h / 2])
+    expect(size(`small/${path}`)).toEqual([w / by, h / by])
   })
 })

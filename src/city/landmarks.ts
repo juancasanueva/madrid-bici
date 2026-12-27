@@ -1,26 +1,20 @@
 /** What everybody knows Madrid by: gates, fountains, riders of bronze, and the tops of the great houses. */
 import * as THREE from 'three/webgpu'
-import { flood } from '../light/flood'
-import { evening } from '../light/hour'
 import type { Lamp } from '../light/lamps'
-import { settled, SHADOW_LAYER } from '../core/herd'
-import { tight } from '../core/lean'
+import { Herd, SHADOW_LAYER } from '../core/herd'
 import type { Skyline } from '../core/skyline'
-import { small as tablet } from '../core/small'
 import type { Light } from '../look/lit'
-import { bend, S } from '../look/surfaces'
-import { dot, abs, attribute, cameraPosition, finding, float, floor as down, fract, fwidth, max, mix, normalWorldGeometry, pow, positionWorld, saturate, select, smoothstep, step, time, uniform, varying, vec2, vec3 } from '../look/tsl'
 import { BLOCK, KERB, type City } from './data'
-import { noise, ripples } from './ground'
 import { fountains, without } from './jets'
-import { GLASS, lay, lumps, PART, shaded, stand, straightened, wanted, type Dressed, type Piece } from './kits'
+import { GLASS, lay, PART, shaded, stand, stock, straightened, wanted, type Dressed, type Piece } from './kits'
 import { cupolas, HOUSE, type Layout } from './layout'
 import { frescoed } from './mayor/fresco'
 import { Faces } from './models'
 import { clear, panes } from './panes'
 import type { Pole } from './props'
-import { FREE, Shape, STUFF, type P3 } from './shape'
+import { Shape, type P3 } from './shape'
 import { BASIN } from './sol/places'
+import { bays, stone } from './stone'
 import type { Halo, Thing } from './thing'
 
 /** Without more it stands on the ground; or at the height `up`, on the roof of a house or level with its floor, or on the ground so many metres in front of it. */
@@ -150,8 +144,6 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
   return f.build()
 }
 
-const NONE = new THREE.Vector4()
-
 /** A thing that can be left out while houses hide it: its middle, how far it reaches to the sides, its top. */
 interface Part { what: THREE.Object3D; x: number; z: number; r: number; top: number }
 /** In so many pictures every part is looked at once. */
@@ -180,65 +172,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const shapes = await shaded('models/landmarks.bin.gz', (m) => TEXTURE[m] ?? 0)
   // The water of the great fountains flies (see jets.ts); in the models it stands still.
   for (const name of ['cibeles', 'neptuno']) shapes.set(name, without(shapes.get(name)!, TEXTURE.jet))
-  const group = new THREE.Group(), poles: Pole[] = [], look = light.look
-  const feel = varying(attribute('feel', 'vec4')), tone = varying(attribute('tone', 'vec3')), at = positionWorld, n = normalWorldGeometry
-  const free = step(FREE - 0.5, feel.w), kind = feel.w.sub(free.mul(FREE)), is = (k: number) => step(abs(kind.sub(k)), 0.5)
-  const f = finding(() => {
-    // Laid on from the side the surface looks to.
-    const a = abs(n), flat_ = select(a.y.greaterThan(0.7), at.xz, select(a.x.greaterThan(a.z), at.zy, at.xy)).toVar(), upright = step(a.y, 0.7)
-    const stone = is(1), marble = is(5), slate = is(2), water = is(3), brick = is(4), pane = is(GLASS), solid = max(stone, marble)
-    // Shade made in Blender comes in as less than no light of its own.
-    const shut = max(feel.z.negate(), 0).toVar(), sharp = float(1).sub(smoothstep(0.03, 0.2, fwidth(flat_.y)))
-    const coarse = noise(flat_.mul(0.33)), fine = noise(flat_.mul(vec2(1.9, 0.95)).add(7)), grain = look.grain(S.concrete, flat_.div(1.9))
-    const colour = tone.mul(mix(vec3(1), grain, solid.mul(0.75).add(0.1))).toVar()
-    // Blocks of a hand's height and more, every row shifted by half, no two of one colour, their edges worn round.
-    const row = flat_.y.div(0.62), c = vec2(flat_.x.div(1.24).add(down(row).mul(0.5)), row), e = fract(c).sub(0.5).toVar(), edge = abs(e)
-    const joint = max(smoothstep(0.5 - 0.018, 0.5 - 0.004, edge.y), smoothstep(0.5 - 0.009, 0.5 - 0.002, edge.x)).mul(stone).mul(upright).mul(sharp).toVar()
-    const each = noise(down(c).mul(3.7).add(0.5)), other = noise(down(c).mul(1.9).add(9.5))
-    colour.mulAssign(mix(vec3(1), mix(vec3(0.86, 0.85, 0.84), vec3(1.1, 1.07, 1.02), each).mul(other.mul(0.1).add(0.95)), stone))
-    colour.mulAssign(float(1).sub(joint.mul(0.5)))
-    // Two centuries of soot and rain: broad clouds, and dark runs down from every ledge and out of every corner.
-    colour.mulAssign(mix(vec3(1), mix(vec3(0.82, 0.79, 0.74), vec3(1.05), smoothstep(0.2, 0.62, coarse.mul(0.55).add(fine.mul(0.45)))), solid))
-    // Deep in an arch no rain runs: there the grime lies evenly.
-    const deep = smoothstep(0.3, 0.6, shut), wet = noise(vec2(flat_.x.mul(3.3), flat_.y.mul(0.16)).add(3)).mul(0.65).add(noise(vec2(flat_.x.mul(11), flat_.y.mul(0.35))).mul(0.35)), runs = mix(wet, coarse, deep)
-    const soot = smoothstep(0.12, 0.75, shut.mul(0.6).add(shut.mul(runs).mul(0.9))).mul(solid.add(brick.mul(0.6)))
-    colour.mulAssign(mix(vec3(1), vec3(0.6, 0.55, 0.48), soot))
-    // Where water stands on ledges the stone goes grey and green.
-    colour.mulAssign(mix(vec3(1), mix(vec3(0.62, 0.62, 0.56), vec3(0.9), fine), smoothstep(0.75, 0.95, n.y).mul(solid)))
-    const scale = fract(vec2(flat_.x.div(0.32).add(down(flat_.y.div(0.22)).mul(0.5)), flat_.y.div(0.22)))
-    colour.mulAssign(mix(1, smoothstep(0, 0.16, scale.y).mul(0.4).add(0.68).mul(noise(down(flat_.div(vec2(0.32, 0.22))).mul(1.7)).mul(0.35).add(0.8)), slate))
-    colour.assign(mix(colour, tone.mul(look.grain(S.brick, flat_.div(1.1))).mul(mix(vec3(1), vec3(0.6, 0.55, 0.5), soot)), brick))
-    // White tiles in the stairs of the Metro, glazed, each a little out of line, their joints grey.
-    const tile = is(STUFF.tile), t = vec2(flat_.x.div(0.2).add(down(flat_.y.div(0.1)).mul(0.5)), flat_.y.div(0.1)), rim = abs(fract(t).sub(0.5)), grout = max(smoothstep(0.455, 0.49, rim.y), smoothstep(0.478, 0.495, rim.x)).mul(smoothstep(0.09, 0.02, fwidth(flat_.y)))
-    colour.mulAssign(mix(vec3(1), mix(vec3(noise(down(t).mul(2.3)).mul(0.2).add(0.86)), vec3(0.42, 0.4, 0.37), grout).mul(coarse.mul(0.25).add(0.82)), tile))
-    // Rain leaves the bronze green where it runs.
-    const metal = step(0.3, feel.y).mul(step(feel.y, 0.9))
-    colour.assign(mix(colour, vec3(0.11, 0.17, 0.13), metal.mul(smoothstep(0.45, 0.85, fine)).mul(smoothstep(-0.2, 0.7, n.y)).mul(0.6)))
-    // Behind a pane: a dark room, curtains drawn more or less, a blind let down to somewhere, here and there a lamp.
-    const u = tone.x, v = tone.y, own = tone.z, one = fract(own.mul(7.13)), two = fract(own.mul(31.7)), three = fract(own.mul(113.3))
-    const drawn = smoothstep(0, 0.03, abs(u.sub(0.5)).sub(mix(0.12, 0.5, one))).mul(step(own, 0.62)), blind = step(float(1).sub(two.mul(0.85)), v).mul(step(0.62, three))
-    const folds = u.mul(70).sin().mul(0.12).add(0.88), slats = smoothstep(0.1, 0.3, fract(v.mul(34))).mul(0.25).add(0.75)
-    const cloth = mix(vec3(0.03, 0.032, 0.036), vec3(0.4, 0.38, 0.33).mul(folds), drawn), inside = mix(cloth, vec3(0.44, 0.42, 0.37).mul(slats), blind)
-    colour.assign(mix(colour, inside, pane))
-    const lamp = step(mix(0.88, 0.62, evening), fract(own.mul(57.9))).mul(mix(0.35, 1, max(drawn, blind))).mul(mix(1, 0.55, v)).mul(pane)
-    const wave = ripples(at.xz, cameraPosition.sub(at).length()).mul(water)
-    const relief = look.rough(S.concrete, flat_.div(1.9)).xy.mul(solid).mul(0.35)
-    const worn = vec2(smoothstep(0.485, 0.5, edge.x).mul(e.x.sign()).mul(0.5), smoothstep(0.47, 0.5, edge.y).mul(e.y.sign()).mul(0.5)).mul(stone).mul(upright).mul(sharp)
-    // After sunset lamps at the foot of the walls shine up: never on what looks to the sky.
-    const over = max(at.y.sub(light.bake.ground(at.xz)), 0).toVar()
-    // Joints and worn blocks stand out in light that comes from below.
-    const under = saturate(float(0.5).sub(n.y.mul(0.95)).sub(relief.y.add(worn.y).mul(0.9)))
-    const lit = flood(over, flat_.x, upright).mul(under).mul(pow(saturate(float(1).sub(shut)), 1.6)).mul(float(1).sub(water)).mul(float(1).sub(free))
-    const turning = is(STUFF.turning)
-    // Cloth lets a third of the sun through that falls on its other side.
-    const { sun, sunColour, skyColour } = light.bake, through = colour.mul(sunColour.mul(saturate(dot(n.negate(), sun))).mul(light.bake.shaded(at.add(vec3(0, 0.5, 0)))).mul(1.1).add(skyColour.mul(0.16))).mul(is(STUFF.cloth))
-    return { colour, rough: mix(feel.x.add(grout.mul(tile).mul(0.5)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning)).add(colour.mul(lit)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
-  })
-  // The air inside a house has no light, and a deep doorway lies inside: such places take theirs from the street before the front.
-  // Which way the front looks, where it stands along that way, and how deep it goes.
-  const recess = uniform(new THREE.Vector4()).onObjectUpdate(({ object }: { object: THREE.Object3D }) => object.userData.recess ?? NONE)
-  const back = recess.z.sub(at.xz.dot(recess.xy)), out = max(back.add(2.5), 0).mul(step(back, recess.w)).mul(step(0.01, recess.w)), airy = at.add(vec3(recess.x, 0, recess.y).mul(out))
-  const material = light.dress(settled(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })), { at: airy, albedo: f.colour, rough: f.rough, metal: f.metal, normal: bend(n, f.slope), face: n, crease: f.crease.mul(mix(1, 0.6, smoothstep(0, max(recess.w, 0.1), back).mul(step(back, recess.w)))), glow: f.glow, shine: mix(0.04, 0.09, is(GLASS)), glass: true })
+  const group = new THREE.Group(), poles: Pole[] = [], material = stone(light)
   const roofs = new Map<number, number>(), floors = new Map<number, number>()
   for (let b = 0; b < city.blocks.length; b += BLOCK.width) { const house = city.blocks[b + BLOCK.flags] >> 3; if (house) { roofs.set(house, Math.max(roofs.get(house) ?? -1e3, city.blocks[b + BLOCK.foot] + city.blocks[b + BLOCK.high])); floors.set(house, city.blocks[b + BLOCK.foot]) } }
   const add = (shape: THREE.BufferGeometry, shadow: boolean) => {
@@ -294,14 +228,9 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   // The glass over the passage of the Palacio de Cibeles.
   for (let z = -136; z < -14; z += 5) small.push(stand(shapes.get('cib_glass')!, 929.8, floors.get(PART.cibWing)! + 1.2, z, 0))
   for (const [x, z, turn] of KINGS) { small.push(stand(shapes.get('king')!, x, city.land.at(x, z) + KERB, z, turn)); block('king', x, z, turn) }
-  for (const [list, reach] of [[pieces, 120], [small, 160]] as const) for (const lump of lumps(list)) {
-    const lod = new THREE.LOD()
-    lod.addLevel(add(lump.near, false), 0)
-    if (reach) lod.addLevel(add(lump.far, false), reach)
-    const shade = add(reach ? lump.far : lump.near, true)
-    for (const o of [lod, shade]) { o.position.set(lump.x, 0, lump.z); still(o) }
-    hideable(lod, lump.near)
-  }
+  const { kinds, records, of, stride } = stock([[pieces, 120], [small, 160]])
+  const herd = new Herd(kinds, records, of, stride, (read) => read(3), (view) => { const m = bays(light, view); return kinds.map(() => [m]) })
+  group.add(herd.group)
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
   const placed = (shape: THREE.BufferGeometry, name: string) => { for (const shadow of [false, true]) { const mesh = add(shape, shadow); mesh.name = name; still(mesh); if (!shadow) hideable(mesh, shape) } }
   const glass: P3[][] = [], pictures = new Shape()
@@ -314,9 +243,8 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   works.matrixAutoUpdate = false
   group.add(works)
   group.name = 'landmarks'
-  if (tablet) group.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g?.attributes.feel) tight(g) })
   const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
   shining.push(...things.flatMap((t) => t.lamps))
   lanterns.push(...things.flatMap((t) => t.halos ?? []))
-  return { group, poles, parts, lanterns, shining, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
+  return { group, herd, poles, parts, lanterns, shining, fountains: fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB) }
 }

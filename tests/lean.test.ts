@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it, vi } from 'vitest'
-import { handOver, sparing, tight, unburden } from '../src/core/lean'
+import { handOver, send, sparing, stow, tight, unburden } from '../src/core/lean'
 
 describe('what is handed to the graphics card', () => {
   const made = () => { const writeTexture = vi.fn(), queue = { writeTexture }; sparing({ backend: { device: { queue } } } as any); return { queue: queue as any, writeTexture } }
@@ -50,19 +50,44 @@ describe('a picture', () => {
   })
 })
 
+/** A graphics card that takes everything, and remembers what it had to take when. */
+const card = () => {
+  const took: [object, number, number][] = [], pictures: object[] = []
+  sparing({ backend: { device: { queue: { writeTexture() {} } } }, _attributes: { update: (a: THREE.BufferAttribute, as: number) => took.push([a, as, a.array.length]) }, initTexture: (t: THREE.Texture) => { pictures.push(t); t.onUpdate?.(t) } } as any)
+  return { took, pictures }
+}
+
 describe('shapes', () => {
-  const there = new Set<object>(), renderer = { backend: { has: (a: object) => there.has(a), get: () => ({ buffer: {} }) } } as any
-  it('are let go once they are there, but not those that move or are still to come', () => {
-    const plane = () => new THREE.PlaneGeometry(2, 2), scene = new THREE.Scene(), here = plane(), late = plane()
-    const moving = new THREE.InstancedBufferAttribute(new Float32Array(8), 4)
-    here.setAttribute('moving', moving)
-    for (const a of [...Object.values(here.attributes), here.index!]) there.add(a)
-    scene.add(new THREE.Mesh(here), new THREE.Mesh(late))
-    unburden(renderer, scene)
-    expect([here.attributes.position.array.length, here.attributes.position.count, here.attributes.position.array.constructor, here.index!.array.constructor, here.index!.count]).toEqual([0, 4, Float32Array, Uint16Array, 6])
-    expect(here.boundingSphere!.radius).toBeCloseTo(Math.SQRT2)
-    expect(moving.array.length).toBe(8)
-    expect(late.attributes.position.array.length).toBe(12)
+  it('go to the graphics card at once and are let go, but not those that move', () => {
+    const { took } = card(), scene = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2), same = new THREE.BufferGeometry()
+    const moving = new THREE.InstancedBufferAttribute(new Float32Array(8), 4), often = new THREE.BufferAttribute(new Float32Array(8), 2).setUsage(THREE.DynamicDrawUsage)
+    g.setAttribute('moving', moving); g.setAttribute('often', often)
+    same.setAttribute('position', g.attributes.position); same.setIndex(g.index)
+    scene.add(new THREE.Mesh(g), new THREE.Mesh(same))
+    unburden(scene)
+    const { position, normal, uv } = g.attributes
+    // As a list of corners, 1, or of triangles, 2; what two shapes share goes once.
+    expect(took).toEqual([[position, 1, 12], [normal, 1, 12], [uv, 1, 8], [g.index, 2, 6]])
+    expect([position.array.length, position.count, position.array.constructor, g.index!.array.constructor, g.index!.count]).toEqual([0, 4, Float32Array, Uint16Array, 6])
+    expect(g.boundingSphere!.radius).toBeCloseTo(Math.SQRT2); expect(same.boundingSphere!.radius).toBeCloseTo(Math.SQRT2)
+    expect([moving.array.length, often.array.length]).toEqual([8, 8])
+    unburden(scene)
+    expect(took.length).toBe(4)
+  })
+})
+
+describe('lists for the shaders', () => {
+  it('are let go as soon as they are there', () => {
+    const { took } = card(), list = new THREE.StorageBufferAttribute(new Float32Array(16), 4)
+    stow(list); stow(list)
+    expect(took).toEqual([[list, 3, 16]]); expect([list.array.length, list.count]).toEqual([0, 4])
+  })
+})
+
+describe('a picture that has come', () => {
+  it('goes to the graphics card at once', () => {
+    const { pictures } = card(), close = vi.fn(), t = send(new THREE.Texture({ width: 6, height: 4, close } as any))
+    expect(pictures).toEqual([t]); expect(t.version).toBe(1); expect(close).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -81,6 +106,10 @@ describe('a shape for a small city', () => {
     expect([tone.getY(0), tone.getZ(0), tone.getX(1)]).toEqual([0.5, 0.875, 1])
     // The last number is a code: it has to come out whole.
     expect([feel.getW(0), feel.getW(1), feel.getZ(0), feel.getZ(1)]).toEqual([26, 5, -0.5, 3])
+  })
+  it('counts its corners in two bytes where that is enough', () => {
+    const g = tight(made().setIndex(new THREE.BufferAttribute(new Uint32Array([0, 1, 0]), 1))), many = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 65536), 3)).setIndex(new THREE.BufferAttribute(new Uint32Array([0, 1, 65535]), 1))
+    expect(g.index!.array).toEqual(new Uint16Array([0, 1, 0])); expect(tight(many).index!.array).toBeInstanceOf(Uint32Array)
   })
   it('goes on sharing its numbers with the one for far away', () => {
     const near = made(), far = new THREE.BufferGeometry()

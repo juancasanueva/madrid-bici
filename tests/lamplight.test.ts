@@ -55,6 +55,18 @@ describe('the light of the lamps', () => {
     expect(parts[0][1]).toBeLessThan(STRIP * 4)
     expect(shares([], deep, 3).flat()).toHaveLength(6)
   })
+  it('is the same on a map with a point only every two metres, for phones', () => {
+    const lamps = [lamp(0, 0), lamp(-20, 12, { power: 0.6 }), lamp(31, -20)], { at } = read(lamps), light = new Lamplight(lamps, WIDE / 2, DEEP / 2, () => 16, 0, DEEP / 2, 2)
+    while (!light.done) light.step()
+    const coarse = (x: number, z: number, half: number) => { const i = (((z + LOW) / 2 + (half * DEEP) / 2) * (WIDE / 2) + (x + HALF) / 2) * 4; return [...light.data.slice(i, i + 4)].map(number) }
+    // Its points stand for the corner between four of the fine ones.
+    for (const [x, z] of [[4, 0], [-10, 6], [-24, 12], [30, -16]]) {
+      const four = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => at(x + u, z + v)), mean = (k: 'r' | 'high' | 'dx' | 'dz') => four.reduce((s, p) => s + p[k], 0) / 4
+      const [r, , , high] = coarse(x, z, 0), [dx, dz] = coarse(x, z, 1)
+      expect(Math.abs(r - mean('r'))).toBeLessThan(0.02); expect(Math.abs(high - mean('high'))).toBeLessThan(0.1); expect(Math.abs(dx - mean('dx'))).toBeLessThan(0.25); expect(Math.abs(dz - mean('dz'))).toBeLessThan(0.25)
+    }
+    expect(shares(lamps, DEEP / 2, 2, 2).flat().at(-1)).toBe(DEEP / 2)
+  })
   it('does not go through houses', () => {
     // A wall four metres thick from x = 8 on.
     const { at } = read([lamp(0, 0)], (x) => (x < 8 ? 8 - x : x > 12 ? x - 12 : 0))

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { flood } from '../light/flood'
 import { evening } from '../light/hour'
+import { stow } from '../core/lean'
 import { Herd, reader, settled, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
@@ -499,6 +500,9 @@ export function buildFacades(city: City, light: Light) {
     return shapes.map((_, k) => (k === C.pane ? [clear] : STREET.has(k) ? [street, street, far] : k === C.gate || UNTIL[k] ? [house] : [house, house, far]))
   })
   herd.group.name = 'facades'
+  // From here on only the graphics card reads them, and there are half a million.
+  stow(herd.data)
+  made.cells = new Float32Array(0); made.kinds = new Uint32Array(0)
 
   // Courtyards and what rises over the neighbours: plain faces, windows painted on.
   const others = plainWalls(city, made)

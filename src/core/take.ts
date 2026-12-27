@@ -8,7 +8,7 @@ export type Job =
   /** Lists of numbers, see pack.ts. */
   | { path: string; kind: 'pack' }
   /** The same with movements in it, see moves.ts. */
-  | { path: string; kind: 'moves' }
+  | { path: string; kind: 'moves'; half: boolean }
   /** A picture ready for the graphics card. */
   | { path: string; kind: 'picture' }
   /** The points of a picture that holds smaller ones in rows, one of these after the other. woven: so many times four grey ones at its head become the four channels of one. */
@@ -25,7 +25,7 @@ export async function take(job: Job, base: string): Promise<{ out: ArrayBuffer |
     return { out, give: [out] }
   }
   if (job.kind === 'pack' || job.kind === 'moves') {
-    const pack = opened(await unpacked(await answer.arrayBuffer())), out = job.kind === 'moves' ? moved(pack) : pack
+    const pack = opened(await unpacked(await answer.arrayBuffer())), out = job.kind === 'moves' ? moved(pack, job.half) : pack
     return { out, give: Object.values(out.of).map((l) => l.buffer) }
   }
   const image = await createImageBitmap(await answer.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })

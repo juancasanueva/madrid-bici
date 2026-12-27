@@ -1,6 +1,6 @@
 /** Photographed surfaces in layers of one texture, and the sky. */
 import * as THREE from 'three/webgpu'
-import { handOver } from '../core/lean'
+import { send } from '../core/lean'
 import { bytes, json, picture, squares } from '../core/load'
 import { dots } from '../core/small'
 import { heaven } from '../needs'
@@ -25,7 +25,7 @@ function stack(size: number, deep: number, count: number, colour: boolean) {
   t.anisotropy = 8
   return t
 }
-const fill = (t: THREE.DataArrayTexture, data: Uint8Array) => { (t.image as any).data = data; handOver(t).needsUpdate = true }
+const fill = (t: THREE.DataArrayTexture, data: Uint8Array) => { (t.image as any).data = data; send(t) }
 
 /** A direction from its bearing and its height, both in degrees. */
 const toward = (bearing: number, high: number) => { const b = (bearing * Math.PI) / 180, h = (high * Math.PI) / 180; return new THREE.Vector3(Math.sin(b) * Math.cos(h), Math.sin(h), -Math.cos(b) * Math.cos(h)) }
@@ -105,7 +105,7 @@ export class Look {
   private hang({ sky, light }: { sky: ImageBitmap; light: Uint16Array }) {
     const { hour } = this
     this.sky.image = sky as any
-    handOver(this.sky, () => { delete this.skies[hour] }).needsUpdate = true
+    send(this.sky, () => { delete this.skies[hour] })
     ;(this.light.image as any).data = light
     this.light.needsUpdate = true
     this.light.needsPMREMUpdate = true

@@ -41,7 +41,7 @@ npm run dev      # then open http://localhost:5199
 | Puddles or dry streets | In the settings, top right |
 | Look around | Mouse |
 
-On a phone the left thumb rides and steers, the right side looks around. Phones and tablets get a lighter city: pictures half as wide and high, half the cars and people. It does not run on an iPhone 17 or an iPad yet, probably because it still wants more memory than they give a page. `limit.html` measures how much that is: it takes more and more until the browser throws the page out, comes back and tells. Phones and tablets also note how far the game gets, and say so at the next start after a crash; nothing is sent anywhere. Safari on a Mac needs about a minute for its shaders the first time.
+On a phone the left thumb rides and steers, the right side looks around. Phones and tablets get a lighter city: pictures half as wide and high or less, half the cars and people, and every part goes to the graphics card before the next one is built. An iPhone 17 gives a page about 2 GB for everything; the lighter city takes about 800 MB at its peak as Chromium counts, Safari takes more. Whether it now runs there is still to be tried. `limit.html` measures what a device allows: it takes more and more until the browser throws the page out, comes back and tells. Phones and tablets also note how far the game gets, and say so at the next start after a crash; nothing is sent anywhere. Safari on a Mac needs about a minute for its shaders the first time.
 
 ### Chromium on Linux
 
@@ -75,8 +75,8 @@ npm run build    # static files in dist/, ready for any web host
 | `src/core/herd.ts` | Draws thousands of like things: a compute pass sorts them by view and distance, the GPU draws them indirectly |
 | `src/core/load.ts`, `loader.ts`, `src/needs.ts` | Every file of the first picture is asked for at once; workers fetch, unpack and decode it beside the main thread while the city is built |
 | `src/core/pack.ts` | Reads what `tools/assets/pack.py` writes: numbers as small steps from one to the next, which weigh a fraction of plain ones |
-| `src/core/lean.ts` | Hands the graphics card only what is meant, and lets go of what it has |
-| `src/core/small.ts` | Phones and tablets: who gets the lighter city, and which pictures lie halved in `public/small` |
+| `src/core/lean.ts` | Hands the graphics card only what is meant, at once, and lets go of what it has |
+| `src/core/small.ts` | Phones and tablets: who gets the lighter city, and which pictures lie smaller in `public/small` |
 | `src/core/diary.ts` | Phones and tablets: notes how far the game gets, for the start after a crash |
 | `src/limit` | The page `limit.html`: how much memory a device allows |
 | `src/core/order.ts` | Halos, spray and fountains are drawn after the recorded groups; three.js alone would paint the houses over them |
@@ -127,7 +127,7 @@ Put these behind the address, and join them with `&`:
 | `small=1`, `small=0` | The lighter city of phones and tablets on a computer, or the whole one on a tablet |
 | `scale=1` | Fixed resolution, no automatic steps |
 
-`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window); `node tools/passes.mjs` with the same query tells what the graphics card spends its time on, pass by pass. `node tools/listen.mjs ride "on=Gran_Vía&demo=0.4" 12` records what the ride sounds like to `shots/ride.webm` and prints how loud each part is. `npm run build && node tools/start.mjs` tells how long the game takes to open and what the time goes into, `NET=100,30` the same over a line of 100 Mbit/s and 30 ms. Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
+`tools/views.sh callao sol gate` takes pictures of the usual places with a headless Chromium; `node tools/close.mjs mupi kiosk` takes close ones of cars and street furniture; `node tools/pace.mjs "on=Gran_Vía&demo=1,0,1" 10` rides along and tells how many pictures came each second (`SIZE=1920x1080` for another window); `node tools/passes.mjs` with the same query tells what the graphics card spends its time on, pass by pass. `node tools/weigh.mjs "small=1&hour=evening&ride=1"` tells how much memory the game takes at every stage of opening, `LIVE=1` only what is really needed at that moment, `LIST=1` with the largest pieces by name. `node tools/listen.mjs ride "on=Gran_Vía&demo=0.4" 12` records what the ride sounds like to `shots/ride.webm` and prints how loud each part is. `npm run build && node tools/start.mjs` tells how long the game takes to open and what the time goes into, `NET=100,30` the same over a line of 100 Mbit/s and 30 ms. Measure with no other browser drawing: they share the graphics card. Where pictures come late, effects and resolution go down by steps (`src/look/ease.ts`), measured against the pace of the display.
 
 The painting of the title page is made from the game itself. When the houses around the Metrópolis change, paint it again, with `npm run dev` running and any empty folder:
 
@@ -137,7 +137,7 @@ uv run --with numpy,pillow,opencv-python-headless python tools/assets/mural.py /
 uv run --with numpy,pillow,opencv-python-headless,fonttools,brotli,cairosvg python tools/assets/pieces.py    # letters, frame and cartouche
 ```
 
-`uv run --with numpy,pillow tools/assets/halves.py` makes the halved pictures for phones and tablets; run it again when one of those it halves has changed.
+`uv run --with numpy,pillow tools/assets/halves.py` makes the smaller pictures for phones and tablets; run it again when one of those it takes them from has changed.
 
 `node tools/assets/posters.mjs` prints the street posters from photographs taken in the game. `uv run --with numpy python tools/assets/sound.py` fetches the recordings and cuts them into loops and single sounds; it needs ffmpeg.
 

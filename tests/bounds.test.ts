@@ -24,3 +24,12 @@ it('leaves alone what has one, and shapes whose corners it cannot read', () => {
   bounded(packed)
   expect(packed.boundingSphere!.radius).toBeCloseTo(0.5, 3)
 })
+it('knows the sphere of corners that have been let go', () => {
+  const g = new THREE.BoxGeometry(), other = new THREE.BufferGeometry()
+  g.boundingSphere = null
+  other.setAttribute('position', g.attributes.position)
+  bounded(g)
+  g.attributes.position.array = new Float32Array(0)
+  bounded(other)
+  expect(other.boundingSphere!.radius).toBeCloseTo(Math.sqrt(0.75))
+})
