@@ -3,6 +3,7 @@ import { settled } from '../core/herd'
 import { sooner } from '../core/small'
 import { BLOCK, H, W, type City, type Mesh } from './data'
 import { paving } from './mayor/paving'
+import { laid } from './oriente/paving'
 import { hollows, onTar, soak } from './rain'
 import { layOf } from './rooftops'
 import type { Light } from '../look/lit'
@@ -253,11 +254,32 @@ export function buildGround(city: City, light: Light) {
       crease.assign(small.mul(0.35).add(0.65))
       slope.assign(look.rough(S.grass, at.div(1.6)).xy.mul(0.9))
       rough.assign(0.95)
+    }).ElseIf(is(10), () => {
+      // The Plaza de Oriente: broad pale slabs, and what is set into them.
+      const { p, lay, white, dark, warm, pale, pebbles, grate } = laid(at), st = stones(lay, 1.15, 0.72, 0.005), v = dice(st.cell).toVar(), other = dice(st.cell.add(9.1)).toVar(), place = lay.div(0.9).add(v.mul(3)).toVar()
+      const g = look.grain(S.granite, place), cobble = look.grain(S.sett, p.div(0.62)), bed = look.rough(S.sett, p.div(0.62)), set = max(warm, pebbles).toVar(), joint = st.joint.mul(float(1).sub(set)).toVar()
+      const slabs = mix(vec3(0.36, 0.36, 0.35), vec3(0.455, 0.448, 0.425), v).mul(mix(vec3(1), g, 0.8)).mul(mix(1, 0.86, step(other, 0.12)))
+      const small_ = cobble.mul(vec3(0.42, 0.348, 0.252)).mul(small.mul(0.24).add(0.86))
+      colour.assign(mix(slabs, small_, set).mul(mix(0.88, 1.05, big)))
+      colour.assign(mix(colour, colour.mul(vec3(0.6, 0.62, 0.65)), dark)).assign(mix(colour, vec3(0.6, 0.585, 0.55).mul(mix(vec3(1), g, 0.7)), max(white, pale)))
+      rough.assign(mix(mix(0.5, 0.74, v), 0.82, set))
+      slope.assign(mix(look.rough(S.granite, place).xy.mul(0.22).add(vec2(v, other).sub(0.5).mul(0.03)), bed.xy.mul(0.85), set))
+      crease.assign(float(1).sub(joint.mul(0.42)))
+      walked(joint)
+      stands.assign(hollow.sub(0.68).add(mix(joint.mul(0.05).add(v.sub(0.5).mul(0.045)), smoothstep(0.9, 0.4, cobble.x).mul(0.06), set)))
+      const bars = abs(fract(p.div(0.11)).sub(0.5)), open_ = step(max(bars.x, bars.y), 0.36), clear_ = smoothstep(0.06, 0.02, fwidth(p.x).add(fwidth(p.y)))
+      colour.assign(mix(colour, vec3(0.062, 0.06, 0.058).mul(mix(0.55, mix(1.1, 0.12, open_), clear_)), grate))
+      rough.assign(mix(rough, 0.5, grate)); slope.mulAssign(float(1).sub(grate)); stands.assign(mix(stands, -1, grate))
+    }).ElseIf(is(11), () => {
+      // Beds that have been dug over.
+      colour.assign(look.grain(S.sand, at.div(0.9)).mul(mix(vec3(0.115, 0.062, 0.034), vec3(0.17, 0.098, 0.056), small)).mul(mid.mul(0.4).add(0.7)))
+      slope.assign(look.rough(S.sand, at.div(0.9)).xy.mul(1.4))
+      rough.assign(0.97)
     }).ElseIf(is(5), () => {
       colour.assign(look.grain(S.sand, at.div(2.4)).mul(mix(vec3(0.36, 0.285, 0.195), vec3(0.44, 0.36, 0.255), big)).mul(small.mul(0.24).add(0.86)).mul(mid.mul(0.2).add(0.88)))
       slope.assign(look.rough(S.sand, at.div(2.4)).xy.mul(0.5))
       rough.assign(0.95)
-      stands.assign(hollow.sub(0.64))
+      stands.assign(hollow.sub(0.71))
     }).Else(() => {
       slope.assign(ripples(at, near))
       colour.assign(vec3(0.016, 0.034, 0.03))

@@ -24,6 +24,7 @@ from shapely.ops import linemerge, unary_union
 
 from area import CX, CY, H, OUT, RAW, W, WORK, X0, X1, Y0, Y1, local
 import mayor
+import oriente
 from crowns import crowns
 sys.path.append(str(OUT.parents[1] / "tools/assets"))
 import pack
@@ -407,7 +408,7 @@ def earth(air, pix):
 
 # ---------------------------------------------------------------- the parts together
 
-SURFACE = dict(asphalt=0, sett=1, slab=2, stone=3, grass=4, sand=5, water=6, kerb=7, walk=8)
+SURFACE = dict(asphalt=0, sett=1, slab=2, stone=3, grass=4, sand=5, water=6, kerb=7, walk=8, square=10, earth=11)
 
 
 def main():
@@ -657,6 +658,9 @@ def main():
     walks = unary_union([LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1])
     lawn = unary_union([lawn, great.difference(earth(air, PIX)).difference(walks)])
     plaza = plaza.difference(unary_union([p for p in polygons(park) if p.area > 40000]))
+    # The Plaza de Oriente is laid as it was measured.
+    shared, plaza = shared.difference(oriente.GROUND), plaza.difference(oriente.GROUND)
+    lawn, park = lawn.difference(oriente.GROUND).union(oriente.LAWNS).union(oriente.WOODS), park.difference(oriente.GROUND).union(oriente.SAND)
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
     layers["asphalt"] = carriage
@@ -664,7 +668,7 @@ def main():
     edge = carriage.buffer(0.28, join_style=2).difference(carriage)
     layers["kerb"] = edge.intersection(rest)
     rest = rest.difference(edge)
-    for name, shape in (("water", water), ("sett", shared), ("grass", lawn), ("slab", plaza), ("sand", park)):
+    for name, shape in (("water", water), ("sett", shared), ("grass", lawn), ("square", oriente.SQUARE), ("earth", oriente.EARTH), ("slab", plaza), ("sand", park)):
         shape = shapely.simplify(shape, 0.15).buffer(0)
         layers[name] = shape.intersection(rest).buffer(0)
         rest = rest.difference(shape)
@@ -905,15 +909,19 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
         kind = (tags.get("species", "") + tags.get("genus", "") + tags.get("taxon", "")).lower()
         k = 0 if "platan" in kind else 2 if any(s in kind for s in ("cupres", "cedr", "pin", "abies")) or tags.get("leaf_type") == "needleleaved" else 3 if any(s in kind for s in ("olea", "ligustr", "prunus", "citrus", "magnol", "lagerst")) else 4 if any(s in kind for s in ("phoenix", "trachy", "washing")) else 1
         trees.append([r2(x), r2(z), k, number(tags.get("height"), 0)])
+    for t in oriente.trees():
+        taken.add((round(t[0] / 1.5), round(t[1] / 1.5)))
+        trees.append(t)
     for _, (x, z), tags in streets.points(lambda t: t.get("natural") == "tree"):
-        plant(x, z, tags)
+        if not oriente.ours(x, z):
+            plant(x, z, tags)
     for w in streets.ways.values():
         if w.get("tags", {}).get("natural") == "tree_row" and len(streets.line(w)) > 1:
             row = LineString(streets.line(w))
             for at in np.arange(0, row.length, 7):
                 plant(*row.interpolate(at).coords[0], w["tags"])
     # Parks are woods the street map hardly knows: their trees are those seen from the air, clear of the paths.
-    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")])
+    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")]).difference(oriente.GROUND)
     paths = [LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1]
     wood = park.intersection(AREA).difference(unary_union([solid.buffer(2.5), *paths]))
     shapely.prepare(wood)
