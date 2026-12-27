@@ -35,7 +35,7 @@ francisco = unary_union([Point(0, 0).buffer(30.4), box(-25.6, 15, 25.6, 26)])
 PLANS = [
     ("almudena", -1017, 208.8, .113, -.9936, almudena, True), ("francisco", -1021.5, 843, .945, -.327, francisco, True),
     ("velazquez", 846, 488.6, -.98, .196, box(-10.2, -6.2, 10.2, 3.2), True), ("congreso", 511.7, 221.3, -.363, .932, box(-10.4, .2, 10.4, 9), True),
-    ("debod", -1284.6, -669.9, .966, -.26, box(-6.3, -12.5, 6.3, 5.5), False), ("cervantes", -851, -571.5, -.81, .59, box(-7.4, -6.4, 7.4, 8), False),
+    ("debod", -1284.6, -669.9, .966, -.26, box(-6.3, -12.5, 6.3, 5.5), False), ("cervantes", -849.75, -572.7, -.82, .572, unary_union([box(-8.6, -6.5, 8.6, 12), box(-1.3, 11, 1.3, 15.4), Point(0, -6.5).buffer(7.2)]), False),
     ("oriente", -820.2, -33, .99, -.1, box(-5.1, -3.8, 5.1, 3.8), False),
 ]
 for name, x, z, dx, dz, plan, cut in PLANS:
@@ -44,7 +44,9 @@ for name, x, z, dx, dz, plan, cut in PLANS:
 # Small works of the records that stand where a model does: the platform in the pool of Debod, a sentry box on the steps of the Congress.
 out += [dict(name="pool", x=-1247, z=-681, r=34, solid=False, cut=True), dict(name="box", x=508.5, z=239, r=4, solid=False),
         # The lift of the car park under the Plaza de Oriente, built by the game.
-        dict(name="lift", x=-770.2, z=10.4, r=4, solid=False)]
+        dict(name="lift", x=-770.2, z=10.4, r=4, solid=False),
+        # The west end of the café in the Plaza de España, a plot of its own in the records.
+        dict(name="cafe", x=-848, z=-640.5, r=6, solid=False)]
 
 
 # Great houses drawn by hand in a few clear blocks, where the cadastre splits them into dozens: (part, metres up to the roof, outline).
@@ -107,7 +109,18 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2}
+# About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
+MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
+MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
+MASSES["asturiana"] = [("opera", 14.1, MINES), ("opera", 17.35, MINES.buffer(-1.75, join_style=2)), ("opera", 8.5, Polygon([(-820.7, -471.2), (-809.4, -452.8), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)]))]
+CORNER = Polygon([(-1007.5, -592.7), (-989.7, -568), (-987.1, -567.5), (-965, -583.7), (-982.3, -607.1), (-986.8, -607.6), (-988.7, -606.1)])
+MASSES["gallardo"] = [("opera", 23.9, CORNER), ("opera", 24.9, CORNER.buffer(-1.55, join_style=2))]
+COURT = Polygon([(-1036.8, -510.6), (-1035.4, -512.6), (-1061.8, -531.9), (-1074.2, -531.1), (-1084.5, -518.5), (-1075.8, -512.1), (-1068.6, -521.8), (-1066, -522), (-1041.8, -503.9)])
+MASSES["teresa"] = [("opera", 16.4, COURT), ("opera", 13, Polygon([(-1041, -503.2), (-1045.5, -506.7), (-1061.6, -485.1), (-1057.1, -481.9)])), ("opera", 15.8, Polygon([(-1023.4, -499.5), (-1031.8, -505.8), (-1051.3, -479.9), (-1042.9, -473.6)])),
+                    ("opera", 11.8, Polygon([(-1021.7, -499.1), (-1036.5, -510.3), (-1041.8, -503.9), (-1041, -503.2), (-1057.2, -481.9), (-1054, -479.6), (-1061.4, -469.6), (-1049.8, -460.8), (-1042.2, -470.8)]))]
+WHITE = Polygon([(-751.2, -538.6), (-787.4, -511.6), (-771.3, -481.9), (-744.9, -498.1), (-749.5, -506.8), (-755.6, -514.3), (-761.6, -515.3), (-743.9, -528.6)])
+MASSES["hotel"] = [("opera", 32.5, WHITE.buffer(-.4, join_style=2)), ("opera", 54.2, WHITE.buffer(-4.6, join_style=2).buffer(0).intersection(Polygon([(-755, -536.1), (-784.8, -513.8), (-772, -496.6), (-752, -512)])))]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
         out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"foot": FOOT[house]} if house in FOOT else {})))

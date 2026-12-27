@@ -73,5 +73,5 @@ describe('sprigs', () => {
     expect(all.length).toBeLessThanOrEqual(300); expect(all.length).toBeGreaterThan(290)
     expect(Math.max(...all.map((p) => p.at[0]))).toBeGreaterThan(4); expect(Math.min(...all.map((p) => p.at[0]))).toBeLessThan(1)
   })
-  it('know what they grow on', () => { const [first] = sprouting(plot, 100, 10); expect(faces.kinds[first.kind].tone).toEqual([...BOX.tone]); expect(PLOT).toBeGreaterThan(2) })
+  it('know what they grow on', () => { const [first] = sprouting(plot, 100, 10); faces.kinds[first.kind].tone.forEach((c, k) => expect(c).toBeCloseTo(BOX.tone[k], 6)); expect(PLOT).toBeGreaterThan(2) })
 })

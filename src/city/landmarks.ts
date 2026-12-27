@@ -45,7 +45,6 @@ export const SPOTS: Spot[] = [
   { name: 'velazquez', x: 846, z: 488.6, turn: facing(-0.98, 0.196), before: 8 },
   { name: 'congreso', x: 511.7, z: 221.3, turn: facing(-0.363, 0.932), before: 10 },
   { name: 'debod', x: -1284.6, z: -669.9, turn: facing(0.966, -0.26) },
-  { name: 'cervantes', x: -851, z: -571.5, turn: facing(-0.81, 0.59) },
   { name: 'cib_front', ...POST(0, 0), floor: PART.cibWing, deep: 4.5 }, { name: 'cib_turret', x: 891.7, z: -119.3, turn: facing(-0.782, -0.624), floor: PART.cibWing }, { name: 'cib_turret', x: 857, z: -76.4, turn: facing(-0.782, -0.624), floor: PART.cibWing },
   { name: 'cib_corner', x: 896.1, z: -127.5, turn: facing(-0.1, -0.995), floor: PART.cibWing }, { name: 'cib_corner', x: 850.2, z: -70.1, turn: facing(-0.12, -0.993), floor: PART.cibWing }, { name: 'cib_corner', x: 845, z: -23.6, turn: facing(-0.995, 0.1), floor: PART.cibWing },
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
@@ -230,10 +229,11 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const glass: P3[][] = [], pictures = new Shape()
   for (const thing of things) thing.painted?.(pictures)
   if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }
-  for (const thing of things) { const s = new Shape(); glass.push(...thing.build(s, pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
+  const s = new Shape()
+  for (const thing of things) { glass.push(...thing.build(s.clear(), pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
   // Only a large screen shows single sprigs on the hedges, see sprigs.ts: a small one need not keep the shapes they grow on.
   const clipped: Shape[] = [], green = things.some((thing) => thing.leafy) ? greenery(light) : undefined
-  for (const thing of things) if (thing.leafy) { const s = new Shape(); thing.leafy(s, pavement); if (!handheld) clipped.push(s); if (s.corners) placed(s.build(), `${thing.name}, green`, green) }
+  for (const thing of things) if (thing.leafy) { const all = handheld ? s.clear() : new Shape(); thing.leafy(all, pavement); if (!handheld) clipped.push(all); if (all.corners) placed(all.build(), `${thing.name}, green`, green) }
   const figures = await buildFigures(light, things.flatMap((thing) => thing.figures?.(pavement) ?? []))
   group.add(figures.group)
   if (glass.length) { const mesh = new THREE.Mesh(panes(glass), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }

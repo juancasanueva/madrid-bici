@@ -1,19 +1,19 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { FIGURES, forms, rows } from '../src/city/oriente/figures'
+import { FIGURES, forms, PACKS, rows } from '../src/city/oriente/figures'
 import { DECK, monument, rim } from '../src/city/oriente/monument'
 import { at, ORIGIN, own } from '../src/city/oriente/places'
 import { FREE, Shape, STUFF } from '../src/city/shape'
 import { pack } from './files'
 
-const file = pack('models/oriente.bin.gz'), shapes = forms(file), flat = () => 5
+const files = PACKS.map((path) => pack(path)), shapes = new Map(files.flatMap((file) => [...forms(file)])), flat = () => 5
 
-describe('the statues of the Plaza de Oriente', () => {
+describe('the statues of the two squares', () => {
   it('come in three forms each, from fine to coarse', () => {
     expect([...shapes.keys()].sort()).toEqual([...FIGURES].sort())
     for (const [name, list] of shapes) { expect(list, name).toHaveLength(3); const many = list.map((g) => g.index!.count); expect(many[0], name).toBeGreaterThan(many[1] * 2); expect(many[1], name).toBeGreaterThan(many[2] * 2) }
   })
-  it('leave out the finest where there is little memory', () => { for (const [name, list] of forms(file, 1)) { expect(list).toHaveLength(2); expect(list[0].index!.count, name).toBe(shapes.get(name)![1].index!.count) } })
+  it('leave out the finest where there is little memory', () => { for (const [name, list] of files.flatMap((file) => [...forms(file, 1)])) { expect(list).toHaveLength(2); expect(list[0].index!.count, name).toBe(shapes.get(name)![1].index!.count) } })
   it('are as large in every form, and look outwards', () => {
     const box = (g: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3()
     for (const [name, list] of shapes) {

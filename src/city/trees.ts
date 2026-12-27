@@ -80,6 +80,8 @@ const ACACIA: Spec = { high: 10.2, clear: 3.4, wide: 3.7, lean: 1.1, trunk: 0.14
 const CYPRESS: Spec = { high: 11, clear: 0.7, wide: 1.25, lean: 0, trunk: 0.16, limbs: 9, branches: 3, twigs: 2, sprays: 9, card: 0.75, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true }
 const OAK: Spec = { high: 8.6, clear: 2.6, wide: 3.6, lean: 0.3, trunk: 0.2, limbs: 6, branches: 4, twigs: 4, sprays: 9, card: 0.78, sheet: 4, belly: 0.5, shape: 'crown', bark: S.bark, evergreen: true }
 const MAGNOLIA: Spec = { high: 9, clear: 0.95, wide: 4.6, lean: 0, trunk: 0.19, limbs: 12, branches: 5, twigs: 4, sprays: 7, card: 1.02, sheet: 4, belly: 0.34, shape: 'crown', bark: S.plane, evergreen: true, stems: 4, rusty: true }
+/** An old pine that leans, with bare boughs and flat clouds of needles above them. */
+const PINE: Spec = { high: 12, clear: 5, wide: 6.6, lean: 1.9, trunk: 0.34, limbs: 7, branches: 4, twigs: 4, sprays: 9, card: 1.05, sheet: 3, belly: 0.42, shape: 'crown', bark: S.bark, evergreen: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -87,7 +89,7 @@ export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
   { name: 'elm', spec: ELM, seed: 5 }, { name: 'elm', spec: ELM, seed: 17 }, { name: 'elm', spec: thin(ELM), seed: 29 },
   { name: 'acacia', spec: ACACIA, seed: 41 }, { name: 'acacia', spec: thin(ACACIA), seed: 53 },
   { name: 'cypress', spec: CYPRESS, seed: 3 }, { name: 'oak', spec: OAK, seed: 61 },
-  { name: 'magnolia', spec: MAGNOLIA, seed: 71 },
+  { name: 'magnolia', spec: MAGNOLIA, seed: 71 }, { name: 'pine', spec: PINE, seed: 83 },
 ]
 const KINDS = (name: string) => SPECIES.flatMap((s, i) => (s.name === name ? [i] : []))
 const PLANES = KINDS('plane'), ELMS = KINDS('elm'), ACACIAS = KINDS('acacia')
@@ -216,11 +218,13 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   let kind: number
   if (sort === 2) kind = KINDS('cypress')[0]
   else if (sort === 5) kind = KINDS('magnolia')[0]
+  else if (sort === 6) kind = KINDS('pine')[0]
+  else if (sort === 7) kind = KINDS('oak')[0]
   else if (green && r.chance(0.16)) kind = KINDS('oak')[0]
   else if (room >= 4 && (sort === 0 || around.avenue ? r.chance(0.86) : green && r.chance(0.45))) kind = r.pick(PLANES)
   else kind = r.chance(0.6) ? r.pick(ELMS) : r.pick(ACACIAS)
   const { spec } = SPECIES[kind]
-  const size = Math.min(Math.max(high > 3 ? high / spec.high : r.range(0.84, 1.12), 0.72), 16.5 / spec.high) * (sort === 3 ? 0.62 : 1)
+  const size = Math.min(Math.max(high > 3 ? high / spec.high : r.range(0.84, 1.12), sort === 7 ? 0.3 : 0.72), 16.5 / spec.high) * (sort === 3 ? 0.62 : 1)
   // Away from the wall, out over the street; the model's long side is its own x.
   const e = 0.75, gx = around.wall(x + e, z) - around.wall(x - e, z), gz = around.wall(x, z + e) - around.wall(x, z - e)
   const turn = Math.hypot(gx, gz) > 0.3 && room < 9 ? Math.atan2(gz, gx) + r.range(-0.4, 0.4) : r.next() * Math.PI * 2
@@ -251,7 +255,7 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
   list.forEach((spot, i) => {
     const [x, z] = spot, y = floor.at(x, z), { tag } = floor
     const t = plant(spot, i, { wall: (a, b) => city.field.wall(a, b), avenue: onAvenue(x, z), tag }), { spec } = SPECIES[t.kind]
-    rows.set([x, y, z, t.turn, t.size, t.chance, t.wide, tag === 2 || tag === 8 ? 1 : 0, spec.sheet, spec.bark === S.plane ? 1 : 0, spec.evergreen ? 1 : 0, spec.rusty ? 1 : 0], i * 12)
+    rows.set([x, y, z, t.turn, t.size, t.chance, t.wide, tag === 2 || tag === 8 || tag === 12 ? 1 : 0, spec.sheet, spec.bark === S.plane ? 1 : 0, spec.evergreen ? 1 : 0, spec.rusty ? 1 : 0], i * 12)
     of[i] = t.kind
     const over = spec.lean * t.size * t.wide
     crowns.push({ x: x + Math.cos(t.turn) * over, z: z + Math.sin(t.turn) * over, y: y + ((spec.high + spec.clear) / 2) * t.size, r: spec.wide * t.size * t.wide, seed: i, evergreen: !!spec.evergreen, high: spec.high * t.size, clear: spec.clear * t.size, chance: t.chance })

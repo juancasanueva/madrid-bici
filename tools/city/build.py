@@ -24,6 +24,7 @@ from shapely.ops import linemerge, unary_union
 
 from area import CX, CY, H, OUT, RAW, W, WORK, X0, X1, Y0, Y1, local
 import mayor
+import espana
 import oriente
 from crowns import crowns
 sys.path.append(str(OUT.parents[1] / "tools/assets"))
@@ -45,7 +46,8 @@ KERB = 0.13
 HALF_W, HALF_H = W / 2, H / 2
 # Houses everybody knows, by a place inside them; layout.ts dresses them in the same order, counted from one.
 KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 444, -77), ("bellas", 509, -6), ("correos", -110, 171),
-         ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299), ("cervantes", 578, -122), ("biblioteca", 1120, -590)]
+         ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299), ("cervantes", 578, -122), ("biblioteca", 1120, -590),
+         ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486), ("hotel", -770, -505)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
 STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,), "banco": (5, 7.5, 12, 14, 20.5, 20.5, 24)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
@@ -408,7 +410,7 @@ def earth(air, pix):
 
 # ---------------------------------------------------------------- the parts together
 
-SURFACE = dict(asphalt=0, sett=1, slab=2, stone=3, grass=4, sand=5, water=6, kerb=7, walk=8, square=10, earth=11)
+SURFACE = dict(asphalt=0, dive=0, sett=1, slab=2, stone=3, grass=4, sand=5, water=6, kerb=7, walk=8, square=10, earth=11, turf=4, soil=14, bank=14, track=13, bare=5, paved=12)
 
 
 def main():
@@ -643,12 +645,17 @@ def main():
     carriage = shapely.simplify(carriage.intersection(AREA), 0.06)
     carriage = unary_union([p for p in polygons(carriage) if p.area > 30]).buffer(0)
     carriage = unary_union([Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 7]) for p in polygons(carriage)])
+    # On the south side of the Plaza de España the road goes down between walls.
+    spain = espana.laid(streets)
+    carriage = carriage.difference(box(-895, -560, espana.START, -455)).difference(espana.COVER).union(espana.DIVES).buffer(0)
+    espana.turning(streets, ways)
+    spain.bank = spain.bank.difference(espana.DIVES)
     shared = unary_union([line(w).buffer(w["width"] / 2, cap_style=2) for w in ways if w["flush"]]).difference(solid.buffer(0.9)).difference(carriage.buffer(0.3))
     say('carriage')
     green = lambda t: t.get("landuse") in ("grass", "flowerbed", "meadow", "forest") or t.get("leisure") == "garden" and t.get("access") != "private" or t.get("natural") in ("scrub", "shrubbery")
     lawn = unary_union([p for p, t in streets.areas(green)])
     park = unary_union([p for p, t in streets.areas(lambda t: t.get("leisure") == "park")] + parks())
-    water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")]).difference(oriente.GROUND).union(oriente.WATER)
+    water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")]).difference(oriente.GROUND).union(oriente.WATER).difference(unary_union([Point(*at).buffer(12) for at in (espana.CLOUD, espana.SHELL)]))
     plaza = unary_union([p for p, t in streets.areas(lambda t: t.get("highway") == "pedestrian" or t.get("place") == "square")]
                         + [line(dict(nodes=[n for n in w["nodes"] if n in streets.at])).buffer(5) for w in streets.ways.values()
                            if w.get("tags", {}).get("highway") == "pedestrian" and w.get("tags", {}).get("area") != "yes" and w.get("tags", {}).get("layer", "0") in ("0", "1") and len([n for n in w["nodes"] if n in streets.at]) > 1])
@@ -661,14 +668,17 @@ def main():
     # The Plaza de Oriente is laid as it was measured.
     shared, plaza = shared.difference(oriente.GROUND), plaza.difference(oriente.GROUND)
     lawn, park = lawn.difference(oriente.GROUND).union(oriente.LAWNS).union(oriente.WOODS).union(oriente.GREENS), park.difference(oriente.GROUND).union(oriente.SAND)
+    # So is the Plaza de España.
+    water, shared, plaza, park = (shape.difference(spain.ground) for shape in (water, shared, plaza, park))
+    lawn = lawn.difference(spain.ground)
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
-    layers["asphalt"] = carriage
+    layers["asphalt"], layers["dive"] = carriage.difference(espana.DIVES), espana.DIVES
     rest = rest.difference(carriage)
     edge = carriage.buffer(0.28, join_style=2).difference(carriage)
     layers["kerb"] = edge.intersection(rest)
     rest = rest.difference(edge)
-    for name, shape in (("water", water), ("sett", shared), ("grass", lawn), ("square", oriente.SQUARE), ("earth", oriente.EARTH), ("slab", plaza), ("sand", park)):
+    for name, shape in (("water", water), ("sett", shared), ("grass", lawn), ("square", oriente.SQUARE), ("earth", oriente.EARTH), ("turf", spain.turf), ("soil", spain.soil), ("bank", spain.bank), ("track", spain.track), ("bare", spain.sand), ("paved", spain.ground), ("slab", plaza), ("sand", park)):
         shape = shapely.simplify(shape, 0.15).buffer(0)
         layers[name] = shape.intersection(rest).buffer(0)
         rest = rest.difference(shape)
@@ -695,9 +705,12 @@ def main():
                         p, t = triangulate(q)
                         if not len(t):
                             continue
-                        p, t = subdivide(p, t, 15)
-                        y = ground.at(p[:, 0], p[:, 1]) + (0 if name == "asphalt" else KERB + (0.25 if name == "water" else 0))
-                        floor.add(np.column_stack([p[:, 0], y, p[:, 1]]), t, np.full((len(p), 1), SURFACE[name]))
+                        p, t = subdivide(p, t, 3 if name == "dive" else 15)
+                        y = ground.at(p[:, 0], p[:, 1]) + (0 if name == "asphalt" else KERB + dict(water=0.25, turf=espana.LIFT, soil=espana.LIFT).get(name, 0))
+                        kind = SURFACE[name]
+                        if name == "dive":
+                            y = espana.dive(ground, p[:, 0], p[:, 1])
+                        floor.add(np.column_stack([p[:, 0], y, p[:, 1]]), t, np.full((len(p), 1), kind))
         say(name, sum(len(t) for t in floor.tris) - before)
     # The upright face of the kerb.
     for p in polygons(carriage):
@@ -894,7 +907,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
     seen = {}
     for p in paint:
         seen[p[0], round(p[1] * 2), round(p[2] * 2)] = p
-    paint = list(seen.values())
+    paint = [p for p in seen.values() if not (p[1] < espana.MOUTH - 4 and espana.DIVES.distance(Point(p[1], p[2])) < 20 and carriage.distance(Point(p[1], p[2])) > 0)]
     write("paint", np.array(paint, np.float32))
     meta["paint"] = len(paint)
 
@@ -909,11 +922,11 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
         kind = (tags.get("species", "") + tags.get("genus", "") + tags.get("taxon", "")).lower()
         k = 0 if "platan" in kind else 2 if any(s in kind for s in ("cupres", "cedr", "pin", "abies")) or tags.get("leaf_type") == "needleleaved" else 3 if any(s in kind for s in ("olea", "ligustr", "prunus", "citrus", "magnol", "lagerst")) else 4 if any(s in kind for s in ("phoenix", "trachy", "washing")) else 1
         trees.append([r2(x), r2(z), k, number(tags.get("height"), 0)])
-    for t in oriente.trees():
+    for t in oriente.trees() + espana.trees(streets):
         taken.add((round(t[0] / 1.5), round(t[1] / 1.5)))
         trees.append(t)
     for _, (x, z), tags in streets.points(lambda t: t.get("natural") == "tree"):
-        if not oriente.ours(x, z):
+        if not oriente.ours(x, z) and not espana.ours(streets, x, z):
             plant(x, z, tags)
     for w in streets.ways.values():
         if w.get("tags", {}).get("natural") == "tree_row" and len(streets.line(w)) > 1:
@@ -921,7 +934,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             for at in np.arange(0, row.length, 7):
                 plant(*row.interpolate(at).coords[0], w["tags"])
     # Parks are woods the street map hardly knows: their trees are those seen from the air, clear of the paths.
-    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")]).difference(oriente.GROUND)
+    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")]).difference(oriente.GROUND).difference(espana.laid(streets).ground)
     paths = [LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1]
     wood = park.intersection(AREA).difference(unary_union([solid.buffer(2.5), *paths]))
     shapely.prepare(wood)
@@ -973,9 +986,9 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             out.append([r2(x), r2(z), r2(math.atan2(d[1], d[0])), tags])
         return out
     bare = lambda rows: [row[:3] for row in rows]
-    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1])]
+    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1])]
     signals = bare(spots(lambda t: "traffic_signals" in str(t.get("highway", "")) or t.get("crossing") == "traffic_signals"))
-    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1])]
+    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1])]
     bins = bare(spots(lambda t: t.get("amenity") == "waste_basket"))
     stops = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("highway") == "bus_stop", 1.4)]
     metro = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("railway") == "subway_entrance")]
@@ -1018,9 +1031,9 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
                         c = [[r2(x), r2(z)] for x, z in piece.coords]
                         if all(inside(*q, 4) for q in c):
                             walks.append(c)
-    ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0]) and not oriente.open_(*p.centroid.coords[0])]
+    ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0]) and not oriente.open_(*p.centroid.coords[0]) and not espana.open_(streets, *p.centroid.coords[0])]
     data = dict(names=names, streets=lines, trees=trees, lamps=lamps, signals=signals, benches=benches, bins=bins, stops=stops, metro=metro,
-                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates, arches=[[side, r2(u), wide] for side, u, wide in arches])
+                docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates, beds=espana.edges(espana.laid(streets)), tunnel=espana.tunnel(ground), arches=[[side, r2(u), wide] for side, u, wide in arches])
     say({k: len(v) for k, v in data.items()})
     (OUT / "town.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 
