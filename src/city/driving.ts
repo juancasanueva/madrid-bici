@@ -39,7 +39,7 @@ export class Driving {
   private readonly steer: number[]
   private clock = 0
 
-  constructor(readonly roads: Roads, readonly floor: Floor, readonly fleet: Fleet, count: number, ways: Ways = {}) {
+  constructor(readonly roads: Roads, readonly floor: Pick<Floor, 'at'>, readonly fleet: Fleet, count: number, ways: Ways = {}) {
     const r = dice(4243), kinds = mix(count)
     this.traffic = new Traffic(roads, kinds, (k) => SIZE[k].long, 9, ways)
     this.rows = new Float32Array(count * 16)
