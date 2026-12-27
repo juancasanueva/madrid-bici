@@ -1,8 +1,10 @@
 import { attend, crashed, Diary } from './core/diary'
+import { renew } from './core/fresh'
 import { small } from './core/small'
 import { straight, Title } from './title/title'
 import { stopped } from './ui/stopped'
 
+void renew()
 /** Computers have memory enough and keep none. */
 const diary = small ? new Diary() : null
 if (diary) {
