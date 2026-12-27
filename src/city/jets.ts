@@ -3,14 +3,17 @@ import * as THREE from 'three/webgpu'
 import { evening } from '../light/hour'
 import { dice } from '../core/dice'
 import type { Light } from '../look/lit'
+import { small } from '../core/small'
+import { noise } from '../look/noise'
 import { SUN } from '../light/bake'
-import { attribute, cameraPosition, cross, dot, exp, float, floor, fract, hash, length, max, min, mix, mrt, normalize, positionGeometry, sin, step, time, uv, varying, vec3, vec4 } from '../look/tsl'
+import { attribute, cameraPosition, cross, dot, exp, float, floor, fract, hash, length, max, min, mix, mrt, normalize, positionGeometry, positionWorld, sin, smoothstep, step, time, uv, varying, vec2, vec3, vec4 } from '../look/tsl'
 
 type Point = [number, number, number]
-/** From a to b, rising so many metres over the line between them; share: how much of the drops of a full jet it has; fine: in small drops, as they fall from a rim. */
-export interface Jet { a: Point; b: Point; top: number; share?: number; fine?: boolean }
-export interface Fountain { x: number; z: number; jets: Jet[] }
-interface Great { name: string; x: number; z: number; turn: number }
+/** From a to b, rising so many metres over the line between them; share: how much of the drops of a full jet it has; fine: in small drops, as they fall from a rim; wide: spread so many metres, square to its way. */
+export interface Jet { a: Point; b: Point; top: number; share?: number; fine?: boolean; wide?: number }
+/** Water that runs over a round lip in a thin sheet: from a radius and a height to where it comes down. */
+export interface Sheet { r: number; y: number; to: number; foot: number }
+export interface Fountain { x: number; z: number; jets: Jet[]; sheets?: Sheet[] }
 
 /** How long a drop is in the air that rises so high. */
 export const flight = (top: number) => Math.sqrt((8 * top) / 9.81)
@@ -18,22 +21,11 @@ export const flight = (top: number) => Math.sqrt((8 * top) / 9.81)
 /** Water that runs over an edge and falls: from rest it is a quarter of the height over the straight line, half way down in time. */
 export const fall = (a: Point, b: Point, share = 1, fine = false): Jet => ({ a, b, top: (a[1] - b[1]) / 4, share, fine })
 
-/** Rings of jets as they stand in the models: how many, from which ellipse to which, how high above the foot, how high they leap. */
-const RINGS: Record<string, { n: number; from: [number, number]; to: [number, number]; up: number; top: number }> = {
-  neptuno: { n: 12, from: [6.6, 6.6], to: [4.1, 4.1], up: 0.7, top: 2.1 },
-}
 /** Round basins as wide as this have a jet of their own. */
 const WIDE = [5, 13]
 
-export function fountains(ponds: [number, number][][], spots: Great[], foot: (x: number, z: number) => number): Fountain[] {
+export function fountains(ponds: [number, number][][], foot: (x: number, z: number) => number): Fountain[] {
   const out: Fountain[] = []
-  for (const s of spots) {
-    const ring = RINGS[s.name]
-    if (!ring) continue
-    const y = foot(s.x, s.z) + ring.up, c = Math.cos(s.turn), n = Math.sin(s.turn)
-    const at = (w: number, [rx, rz]: [number, number]): Point => { const x = Math.sin(w) * rx, z = Math.cos(w) * rz; return [s.x + x * c - z * n, y, s.z + x * n + z * c] }
-    out.push({ x: s.x, z: s.z, jets: Array.from({ length: ring.n }, (_, i) => { const w = ((i + 0.5) / ring.n) * Math.PI * 2; return { a: at(w, ring.from), b: at(w, ring.to), top: ring.top } }) })
-  }
   for (const pond of ponds) {
     const xs = pond.map((p) => p[0]), zs = pond.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), wide = Math.max(...xs) - x0, deep = Math.max(...zs) - z0, x = x0 + wide / 2, z = z0 + deep / 2
     if (Math.min(wide, deep) < WIDE[0] || Math.max(wide, deep) > WIDE[1] || Math.min(wide, deep) / Math.max(wide, deep) < 0.8) continue
@@ -44,15 +36,6 @@ export function fountains(ponds: [number, number][][], spots: Great[], foot: (x:
       ...Array.from({ length: 6 }, (_, i): Jet => { const c = Math.cos((i * Math.PI) / 3), s = Math.sin((i * Math.PI) / 3); return { a: [x + c * 0.15, y, z + s * 0.15], b: [x + c * r, y, z + s * r], top: 0.75 } }),
     ] })
   }
-  return out
-}
-
-/** A shape without the faces that carry this mark. */
-export function without(shape: THREE.BufferGeometry, mark: number) {
-  const I = shape.index!.array, feel = shape.attributes.feel, keep: number[] = []
-  for (let i = 0; i < I.length; i += 3) if (feel.getW(I[i]) !== mark) keep.push(I[i], I[i + 1], I[i + 2])
-  const out = shape.clone()
-  out.setIndex(keep)
   return out
 }
 
@@ -87,19 +70,26 @@ export class Jets {
     // Leaves the motion of what is behind as it is.
     m.mrtNode = mrt({ velocity: vec4(0) })
     this.group.name = 'jets'
-    for (const f of made) this.group.add(this.mesh(f, m))
+    // The sheets: threads that run down them, close together at the lip, torn apart where they arrive; in the evening the lamps under them shine through.
+    const film = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), flow = attribute('flow', 'vec3'), down = flow.y, run = down.mul(flow.z).sub(time)
+    const body = noise(vec2(flow.x.mul(1024), run.mul(2.1))).mul(0.5).add(noise(vec2(flow.x.mul(2816), run.mul(3.7).add(40))).mul(0.5)), torn = down.mul(0.17).add(0.36)
+    const lit = bake.skyColour.mul(0.55).add(bake.sunColour.mul(bake.sunlit(positionWorld, 0.5)).mul(SUN * 0.5)).add(vec3(0.5, 0.68, 0.92).mul(down.mul(1.1).add(0.35)).mul(evening))
+    film.colorNode = vec4(lit, smoothstep(torn, torn.add(0.34), body).mul(down.mul(-0.12).add(0.6)).add(0.06))
+    film.mrtNode = mrt({ velocity: vec4(0) })
+    for (const f of made) { const drops = this.mesh(f, m); if (f.sheets) drops.add(this.sheet(f, film)); this.group.add(drops) }
   }
 
   private mesh({ jets }: Fountain, material: THREE.Material) {
     const r = dice(41), many = jets.map(({ share = 1, fine }, j) => DROPS.map((d, own) => (own === 2 && fine ? Number(j % 4 === 0) : Math.round(d * share)))), n = many.flat().reduce((a, b) => a + b, 0), from = new Float32Array(n * 4), to = new Float32Array(n * 4), kind = new Float32Array(n * 2), g = new THREE.InstancedBufferGeometry(), plane = new THREE.PlaneGeometry(1, 1), box = new THREE.Box3()
     let k = 0
-    jets.forEach(({ a, b, top, fine }, j) => {
+    jets.forEach(({ a, b, top, fine, wide = 0 }, j) => {
+      const long = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, sx = (-(b[2] - a[2]) / long) * wide, sz = ((b[0] - a[0]) / long) * wide
       many[j].forEach((count, own) => {
         for (let i = 0; i < count; i++, k++) {
-          const w = r.range(0, Math.PI * 2), out = r.range(0.05, 0.32)
+          const w = r.range(0, Math.PI * 2), out = r.range(0.05, 0.32), aside = wide ? r.range(-0.5, 0.5) : 0, x = sx * aside, z = sz * aside
           // What leaps up starts where the jet comes down.
-          from.set(own ? [...b, r.range(0.05, 0.22)] : [...a, top], k * 4)
-          to.set([own === 1 ? b[0] + Math.cos(w) * out : b[0], b[1], own === 1 ? b[2] + Math.sin(w) * out : b[2], own ? r.range(0, 1) : (i + r.range(0, 1)) / count], k * 4)
+          from.set(own ? [b[0] + x, b[1], b[2] + z, r.range(0.05, 0.22)] : [a[0] + x, a[1], a[2] + z, top], k * 4)
+          to.set([b[0] + x + (own === 1 ? Math.cos(w) * out : 0), b[1], b[2] + z + (own === 1 ? Math.sin(w) * out : 0), own ? r.range(0, 1) : (i + r.range(0, 1)) / count], k * 4)
           kind.set([own + (fine ? 0.25 : 0), j / jets.length], k * 2)
         }
       })
@@ -111,6 +101,20 @@ export class Jets {
     g.setAttribute('start', new THREE.InstancedBufferAttribute(from, 4)).setAttribute('fall', new THREE.InstancedBufferAttribute(to, 4)).setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 2))
     g.instanceCount = n
     g.boundingSphere = box.expandByScalar(0.6).getBoundingSphere(new THREE.Sphere())
+    const mesh = new THREE.Mesh(g, material)
+    mesh.matrixAutoUpdate = false
+    return mesh
+  }
+
+  private sheet({ x, z, sheets = [] }: Fountain, material: THREE.Material) {
+    const at: number[] = [], flow: number[] = [], idx: number[] = [], n = small ? 64 : 128, rows = 6
+    for (const { r, y, to, foot } of sheets) {
+      const first = at.length / 3, lasts = Math.sqrt((2 * (y - foot)) / 9.81)
+      for (let i = 0; i <= n; i++) for (let k = 0; k <= rows; k++) { const a = (i / n) * Math.PI * 2, t = k / rows, q = r + (to - r) * t; at.push(x + Math.cos(a) * q, y - (y - foot) * t * t, z + Math.sin(a) * q); flow.push(i / n, t, lasts) }
+      for (let i = 0; i < n; i++) for (let k = 0; k < rows; k++) { const a = first + i * (rows + 1) + k, b = a + rows + 1; idx.push(a, b, b + 1, a, b + 1, a + 1) }
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('flow', new THREE.Float32BufferAttribute(flow, 3)).setIndex(idx)
     const mesh = new THREE.Mesh(g, material)
     mesh.matrixAutoUpdate = false
     return mesh

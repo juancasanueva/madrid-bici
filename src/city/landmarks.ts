@@ -6,7 +6,7 @@ import { Herd, SHADOW_LAYER } from '../core/herd'
 import type { Skyline } from '../core/skyline'
 import type { Light } from '../look/lit'
 import { BLOCK, KERB, type City } from './data'
-import { fountains, without } from './jets'
+import { fountains } from './jets'
 import { GLASS, lay, PART, shaded, stand, stock, straightened, wanted, type Dressed, type Piece } from './kits'
 import { cupolas, HOUSE, type Layout } from './layout'
 import { greenery } from './leafy'
@@ -29,7 +29,6 @@ const before = (x: number, z: number, dx: number, dz: number) => (a: number, o: 
 const SPAIN = before(-728.9, -662.5, -0.8176, 0.5757), ARTS = before(502, -35, -0.272, -0.962)
 
 export const SPOTS: Spot[] = [
-  { name: 'neptuno', x: 707.8, z: 320.5, turn: facing(-0.93, -0.366) },
   { name: 'carlos', x: -130.3, z: 147.8, turn: facing(-0.63, 0.777) },
   { name: 'felipe', x: -414.3, z: 295.2, turn: facing(0.998, -0.055) },
   { name: 'oso', x: -9.1, z: 119.1, turn: facing(-0.19, -0.98) },
@@ -61,7 +60,7 @@ const LANTERN = 6
 const RAILS: [number, number, number, number][] = [[-957.5, 162.3, -1065.5, 153.2]]
 /** What stands on the ground: from x to x, half the depth, 1 for round. The gate is open between its piers. */
 const FEET: Record<string, [number, number, number, number][]> = {
-  neptuno: [[-7.7, 7.7, 7.7, 1]], carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
+  carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
 }
 
 /** Small round posts along the outline, for wheels and feet alike. */
@@ -158,8 +157,6 @@ export class Hiding {
 
 export async function buildLandmarks(city: City, light: Light, made: Layout, things: Thing[] = [], pavement = (x: number, z: number) => city.land.at(x, z) + KERB) {
   const shapes = await shaded('models/landmarks.bin.gz', (m) => TEXTURE[m] ?? 0)
-  // The water of the great fountain flies (see jets.ts); in the model it stands still.
-  shapes.set('neptuno', without(shapes.get('neptuno')!, TEXTURE.jet))
   const group = new THREE.Group(), poles: Pole[] = [], material = stone(light)
   const roofs = new Map<number, number>(), floors = new Map<number, number>()
   for (let b = 0; b < city.blocks.length; b += BLOCK.width) { const house = city.blocks[b + BLOCK.flags] >> 3; if (house) { roofs.set(house, Math.max(roofs.get(house) ?? -1e3, city.blocks[b + BLOCK.foot] + city.blocks[b + BLOCK.high])); floors.set(house, city.blocks[b + BLOCK.foot]) } }
@@ -239,5 +236,5 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
   shining.push(...things.flatMap((t) => t.lamps))
   lanterns.push(...things.flatMap((t) => t.halos ?? []))
-  return { group, herd, figures, poles, parts, lanterns, shining, clipped, fountains: [...fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB), ...things.flatMap((t) => t.jets?.(pavement) ?? [])] }
+  return { group, herd, figures, poles, parts, lanterns, shining, clipped, fountains: [...fountains(city.town.ponds, (x, z) => city.land.at(x, z) + KERB), ...things.flatMap((t) => t.jets?.(pavement) ?? [])] }
 }
