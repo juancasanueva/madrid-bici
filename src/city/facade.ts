@@ -13,6 +13,7 @@ import {
 import { BLOCK, H, W, WALL, type City } from './data'
 import { EXTRA, ORDERS, planOf, roofSigns } from './great'
 import { dice, noise, stones } from './ground'
+import { EDGE, GROUND, TIMES } from './habits'
 import { CELL, FINISH, LAST, layout, NOTE, WAYS, type Layout } from './layout'
 import { FLOOR } from './mayor/places'
 import { C, P, pieces } from './modules'
@@ -229,14 +230,21 @@ export function buildFacades(city: City, light: Light) {
         const w = wall(look, walls, style, at, up, blur, cell.y)
         colour.assign(w.colour); slope.assign(w.slope); rough.assign(w.rough)
         const side = abs(middle.x), under = middle.y.negate(), opening = step(0.5, kind).mul(step(sunk, 0.02)).toVar(), flush = step(sunk, 0.02)
-        // Corner stones, long and short in turn, where the house ends.
-        const end = float(1).sub(isShop).mul(step(0.3, fract(style.seed.mul(37.3)))).mul(step(style.wall.w, 6.5)).mul(float(1).sub(later))
+        // What the number of an ordinary old house decides, see habits.ts: its ground floor, and how its front ends.
+        const old = step(abs(style.slats.w), 0.5).mul(float(1).sub(later)).toVar(), bricks = step(5.5, style.wall.w), throw_ = fract(style.seed.mul(TIMES.ground)), stony = old.mul(step(throw_, mix(GROUND.granite, GROUND.brick, bricks))).toVar()
+        const scored = old.mul(float(1).sub(stony)).mul(step(throw_, GROUND.scored)).mul(float(1).sub(bricks)), granite = stony.mul(low).toVar()
+        // Corner stones, long and short in turn, where the house ends, or a smooth strip from the ground floor up.
+        const mark = fract(style.seed.mul(TIMES.edge)), strip = old.mul(step(EDGE.stones, mark))
+        const end = float(1).sub(isShop).mul(step(EDGE.none, mark)).mul(step(style.wall.w, 6.5)).mul(float(1).sub(later)).mul(float(1).sub(low.mul(max(stony, strip))))
         const ends = mod(cell3.z, 4), atEnd = max(step(0.5, mod(ends, 2)).mul(step(0, middle.x)), step(1.5, ends).mul(step(middle.x, 0))).mul(end).mul(float(1).sub(rust))
         const course = floor(positionWorld.y.div(0.44)), toEnd = cell.x.mul(0.5).sub(side)
-        const corner = atEnd.mul(step(toEnd, mix(0.36, 0.56, mod(course, 2)))).mul(flush).toVar()
+        const corner = atEnd.mul(step(toEnd, mix(mix(0.36, 0.56, mod(course, 2)), 0.4, strip))).mul(flush).toVar()
         If(corner.greaterThan(0.5), () => {
-          const joint = smoothstep(0.02, 0.008, min(fract(positionWorld.y.div(0.44)), float(1).sub(fract(positionWorld.y.div(0.44)))).mul(0.44))
-          colour.assign(style.trim.rgb.mul(look.grain(S.limestone, at.div(1.7))).mul(dice(vec2(course, style.seed.mul(300))).mul(0.16).add(0.86)).mul(float(1).sub(joint.mul(0.5))))
+          const joint = smoothstep(0.02, 0.008, min(fract(positionWorld.y.div(0.44)), float(1).sub(fract(positionWorld.y.div(0.44)))).mul(0.44)).mul(float(1).sub(strip))
+          colour.assign(style.trim.rgb.mul(mix(look.grain(S.limestone, at.div(1.7)), vec3(1), strip)).mul(mix(dice(vec2(course, style.seed.mul(300))).mul(0.16).add(0.86), noise(at.mul(vec2(1.9, 0.6))).mul(0.14).add(0.84), strip)).mul(float(1).sub(joint.mul(0.5))))
+          // The strip stands out by a finger; a hollow runs along its inner edge.
+          const hollow = strip.mul(smoothstep(0.035, 0.02, abs(toEnd.sub(0.34)))).mul(saturate(float(0.04).div(blur.add(0.01)).sub(0.3)))
+          colour.mulAssign(float(1).sub(hollow.mul(0.32)))
         })
         // Old houses have a moulded band under every floor, or none; brick ones of the sixties show the edge of the slab.
         const storeyed = float(1).sub(low).mul(flush).mul(select(kinds(C.blank, C.curtain, C.ribbon, C.panel), step(style.trim.w, 0.5).mul(0.0), 1)).mul(step(0.45, fract(style.seed.mul(11.3)))).mul(step(style.trim.w, 1.5)).mul(float(1).sub(great))
@@ -247,17 +255,23 @@ export function buildFacades(city: City, light: Light) {
         })
         crease.mulAssign(float(1).sub(storeyed.mul(step(mix(0.2, 0.26, later), lip)).mul(smoothstep(0.42, 0.2, lip)).mul(0.35)))
         // The base of a great house: blocks with deep joints, of pale stone even under walls of brick.
-        if (part_ !== 'clear') If(rust.mul(flush).greaterThan(0.5), () => {
+        // Many ordinary houses stand on granite: deep grooves from end to end, between them hardly a joint to be seen.
+        if (part_ !== 'clear') If(max(rust, granite).mul(flush).greaterThan(0.5), () => {
           // Counted from the first floor down and up, so that courses run on over the sloping street.
-          const high_ = mix(cell.y.div(floor(cell.y.div(0.47).add(0.5))), 0.47, low), q = vec2(at.x.div(1.18), inCell.y.sub(cell.y.mul(low)).div(high_)), row_ = floor(q.y), u = fract(q.x.add(mod(row_, 2).mul(0.5))), v = fract(q.y)
-          const toSide = min(u, float(1).sub(u)).mul(1.18), toBed = min(v, float(1).sub(v)).mul(high_), seam = saturate(float(0.045).div(blur.add(0.004)).sub(0.3)), joint = max(smoothstep(0.045, 0.012, toBed), smoothstep(0.04, 0.01, toSide)).mul(seam)
-          colour.assign(select(is(style.wall.w, FINISH.plaster, FINISH.brick), style.trim.rgb.mul(0.92), style.wall.rgb).mul(mix(vec3(1), look.grain(S.limestone, at.div(2.6)), 0.6)).mul(dice(vec2(floor(q.x.add(mod(row_, 2).mul(0.5))), row_.add(style.seed.mul(90)))).mul(0.16).add(0.88)).mul(float(1).sub(joint.mul(0.5))))
-          slope.assign(vec2(0, smoothstep(0.07, 0.03, toBed).mul(sign(v.sub(0.5))).mul(0.55).mul(seam)))
+          const high_ = mix(cell.y.div(floor(cell.y.div(0.47).add(0.5))), 0.47, low), long_ = mix(1.18, 1.42, granite), q = vec2(at.x.div(long_), inCell.y.sub(cell.y.mul(low)).div(high_)), row_ = floor(q.y), u = fract(q.x.add(mod(row_, 2).mul(0.5))), v = fract(q.y)
+          const toSide = min(u, float(1).sub(u)).mul(long_), toBed = min(v, float(1).sub(v)).mul(high_), seam = saturate(float(0.045).div(blur.add(0.004)).sub(0.3)), joint = max(smoothstep(mix(0.045, 0.028, granite), mix(0.012, 0.016, granite), toBed), smoothstep(mix(0.04, 0.007, granite), mix(0.01, 0.002, granite), toSide).mul(mix(1, 0.4, granite))).mul(seam)
+          const block_ = dice(vec2(floor(q.x.add(mod(row_, 2).mul(0.5))), row_.add(style.seed.mul(90))))
+          If(granite.greaterThan(0.5), () => {
+            colour.assign(mix(vec3(1), look.grain(S.granite, at.div(0.8)), 0.55).mul(mix(vec3(0.33, 0.305, 0.27), vec3(0.3, 0.295, 0.285), fract(style.seed.mul(43)))).mul(block_.mul(0.2).add(0.88)).mul(noise(at.mul(vec2(0.7, 0.3))).mul(0.24).add(0.86)).mul(float(1).sub(joint.mul(0.68)))); rough.assign(0.8)
+          }).Else(() => {
+            colour.assign(select(is(style.wall.w, FINISH.plaster, FINISH.brick), style.trim.rgb.mul(0.92), style.wall.rgb).mul(mix(vec3(1), look.grain(S.limestone, at.div(2.6)), 0.6)).mul(block_.mul(0.16).add(0.88)).mul(float(1).sub(joint.mul(0.5))))
+          })
+          slope.assign(vec2(0, smoothstep(0.07, 0.03, toBed).mul(sign(v.sub(0.5))).mul(mix(0.55, 0.8, granite)).mul(seam)))
         })
-        // The lowest storey scored to look like stone.
-        const scored = low.mul(float(1).sub(great)).mul(step(style.wall.w, 5.5)).mul(step(0.45, fract(style.seed.mul(71.7)))).mul(float(1).sub(corner))
-        const groove = stones(vec2(at.x, inCell.y.sub(cell.y)), 0.95, 0.5, 0.014).joint.mul(scored)
-        colour.mulAssign(float(1).sub(groove.mul(0.45)))
+        // Plaster scored to look like stone, from the street to the eaves: lines as fine as a pencil's, that take the light more than they are dark.
+        const row_ = mix(cell.y.div(floor(cell.y.div(0.46).add(0.5))), 0.46, low), ashlar = scored.mul(float(1).sub(corner)).mul(flush)
+        const line = stones(vec2(at.x, inCell.y.sub(cell.y.mul(low)).div(row_).mul(0.46)), 0.92, 0.46, 0.0035).joint.mul(ashlar)
+        colour.mulAssign(float(1).sub(line.mul(0.26)))
         // Bricks set upright over the windows.
         If(is(style.wall.w, FINISH.later).and(opening.greaterThan(0.5)).and(middle.y.greaterThan(tall)).and(middle.y.lessThan(tall.add(0.24))).and(side.lessThan(half.add(0.12))), () => {
           colour.assign(style.wall.rgb.mul(walls.grain(WALLS.brick, vec2(middle.y.sub(tall).mul(0.98).add(0.018), at.x).div(1.72))).mul(0.9)); slope.assign(vec2(0))
@@ -285,9 +299,11 @@ export function buildFacades(city: City, light: Light) {
         [[P.trim, P.slab], () => {
           // Upper sides are black with years of dust and rain.
           const top_ = smoothstep(0.4, 0.8, face.y), runs = walls.tint(WALLS.grime, at.div(vec2(3.1, 2.3))).rgb
-          colour.assign(style.trim.rgb.mul(mix(vec3(1), look.grain(S.concrete, at.div(1.3)), 0.7)).mul(noise(at.mul(vec2(1.7, 0.5))).mul(0.2).add(0.82)))
-          colour.mulAssign(mix(vec3(1), vec3(0.45, 0.42, 0.37), max(top_.mul(0.8), runs.b.mul(0.55).add(runs.g.mul(0.5)).min(0.8))))
-          slope.assign(look.rough(S.concrete, at.div(1.3)).xy.mul(0.4))
+          // On ordinary old houses it is plaster under many coats of paint, not bare stone.
+          const painted = step(abs(style.slats.w), 0.5).mul(float(1).sub(later)).toVar()
+          colour.assign(style.trim.rgb.mul(mix(vec3(1), look.grain(S.concrete, at.div(1.3)), mix(0.7, 0.24, painted))).mul(noise(at.mul(vec2(1.7, 0.5))).mul(0.2).add(0.82)))
+          colour.mulAssign(mix(vec3(1), vec3(0.45, 0.42, 0.37), max(top_.mul(0.8), runs.b.mul(0.55).add(runs.g.mul(0.5)).min(0.8).mul(mix(1, 0.55, painted)))))
+          slope.assign(look.rough(S.concrete, at.div(1.3)).xy.mul(mix(0.4, 0.16, painted)))
           rough.assign(0.82)
         }],
         [[P.base], () => { colour.assign(look.grain(S.granite, at.div(0.9)).mul(vec3(0.34, 0.33, 0.31))); rough.assign(0.6) }],
