@@ -29,7 +29,7 @@ export function wooden(s: Shape) {
     if (u) s.tube(p([[-0.25, 0.63], [-0.05, 0.655], [0.16, 0.65], [0.235, 0.6], [0.2, 0.555], [0.16, 0.59]]), [0.014, 0.018, 0.02, 0.018, 0.014, 0.01], IRON, 5).tube(p([[0.24, 0.42], [0.21, 0.52], [0.17, 0.64]]), 0.013, IRON, 4)
   }
 }
-function slab(s: Shape) {
+export function slab(s: Shape) {
   const { long, deep, high } = SLAB, edge: [number, number][] = [[0.035, high - 0.14], [0, high - 0.115], [0, high - 0.025], [0.025, high]]
   s.box(-long + 0.035, high - 0.14, -deep + 0.035, long - 0.035, high - 0.139, deep - 0.035, FOOT, 'tflrk')
   for (let i = 0; i + 1 < edge.length; i++) for (const [a, b, c, d] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) { const p = ([o, v]: [number, number], m: number, n: number): P3 => [m * (long - o), v, n * (deep - o)]; s.flat([p(edge[i], a, b), p(edge[i], c, d), p(edge[i + 1], c, d), p(edge[i + 1], a, b)], STONE) }

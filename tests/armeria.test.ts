@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { almudena } from '../src/city/almudena'
+import { FLOOR, FRONT, STEPS } from '../src/city/almudena/plan'
+import { STAIR } from '../src/city/almudena/porch'
 import { armeria } from '../src/city/armeria'
 import { BAYS, OPEN, STEP } from '../src/city/armeria/arcades'
 import { CLOCK } from '../src/city/armeria/clock'
+import { BUSHES, CHAINS, CONES } from '../src/city/armeria/garden'
 import { gate, PIER, WAY } from '../src/city/armeria/gate'
 import { EAST, LINE, PILLARS, railing, WEST } from '../src/city/armeria/railing'
 import { ARCADES, at, axes, BEDS, COURT, LAMPS, LAWN, ORIGIN, POSTS, SQUARE } from '../src/city/armeria/places'
+import { standing } from '../src/city/crowd'
 import { Floor } from '../src/city/floor'
 import { Shape } from '../src/city/shape'
+import { shut } from '../src/city/shut'
 import type { Thing } from '../src/city/thing'
 import { open } from './rays'
 import { field, ground, land, town } from './town'
@@ -119,4 +125,49 @@ describe('the clock front of the palace', () => {
   it('stands before the wall of the palace and does not reach far into the court', () => { for (const [u, w, y] of all) if (y < 30) expect(w, `${u}, ${y}`).toBeLessThan(before + 4); expect(field.wall(...at(CLOCK.u, before + 6))).toBeGreaterThan(3) })
   it('is closed: nobody sees the sky through it', () => { expect(open(built(front), at, [[0, -128, 1.8], [-14, -136, 1.8], [9, -135, 1.8]], { u: [-9, 9.3], y: [0.6, 27], w: before - 1.4 })).toEqual([]) })
   it('is built of whole numbers of corners and no more than it needs', () => { const s = built(front); expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true); expect(s.idx.length / 3).toBeLessThan(45_000) })
+})
+
+describe('the garden along the street and before the wing', () => {
+  const garden = by('garden of the square'), within = (u: number, w: number, [u0, w0, u1, w1]: readonly number[]) => u > u0 && u < u1 && w > w0 && w < w1, closed = shut(garden.shut!)
+  it('has three clipped cones in each bed and five round bushes by the wing', () => {
+    for (const bed of BEDS) expect(CONES.filter(([u, w]) => within(u, w, bed))).toHaveLength(3)
+    expect(BUSHES).toHaveLength(5); for (const [u, w, r] of BUSHES) { expect(field.wall(...at(u, w)), `${u}`).toBeGreaterThan(r); expect(w + r).toBeLessThan(56.6) }
+    const s = new Shape(); garden.leafy!(s, () => 0); const all = Array.from({ length: s.corners }, (_, i) => [...axes(s.pos[i * 3], s.pos[i * 3 + 2]), s.pos[i * 3 + 1]])
+    for (const [u, w] of CONES) expect(Math.max(...all.filter((c) => Math.hypot(c[0] - u, c[1] - w) < 0.2).map((c) => c[2])), `${u}, ${w}`).toBeCloseTo(2.45, 0)
+    expect(s.idx.length / 3).toBeLessThan(16_000)
+  })
+  it('lets nobody into the beds, and riders through between them', () => {
+    for (const [u0, w0, u1, w1] of [...BEDS, LAWN]) { expect(closed(...at((u0 + u1) / 2, (w0 + w1) / 2))).toBe(true); for (let w = w0; w <= w1; w += 0.15) expect(Array.from({ length: 12 }, (_, i) => u0 - 1.2 + i * 0.12).every((u) => free(u, w, 0.1)), `${w}`).toBe(false) }
+    for (let w = 22; w < 28; w += 0.5) for (let u = 60; u < 81; u += 0.5) expect(free(u, w, 0.4), `${u}, ${w}`).toBe(true)
+  })
+  it('is hemmed with stone posts, a chain from one to the next', () => {
+    const s = built(garden); expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true); expect(s.idx.length / 3).toBeLessThan(14_000)
+    for (const line of CHAINS) line.slice(1).forEach((b, i) => { const l = Math.hypot(b[0] - line[i][0], b[1] - line[i][1]); expect(l).toBeGreaterThan(1.8); expect(l).toBeLessThan(3.6) })
+  })
+})
+
+describe('the visitors of the square', () => {
+  const visitors = by('benches of the square'), all = [...armeria, ...almudena], posts = all.flatMap((t) => t.posts), closed = shut(all.flatMap((t) => t.shut ?? []))
+  it('stand in five groups about somebody who shows them the place, where there is room for all of them', () => {
+    expect(visitors.tours).toHaveLength(5)
+    for (const t of visitors.tours!) {
+      const plots = new Set<string>()
+      for (const [x, z] of standing(t)) {
+        const spot = axes(x, z).map((v) => v.toFixed(1)).join(', '); expect(field.wall(x, z), spot).toBeGreaterThan(1.5); expect(field.road(x, z), spot).toBeLessThan(-2); expect(closed(x, z), spot).toBe(false)
+        for (const p of posts) expect(Math.hypot(p.x - x, p.z - z), spot).toBeGreaterThan(p.r + 0.5); plots.add(`${Math.floor(x / 24)} ${Math.floor(z / 24)}`)
+      }
+      // The crowd counts by squares of the plan.
+      expect(plots.size).toBe(1)
+    }
+  })
+  it('sit on benches of stone and on the steps of the cathedral, which look at the palace', () => {
+    const benches = visitors.seats!((x, z) => land.at(x, z)); expect(benches.length).toBeGreaterThan(30); for (const s of benches) expect(s.high).toBeCloseTo(0.46, 1)
+    const steps = almudena.find((t) => t.name === 'front of the cathedral')!.seats!(() => 0); expect(steps.length).toBeGreaterThan(14)
+    for (const s of steps) {
+      const [u, w] = axes(s.x, s.z), step = STEPS / STAIR.many, k = Math.round((FRONT - w - STAIR.out) / STAIR.deep); expect(Math.abs(u)).toBeLessThan(STAIR.half + k * STAIR.aside)
+      // On the edge of a step, not in the air over it.
+      const top = STEPS - k * step; expect(s.high - FLOOR - top).toBeGreaterThan(0); expect(s.high - FLOOR - top).toBeLessThan(0.1); expect(Math.cos(s.look - ORIGIN.turn)).toBeGreaterThan(0.99)
+      for (const o of steps) if (o !== s) expect(Math.hypot(o.x - s.x, o.z - s.z)).toBeGreaterThan(0.5)
+    }
+  })
 })

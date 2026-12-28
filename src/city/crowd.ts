@@ -16,8 +16,18 @@ export interface Ground {
 export type Spot = [number, number]
 /** A zebra from kerb to kerb; light: as in Lane, -1 without one. */
 export interface Zebra { a: Spot; b: Spot; light: number }
-/** Somewhere people stand; look: the way they face, room: for so many. */
-export interface Place { x: number; z: number; look: number; room?: number }
+/** Somewhere people stand; look: the way they face, room: for so many; tour: somebody shows the place to the others, who stand before them in half a ring. */
+export interface Place { x: number; z: number; look: number; room?: number; tour?: boolean }
+/** Where they stand about the one who speaks, who comes first: two rings and what is left over in a third, nobody quite in line. */
+export function standing({ x, z, look, room = 3 }: Place): (readonly [number, number, number])[] {
+  const list: (readonly [number, number, number])[] = [[x, z, look]]
+  for (let i = 0; i + 1 < room; i++) {
+    const [ring, k, many] = i < 5 ? [0, i, Math.min(room - 1, 5)] : i < 12 ? [1, i - 5, Math.min(room - 6, 7)] : [2, i - 12, room - 13], off = ((i * 0.618) % 1) - 0.5, near = ((i * 0.37 + 0.2) % 1) - 0.5
+    const a = look + (many > 1 ? k / (many - 1) - 0.5 : 0) * (1.7 + ring * 0.15) + off * 0.12, r = 1.85 + ring * 0.8 + near * 0.24, u = x + Math.sin(a) * r, v = z - Math.cos(a) * r
+    list.push([u, v, Math.atan2(x - u, v - z)])
+  }
+  return list
+}
 export interface Walker {
   x: number; z: number; heading: number
   vx: number; vz: number
@@ -47,6 +57,8 @@ export interface Walker {
   phone: boolean
   /** Stands there for a bus or for somebody, not for a chat. */
   waits: boolean
+  /** Shows a place to others, or is one of them. */
+  tour: 'guide' | 'guest' | null
   /** The seat one has taken. */
   seat: Seat | null
   /** Which one of all, and at which of two pictures one moves, -1 at both. */
@@ -73,6 +85,8 @@ export function gesture(w: Walker, time: number): { kind: Gesture; part: number 
     }
     return { kind: w.met ? 'chat' : 'sit', part }
   }
+  // Who shows a place to others stops now and then to look; they listen, or look about.
+  if (w.tour) return { kind: w.tour === 'guide' ? (round % 4 === 3 ? 'wait' : 'talk') : (w.id * 7 + round * 5) % 3 ? 'hear' : 'wait', part }
   if (w.round !== round) { w.round = round; w.met = !!o && o.with === w && w.doing === 'stand' && o.doing === 'stand' && Math.hypot(o.x - w.x, o.z - w.z) < 1.8 }
   return { kind: w.met ? ((round % 2 === 0) === w.first ? 'talk' : 'hear') : 'wait', part }
 }
@@ -157,7 +171,7 @@ export class Crowd {
   constructor(readonly paths: Paths, paces: number[], seed = 5) {
     this.rnd = dice(seed)
     this.walkers = paces.map((pace, id) => ({
-      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, lane: 0.5, lead: null, side: 0, mates: [], goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(), with: null, beat: 0, first: false, round: NaN, met: false, phone: false, waits: false, seat: null, id, half: -1,
+      x: 1e5, z: 1e5, heading: 0, vx: 0, vz: 0, walked: this.rnd.range(0, 9), rest: 0, doing: 'walk', pace, line: 0, seg: 0, way: 1, lane: 0.5, lead: null, side: 0, mates: [], goal: [0, 0], zebra: null, from: 0, since: 0, look: 0, seed: this.rnd.next(), with: null, beat: 0, first: false, round: NaN, met: false, phone: false, waits: false, tour: null, seat: null, id, half: -1,
     }))
     // Some wait or walk with their eyes on the telephone.
     for (const w of this.walkers) { w.beat = (w.seed * 97) % 1; w.phone = w.seed < 0.05 || (w.seed > 0.5 && w.seed < 0.57) }
@@ -200,7 +214,7 @@ export class Crowd {
     const plot = w.x < 9e4 ? this.plots.get(key(w.x, w.z, PLOT)) : null
     if (plot) this.count(plot, sort(w), -1)
     if (w.seat) { w.seat.taken = null; w.seat = null }
-    w.lead = null; w.zebra = null; w.since = 0; w.vx = w.vz = 0; w.round = NaN
+    w.lead = null; w.zebra = null; w.tour = null; w.since = 0; w.vx = w.vz = 0; w.round = NaN
     this.set(w, 1e5, 1e5)
   }
 
@@ -282,6 +296,7 @@ export class Crowd {
   /** For the bus, or for somebody who is late. */
   private await(w: Walker, plot: Plot, fits: (x: number, z: number, r: number) => boolean) {
     const { rnd } = this, p = rnd.pick(plot.places)
+    if (p.tour) return this.attend(w, p, fits)
     let there = 0
     for (const o of this.around(this.near, p.x, p.z, 3)) if (o.doing === 'stand' && Math.hypot(o.x - p.x, o.z - p.z) < 2.9) there++
     if (there >= (p.room ?? 3)) return false
@@ -290,6 +305,16 @@ export class Crowd {
       if (fits(x, z, 0.6)) { this.stand(w, x, z, p.look + rnd.range(-0.9, 0.9)); w.waits = true; return true }
     }
     return false
+  }
+  /** To hear about a place: the one who speaks comes first, the others where nobody stands yet. */
+  private attend(w: Walker, p: Place, fits: (x: number, z: number, r: number) => boolean) {
+    const there = this.around(this.near, p.x, p.z, 3).filter((o) => o.tour), led = there.some((o) => o.tour === 'guide'), all = standing(p)
+    if (!led && w.phone) return false
+    const spot = (led ? all.slice(1) : all.slice(0, 1)).find(([x, z]) => !there.some((o) => Math.hypot(o.x - x, o.z - z) < 0.5) && fits(x, z, 0.5))
+    if (!spot) return false
+    this.stand(w, ...spot)
+    w.waits = true; w.tour = led ? 'guest' : 'guide'
+    return true
   }
   /** On a square: two who have met and talk, one who looks about, or on the way across. */
   private linger(w: Walker, plot: Plot, fits: (x: number, z: number, r: number) => boolean) {

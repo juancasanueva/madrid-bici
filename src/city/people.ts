@@ -54,12 +54,12 @@ export class People {
   private readonly passed = shared(0)
   private time = 0
 
-  static async load(city: City, floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, closed: Spot[][] = []) {
+  static async load(city: City, floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, closed: Spot[][] = [], tours: Place[] = []) {
     const { of, about } = await moving('models/people.bin.gz')
-    return new People(city, floor, light, roads, poles, seats, count, about, of, shut(closed))
+    return new People(city, floor, light, roads, poles, seats, count, about, of, shut(closed), tours)
   }
 
-  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, pack: Pack['of'], closed: (x: number, z: number) => boolean) {
+  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, pack: Pack['of'], closed: (x: number, z: number) => boolean, tours: Place[]) {
     const given: Record<string, THREE.BufferAttribute> = {
       position: new THREE.BufferAttribute(pack.position, 3), normal: new THREE.BufferAttribute(pack.normal, 4, true), uv: new THREE.BufferAttribute(pack.uv, 2, true),
       joints: new THREE.BufferAttribute(pack.joints, 4), weights: new THREE.BufferAttribute(pack.weights, 4, true),
@@ -81,7 +81,7 @@ export class People {
     this.rows = new Float32Array(count * 16)
     const size = Array.from(this.of, () => r.range(0.94, 1.045)), walk = Array.from(this.of, () => pick(2))
     const much = lively(city.town)
-    this.crowd = new Crowd({ walks: city.town.walks, places: meeting(city, much), crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: ground(city, floor, closed), poles, seats, lively: much }, Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)))
+    this.crowd = new Crowd({ walks: city.town.walks, places: [...meeting(city, much), ...tours], crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: ground(city, floor, closed), poles, seats, lively: much }, Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)))
     this.walk = Uint8Array.from(this.crowd.walkers, (w, i) => (w.phone ? TYPING : walk[i]))
     this.of.forEach((k, i) => {
       const w = this.crowd.walkers[i], { name, paces } = head.people[k]

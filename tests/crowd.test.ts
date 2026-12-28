@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Field, type Town } from '../src/city/data'
-import { Crowd, gesture, STAY, zebras, type Ground, type Walker } from '../src/city/crowd'
+import { Crowd, gesture, STAY, standing, zebras, type Ground, type Place, type Walker } from '../src/city/crowd'
 import { lively } from '../src/city/lively'
 import { asThing, mouthsOf } from '../src/city/mouths'
 import { green, Roads } from '../src/city/roads'
@@ -173,6 +173,29 @@ describe('a busy street', () => {
     }
     expect(came).toBeGreaterThan(20)
   })
+})
+
+describe('somebody who shows a place to others', () => {
+  const square: Ground = { wall: () => 50, road: () => -50, firm: () => true }, place: Place = { x: 12, z: -36, look: 0.6, room: 12, tour: true }
+  const crowd = new Crowd({ walks, places: [place], crossings: [], ground: square, poles: [], lively: () => 0.05 }, Array.from({ length: 200 }, () => 1.3)); crowd.settle({ x: 0, z: 0 })
+  const group = crowd.walkers.filter((w) => w.tour), guide = group.filter((w) => w.tour === 'guide'), guests = group.filter((w) => w.tour === 'guest')
+  it('has as many about them as there is room for, in half a ring, all eyes on the one who speaks', () => {
+    expect(guide).toHaveLength(1); expect(guests).toHaveLength(11); const [g] = guide; expect(Math.hypot(g.x - place.x, g.z - place.z)).toBeLessThan(0.01); expect(g.look).toBeCloseTo(place.look, 5); expect(g.phone).toBe(false)
+    for (const w of guests) {
+      const d = Math.hypot(w.x - g.x, w.z - g.z), to = Math.atan2(g.x - w.x, -(g.z - w.z)), off = Math.atan2(Math.sin(to - w.look), Math.cos(to - w.look)); expect(d).toBeGreaterThan(1.4); expect(d).toBeLessThan(3.4); expect(Math.abs(off)).toBeLessThan(0.3)
+      expect(((w.x - g.x) * Math.sin(place.look) - (w.z - g.z) * Math.cos(place.look)) / d, 'before the guide').toBeGreaterThan(0.1); expect(w.with).toBe(null)
+      for (const o of group) if (o !== w) expect(Math.hypot(o.x - w.x, o.z - w.z)).toBeGreaterThan(0.55)
+    }
+  })
+  it('speaks most of the time, and nobody else does', () => {
+    const said = (w: Walker) => Array.from({ length: 40 }, (_, i) => gesture(w, (i + 0.5) * STAY).kind); expect(said(guide[0]).filter((k) => k === 'talk').length).toBeGreaterThan(24)
+    for (const w of guests) { expect(said(w)).not.toContain('talk'); expect(said(w)).toContain('hear') }
+  })
+  it('goes on for as long as somebody is near, and leaves places where one can stand', () => {
+    for (let clock = 0; clock < 20; clock += 1 / 30) crowd.step(1 / 30, clock, nobody, { x: 0, z: 0 }, [])
+    expect(crowd.walkers.filter((w) => w.tour)).toHaveLength(12); expect(standing(place)).toHaveLength(12)
+  })
+  it('is over for whoever leaves: they walk alone again', () => { for (let clock = 0; clock < 3; clock += 1 / 30) crowd.step(1 / 30, clock, nobody, { x: 900, z: 0 }, []); expect(crowd.walkers.filter((w) => w.tour)).toEqual([]) })
 })
 
 describe('people who have met', () => {
