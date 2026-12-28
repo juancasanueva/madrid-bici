@@ -60,7 +60,7 @@ function platform(s: Shape, ground: Ground) {
   for (let i = 1; i < many; i++) s.box(west - i * 0.34 - 0.02, low - 0.4, stair - half - 0.06 * i, west - (i - 1) * 0.34, high - i * rise, stair + half + 0.06 * i, PALE, 'rb')
 }
 /** A round table under a cloth, four chairs of wicker about it. */
-function table(s: Shape) {
+export function table(s: Shape) {
   const n = small ? 8 : 16
   s.lathe([[0.36, 0.12], [0.43, 0.5], [0.42, 0.735], [0.4, 0.75], [0, 0.755]], n, LINEN); s.lathe([[0.05, 0.755], [0.06, 0.78], [0.035, 0.84], [0.05, 0.86], [0, 0.87]], 6, PALE)
   for (const { x, z, look } of seatsOf('table', 0, 0, 0, 0)) {
@@ -71,11 +71,11 @@ function table(s: Shape) {
     s.bar(at(-0.23, 0.88, -0.275), at(0.23, 0.88, -0.275), 0.045, 0.045, WICKER); s.flat([at(-0.23, 0.5, -0.235), at(0.23, 0.5, -0.235), at(0.23, 0.88, -0.275), at(-0.23, 0.88, -0.275)], WICKER, true)
   }
 }
-/** A square parasol of white cloth on a pole of wood. */
-function parasol(s: Shape, turn: number) {
+/** A square parasol of cloth on a pole of wood. */
+export function parasol(s: Shape, turn: number, cloth = WHITE) {
   const half = 1.65, at = (k: number, v: number, a: number): P3 => { const t = turn + (a * Math.PI) / 4, r = a % 2 ? half * k * 1.4142 : half * k; return [Math.cos(t) * r, v, Math.sin(t) * r] }
   s.lathe([[0.3, 0], [0.3, 0.08], [0.05, 0.12], [0.035, 0.4], [0.035, 2.98], [0.06, 3], [0.001, 3.12]], small ? 5 : 8, WOOD)
-  for (let i = 0; i < 8; i++) { s.flat([at(1, 2.36, i + 1), at(1, 2.36, i), [0, 2.98, 0]], WHITE, true).flat([at(1, 2.18, i + 1), at(1, 2.18, i), at(1, 2.36, i), at(1, 2.36, i + 1)], WHITE, true); if (!small) s.bar([0, 2.9, 0], at(0.98, 2.34, i), 0.025, 0.025, WOOD) }
+  for (let i = 0; i < 8; i++) { s.flat([at(1, 2.36, i + 1), at(1, 2.36, i), [0, 2.98, 0]], cloth, true).flat([at(1, 2.18, i + 1), at(1, 2.18, i), at(1, 2.36, i), at(1, 2.36, i + 1)], cloth, true); if (!small) s.bar([0, 2.9, 0], at(0.98, 2.34, i), 0.025, 0.025, WOOD) }
 }
 function pavilion(s: Shape, [[x0, z0], [x1, z1]]: [Spot, Spot], ground: Ground) {
   const n = Math.round((x1 - x0) / 5.6), step = (x1 - x0) / n

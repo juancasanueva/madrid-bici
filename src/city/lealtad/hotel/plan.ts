@@ -1,12 +1,11 @@
 /** The hotel on the Plaza de la Lealtad, 1910: white walls over a ground floor of cream ashlar, a round tower at either end of its front under a bell of slate. Its corners are those of the street map, its measures were read from photographs. */
-import { small } from '../../../core/small'
 import { street } from '../../espana/houses/plan'
 import { lit } from '../../mayor/arcades'
 import type { Figure } from '../../oriente/figures'
 import { ledge } from '../../oriente/opera/plan'
-import { paint, Shape } from '../../shape'
+import { paint, type Shape } from '../../shape'
 import type { Spot } from '../../thing'
-import { about, wound, type Round } from '../../wound'
+import { about, raised, type Round } from '../../wound'
 import { Carver } from '../../cibeles/masonry'
 import { HOTEL } from '../places'
 
@@ -51,11 +50,6 @@ export function place(f: Front, u: number, w = 0): [x: number, z: number, turn: 
 export type Tier = 'crown' | 'body' | 'foot' | 'roof'
 /** Builds one tier of a wall and lights it: `draw` puts it up straight, then it is laid about its axis if it has one. */
 export function raise(s: Shape, at: Round | Front, tier: Tier, draw: (s: Shape) => void) {
-  const mark = s.corners, round = 'r' in at ? at : at.round
-  if (round) {
-    const flat = new Shape(), first = carved.list.length
-    draw(flat); wound(s, flat, round, Math.max(Math.abs(round.r) * 0.03, small ? 0.9 : 0.42))
-    for (const f of carved.list.slice(first)) { const [x, z, turn] = about(round, f.x, f.z); Object.assign(f, { x, z, turn }) }
-  } else if (!('r' in at)) { const [x, z, turn] = place(at, 0); s.stand(x, 0, z, turn); draw(s); s.stand(0, 0, 0) }
+  const mark = s.corners; raised(s, 'r' in at ? at : at.round ?? { from: at.from, turn: place(at, 0)[2] }, carved, draw)
   if (tier === 'crown') ledge(s, mark, 0, DECK - 1.2); else if (tier === 'body') ledge(s, mark, 0, FLOOR)
 }

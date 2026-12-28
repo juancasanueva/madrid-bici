@@ -1,5 +1,8 @@
 import { Triangle, Vector3 } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { canovas } from '../src/city/canovas'
+import { hotel as palace, WAYS as DOORS } from '../src/city/canovas/hotel'
+import { FRONTS, TOWERS } from '../src/city/canovas/places'
 import { lealtad } from '../src/city/lealtad'
 import { hotel, WAYS } from '../src/city/lealtad/hotel'
 import { EDGE, terrace } from '../src/city/lealtad/terrace'
@@ -112,5 +115,21 @@ describe('its terrace', () => {
   it('has guests at its tables', () => {
     const seats = terrace.seats!(ground); expect(seats.length).toBeGreaterThan(20)
     for (const q of seats) { expect(inside(TERRACE, q.x, q.z)).toBe(true); expect(away(s, q.x, q.high, q.z), `${q.x}, ${q.z}`).toBeLessThan(0.25) }
+  })
+})
+
+describe('the great hotel on the Plaza de Cánovas del Castillo', () => {
+  it('is put up', () => { expect(canovas(ground)).toContain(palace) })
+  const shape = stands('canovas', palace, 41.6, 260_000, Object.values(FRONTS))
+  it('shows its storeys at the heights read from the photographs', () => {
+    const s = shape(), at = ([[ax, az], [bx, bz]]: [Spot, Spot], u: number, w: number): Spot => { const l = Math.hypot(bx - ax, bz - az), t = u / l; return [ax + (bx - ax) * t - ((bz - az) / l) * w, az + (bz - az) * t + ((bx - ax) / l) * w] }
+    // A plain bay in the middle of the eastern front, and one with a bay window beside it.
+    for (const [u, v, w] of [[21.9, 7.83, 0.8], [21.9, 8.94, 0.75], [21.9, 18, 0.5], [17, 12, 0.95], [17, 17.9, 1.2], [17, 24.05, 1], [17, 25.2, 0.75], [19.5, 29.8, -3]]) { const [x, z] = at(FRONTS.east, u, w); expect(away(s, x, v, z), `${u}, ${v}`).toBeLessThan(0.4) }
+    for (const [x, z] of TOWERS) { expect(away(s, x, 32.2, z)).toBeLessThan(2.6); let low = Infinity; for (let i = 0; i < s.pos.length; i += 3) if (Math.hypot(s.pos[i] - x, s.pos[i + 2] - z) < 6 && s.pos[i + 1] > 31.9) low = Math.min(low, s.pos[i + 1]); expect(low).toBeLessThan(32.6) }
+  })
+  it('bears no name but what it is', () => { expect(palace.name.toLowerCase()).not.toMatch(/palace|westin/) })
+  it('leaves the ways to its doors free, and keeps people from what stands before it', () => {
+    for (const [x, z] of DOORS) { expect(wall(x, z), `${x}, ${z}`).toBeGreaterThan(0.5); for (const p of palace.posts) expect(Math.hypot(p.x - x, p.z - z), `${p.x}, ${p.z}`).toBeGreaterThan(p.r + 0.4) }
+    expect(palace.posts.length).toBeGreaterThan(5); expect(palace.lamps.length).toBeGreaterThan(3)
   })
 })

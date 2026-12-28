@@ -102,11 +102,11 @@ export function attic(s: Shape, a: number, b: number, c: number, half: number, s
   plain(s, a, b, DECK, EAVES, [hole], WHITE); opened(s, hole, 0.26, own(seed, 7), PALE, SASH, 2, []); s.box(hole[0] - 0.1, hole[3], 0, hole[1] + 0.1, hole[3] + 0.12, 0.05, PALE, 'k')
 }
 /** A low wall under a rail, with turned posts where there is a window behind it. */
-export function rail(s: Shape, from: number, to: number, open: [number, number][], v: number, high: number, w: number) {
+export function rail(s: Shape, from: number, to: number, open: [number, number][], v: number, high: number, w: number, wall = WHITE, cap = PALE) {
   let u = from
   for (const [a, b] of [...open, [to, to]] as [number, number][]) {
-    if (a > u) s.box(u, v, w - 0.15, a, v + high - 0.14, w + 0.15, WHITE, 'b').box(u - 0.03, v + high - 0.14, w - 0.19, a + 0.03, v + high, w + 0.19, PALE, '')
-    if (b > a) balusters(s, a, b, v, w, high, PALE, small ? 0.6 : 0.36)
+    if (a > u) s.box(u, v, w - 0.15, a, v + high - 0.14, w + 0.15, wall, 'b').box(u - 0.03, v + high - 0.14, w - 0.19, a + 0.03, v + high, w + 0.19, cap, '')
+    if (b > a) balusters(s, a, b, v, w, high, cap, small ? 0.6 : 0.36)
     u = b
   }
 }

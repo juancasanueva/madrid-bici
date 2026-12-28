@@ -1,5 +1,8 @@
 /** Walls that are put together straight and then laid about a round tower, or along a front that swings in or out. */
-import type { P3, Shape } from './shape'
+import type { Carver } from './cibeles/masonry'
+import { small } from '../core/small'
+import { Shape, type P3 } from './shape'
+import type { Spot } from './thing'
 
 /** Its axis on the map, how far the wall stands from it (less than nothing: the wall is hollow, its axis lies before it), and which way the wall looks where u is 0. */
 export interface Round { x: number; z: number; r: number; turn: number }
@@ -35,4 +38,21 @@ export function wound(s: Shape, flat: Shape, m: Round, step: number) {
     }
   }
   return s
+}
+
+/** Where a straight wall begins, and which way it looks. */
+export interface Straight { from: Spot; turn: number }
+/** Puts a wall up where it belongs: `draw` builds it straight; what it carves is carried along. */
+export function raised(s: Shape, at: Round | Straight, carver: Carver, draw: (s: Shape) => void) {
+  if ('r' in at) {
+    const flat = new Shape(), first = carver.list.length
+    draw(flat); wound(s, flat, at, Math.max(Math.abs(at.r) * 0.03, small ? 0.9 : 0.42))
+    for (const f of carver.list.slice(first)) { const [x, z, turn] = about(at, f.x, f.z); Object.assign(f, { x, z, turn: turn + f.turn }) }
+  } else { s.stand(at.from[0], 0, at.from[1], at.turn); draw(s) }
+  s.stand(0, 0, 0)
+}
+/** A wall within a wall, from p to q on its plan: what `draw` builds has its left end in p. */
+export function facet(s: Shape, p: Spot, q: Spot, draw: (long: number) => void) {
+  const [x, y, z] = s.place([0, 0, 0]), turn = s.turn, [a, , b] = s.place([p[0], 0, p[1]])
+  s.stand(a, y, b, turn + Math.atan2(q[1] - p[1], q[0] - p[0])); draw(Math.hypot(q[0] - p[0], q[1] - p[1])); s.stand(x, y, z, turn)
 }

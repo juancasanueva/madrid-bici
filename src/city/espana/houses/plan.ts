@@ -64,9 +64,9 @@ export function carving(s: Shape, c: number, v: number, w: number, size: number,
   }
   s.tube([p(-0.24, 0.46, 0.08), p(0, 0.62, 0.14), p(0.24, 0.46, 0.08)], [0.05 * size, 0.1 * size, 0.05 * size], what, 5)
 }
-/** A window under a round arch, its pane down to `from`; r: half as wide as it is. */
-export function rounded(s: Shape, c: number, from: number, spring: number, r: number, w: number, seed: number, frame = FRAME, ribs = 4) {
-  const n = small ? 8 : 14, on = (i: number, k: number): P3 => { const a = (i / n) * Math.PI; return [c + Math.cos(a) * r * k, spring + Math.sin(a) * r * k, w] }, tone = ([u, v]: P3): Paint => ({ tone: [0.5 + (u - c) / r / 2, (v - from) / (spring + r - from), seed], feel: [0.07, 0, 0, STUFF.glass] })
+/** A window under a round arch, its pane down to `from`; r: half as wide as it is; rise: how high the arch is, if it is a flat one. */
+export function rounded(s: Shape, c: number, from: number, spring: number, r: number, w: number, seed: number, frame = FRAME, ribs = 4, rise = r) {
+  const n = small ? 8 : 14, on = (i: number, k: number): P3 => { const a = (i / n) * Math.PI; return [c + Math.cos(a) * r * k, spring + Math.sin(a) * rise * k, w] }, tone = ([u, v]: P3): Paint => ({ tone: [0.5 + (u - c) / r / 2, (v - from) / (spring + rise - from), seed], feel: [0.07, 0, 0, STUFF.glass] })
   pane(s, [c - r, c + r, from, spring], w, seed)
   const mid: P3 = [c, spring, w], hub = s.corner(mid, [0, 0, 1], tone(mid)), rim = Array.from({ length: n + 1 }, (_, i) => { const p = on(i, 1); return s.corner(p, [0, 0, 1], tone(p)) })
   for (let i = 0; i < n; i++) s.idx.push(hub, rim[i], rim[i + 1])

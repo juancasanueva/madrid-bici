@@ -27,6 +27,8 @@ export const OF = {
   chalk: { tone: [0.72, 0.685, 0.61], rough: 0.78, metal: 0, grime: 0.32 },
   /** The white stone of Colmenar on the Puerta de Alcalá, cleaned a few years ago. */
   colmenar: { tone: [0.76, 0.728, 0.66], rough: 0.76, metal: 0, grime: 0.42 },
+  /** Ornament painted the colour of ochre, on the great hotel by the fountain of Neptune. */
+  ochre: { tone: [0.6, 0.425, 0.225], rough: 0.8, metal: 0, grime: 0.4 },
   bronze: { tone: [0.075, 0.082, 0.07], rough: 0.5, metal: 0.62, grime: 0.95 },
   /** Dark bronze that is waxed and has hardly turned. */
   umber: { tone: [0.074, 0.07, 0.062], rough: 0.46, metal: 0.55, grime: 0.12 },
