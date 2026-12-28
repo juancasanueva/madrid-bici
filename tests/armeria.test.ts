@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { armeria } from '../src/city/armeria'
+import { BAYS, OPEN, STEP } from '../src/city/armeria/arcades'
 import { gate, PIER, WAY } from '../src/city/armeria/gate'
 import { EAST, LINE, PILLARS, railing, WEST } from '../src/city/armeria/railing'
 import { ARCADES, at, axes, BEDS, COURT, LAMPS, LAWN, ORIGIN, POSTS, SQUARE } from '../src/city/armeria/places'
@@ -44,11 +45,12 @@ describe('the ground of the court and the square', () => {
   it('lets wheels pass where its lamps stand, but for the lamps', () => { for (const [u, w] of [...LAMPS, ...POSTS]) expect(field.wall(...at(u, w)), `${u}, ${w}`).toBeGreaterThan(3) })
 })
 
+const pavement = (x: number, z: number) => land.at(x, z) + 0.13, by = (name: string) => armeria.find((t) => t.name === name)!
+const built = (t: Thing) => { const s = new Shape(); t.build(s, pavement); return s }
+const corners = (s: Shape) => Array.from({ length: s.corners }, (_, i) => [...axes(s.pos[i * 3], s.pos[i * 3 + 2]), s.pos[i * 3 + 1]] as const)
+const free = (u: number, w: number, r: number) => armeria.every((t) => t.posts.every((p) => { const [a, b] = axes(p.x, p.z); return Math.hypot(a - u, b - w) > p.r + r }))
+
 describe('the gate, the railing and the lamps', () => {
-  const pavement = (x: number, z: number) => land.at(x, z) + 0.13, by = (name: string) => armeria.find((t) => t.name === name)!
-  const built = (t: Thing) => { const s = new Shape(); t.build(s, pavement); return s }
-  const corners = (s: Shape) => Array.from({ length: s.corners }, (_, i) => [...axes(s.pos[i * 3], s.pos[i * 3 + 2]), s.pos[i * 3 + 1]] as const)
-  const free = (u: number, w: number, r: number) => armeria.every((t) => t.posts.every((p) => { const [a, b] = axes(p.x, p.z); return Math.hypot(a - u, b - w) > p.r + r }))
   it('stand on the line between the court and the square, from house to house', () => {
     const all = corners(built(railing)); expect(Math.min(...all.map((c) => c[0]))).toBeCloseTo(WEST, 0); expect(Math.max(...all.map((c) => c[0]))).toBeCloseTo(EAST, 0)
     expect(all.every(([, w]) => Math.abs(w - LINE) < 1.1)).toBe(true)
@@ -62,12 +64,41 @@ describe('the gate, the railing and the lamps', () => {
   })
   it('let nobody through anywhere else', () => { for (let u = WEST; u < EAST; u += 0.1) if (Math.abs(u) > 1.3) expect(Array.from({ length: 31 }, (_, i) => LINE - 1.5 + i * 0.1).every((w) => free(u, w, 0.3)), `${u}`).toBe(false) })
   it('shine: four great lamps in their rings, six green ones at the gates, eight on the square', () => {
-    const many = armeria.flatMap((t) => t.lamps.map(({ x, z }) => axes(x, z))); expect(many).toHaveLength(LAMPS.length + 6 + POSTS.length)
+    const own = armeria.filter((t) => /gate|lamps/.test(t.name)), many = own.flatMap((t) => t.lamps.map(({ x, z }) => axes(x, z))); expect(many).toHaveLength(LAMPS.length + 6 + POSTS.length)
     for (const [u, w] of LAMPS) { expect(free(u, w, 0)).toBe(false); expect(many.some(([a, b]) => Math.hypot(a - u, b - w) < 0.1)).toBe(true) }
-    expect(armeria.flatMap((t) => t.halos ?? [])).toHaveLength(LAMPS.length * 5 + 6 + POSTS.length * 5)
+    expect(own.flatMap((t) => t.halos ?? [])).toHaveLength(LAMPS.length * 5 + 6 + POSTS.length * 5)
     const great = corners(built(by('great lamps of the court'))); expect(Math.max(...great.map((c) => c[2]))).toBeCloseTo(9.3, 0)
   })
   it('are built of whole numbers of corners and no more than they need', () => {
     for (const [name, most] of [['railing of the court', 75_000], ['gate of the court', 40_000], ['great lamps of the court', 46_000]] as const) { const s = built(by(name)); expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite), name).toBe(true); expect(s.idx.length / 3, name).toBeLessThan(most); expect(s.idx.length / 3).toBeGreaterThan(5000) }
   })
+})
+
+describe('the arcades', () => {
+  const middles = Array.from({ length: BAYS }, (_, i) => ARCADES.from + (i + 0.5) * STEP), sides = [[COURT.west, -1], [COURT.east, 1]] as const
+  it('have eighteen arches on each side, all of them wide enough for a rider', () => {
+    expect(BAYS * STEP).toBeCloseTo(ARCADES.to - ARCADES.from, 6)
+    for (const [u, e] of sides) for (const w of middles) for (let d = -3; d <= 3.6; d += 0.3) expect(free(u + e * d, w, 0.7) && field.wall(...at(u + e * d, w)) > 0.7, `${u + e * d}, ${w}`).toBe(true)
+  })
+  it('have a walk that is level and free from end to end, and piers that stop wheels', () => {
+    const y = high(0, -60)
+    for (const [u, e] of sides) {
+      for (let w = ARCADES.from + 1.6; w < ARCADES.to - 1.6; w += 0.5) { expect(free(u + e * 3.6, w, 0.7) && field.wall(...at(u + e * 3.6, w)) > 0.7, `${u}, ${w}`).toBe(true); expect(high(u + e * 3.6, w)).toBeCloseTo(y, 1) }
+      for (let i = 1; i < BAYS; i++) for (let q = -0.9; q <= 0.9; q += 0.3) expect(free(u + e * 0.6, ARCADES.from + i * STEP + q, 0.3), `${u}, ${i}`).toBe(false)
+    }
+  })
+  it('are open to the park in seven bays of the west, over a railing that nobody rides through', () => {
+    expect(OPEN).toHaveLength(7)
+    middles.forEach((w, i) => { const out = field.wall(...at(ARCADES.west - 1.6, w)); if (OPEN.includes(i)) expect(out, `${i}`).toBeGreaterThan(1); else expect(out, `${i}`).toBeLessThan(0.3); expect(field.wall(...at(ARCADES.east + 1.5, w)), `${i}`).toBeLessThan(0.3) })
+    for (const i of OPEN) for (let q = -2; q <= 2; q += 0.2) expect(Array.from({ length: 20 }, (_, k) => ARCADES.west + 0.5 - k * 0.1).every((u) => free(u, middles[i] + q, 0.3)), `${i} ${q}`).toBe(false)
+  })
+  it('are built up to their balustrade, of no more than they need', () => {
+    for (const name of ['west arcade', 'east arcade']) { const s = built(by(name)); expect(Math.max(...corners(s).map((c) => c[2])), name).toBeCloseTo(11.43, 1); expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite), name).toBe(true); expect(s.idx.length / 3, name).toBeLessThan(60_000); expect(s.idx.length / 3).toBeGreaterThan(10_000) }
+  })
+  it('stand between closed ends with windows, of no more than they need', () => { for (const name of ['west wing of the court', 'east wing of the court']) { const s = built(by(name)); expect(s.idx.length / 3, name).toBeLessThan(60_000); expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite), name).toBe(true) } })
+  it('have lamps on every other pier, two lanterns each', () => { for (const name of ['west arcade', 'east arcade']) expect(by(name).halos, name).toHaveLength(18) })
+})
+
+describe('the parapet over the park', () => {
+  it('keeps riders on the square', () => { for (let w = 2; w < 50; w += 0.2) expect(free(SQUARE.west - 0.2, w, 0.1), `${w}`).toBe(false) })
 })

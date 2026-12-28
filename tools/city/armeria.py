@@ -42,7 +42,7 @@ def oblong(u0, w0, u1, w1):
 def terraced(land, x, z):
     """The heights of the country, smoothed, fall away long before the parapet: level up to there."""
     out, (u, w) = land.copy(), axes(x, z)
-    out[(u > SQUARE["west"] - 5.8) & (u < COURT["east"] + 6) & (w > COURT["north"] - 3) & (w < SQUARE["south"] + 6)] = 0
+    out[(u > SQUARE["west"] - 5.8) & (u < COURT["east"] + 12) & (w > COURT["north"] - 3) & (w < SQUARE["south"] + 6)] = 0
     return out
 
 

@@ -14,7 +14,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 ## Tasks
 - [x] T1 Ground: square and courtyard level up to their walls, paving in panels, bands of the square, beds, masses for shade, old things gone (S2, S3) · inline · commit "level ground and the real floor"; RED 4 of 7 tests in `tests/armeria.test.ts`, GREEN 7 of 7, all 1093 pass
 - [x] T2 Gate, railing with pillars and urns, lamps of the court and of the square (S2) · inline · commit "the great gate, the railing and the lamps"; tests written after the code (no RED for these five), 1098 pass
-- [ ] T3 Arcades with vaults of brick, open in the west with the view over the Casa de Campo; railing over the park (S2, S3) · inline
+- [x] T3 Arcades with vaults of brick, open in the west with the view over the Casa de Campo; railing over the park (S2, S3) · inline · commit "the arcades of the court"; RED 2 of 17 (walk not level at the east, module missing before), GREEN 19 of 19, all 1105 pass; only the six low parts of the palace changed in the city data
 - [ ] T4 The clock front: portico, columns, arms, clock gable, bell, flags, urns (S2) · inline
 - [ ] T5 Front of the cathedral: porch of two orders, doors, reliefs, towers with bells, crowning, wings (S1, S6) · inline
 - [ ] T6 Nave, aisles, transept, drum, dome, lantern, apse; the old model goes (S1) · inline

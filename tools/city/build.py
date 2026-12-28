@@ -53,14 +53,14 @@ HALF_W, HALF_H = W / 2, H / 2
 KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 444, -77), ("bellas", 509, -6), ("correos", -110, 171),
          ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299), ("cervantes", 578, -122), ("biblioteca", 1120, -590),
          ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486), ("hotel", -770, -505),
-         ("linares", 890, -190), ("buenavista", 676, -255), ("canovas", 583, 330), ("lealtad", 829, 290), ("jeronimos", 970, 408), ("claustro", 960, 450)]
+         ("linares", 890, -190), ("buenavista", 676, -255), ("canovas", 583, 330), ("lealtad", 829, 290), ("jeronimos", 970, 408), ("claustro", 960, 450), ("armeria", -1061.6, 13.4)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
 STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
 PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia", "opera"]
 FIRST_PART = 40
 # Houses that share their plot with others.
-ALONE = ("linares", "buenavista", "jeronimos")
+ALONE = ("linares", "buenavista", "jeronimos", "armeria")
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
@@ -481,7 +481,8 @@ def main():
     known = {}
     for k, (name, x, z) in enumerate(KNOWN):
         here = {b[0] for b in blocks if b[2].distance(Point(x, z)) < 1} or {min(blocks, key=lambda b: b[2].distance(Point(x, z)))[0]}
-        known.update({plot: k + 1 for plot in here})
+        # The low wings of the palace are of its own plot: that keeps the looks of the palace.
+        known.update({plot: k + 1 for plot in here if name != "armeria"})
         say("known", name, [(p, round(sum(b[2].area for b in blocks if b[0] == p)), max(b[1] for b in blocks if b[0] == p)) for p in here])
 
     def tall(plot, floors, n):

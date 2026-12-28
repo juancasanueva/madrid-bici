@@ -7,6 +7,7 @@ import shapely
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
+import armeria
 from area import RAW
 from build import Map
 
@@ -113,7 +114,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
@@ -160,6 +161,16 @@ MASSES["lealtad"] = [("opera", 25.4, WHITEST.buffer(-.7, join_style=2).differenc
 MASSES["jeronimos"] = [("opera", 9.6, box(949.2, 401.6, 952.8, 413.4)), ("opera", 12.2, box(952.6, 396.2, 989, 418.8)), ("opera", 21.4, box(952.6, 401.6, 989, 413.5)), ("opera", 21.4, box(988.8, 397.9, 1000.6, 417.5)),
                        ("opera", 19, Polygon([(1000.4, 401), (1004.9, 401.6), (1007.3, 403.9), (1007.2, 411.6), (1004.8, 413.9), (1000.4, 414.4)])), ("opera", 33.6, box(1001, 397.6, 1004.8, 401.3)), ("opera", 33.6, box(1000.9, 414.3, 1004.7, 417.4))]
 MASSES["claustro"] = [("opera", 19.4, box(951.6, 424, 988.4, 461.4)), ("opera", 7, Polygon([(941.6, 424.2), (941.6, 437), (944, 437), (944, 442), (951.7, 442), (951.7, 424.2)]))]
+# The low wings round the great court of the Royal Palace (src/city/armeria): the records have them as parts of the palace. Left out of the masses are the walks behind the arches, seven of them open to the park.
+def armoury(*pts):
+    return Polygon([armeria.place(u, w) for u, w in pts])
+
+
+for name, ring in (("wing_west", [(-83, -146.05), (-64.6, -146.05), (-64.6, -141.5), (-53.7, -141.5), (-53.7, .6), (-83, .6)]), ("wing_east", [(55.2, -128.3), (57.1, -128.3), (57.2, -128.6), (61.5, -128.6), (61.5, -94.3), (83, -94.3), (83, 0), (55.2, 0)])):
+    c = armoury(*ring)
+    out.append(dict(name=name, x=round(c.centroid.x, 2), z=round(c.centroid.y, 2), ring=[[round(a, 2), round(b, 2)] for a, b in c.exterior.coords], cut=True, solid=False))
+MASSES["armeria"] = [("opera", 9.9, armoury((-81.9, -145.9), (-64.6, -145.9), (-64.6, -141.5), (-54.3, -141.5), (-54.3, -128.2), (-60.3, -128.2), (-60.3, -85.4), (-81.9, -85.4))), ("opera", 9.9, armoury((-81.2, -45.4), (-60.3, -45.4), (-60.3, -20.6), (-54.3, -20.6), (-54.3, .1), (-81.2, .1))),
+                     ("opera", 9.9, armoury((55.55, -20.6), (60.8, -20.6), (60.8, -94.25), (81.9, -94.25), (81.9, -.5), (55.55, -.5))), ("opera", 9.9, armoury((60.8, -128.3), (61.6, -128.3), (61.6, -94.3), (60.8, -94.3)))]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
         out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))

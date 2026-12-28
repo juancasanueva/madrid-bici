@@ -5,7 +5,7 @@ import { flood } from '../light/flood'
 import { evening } from '../light/hour'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
-import { dot, abs, attribute, cameraPosition, cos, finding, flat, float, floor as down, Fn, fract, frontFacing, fwidth, If, max, mix, mod, normalGeometry, normalize, normalWorldGeometry, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, time, uniform, varying, vec2, vec3, type Node } from '../look/tsl'
+import { dot, abs, atan, attribute, cameraPosition, cos, finding, flat, float, floor as down, Fn, fract, frontFacing, fwidth, If, max, mix, mod, normalGeometry, normalize, normalWorldGeometry, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, sin, smoothstep, step, time, uniform, varying, vec2, vec3, type Node } from '../look/tsl'
 import { dice, noise, ripples, stones } from './ground'
 import { GLASS } from './kits'
 import { FREE, LEDGE, STUFF, THIN } from './shape'
@@ -73,6 +73,16 @@ function surface(light: Light, n: Node, other_?: Node) {
       const rubble = mix(mix(vec3(0.12, 0.1, 0.088), vec3(0.34, 0.27, 0.2), hue.mul(hue)).mul(noise(flat_.mul(19)).mul(0.45).add(0.78)).mul(mix(1.12, 0.7, smoothstep(0.05, 0.26, bulge).mul(near))), vec3(0.33, 0.265, 0.195), gap)
       tilt.assign(vec2(fract(across_), fract(lies_.y.div(0.155))).sub(0.5).mul(smoothstep(0.02, 0.3, bulge)).mul(box).mul(near).mul(2.6))
       colour.assign(mix(bricks, rubble, box).mul(coarse.mul(0.3).add(0.85)).mul(mix(vec3(1), vec3(0.6, 0.55, 0.5), soot)))
+    })
+    // Flat domes of brick, laid in rings round the middle of each: from there its corners count, ten metres to the whole.
+    const vault = is(STUFF.vault)
+    If(vault.greaterThan(0.5), () => {
+      const p = tone.xy.sub(0.5).mul(10), r = p.length().div(0.098), ring = down(r), many = max(down(ring.add(0.5).mul(1.95)), 1), b = atan(p.y, p.x).div(Math.PI * 2).add(0.5).mul(many).add(dice(vec2(ring, tone.z.mul(91)))), near = smoothstep(0.5, 0.12, fwidth(r)), one_ = vec2(down(b), ring)
+      const bed = max(smoothstep(0.3, 0.42, abs(fract(r).sub(0.5))), smoothstep(0.45, 0.485, abs(fract(b).sub(0.5)))).mul(near).add(float(1).sub(near).mul(0.3))
+      // Here and there salt has come out of the bricks, white.
+      const salt = smoothstep(0.62, 0.8, noise(at.xz.mul(0.9)).mul(0.7).add(noise(at.xz.mul(6)).mul(0.35))).mul(0.45)
+      colour.assign(mix(mix(vec3(0.3, 0.115, 0.06), vec3(0.42, 0.2, 0.115), dice(one_)).mul(mix(1, dice(one_.add(5)).mul(0.5).add(0.72), near)), vec3(0.3, 0.27, 0.23), bed.mul(0.8)).add(vec3(0.3).mul(salt)).mul(coarse.mul(0.3).add(0.8)))
+      tilt.assign(vec2(dice(one_), dice(one_.add(3))).sub(0.5).mul(near).mul(0.8))
     })
     // Rain leaves the bronze green where it runs.
     const metal = step(0.3, feel.y).mul(step(feel.y, 0.9))
