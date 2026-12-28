@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Crowd, gesture, STAY, type Ground } from '../src/city/crowd'
-import { seatsOf, type Seat } from '../src/city/seats'
+import { filled, seatsOf, type Seat } from '../src/city/seats'
 
 const nobody = { x: 1e6, z: 1e6, heading: 0, speed: 0 }
 const ground: Ground = { wall: (_, z) => 12 - Math.abs(z), road: (_, z) => 4 - Math.abs(z), firm: () => true }
@@ -86,5 +86,30 @@ describe('people on seats', () => {
       crowd.walkers.forEach((w, i) => { if (w.seat && w.seat !== last[i] && w.x - rider.x > 0 && Math.abs(w.z) < w.x - rider.x) expect(w.x - rider.x).toBeGreaterThan(95) })
       last = crowd.walkers.map((w) => w.seat)
     }
+  })
+})
+
+describe('people at a counter', () => {
+  const bar = () => {
+    const seats: Seat[] = []
+    for (let k = 0; k < 12; k++) { const list: Seat[] = []; for (let i = 0; i < 4; i++) list.push({ x: k * 6 - 33 + i * 0.9, z: 7.5, high: 0.1, look: 0, of: 'counter', stands: i < 3, with: list, taken: null }); seats.push(...list) }
+    const crowd = new Crowd({ walks, places: [], crossings: [], ground, poles: [], seats }, Array.from({ length: 160 }, (_, i) => 1.1 + (i % 5) * 0.07))
+    crowd.settle({ x: 0, z: 0 })
+    return { seats, there: crowd.walkers.filter((w) => w.seat) }
+  }
+  it('stay where they are, standing or on a stool, more of them the busier it is', () => {
+    const { seats, there } = bar()
+    expect(there.length).toBeGreaterThan(seats.length * 0.25); expect(there.length).toBeLessThan(seats.length)
+    expect(filled('counter', 1)).toBeGreaterThan(filled('counter', 0.2)); expect(filled('counter', 1)).toBeLessThan(0.9)
+    for (const w of there) expect([w.doing, w.rest, w.x, w.z]).toEqual(['sit', 1, w.seat!.x, w.seat!.z])
+  })
+  it('stand as people in the street do, and talk one at a time', () => {
+    const { there } = bar(), kinds = new Set<string>()
+    for (const w of there) for (let t = 0; t < STAY * 6; t += 0.31) {
+      const { kind } = gesture(w, t)
+      if (w.seat!.stands) { kinds.add(kind); expect(['wait', 'talk', 'hear']).toContain(kind) } else expect(['sit', 'chat', 'read', 'lean', 'sip']).toContain(kind)
+    }
+    expect([...kinds].sort()).toEqual(['hear', 'talk', 'wait'])
+    for (const one of new Set(there.map((w) => w.seat!.with))) for (let t = 0; t < STAY * 6; t += 0.37) expect(one.filter((s) => s.taken && ['talk', 'chat'].includes(gesture(s.taken, t).kind)).length).toBeLessThan(2)
   })
 })

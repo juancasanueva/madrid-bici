@@ -207,17 +207,17 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
     const pieces = cut(all), whole = pieces.reduce((box, g) => box.union(g.boundingBox!), new THREE.Box3())
     for (const shape of pieces) for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) parts.push({ ...partOf(mesh), whole }) }
   }
-  const glass: P3[][] = [], pictures = new Shape()
+  const glass: P3[][] = [], outer: P3[][] = [], pictures = new Shape()
   for (const thing of things) thing.painted?.(pictures)
   if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }
   const s = new Shape()
-  for (const thing of things) { glass.push(...thing.build(s.clear(), pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
+  for (const thing of things) { (thing.closed ? outer : glass).push(...thing.build(s.clear(), pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
   // Only a large screen shows single sprigs on the hedges, see sprigs.ts: a small one need not keep the shapes they grow on.
   const clipped: Shape[] = [], green = things.some((thing) => thing.leafy) ? greenery(light) : undefined
   for (const thing of things) if (thing.leafy) { const all = handheld ? s.clear() : new Shape(); thing.leafy(all, pavement); if (!handheld) clipped.push(all); if (all.corners) placed(all.build(), `${thing.name}, green`, green) }
   const figures = await buildFigures(light, things.flatMap((thing) => thing.figures?.(pavement) ?? []))
   group.add(figures.group)
-  if (glass.length) { const mesh = new THREE.Mesh(panes(glass), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }
+  if (glass.length + outer.length) { const mesh = new THREE.Mesh(panes(glass, outer), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }
   const works = new THREE.Mesh(masonry(city, made.gates, fronts, bare, poles), material)
   works.receiveShadow = true
   works.matrixAutoUpdate = false

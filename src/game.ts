@@ -13,6 +13,7 @@ import { buildLandmarks, Hiding, partOf } from './city/landmarks'
 import { lively } from './city/lively'
 import { pierced } from './city/hole'
 import { mayor } from './city/mayor'
+import { miguel } from './city/miguel'
 import { alcala } from './city/alcala'
 import { almudena } from './city/almudena'
 import { armeria } from './city/armeria'
@@ -144,7 +145,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))
 
   // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol, the Plaza Mayor and the Plaza de Oriente.
-  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles((x, z) => city.land.at(x, z)), ...alcala((x, z) => city.land.at(x, z)), ...prado((x, z) => city.land.at(x, z)), ...lealtad((x, z) => city.land.at(x, z)), ...canovas((x, z) => city.land.at(x, z)), ...jeronimos, ...armeria, ...debod, ...sabatini, ...almudena]
+  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles((x, z) => city.land.at(x, z)), ...alcala((x, z) => city.land.at(x, z)), ...prado((x, z) => city.land.at(x, z)), ...lealtad((x, z) => city.land.at(x, z)), ...canovas((x, z) => city.land.at(x, z)), ...jeronimos, ...armeria, ...debod, ...sabatini, ...almudena, ...miguel]
   /** What is built goes to the graphics card now. A phone waits until it has arrived before more is built: it has no room for everything at once. */
   const settled = async (...parts: THREE.Object3D[]) => { parts.forEach(unburden); if (small) await arrived(renderer) }
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))

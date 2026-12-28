@@ -20,6 +20,8 @@ export interface Thing {
   posts: Pole[]
   /** Grounds inside it that nobody can walk into: nobody is put there. Its holes count without being named. */
   shut?: Spot[][]
+  /** A hall behind glass that nobody enters: one never looks out through its panes. */
+  closed?: boolean
   /** What it takes from other things of the street. */
   room: Pole[]
   lamps: Lamp[]
@@ -27,7 +29,7 @@ export interface Thing {
   seats?: (ground: (x: number, z: number) => number) => Seat[]
   /** Where somebody shows it to others. */
   tours?: Place[]
-  /** Puts it together, where it belongs on the map; gives back its panes of clear glass. ground: how high the pavement lies at a place. */
+  /** Puts it together, where it belongs on the map; gives back its panes of clear glass, their corners against the clock as seen from outside. ground: how high the pavement lies at a place. */
   build(s: Shape, ground: (x: number, z: number) => number): P3[][] | void
   /** What is painted on its walls: corners that carry their place in the sheet of frescoes, see mayor/fresco.ts. */
   painted?(s: Shape): void
