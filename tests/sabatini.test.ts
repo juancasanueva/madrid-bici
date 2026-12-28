@@ -48,7 +48,7 @@ describe('the ground of the gardens', () => {
     for (const [u, w] of [[0, -33], [19, 0], [-64, 0], [28.5, 5], [69, -30], [-50, -50]] as const) expect(tag(u, w), `${u}, ${w}`).toBe(SAND)
     for (const [u, w] of PARTERRES) { expect(tag(u + 9, w + 9)).toBe(SOIL); expect(tag(u + 3.9, w)).toBe(SLABS); expect(tag(u + 9, w)).toBe(SLABS) }
     for (const [u, w] of KEYS) expect(tag(u + 1.4, w + 6)).toBe(SOIL)
-    for (const [u, w] of [[13, 0], [-13, 10], [0, 28], [0, 41], [72, 30]] as const) expect(tag(u, w), `${u}, ${w}`).toBe(SOIL)
+    for (const [u, w] of [[13, 0], [-13, 10], [5, 28], [0, 41], [72, 30]] as const) expect(tag(u, w), `${u}, ${w}`).toBe(SOIL)
     for (const [u, w] of [[0, 0], [0, BASIN.north + 1], [7, 15]] as const) { expect(tag(u, w), `${u}, ${w}`).toBe(WATER); expect(high(u, w)).toBeCloseTo(LEVEL + 0.25, 2) }
     expect(tag(-65.9, 54)).toBe(SAND); expect(tag(-62.8, 54)).toBe(SLABS); expect(tag(0, 93)).toBe(SLABS)
   })

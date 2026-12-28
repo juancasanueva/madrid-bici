@@ -31,7 +31,9 @@ PARTERRES, REACH, PATH, ROUND = [(45.3, -17.6), (45.4, 16.4), (-45.5, -17.3), (-
 # Low hedges in the shape of a key along the wide paths, u and w of their corners.
 KEYS, KEY = [(u, w) for u in (23, -24.9) for w in (-31.5, -16.1, 4.1, 19.4)], (2.9, 11.6)
 # About the basin: its rim from outside, the inner hedge and the outer one.
-BASIN, INNER, OUTER = (9.6, -25, 25.4), (10.35, -26.1, 26), (15.5, -28.8, 31.2)
+BASIN, INNER, OUTER = (9.6, -25, 25.4), (10.35, -26.1, 26), (15.5, -31.2, 31.2)
+# How far the quarter rounds at the corners of the rim are cut in, and half the way through the gaps of the hedges at both ends.
+CUT, GAP = 3, 1.3
 # The high hedge before the wall of the court, the corner by the street, the yard beside the stairs, and those stairs.
 SCREEN, THICKET, YARD, STAIRS = (-58.2, 38.4, 66.8, 44.3), (66.7, 20.2, 77.6, 42.3), (66.7, -42, 77.4, -20.5), (70.6, -20.4, 77.6, 20.2)
 # The floor of the court: panels of sand between slabs, one every so many metres.
@@ -120,8 +122,10 @@ def laid():
         paths.append(middle.union(cross.intersection(whole)))
     beds += [oblong(u, w, u + KEY[0], w + KEY[1]) for u, w in KEYS]
     rim = lambda b: oblong(-b[0], b[1], b[0], b[2])
-    beds += [rim(OUTER).difference(rim(INNER)), oblong(*SCREEN), oblong(*THICKET)]
-    paths += [rim(BASIN), oblong(*STAIRS)]
+    corners = unary_union([Point(place(side * BASIN[0], w)).buffer(CUT, quad_segs=6) for side in (-1, 1) for w in BASIN[1:]]).intersection(rim(BASIN))
+    gaps = unary_union([oblong(-GAP, OUTER[1], GAP, BASIN[1]), oblong(-GAP, BASIN[2], GAP, OUTER[2])])
+    beds += [rim(OUTER).difference(rim(INNER)).difference(gaps), corners, oblong(*SCREEN), oblong(*THICKET)]
+    paths += [rim(BASIN).difference(corners), gaps, oblong(*STAIRS)]
     garden, court, corner, balcony, ramp = plot(GARDEN), plot(COURT), plot(CORNER), plot(BALCONY), oblong(*RAMP)
     steps = unary_union([oblong(a, STEPS[1], b, STEPS[0]) for a, b in [(-30.8, -14.8), (15.9, 30.8)]])
     u, w, r = HALF_ROUND

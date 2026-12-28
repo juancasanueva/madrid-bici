@@ -1,7 +1,8 @@
-/** Kings and queens of stone, made for the cornice of the palace and too heavy for it: twenty along the garden, in pairs with a bench between them, and four in the Sabatini gardens. */
+/** Kings and queens of stone, made for the cornice of the palace and too heavy for it: twenty along the garden, in pairs with a bench between them, and eight about the basin of the Jardines de Sabatini. */
 import { paint, type P3, type Shape } from '../shape'
 import { fence, turned, type Spot, type Thing } from '../thing'
 import type { Figure } from './figures'
+import { at as below, ORIGIN as BELOW } from '../sabatini/places'
 import { ORIGIN } from './places'
 import { row } from './seating'
 
@@ -16,7 +17,8 @@ const HALF = 0.68, FOOT = 0.82, HIGH = 1.74
 
 interface King { x: number; z: number; turn: number; who: string }
 const garden: King[] = ROWS.flatMap(({ w, turn, who }) => PAIRS.flat().map((u, i) => { const [x, z] = turned(ORIGIN, u, w); return { x, z, turn: ORIGIN.turn + turn, who: who[i] } }))
-const sabatini: King[] = [{ x: -965, z: -205.9, turn: Math.PI * 0.016, who: 'a' }, { x: -991.9, z: -208.3, turn: Math.PI * 0.016, who: 'd' }, { x: -993.4, z: -189.5, turn: Math.PI * 1.016, who: 'c' }, { x: -966.8, z: -186.6, turn: -Math.PI * 0.484, who: 'e' }]
+/** Below the palace they stand between two hedges and look at the water, in the axes of those gardens. */
+const sabatini: King[] = ([[13.7, -25.7, 'c'], [13.7, -9.9, 'a'], [13.7, 9.8, 'e'], [13.7, 29.1, 'b'], [-13.4, -26.3, 'f'], [-13.4, -10, 'd'], [-13.4, 9.9, 'b'], [-13.4, 28.7, 'a']] as const).map(([u, w, who]) => { const [x, z] = below(u, w); return { x, z, turn: BELOW.turn + (Math.sign(u) * Math.PI) / 2, who } })
 export const KINGS = [...garden, ...sabatini]
 
 /** The block of granite, all in one piece, a wreath of bronze on its front. */

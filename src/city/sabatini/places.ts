@@ -31,8 +31,12 @@ export const REACH = { west: 13.45, east: 14.2, north: 13.6, south: 14.2 }, PATH
 export const KEYS: Spot[] = [23, -24.9].flatMap((u) => [-31.5, -16.1, 4.1, 19.4].map((w): Spot => [u, w]))
 export const KEY = { wide: 2.9, long: 11.6 }
 /** About the basin: half its width, its northern and its southern end; the same of the inner hedge and the outer one. */
-export const BASIN = { half: 8.75, north: -24.35, south: 24.75, corner: 2.9 }, INNER = { half: 10.35, north: -26.1, south: 26 }, OUTER = { half: 15.5, north: -28.8, south: 31.2 }
+export const BASIN = { half: 8.75, north: -24.35, south: 24.75, corner: 2.9 }, INNER = { half: 10.35, north: -26.1, south: 26 }, OUTER = { half: 15.5, north: -31.2, south: 31.2 }
+/** How far the quarter rounds at the corners of its rim are cut in, how far the rim reaches, and half the way through the gaps of the hedges at both ends. */
+export const CUT = 3, RIM = { half: 9.6, north: -25, south: 25.4 }, GAP = 1.3
 /** The high hedge before the wall of the court: from u to u, w to w. */
 export const SCREEN = { west: -58.2, north: 38.4, east: 66.8, south: 44.3 }
 /** The way down from the Calle de Bailén: from its gate at the wall to both sides, and back to the foot between two walls. */
 export const STAIRS = { outer: 77.5, middle: 74.5, inner: 70.6, north: -20.4, south: 20.2, gate: -0.6 }
+/** Its gate in the wall, from w to w. */
+export const GATE = { from: -2.1, to: 1.3 }

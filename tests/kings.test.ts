@@ -6,9 +6,9 @@ import { Shape } from '../src/city/shape'
 const flat = () => 2
 
 describe('the kings of the Plaza de Oriente', () => {
-  it('are twenty in the square and four in the gardens to the north', () => {
+  it('are twenty in the square and eight about the basin of the gardens to the north', () => {
     expect(PAIRS).toHaveLength(5)
-    expect(KINGS).toHaveLength(24)
+    expect(KINGS).toHaveLength(28)
     expect(KINGS.filter(({ x, z }) => Math.hypot(x - ORIGIN.x, z - ORIGIN.z) < 100)).toHaveLength(20)
   })
   it('look at those who walk along the garden, no two alike side by side', () => {
@@ -23,7 +23,7 @@ describe('the kings of the Plaza de Oriente', () => {
   })
   it('stand each on a block, higher than anybody reaches', () => {
     const list = kings.figures!(flat)
-    expect(list).toHaveLength(24)
+    expect(list).toHaveLength(28)
     for (const f of list) { expect(f.y - 2).toBeGreaterThan(1.6); expect(kings.posts.some((p) => Math.hypot(p.x - f.x, p.z - f.z) < 0.9)).toBe(true) }
   })
   it('have benches between them where one looks at the garden', () => {
