@@ -29,6 +29,7 @@ A bicycle ride through the centre of Madrid in the browser. It begins before a w
 | ![The great hotel on the Plaza de Cánovas del Castillo at dusk: three round corners under small domes, palms and a café before it](docs/hotel.webp) | ![The white hotel on the Plaza de la Lealtad by day, behind the hedge of its terrace](docs/lealtad.webp) |
 | ![The memorial of the second of May in the evening: the obelisk, the sarcophagus and the fire that never goes out](docs/memorial.webp) | ![The church of San Jerónimo el Real in the evening over its great stairs, the brick cube over the cloister beside it](docs/jeronimos.webp) |
 | ![The great gate of the garden of Buenavista in the evening, a bench and the way down to the Metro before it](docs/buenavista.webp) | ![The crowd on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
+| ![Balconies of the Calle de la Cava Baja by day: ironwork with cast lace, blinds of slats let out over the rails, shutters, awnings and eaves of wood](docs/balconies.webp) | ![The Calle de la Cava Baja in the evening: granite ground floors, glazed bays on their brackets, lit taverns](docs/cava-evening.webp) |
 
 These are pictures of the running game.
 
@@ -79,6 +80,7 @@ npm run build    # static files in dist/, ready for any web host
 | Where | What |
 | --- | --- |
 | `src/city` | Façades, ground, trees, street furniture, landmarks, traffic, people, rain on the streets, fountains and the city beyond the edge |
+| `src/city/layout.ts`, `habits.ts`, `modules.ts` | The ordinary houses: what stands in each bay of a front, the taste of each house (plaster, ground floor, door, frames, eaves), and the pieces; balconies are in `ironwork.ts`, shutters, blinds and awnings in `shades.ts`, doors and frames in `doors.ts`, eaves, tiles and dormers in `cornices.ts` |
 | `src/city/great.ts`, `stonework.ts` | Great houses of 1900 to 1950: how a front is put together from base, middle, top and corner turret, and the pieces of stone, iron and glass it is made of |
 | `src/city/roofsigns.ts` | Letters on iron frames on the roofs, lit in the evening |
 | `src/city/thing.ts`, `shape.ts` | Things built in code. Each one says which holes it cuts into the pavement, where nobody can ride or walk, where people sit, which lamps it brings, and how it is built |
