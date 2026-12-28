@@ -3,6 +3,7 @@ import { settled } from '../core/herd'
 import { sooner } from '../core/small'
 import { BLOCK, H, W, type City, type Mesh } from './data'
 import { court, isle, planted } from './alcala/paving'
+import { flags } from './armeria/paving'
 import { paving } from './mayor/paving'
 import { laid as spanish, path } from './espana/paving'
 import { GROWTH, patches, ROSEMARY, SILVER } from './espana/patches'
@@ -273,6 +274,19 @@ export function buildGround(city: City, light: Light) {
       const bars = abs(fract(p.div(0.11)).sub(0.5)), open_ = step(max(bars.x, bars.y), 0.36), clear_ = smoothstep(0.06, 0.02, fwidth(p.x).add(fwidth(p.y)))
       colour.assign(mix(colour, vec3(0.062, 0.06, 0.058).mul(mix(0.55, mix(1.1, 0.12, open_), clear_)), grate))
       rough.assign(mix(rough, 0.5, grate)); slope.mulAssign(float(1).sub(grate)); stands.assign(mix(stands, -1, grate))
+    }).ElseIf(is(17), () => {
+      // The Plaza de la Armería: panels of pale setts in frames of dark slabs before the palace, bands of granite in fine grey ground before the cathedral.
+      const f = flags(at), st = stones(f.p, 1.2, 0.6, 0.005), v = dice(st.cell).toVar(), other = dice(st.cell.add(9.1)).toVar(), place = f.p.div(0.9).add(v.mul(3)).toVar(), g = look.grain(S.granite, place)
+      const fine = f.p.div(0.7), cobble = look.grain(S.sett, fine), bed = look.rough(S.sett, fine), grit = look.grain(S.asphalt, at.div(1.1)), relief = look.rough(S.asphalt, at.div(1.1))
+      const slabs = mix(vec3(0.27, 0.262, 0.245), vec3(0.345, 0.333, 0.31), v).mul(mix(vec3(1), g, 0.85)).mul(mix(1, 0.86, step(other, 0.14)))
+      const plain = vec3(0.235, 0.23, 0.22).mul(mix(vec3(1), grit, 0.55)).mul(mid.mul(0.2).add(0.88))
+      const loose = float(1).sub(f.court).mul(float(1).sub(f.bands)).toVar(), joint = st.joint.mul(float(1).sub(max(f.pale, loose))).toVar()
+      colour.assign(mix(slabs, vec3(0.53, 0.505, 0.45).mul(cobble).mul(small.mul(0.2).add(0.86)), f.pale)).assign(mix(colour, slabs.mul(vec3(0.54, 0.57, 0.62)), f.dark)).assign(mix(colour, slabs.mul(1.42), f.bands)).assign(mix(colour, plain, loose)).mulAssign(mix(0.88, 1.05, big))
+      rough.assign(mix(mix(mix(0.52, 0.76, v), 0.84, f.pale), 0.88, loose))
+      slope.assign(mix(mix(look.rough(S.granite, place).xy.mul(0.24).add(vec2(v, other).sub(0.5).mul(0.03)), bed.xy.mul(0.85), f.pale), relief.xy.mul(0.7), loose))
+      crease.assign(float(1).sub(joint.mul(0.42)))
+      walked(joint)
+      stands.assign(hollow.sub(0.68).add(mix(joint.mul(0.05).add(v.sub(0.5).mul(0.045)), smoothstep(0.9, 0.4, cobble.x).mul(0.06), f.pale)))
     }).ElseIf(is(12), () => {
       // The Plaza de España: slabs nearly white, cut into triangles, bands of cobbles and of small stones between them.
       const f = spanish(at, dice), v = dice(f.cell).toVar(), other = dice(f.cell.add(9.1)).toVar(), place = at.div(0.95).add(v.mul(3)).toVar(), set = saturate(max(max(f.cobbles, f.dark), max(f.lattice.mul(0.75), f.hollow))).toVar()
