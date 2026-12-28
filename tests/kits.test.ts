@@ -125,7 +125,7 @@ describe('window panes', () => {
 describe('the models file', () => {
   it('has every landmark and bay that is asked for', () => {
     const names = new Set(things(pack('models/landmarks.bin.gz')).keys())
-    const asked = [...SPOTS.map((s) => s.name), 'rail', ...[...Object.values(KITS), ...Object.values(GREAT)].flat().flatMap(wanted)]
+    const asked = [...SPOTS.map((s) => s.name), ...[...Object.values(KITS), ...Object.values(GREAT)].flat().flatMap(wanted)]
     expect(asked.filter((n) => !names.has(n))).toEqual([])
   })
 })

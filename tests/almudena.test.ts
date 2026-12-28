@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { almudena } from '../src/city/almudena'
+import { CROSS } from '../src/city/almudena/body'
 import { CROWN, FIRST, FRONT, PARAPET, SECOND, STEPS, TOWER } from '../src/city/almudena/plan'
 import { COLUMNS, STAIR } from '../src/city/almudena/porch'
 import { at, axes, POSTS, SQUARE } from '../src/city/armeria/places'
@@ -37,8 +38,8 @@ describe('the front of the cathedral', () => {
   })
   it('has six columns to each porch, evenly set on both sides of the middle', () => { expect(COLUMNS).toHaveLength(6); COLUMNS.forEach((u, i) => expect(u).toBeCloseTo(-COLUMNS[5 - i], 6)) })
   it('has scenes of bronze on its doors, saints in its niches and on its roof', () => {
-    const own = front.figures!(pavement); expect(own.filter((f) => f.of === 'bronze').length).toBeGreaterThan(40)
-    expect(own.filter((f) => f.of !== 'bronze' && f.y > PARAPET).length).toBe(5)
+    const own = front.figures!(pavement); expect(own.filter((f) => f.of === 'umber').length).toBeGreaterThan(40)
+    expect(own.filter((f) => f.of === 'weathered' && f.y > PARAPET).length).toBe(5)
   })
   it('is closed: nobody sees the sky through it', () => {
     expect(open(shape, at, [[0, 20, 1.8], [-30, 24, 1.8], [22, 30, 1.8]], { u: [-16.5, 18.5], y: [3.4, 26], w: FRONT + 6 })).toEqual([])
@@ -51,5 +52,26 @@ describe('the wings of the cathedral', () => {
   it('run along the square on both sides, as high as each other', () => {
     for (const e of [-1, 1]) { const side = all.filter((c) => c[0] * e > 20); const far = Math.max(...side.map((c) => c[0] * e)); expect(far).toBeGreaterThan(66.7); expect(far).toBeLessThan(68); expect(Math.max(...side.map((c) => c[2]))).toBeCloseTo(Math.max(...all.map((c) => c[2])), 1) }
   })
+  it('are closed: nobody sees the sky through them', () => {
+    expect(open(shape, at, [[40, 20, 1.8], [30, 38, 1.8]], { u: [21, 53], y: [0.5, 16], w: 59 })).toEqual([]); expect(open(shape, at, [[-40, 20, 1.8], [-28, 38, 1.8]], { u: [-53, -21], y: [0.5, 16], w: 59 })).toEqual([])
+    for (const e of [-1, 1]) expect(open(shape, at, [[e * 61, 20, 1.8], [e * 50, 30, 1.8]], { u: [e * 60.75 - 4.25, e * 60.75 + 4.25], y: [0.5, 17], w: 54 }), `${e}`).toEqual([])
+  })
   it('are built of whole numbers of corners and no more than they need', () => { expect(shape.pos.every(Number.isFinite) && shape.nor.every(Number.isFinite)).toBe(true); expect(shape.idx.length / 3).toBeLessThan(60_000) })
+})
+
+describe('the nave and the dome', () => {
+  const nave = built(by('nave of the cathedral')), dome = built(by('dome of the cathedral')), body = corners(nave), round = corners(dome)
+  // The same axes for one who looks from the street in the east.
+  const street = (u: number, w: number) => at(-w, CROSS.w + u)
+  it('rise as high as they do in the land register and the photographs', () => {
+    expect(Math.max(...round.map((c) => c[2]))).toBeCloseTo(74.9, 0); const near = round.filter((c) => c[2] > 48.2 && c[2] < 51).map((c) => Math.hypot(c[0], c[1] - CROSS.w)); expect(Math.max(...near)).toBeGreaterThan(9.9); expect(Math.max(...near)).toBeLessThan(12.4)
+    expect(Math.max(...body.filter((c) => Math.abs(c[0]) < 1 && c[1] > 57 && c[1] < 98).map((c) => c[2]))).toBeCloseTo(32, 0)
+  })
+  it('are closed: nobody sees the sky through nave, gate, drum or dome', () => {
+    expect(open(nave, at, [[-30, 60, 24]], { u: [-6, 6], y: [16, 26], w: 70 })).toEqual([]); expect(open(dome, at, [[0, 40, 45], [30, 60, 40]], { u: [-6.5, 6.5], y: [37.6, 53], w: CROSS.w })).toEqual([])
+    expect(open(nave, street, [[0, -70, 1.8], [8, -66, 1.8], [-8, -80, 1.8]], { u: [-6.5, 6.5], y: [0.3, 31], w: -28 })).toEqual([]); expect(open(dome, street, [[0, -100, 2], [10, -60, 30]], { u: [-6.5, 6.5], y: [38, 52], w: 0 })).toEqual([])
+  })
+  it('keep all but the gate and the chapels off the street: nothing reaches into the square', () => { expect(Math.min(...body.map((c) => c[1]))).toBeGreaterThan(FRONT + 4) })
+  it('carry twelve apostles of bronze on the balustrade under the dome', () => { const own = by('dome of the cathedral').figures!(pavement); expect(own).toHaveLength(12); expect(own.every((f) => f.of === 'bronze' && f.y > 37 && f.y < 39)).toBe(true) })
+  it('are built of whole numbers of corners and no more than they need', () => { for (const s of [nave, dome]) { expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true); expect(s.idx.length / 3).toBeLessThan(45_000) } })
 })

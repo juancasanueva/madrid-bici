@@ -4,10 +4,10 @@ import { dragged } from '../cibeles/masonry'
 import { lid, slab } from '../espana/mould'
 import { along, whorl } from '../armeria/iron'
 import { edged } from '../armeria/walls'
-import { balusters, framed, grille, pane, reveal, ring, strip } from '../oriente/opera/plan'
+import { balusters, framed, grille, ledge, pane, reveal, ring, strip } from '../oriente/opera/plan'
 import { paint, type P3, type Shape } from '../shape'
 import type { Spot } from '../thing'
-import { beam, BRONZE, carved, cast, CROWN, facing, FIRST, FRONT, GOLD, GREY, HEAD, IRON, LEDGE, PALE, PARAPET, pillar, PLAIN, quad, rusticated, SECOND, SHADOW, STEPS, TOWER } from './plan'
+import { beam, BRONZE, carved, CROWN, facing, FIRST, FLOOR, FRONT, GOLD, GREY, HEAD, IRON, LEDGE, PALE, PARAPET, pillar, PLAIN, quad, rusticated, scenes, SECOND, SHADOW, STEPS, TOWER } from './plan'
 
 /** The columns, from the middle; how far behind the towers' front they stand, and the wall behind them; the inner sides of the towers. */
 export const COLUMNS = [-10.7, -6.4, -2.4, 2.4, 6.4, 10.7]
@@ -34,7 +34,7 @@ function door(s: Shape, c: number, half: number, top: number, cols: number, rows
   const wide = (half * 2) / cols, high = (top - STEPS) / rows
   for (let i = 0; i <= cols; i++) { const u = hole[0] + i * wide, k = i === cols / 2 ? 0.07 : 0.05; s.box(u - k, STEPS, back, u + k, top, back + 0.09, BRONZE, 'ktb') }
   for (let j = 0; j <= rows; j++) { const v = STEPS + j * high; s.box(hole[0], v - 0.05, back, hole[1], v + 0.05, back + 0.08, BRONZE, 'klr') }
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) cast.put(s, (i + j) % 2 ? 'relief_a' : 'relief_b', hole[0] + (i + 0.5) * wide, STEPS + (j + 0.5) * high - 0.44 * Math.min(wide / 1.75, high / 1.1), back + 0.01, Math.min(wide / 1.75, high / 1.1))
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) scenes.put(s, (i + j) % 2 ? 'relief_a' : 'relief_b', hole[0] + (i + 0.5) * wide, STEPS + (j + 0.5) * high - 0.44 * Math.min(wide / 1.75, high / 1.1), back + 0.01, Math.min(wide / 1.75, high / 1.1))
 }
 function lower(s: Shape) {
   const sides = [-8.55, 8.55], doors = [[0, 1.85, 9.6], [-8.55, 1.15, 8.3], [8.55, 1.15, 8.3]], fields = [[0, 1.95], [-4.4, 1.35], [4.4, 1.35], [-8.55, 1.35], [8.55, 1.35]]
@@ -43,7 +43,7 @@ function lower(s: Shape) {
   edged(s, -SIDE, SIDE, BACK, strip(10.4, 10.75, 0.16), PALE); quad(s, -SIDE, SIDE, 10.35, FIRST + 0.22, BACK - 0.05, PLAIN)
   door(s, 0, 1.85, 9.6, 4, 6); for (const c of sides) door(s, c, 1.15, 8.3, 2, 5)
   // Scenes of bronze over the doors and between them.
-  for (const [i, [c, h]] of fields.entries()) { const o = [c - h, c + h, 11.1, 13.15]; framed(s, o, BACK, 0.1, 0.1, PALE); quad(s, o[0], o[1], o[2], o[3], BACK + 0.02, BRONZE); for (const e of h > 1.5 ? [-1, 0, 1] : [-0.5, 0.5]) cast.put(s, (i + Math.round(e)) % 2 ? 'relief_a' : 'relief_b', c + e * (h > 1.5 ? 1.24 : 1.28), 11.28, BACK + 0.04, h > 1.5 ? 0.82 : 0.86) }
+  for (const [i, [c, h]] of fields.entries()) { const o = [c - h, c + h, 11.1, 13.15]; framed(s, o, BACK, 0.1, 0.1, PALE); quad(s, o[0], o[1], o[2], o[3], BACK + 0.02, BRONZE); for (const e of h > 1.5 ? [-1, 0, 1] : [-0.5, 0.5]) scenes.put(s, (i + Math.round(e)) % 2 ? 'relief_a' : 'relief_b', c + e * (h > 1.5 ? 1.24 : 1.28), 11.28, BACK + 0.04, h > 1.5 ? 0.82 : 0.86) }
   hall(s, STEPS, FIRST)
   for (const u of COLUMNS) pillar(s, u, LINE, STEPS, FIRST, 0.7, false, 20)
   // Iron between the columns, open before the doors.
@@ -143,7 +143,8 @@ function gable(s: Shape) {
 /** All between the towers. */
 export function porch(s: Shape) {
   facing(s, 0, FRONT)
-  steps(s); lower(s); upper(s); ledges(s); gable(s)
+  // In the evening lamps behind the columns shine up at the walls of both porches.
+  steps(s); const below = s.corners; lower(s); ledge(s, below, FLOOR, STEPS); const above = s.corners; upper(s); ledge(s, above, FLOOR, LEDGE); ledges(s); gable(s)
   // The beams over both rows of columns run between the towers.
   const at = EDGE - 0.62, line: [number, number] = [-SIDE, SIDE]
   beam(s, line, FIRST + 0.1, LEDGE, 0.75, at + 0.62); beam(s, line, HEAD + 0.05, CROWN, 0.75, at + 0.5)

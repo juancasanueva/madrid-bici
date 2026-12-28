@@ -19,10 +19,10 @@ export const TOWER = { u: 15.9, w: FRONT + 3.55, half: 3.55 }
 /** Grey granite with fine joints, the same in deep courses, pale limestone, that which has gone dark; the ochre stone of the nave and the dome; slate and lead; iron; the bronze of the doors. */
 export const GREY = lit(paint([0.36, 0.365, 0.365], 'blocks', { rough: 0.82 })), PLAIN = lit(paint([0.37, 0.375, 0.375], 'stone', { rough: 0.8 })), PALE = lit(paint([0.58, 0.565, 0.52], 'stone', { rough: 0.8 })), SHADOW = lit(paint([0.24, 0.245, 0.245], 'stone', { rough: 0.88, shade: 0.35 }))
 export const WARM = lit(paint([0.52, 0.44, 0.32], 'blocks', { rough: 0.82 })), WARMER = lit(paint([0.56, 0.49, 0.38], 'stone', { rough: 0.82 }))
-export const SLATE = paint([0.1, 0.112, 0.13], 'slate', { rough: 0.5 }), LEAD = paint([0.15, 0.17, 0.2], 'plain', { rough: 0.42, metal: 0.25 }), IRON = paint([0.018, 0.02, 0.02], 'plain', { rough: 0.45, metal: 0.35 }), BRONZE = paint([0.052, 0.046, 0.032], 'plain', { rough: 0.45, metal: 0.55 }), GOLD = paint([0.82, 0.55, 0.13], 'plain', { rough: 0.22, metal: 0.45 }), DARK = paint([0.018, 0.018, 0.02], 'plain', { rough: 0.7 })
+export const SLATE = paint([0.108, 0.113, 0.122], 'slate', { rough: 0.5 }), LEAD = paint([0.15, 0.17, 0.2], 'plain', { rough: 0.42, metal: 0.25 }), IRON = paint([0.018, 0.02, 0.02], 'plain', { rough: 0.45, metal: 0.35 }), BRONZE = paint([0.052, 0.046, 0.032], 'plain', { rough: 0.45, metal: 0.55 }), GOLD = paint([0.82, 0.55, 0.13], 'plain', { rough: 0.22, metal: 0.45 }), DARK = paint([0.018, 0.018, 0.02], 'plain', { rough: 0.7 })
 
-/** What is carved in stone, and what is cast in bronze. */
-export const carved = new Carver(), cast = new Carver()
+/** What is carved in stone, what is cast in bronze, and the scenes on the doors, of bronze that many hands have kept from turning green. */
+export const carved = new Carver(), cast = new Carver(), scenes = new Carver()
 
 type Form = readonly (readonly [number, number])[]
 /** Looks to the square: u runs to the west as one stands before it, out to the front. w: which plane it stands in. */

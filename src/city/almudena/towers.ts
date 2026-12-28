@@ -5,7 +5,7 @@ import { dragged } from '../cibeles/masonry'
 import { lid, run, slab } from '../espana/mould'
 import { along } from '../armeria/iron'
 import { edged } from '../armeria/walls'
-import { balusters, framed, reveal, ring } from '../oriente/opera/plan'
+import { balusters, framed, ledge, reveal, ring } from '../oriente/opera/plan'
 import { paint, type P3, type Shape } from '../shape'
 import type { Spot } from '../thing'
 import { beam, carved, CROWN, DARK, FIRST, FLOOR, GOLD, GREY, HEAD, IRON, LEAD, LEDGE, PALE, plinth, PLAIN, quad, round, rusticated, SECOND, SHADOW, SLATE, square, stepped, TOWER } from './plan'
@@ -104,11 +104,12 @@ export function tower(s: Shape, e: number) {
   here_(); beam(s, stepped(TOWER.half, 1.4, 0.1), FIRST + 0.1, LEDGE, 0.85); beam(s, stepped(TOWER.half - 0.05, 1.4, 0.1), HEAD, CROWN, 0.9)
   lid(s, square(TOWER.half + 0.8), LEDGE, PALE); lid(s, square(TOWER.half + 0.8), CROWN, PALE)
   round(s, u, w, 3.3, () => block(s)); here_(); run(s, square(3.3), [[0.05, BLOCK - 0.45], [0.12, BLOCK - 0.4], [0.16, BLOCK - 0.2], [0.42, BLOCK - 0.08], [0.46, BLOCK + 0.04], [0, BLOCK + 0.1]], PALE)
-  round(s, u, w, 3.02, () => belfry(s)); here_()
+  const bells = s.corners; round(s, u, w, 3.02, () => belfry(s)); here_()
   // Floor and ceiling of the belfry, and what hangs in it.
   lid(s, square(2.9), BLOCK + 0.12, SHADOW); lid(s, square(2.6), EAVES, SHADOW, true)
   for (const x of [-1, 1]) s.bar([-2.3, 38.05, x * 0.9], [2.3, 38.05, x * 0.9], 0.24, 0.3, WOOD).bar([x * 1.2, 34, x * 0.9], [x * 1.2, 38.1, x * 0.9], 0.2, 0.2, WOOD, [1, 0, 0])
   bell(s, 0, 1.1, 36.1, 1.15); bell(s, 0, -1.1, 36.1, 1.15); bell(s, -1.15, 0, 36.4, 0.85); bell(s, 1.15, 0, 36.4, 0.85)
+  ledge(s, bells, FLOOR, BLOCK)
   run(s, stepped(3.05, 0.62, 0.12), [[0, EAVES - 0.02], [0.1, EAVES], [0.1, EAVES + 0.3], [0.2, EAVES + 0.36], [0.55, EAVES + 0.5], [0.6, EAVES + 0.72], [0.1, ATTIC]], PALE)
   // Spouts of stone at the corners.
   for (const a of [1, 3, 5, 7]) { const c = Math.cos((a * Math.PI) / 4), z = Math.sin((a * Math.PI) / 4); s.bar([c * 4.1, EAVES + 0.52, z * 4.1], [c * 5.35, EAVES + 0.72, z * 5.35], 0.22, 0.26, PALE, [0, 1, 0], true) }

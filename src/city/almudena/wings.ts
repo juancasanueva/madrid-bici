@@ -5,7 +5,7 @@ import { ancon } from '../armeria/brackets'
 import { edged } from '../armeria/walls'
 import { dragged } from '../cibeles/masonry'
 import { lid, slab } from '../espana/mould'
-import { balusters, framed, glazed, reveal, ring } from '../oriente/opera/plan'
+import { balusters, framed, glazed, plain, reveal, ring } from '../oriente/opera/plan'
 import { paint, type P3, type Shape } from '../shape'
 import type { Spot } from '../thing'
 import { carved, cast, FLOOR, GREY, IRON, LEAD, PALE, PLAIN, plinth, quad, rusticated, SHADOW } from './plan'
@@ -44,8 +44,10 @@ function windows(s: Shape, c: number, seed: number, far: boolean) {
 function side(s: Shape, m: Side, seed: number) {
   const l = long(m), turn = Math.atan2(m.right[1] - m.left[1], m.right[0] - m.left[0]), far = !!m.far
   here(s, ...m.left, FLOOR, turn)
-  const free = m.niche === undefined ? spared(m.windows) : (v0: number, v1: number): [number, number][] => (v1 > 2.1 && v0 < 6.75 ? [[m.niche! - 1.3, m.niche! + 1.3]] : v1 > 9.4 ? [[m.niche! - 4.4, m.niche! + 4.4]] : [])
+  const free = m.niche === undefined ? spared(m.windows) : (v0: number, v1: number): [number, number][] => (v1 > 2.1 && v0 < 6.75 ? [[m.niche! - 1.3, m.niche! + 1.3]] : [])
   edged(s, 0, l, 0, plinth(-0.5, 2, 0.14), PALE, 0, 0); rusticated(s, 0, l, 1.5, BAND[0], 0, free, far ? 2 : 1)
+  // The courses leave out whole rows: behind them the wall goes on, as close to every window as it can.
+  plain(s, 0, l, 1.5, BAND[0], m.niche !== undefined ? [[m.niche - 1.3, m.niche + 1.3, 1.5, 6.85]] : m.windows.flatMap((c) => ROWS.slice(0, 2).map(([half, foot, head]) => [c - half, c + half, foot, head])), PLAIN, -0.045)
   quad(s, 0, l, BAND[0], BAND[1], 0, PLAIN); for (const [a, b, out] of [[BAND[0], BAND[0] + 0.25, 0.14], [BAND[1] - 0.16, BAND[1], 0.1]]) edged(s, 0, l, 0, [[0, a], [out * 0.7, a + 0.04], [out, a + (b - a) * 0.6], [out, b - 0.02], [0, b]], PALE)
   edged(s, 0, l, 0, [[0, 6.55], [0.09, 6.6], [0.09, 6.78], [0, 6.84]], PALE)
   if (m.niche === undefined) {
@@ -61,13 +63,13 @@ function side(s: Shape, m: Side, seed: number) {
 }
 /** The head of a pavilion: a saint of bronze in a tall niche, over him a great scene in white stone, a gable with a shield between scrolls. */
 function head(s: Shape, c: number, saint: 'king_a' | 'king_b', l: number) {
-  const r = 1.12, foot = 2.1, from = 5.35, n = small ? 8 : 14, deep = 1.05, at = (t: number, q: number): Spot => [c + Math.cos(t * Math.PI) * q, from + Math.sin(t * Math.PI) * q]
+  const r = 1.12, foot = 2.1, from = 5.35, n = small ? 8 : 14, m = n / 2, deep = 1.05, at = (t: number, q: number): Spot => [c + Math.cos(t * Math.PI) * q, from + Math.sin(t * Math.PI) * q]
   // Between the courses and the round of the niche, and the niche itself.
   for (const e of [-1, 1]) { const [a, b] = [c + e * 1.32, c + e * r].sort((p, q) => p - q); quad(s, a, b, 2, from, 0) }
   for (let i = 0; i < n; i++) { const [a, b] = [at(i / n, r), at((i + 1) / n, r)]; s.flat([[...a, 0], [a[0], 6.9, 0], [b[0], 6.9, 0], [...b, 0]], PLAIN) }
   for (const e of [-1, 1]) { const [a, b] = [c + e * 1.32, c + e * r].sort((p, q) => p - q); quad(s, a, b, from, 6.9, 0) }
   const bow = (t: number, v: number): P3 => [c - Math.cos(t * Math.PI) * r, v, -Math.sin(t * Math.PI) * deep]
-  for (let i = 0; i < n; i++) { s.flat([bow(i / n, foot), bow((i + 1) / n, foot), bow((i + 1) / n, from), bow(i / n, from)], SHADOW); for (let j = 0; j < 4; j++) { const p = (x: number, y: number): P3 => { const a = (y * Math.PI) / 2, q = Math.cos(a); return [c - Math.cos(x * Math.PI) * r * q, from + Math.sin(a) * r, -Math.sin(x * Math.PI) * deep * q] }; s.flat([p(i / n, j / 4), p((i + 1) / n, j / 4), p((i + 1) / n, (j + 1) / 4), p(i / n, (j + 1) / 4)], SHADOW) } }
+  for (let i = 0; i < n; i++) { s.flat([bow(i / n, foot), bow((i + 1) / n, foot), bow((i + 1) / n, from), bow(i / n, from)], SHADOW); for (let j = 0; j < m; j++) { const p = (x: number, y: number): P3 => { const a = (y * Math.PI) / 2, q = Math.cos(a); return [c - Math.cos(x * Math.PI) * r * q, from + Math.sin(a) * r, -Math.sin(x * Math.PI) * deep * q] }; s.flat([p(i / n, j / m), p((i + 1) / n, j / m), p((i + 1) / n, (j + 1) / m), p(i / n, (j + 1) / m)], SHADOW) } }
   s.flat([...along(n, (t): P3 => bow(t, foot))].reverse(), PALE)
   ring(s, c, r, from, 0.28, 0, 0.14, PALE, n); for (const e of [-1, 1]) s.box(Math.min(c + e * r, c + e * (r + 0.28)), foot - 0.1, 0, Math.max(c + e * r, c + e * (r + 0.28)), from, 0.14, PALE, 'k')
   s.box(c - r - 0.5, foot - 0.35, 0, c + r + 0.5, foot, 0.42, PALE, 'k').box(c - 0.7, foot, -0.6, c + 0.7, foot + 0.4, 0.3, PALE, 'b'); cast.put(s, saint, c, foot + 0.4, -0.15, 1.12)
