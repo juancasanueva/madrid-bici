@@ -57,15 +57,18 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // Of the memorial in the Plaza de la Lealtad.
   'patria', 'virtud', 'valor', 'constancia', 'laurels', 'wreath',
   // Of the cathedral of the Almudena.
-  'virgin', 'angel', 'peter', 'paul', 'scribe', 'john', 'james', 'isidro', 'teresa', 'cabeza'] as const
+  'virgin', 'angel', 'peter', 'paul', 'scribe', 'john', 'james', 'isidro', 'teresa', 'cabeza',
+  // At the northern steps of the Jardines de Sabatini.
+  'groom_a', 'groom_b'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
 /** Up to which distance the fine and the middling form are drawn, and from where on nobody sees it at all, metres. */
 const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260], glory: [15, 46, 420], fray_a: [14, 42, 300], fray_b: [14, 42, 300], bust: [9, 28, 220], reaching: [9, 28, 220],
   cervantes: [28, 85, 700], quixote: [26, 80, 600], sancho: [26, 80, 600], dulcinea: [18, 55, 450], aldonza: [18, 55, 450], literature: [18, 55, 450], resting: [16, 50, 400], warrior: [16, 50, 400], gypsy: [24, 75, 500], rogues: [24, 75, 500], helm: [16, 70, 700], plume: [16, 70, 700], jar: [16, 70, 700], nymph: [16, 70, 500], arms: [10, 40, 400],
+  groom_a: [24, 75, 600], groom_b: [24, 75, 600],
   // One rides round them at sixteen metres and more.
   cybele: [32, 90, 700], strider_a: [30, 85, 650], strider_b: [30, 85, 650], wheel: [26, 75, 500], car: [28, 80, 700], putti: [28, 80, 600], mound: [32, 95, 700], vasekids: [16, 50, 350],
   // High up on the walls: nobody comes nearer than their height.

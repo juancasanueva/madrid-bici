@@ -67,13 +67,13 @@ export const candelabra = (name: string, places: { x: number; z: number }[], flo
   },
 })
 
-export const lamps: Thing[] = [
-  {
-    name: 'lanterns', holes: [],
-    posts: single.map((p) => ({ ...p, r: 0.27 })), room: single.map((p) => ({ ...p, r: 0.8 })),
-    lamps: single.map((p) => ({ ...p, high: HIGH + 0.2, power: 0.62, tone: WARM, reach: 20 })),
-    halos: single.map(({ x, z }) => ({ x, y: -0.87 + HIGH + 0.26, z, r: 0.75, tone: TONE })),
-    build(s, ground) { for (const { x, z } of single) { s.stand(x, ground(x, z), z, ORIGIN.turn); post(s, HIGH, 1); lantern(s, 0, HIGH, 0) } s.stand(0, 0, 0) },
-  },
-  candelabra('candelabra', many, -0.87),
-]
+/** One lantern each on a fluted post; floor: how high the pavement lies there. */
+export const lanterns = (name: string, places: { x: number; z: number }[], floor: number, turn = ORIGIN.turn): Thing => ({
+  name, holes: [],
+  posts: places.map((p) => ({ ...p, r: 0.27 })), room: places.map((p) => ({ ...p, r: 0.8 })),
+  lamps: places.map((p) => ({ ...p, high: HIGH + 0.2, power: 0.62, tone: WARM, reach: 20 })),
+  halos: places.map(({ x, z }) => ({ x, y: floor + HIGH + 0.26, z, r: 0.75, tone: TONE })),
+  build(s, ground) { for (const { x, z } of places) { s.stand(x, ground(x, z), z, turn); post(s, HIGH, 1); lantern(s, 0, HIGH, 0) } s.stand(0, 0, 0) },
+})
+
+export const lamps: Thing[] = [lanterns('lanterns', single, -0.87), candelabra('candelabra', many, -0.87)]
