@@ -12,7 +12,7 @@ import { walls } from './walls'
 
 type Ground = (x: number, z: number) => number
 /** The relief is of white marble, the lions of dark bronze, waxed. */
-const MADE: Partial<Record<Figure['name'], Pick<Figure, 'of' | 'lit'>>> = { cortes: { of: 'marble', lit: 'ledge' }, leon_a: { of: 'umber', lit: 'ledge' }, leon_b: { of: 'umber', lit: 'ledge' } }
+const MADE: Partial<Record<Figure['name'], Pick<Figure, 'of' | 'lit'>>> = { cortes: { of: 'marble', lit: 'ledge' }, leon_a: { of: 'cannon', lit: 'ledge' }, leon_b: { of: 'cannon', lit: 'ledge' } }
 /** Where wheels stop: before the steps, and about the pedestals. */
 const FOOT: Spot[] = [[-PEDESTAL.to, 0.4], [-PEDESTAL.to, PEDESTAL.front - 0.3], [-STEPS.half, PEDESTAL.front - 0.3], [-STEPS.half, 1.6], [STEPS.half, 3.4], [STEPS.half, PEDESTAL.front - 0.3], [PEDESTAL.to, PEDESTAL.front - 0.3], [PEDESTAL.to, 0.4]]
 

@@ -32,6 +32,8 @@ export const OF = {
   bronze: { tone: [0.075, 0.082, 0.07], rough: 0.5, metal: 0.62, grime: 0.95 },
   /** Dark bronze that is waxed and has hardly turned. */
   umber: { tone: [0.074, 0.07, 0.062], rough: 0.46, metal: 0.55, grime: 0.12 },
+  /** The lions of the Congreso, cast from the bronze of cannons: brown, worn a little bright. */
+  cannon: { tone: [0.118, 0.094, 0.066], rough: 0.42, metal: 0.5, grime: 0.2 },
   /** Bronze nearly black, with a breath of green. */
   patina: { tone: [0.05, 0.082, 0.066], rough: 0.52, metal: 0.45, grime: 0.42 },
   /** Bronze gone green. */

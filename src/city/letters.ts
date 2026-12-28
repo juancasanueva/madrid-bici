@@ -28,15 +28,15 @@ const CAPITALS: Record<string, [number, [Spot[], number][]]> = {
   X: [0.84, [[[[0.12, 1], [0.7, 0]], B], [[[0.12, 0], [0.68, 1]], T], [[[0, 0.03], [0.26, 0.03]], T], [[[0, 0.97], [0.28, 0.97]], T], [[[0.54, 0.03], [0.86, 0.03]], T], [[[0.54, 0.97], [0.82, 0.97]], T]]],
   T: [0.72, [[[[0.36, 0], [0.36, 1]], B], [[[0.02, 0.76], [0.02, 0.97], [0.7, 0.97], [0.7, 0.76]], T], [[[0.2, 0.03], [0.52, 0.03]], T]]],
 }
-/** Sets a text about c, its foot at v on a wall at w, so high; gap: between two letters, in parts of their height. Gives back how wide it is. */
+/** Sets a text about c, its foot at v on a wall at w, so high; gap: between two letters, in parts of their height. Their sides are seen on small screens too: aslant they are half of what one reads. Gives back how wide it is. */
 export function lettered(s: Shape, text: string, c: number, v: number, w: number, high: number, out = 0.09, gap = 0.17) {
   const wide = [...text].reduce((x, a) => x + (a === ' ' ? 0.5 : CAPITALS[a][0] + gap), -gap); let x = -wide / 2
   for (const a of text) {
     if (a === ' ') { x += 0.5; continue }
     for (const [line, thick] of CAPITALS[a][1]) {
       const pairs = band(line.map(([p, q]) => [c + (x + p) * high, v + q * high]), thick * high)
-      pairs.forEach(([l1, r1], i) => { if (!i) return; const [l0, r0] = pairs[i - 1]; s.flat([[...r0, w + out], [...r1, w + out], [...l1, w + out], [...l0, w + out]], BLACK); if (!small) s.flat([[...l0, w], [...l0, w + out], [...l1, w + out], [...l1, w]], BLACK).flat([[...r0, w + out], [...r0, w], [...r1, w], [...r1, w + out]], BLACK) })
-      if (!small) for (const [[l0, r0], e] of [[pairs[0], 0], [pairs[pairs.length - 1], 1]] as const) s.flat(e ? [[...r0, w + out], [...r0, w], [...l0, w], [...l0, w + out]] : [[...l0, w + out], [...l0, w], [...r0, w], [...r0, w + out]], BLACK)
+      pairs.forEach(([l1, r1], i) => { if (!i) return; const [l0, r0] = pairs[i - 1]; s.flat([[...r0, w + out], [...r1, w + out], [...l1, w + out], [...l0, w + out]], BLACK); s.flat([[...l0, w], [...l0, w + out], [...l1, w + out], [...l1, w]], BLACK).flat([[...r0, w + out], [...r0, w], [...r1, w], [...r1, w + out]], BLACK) })
+      for (const [[l0, r0], e] of [[pairs[0], 0], [pairs[pairs.length - 1], 1]] as const) s.flat(e ? [[...r0, w + out], [...r0, w], [...l0, w], [...l0, w + out]] : [[...l0, w + out], [...l0, w], [...r0, w], [...r0, w + out]], BLACK)
     }
     x += CAPITALS[a][0] + gap
   }

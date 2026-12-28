@@ -63,7 +63,7 @@ const monument: Thing = {
   seats: (ground) => { const list: Seat[] = [], y = ground(CX, CZ); for (let i = 0; i < 12; i++) { const a = Math.PI - TURN + (Math.floor(i / 3) + 0.5) * (Math.PI / 2) + ((i % 3) - 1) * 0.31, [x, z] = [CX + Math.sin(a) * 2.44, CZ - Math.cos(a) * 2.44]; list.push({ x, z, high: y + RINGS[2][1], look: a, of: 'ledge', with: list, taken: null }) } return list },
   build: (s, ground) => pedestal(s, ground(CX, CZ)),
   figures: (ground) => {
-    const y = ground(CX, CZ), out: Figure[] = [{ name: 'cervantes_b', x: CX, y: y + UP.top + 0.17, z: CZ, turn: TURN, of: 'verdigris' }]
+    const y = ground(CX, CZ), out: Figure[] = [{ name: 'cervantes_b', x: CX, y: y + UP.top + 0.17, z: CZ, turn: TURN, of: 'patina', lit: 'ledge' }]
     for (const side of [1, 3]) for (const [i, v] of [1.98, 2.59].entries()) { const turn = TURN + (side * Math.PI) / 2; out.push({ name: (side + i) % 4 > 1 ? 'relief_a' : 'relief_b', x: CX - Math.sin(turn) * (DIE + 0.012), y: y + v, z: CZ + Math.cos(turn) * (DIE + 0.012), turn, size: 0.52, of: 'verdigris' }) }
     return out
   },
