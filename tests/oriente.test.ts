@@ -42,7 +42,7 @@ describe('the floor of the Plaza de Oriente', () => {
 describe('the trees of the Plaza de Oriente', () => {
   const trees = town.trees.map(([x, z, kind, high]) => ({ kind, high, u: own(x, z)[0], w: own(x, z)[1] }))
   it('has nine magnolias in the beds', () => {
-    const own_ = trees.filter((t) => t.kind === 5)
+    const own_ = trees.filter((t) => t.kind === 5 && Math.hypot(t.u, t.w) < 150)
     expect(own_).toHaveLength(9)
     for (const { u, w } of own_) expect(BEDS.some(({ edge }) => u > Math.min(...edge.map((p) => p[0])) - 0.1 && u < Math.max(...edge.map((p) => p[0])) && Math.abs(w) < 36), `${u}, ${w}`).toBe(true)
   })

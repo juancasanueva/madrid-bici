@@ -29,8 +29,10 @@ import mayor
 import espana
 import armeria
 import lealtad
+import debod
 import oriente
 import prado
+import sabatini
 from crowns import crowns
 sys.path.append(str(OUT.parents[1] / "tools/assets"))
 import pack
@@ -430,6 +432,8 @@ def main():
     land = alcala.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
     land = lealtad.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
     land = armeria.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
+    land = debod.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
+    land, beyond = sabatini.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
     ground = Ground(land)
     # Not rounded, as little as the walls are.
     pack.save(OUT / "terrain.bin.gz", dict(high=land.astype(np.float32).ravel()))
@@ -704,6 +708,14 @@ def main():
     # And the great court of the palace with the square before the cathedral.
     arms = armeria.laid()
     lawn, bank, plaza, shared, park = lawn.difference(arms.ground).union(arms.lawn), bank.union(arms.beds), plaza.difference(arms.ground), shared.difference(arms.ground), park.difference(arms.ground)
+    # And the hill of the Templo de Debod.
+    hill = debod.laid()
+    lawn, plaza, shared, park = lawn.difference(hill.ground), plaza.difference(hill.ground).union(hill.slabs), shared.difference(hill.ground), park.difference(hill.ground).union(hill.sand)
+    water = water.difference(hill.causeway.union(hill.terrace))
+    # And the gardens below the palace, with its court and its terrace.
+    kings = sabatini.laid()
+    lawn, bank, plaza, shared, park = lawn.difference(kings.ground), bank.union(kings.soil), plaza.difference(kings.ground).union(kings.slabs), shared.difference(kings.ground), park.difference(kings.ground).union(kings.sand)
+    own = debod.levels() + sabatini.levels(Ground(beyond).at)
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
     layers["asphalt"], layers["dive"] = carriage.difference(espana.DIVES), espana.DIVES
@@ -723,25 +735,34 @@ def main():
     tiles = [box(-HALF_W + i * 100, -HALF_H + j * 100, -HALF_W + i * 100 + 100, -HALF_H + j * 100 + 100) for i in range(W // 100) for j in range(H // 100)]
     for name, shape in layers.items():
         before = sum(len(t) for t in floor.tris)
-        faces = polygons(shape)
+        # What lies at a height of its own is cut out first, each with its height.
+        faces, heights = polygons(shape), {}
+        for region, high in own:
+            cut = [k for k, face in enumerate(faces) if face.intersects(region) and k not in heights]
+            for k in cut:
+                inside_, outside = polygons(shapely.intersection(faces[k], region)), polygons(shapely.difference(faces[k], region))
+                heights.update({len(faces) + n: high for n in range(len(inside_))})
+                faces += inside_ + outside
+            for k in cut:
+                faces[k] = Polygon()
         tree = shapely.STRtree(faces)
         for big in tiles:
             near = tree.query(big)
             if not len(near):
                 continue
-            pieces = [q for k in near for q in polygons(shapely.intersection(faces[k], big))]
+            pieces = [(q, heights.get(k)) for k in near for q in polygons(shapely.intersection(faces[k], big))]
             left, top = big.bounds[:2]
             for i in range(4):
                 for j in range(4):
                     cell = box(left + i * 25, top + j * 25, left + i * 25 + 25, top + j * 25 + 25)
-                    for q in (r for piece in pieces for q in polygons(shapely.intersection(piece, cell)) for r in ([r for s in alcala.strips(q) for r in polygons(s)] if name == "stairs" else [q])):
+                    for q, high in ((r, high) for piece, high in pieces for q in polygons(shapely.intersection(piece, cell)) for r in ([r for s in alcala.strips(q) for r in polygons(s)] if name == "stairs" else [q])):
                         if q.area < 0.02:
                             continue
                         p, t = triangulate(q)
                         if not len(t):
                             continue
                         p, t = subdivide(p, t, 3 if name == "dive" else 15)
-                        y = ground.at(p[:, 0], p[:, 1]) + (0 if name == "asphalt" else KERB + dict(water=0.25, turf=espana.LIFT, soil=espana.LIFT).get(name, 0))
+                        y = (high or ground.at)(p[:, 0], p[:, 1]) + (0 if name == "asphalt" else KERB + dict(water=0.25, turf=espana.LIFT, soil=espana.LIFT).get(name, 0))
                         kind = SURFACE[name]
                         if name == "dive":
                             y = espana.dive(ground, p[:, 0], p[:, 1])
@@ -958,11 +979,11 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
         kind = (tags.get("species", "") + tags.get("genus", "") + tags.get("taxon", "")).lower()
         k = 0 if "platan" in kind else 2 if any(s in kind for s in ("cupres", "cedr", "pin", "abies")) or tags.get("leaf_type") == "needleleaved" else 3 if any(s in kind for s in ("olea", "ligustr", "prunus", "citrus", "magnol", "lagerst")) else 4 if any(s in kind for s in ("phoenix", "trachy", "washing")) else 1
         trees.append([r2(x), r2(z), k, number(tags.get("height"), 0)])
-    for t in oriente.trees() + espana.trees(streets) + cibeles.trees() + alcala.trees(streets) + prado.trees(streets) + lealtad.trees(streets) + armeria.trees():
+    for t in oriente.trees() + espana.trees(streets) + cibeles.trees() + alcala.trees(streets) + prado.trees(streets) + lealtad.trees(streets) + armeria.trees() + debod.trees() + sabatini.trees():
         taken.add((round(t[0] / 1.5), round(t[1] / 1.5)))
         trees.append(t)
     for _, (x, z), tags in streets.points(lambda t: t.get("natural") == "tree"):
-        if not oriente.ours(x, z) and not espana.ours(streets, x, z) and not cibeles.ours(x, z) and not alcala.ours(streets, x, z) and not prado.ours(streets, x, z) and not lealtad.ours(streets, x, z) and not armeria.ours(x, z):
+        if not oriente.ours(x, z) and not espana.ours(streets, x, z) and not cibeles.ours(x, z) and not alcala.ours(streets, x, z) and not prado.ours(streets, x, z) and not lealtad.ours(streets, x, z) and not armeria.ours(x, z) and not debod.ours(x, z) and not sabatini.ours(x, z):
             plant(x, z, tags)
     for w in streets.ways.values():
         if w.get("tags", {}).get("natural") == "tree_row" and len(streets.line(w)) > 1:
@@ -970,7 +991,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             for at in np.arange(0, row.length, 7):
                 plant(*row.interpolate(at).coords[0], w["tags"])
     # Parks are woods the street map hardly knows: their trees are those seen from the air, clear of the paths.
-    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")]).difference(oriente.GROUND).difference(espana.laid(streets).ground).difference(unary_union([cibeles.GARDEN, cibeles.BASIN, cibeles.KERBED, alcala.CLEAR, alcala.laid(streets).isle, alcala.laid(streets).paved, prado.laid(streets).islands, prado.laid(streets).woods, prado.GARDEN, prado.OVAL, prado.ROWED, prado.CLEARING, lealtad.laid(streets).ground, lealtad.TERRACE, armeria.laid().ground]))
+    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")]).difference(oriente.GROUND).difference(espana.laid(streets).ground).difference(unary_union([cibeles.GARDEN, cibeles.BASIN, cibeles.KERBED, alcala.CLEAR, alcala.laid(streets).isle, alcala.laid(streets).paved, prado.laid(streets).islands, prado.laid(streets).woods, prado.GARDEN, prado.OVAL, prado.ROWED, prado.CLEARING, lealtad.laid(streets).ground, lealtad.TERRACE, armeria.laid().ground, debod.SQUARE.buffer(debod.BELT), sabatini.laid().ground.buffer(1)]))
     paths = [LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1]
     wood = park.intersection(AREA).difference(unary_union([solid.buffer(2.5), *paths]))
     shapely.prepare(wood)
@@ -1022,9 +1043,9 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             out.append([r2(x), r2(z), r2(math.atan2(d[1], d[0])), tags])
         return out
     bare = lambda rows: [row[:3] for row in rows]
-    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1])]
+    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1]) and not debod.open_(p[0], p[1]) and not sabatini.ours(p[0], p[1])]
     signals = bare(spots(lambda t: "traffic_signals" in str(t.get("highway", "")) or t.get("crossing") == "traffic_signals"))
-    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1])]
+    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1]) and not debod.open_(p[0], p[1]) and not sabatini.ours(p[0], p[1])]
     bins = bare(spots(lambda t: t.get("amenity") == "waste_basket"))
     stops = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("highway") == "bus_stop", 1.4)]
     metro = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("railway") == "subway_entrance")]
@@ -1061,13 +1082,13 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
                 if r.length < 60 or k and Polygon(r).area < 400:
                     continue
                 ring_ = shapely.simplify(r, 0.25)
-                clean = ring_.difference(carriage.buffer(0.45))
+                clean = ring_.difference(carriage.buffer(0.45)).difference(sabatini.laid().closed)
                 for piece in getattr(clean, "geoms", [clean]):
                     if piece.length > 25:
                         c = [[r2(x), r2(z)] for x, z in piece.coords]
                         if all(inside(*q, 4) for q in c):
                             walks.append(c)
-    ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0]) and not oriente.open_(*p.centroid.coords[0]) and not espana.open_(streets, *p.centroid.coords[0]) and not cibeles.open_(*p.centroid.coords[0]) and not alcala.open_(streets, *p.centroid.coords[0]) and not prado.open_(streets, *p.centroid.coords[0])]
+    ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0]) and not oriente.open_(*p.centroid.coords[0]) and not espana.open_(streets, *p.centroid.coords[0]) and not cibeles.open_(*p.centroid.coords[0]) and not alcala.open_(streets, *p.centroid.coords[0]) and not prado.open_(streets, *p.centroid.coords[0]) and not debod.open_(*p.centroid.coords[0]) and not sabatini.ours(*p.centroid.coords[0])]
     data = dict(names=names, streets=lines, trees=trees, lamps=lamps, signals=signals, benches=benches, bins=bins, stops=stops, metro=metro,
                 docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates, beds=espana.edges(espana.laid(streets)) + cibeles.edges() + alcala.edges(streets) + prado.edges(streets), tunnel=espana.tunnel(ground), arches=[[side, r2(u), wide] for side, u, wide in arches])
     say({k: len(v) for k, v in data.items()})

@@ -35,7 +35,7 @@ francisco = unary_union([Point(0, 0).buffer(30.4), box(-25.6, 15, 25.6, 26)])
 PLANS = [
     ("francisco", -1021.5, 843, .945, -.327, francisco, True),
     ("congreso", 511.7, 221.3, -.363, .932, box(-10.4, .2, 10.4, 9), True),
-    ("debod", -1284.6, -669.9, .966, -.26, box(-6.3, -12.5, 6.3, 5.5), False), ("cervantes", -849.75, -572.7, -.82, .572, unary_union([box(-8.6, -6.5, 8.6, 12), box(-1.3, 11, 1.3, 15.4), Point(0, -6.5).buffer(7.2)]), False),
+    ("debod", -1280, -672.9, .978, -.2086, unary_union([box(-6.2, -19.8, 6.2, 0), box(-12.08, -5.6, -6.2, -1.15)]), False), ("cervantes", -849.75, -572.7, -.82, .572, unary_union([box(-8.6, -6.5, 8.6, 12), box(-1.3, 11, 1.3, 15.4), Point(0, -6.5).buffer(7.2)]), False),
     ("oriente", -820.2, -33, .99, -.1, box(-5.1, -3.8, 5.1, 3.8), False),
     # The gate of the botanical garden towards the museum, which the records take for a house of four storeys.
     ("murillo", 889.5, 640.3, -.152, -.988, box(-9.4, -2, 9.4, 2), True),
