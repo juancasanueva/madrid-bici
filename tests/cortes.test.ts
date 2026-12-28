@@ -1,10 +1,15 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { cortes } from '../src/city/cortes'
+import { APSE, BASE, SIDES, TOP } from '../src/city/cortes/plan'
+import { COLUMNS, NAME, PEDESTAL, PEDIMENT, ROW, STEPS } from '../src/city/cortes/porch'
 import { at, axes, BED, BODY, CERVANTES, HEDGE, ORIGIN, SQUARE } from '../src/city/cortes/places'
 import { BLOCK, WALL, wallTable } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
 import { Floor } from '../src/city/floor'
+import { forms, type Figure } from '../src/city/oriente/figures'
 import { SPOTS } from '../src/city/landmarks'
+import { STUFF, Shape } from '../src/city/shape'
 import { pack, unpacked } from './files'
 import { field, ground, land, town } from './town'
 
@@ -47,5 +52,85 @@ describe('the ground of the Plaza de las Cortes', () => {
     }
     expect(many).toBeGreaterThan(8)
     expect(SPOTS.some((s) => s.name === 'congreso')).toBe(false)
+  })
+})
+
+describe('the house of the Congreso', () => {
+  const house = cortes[0], ground_ = (x: number, z: number) => land.at(x, z) + 0.13; let s: Shape
+  /** Its corners in the axes of the house: across, over the floor of the porch, out into the street. */
+  const corners = () => Array.from({ length: s.corners }, (_, i) => { const [u, w] = axes(s.pos[i * 3], s.pos[i * 3 + 2]); return [u, s.pos[i * 3 + 1] - BASE, w] as const })
+  beforeAll(() => { s = new Shape(); house.build(s, ground_) })
+
+  it('stands on its plot, as high as it is, in no more than it needs', () => {
+    let high = -Infinity
+    for (const [u, v, w] of corners()) { expect(u > SIDES.west - 1.2 && u < SIDES.east + 1.2 && w > APSE.back - 1.2 && w < STEPS.end + 0.3, `${u}, ${v}, ${w}`).toBe(true); high = Math.max(high, v) }
+    expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true)
+    expect(PEDIMENT.apex).toBeGreaterThan(TOP + 1); expect(high).toBeGreaterThan(PEDIMENT.apex); expect(s.corners).toBeLessThan(130_000)
+  })
+  it('has six fluted columns with leaves on their heads, and four flat ones behind them', () => {
+    expect(COLUMNS).toHaveLength(6); const heads = house.figures!(ground_).filter((f) => f.name === 'corinth'); expect(heads).toHaveLength(10)
+    for (const c of COLUMNS) {
+      const round = corners().filter(([u, v, w]) => v > 2 && v < 5 && Math.hypot(u - c, w - ROW) < 0.45); expect(round.length, `${c}`).toBeGreaterThan(80)
+      expect(heads.filter((f) => { const [u, w] = axes(f.x, f.z); return Math.hypot(u - c, w - ROW) < 0.01 })).toHaveLength(1)
+      // Nobody rides through them.
+      expect(house.posts.some((p) => { const [u, w] = axes(p.x, p.z); return Math.hypot(u - c, w - ROW) < 0.8 }), `${c}`).toBe(true)
+    }
+  })
+  it('bears its name between the capitals and the cornice', () => {
+    expect(NAME.text).toBe('CONGRESO DE LOS DIPUTADOS')
+    const letters = corners().filter(([u, v, w], i) => w > NAME.w && w < NAME.w + 0.12 && v > NAME.v - 0.05 && v < NAME.v + NAME.high + 0.05 && Math.abs(u) < 5 && s.tone[i * 3] < 0.05)
+    expect(Math.max(...letters.map(([u]) => u))).toBeGreaterThan(4); expect(Math.min(...letters.map(([u]) => u))).toBeLessThan(-4)
+  })
+  it('leads down to the street in steps no higher than one climbs, as far as the pavement falls', () => {
+    const treads = [...new Set(corners().filter(([u, v, w]) => Math.abs(u) < STEPS.half + 0.01 && w > STEPS.start - 0.01 && v <= 0.001 && v > -3).map(([, v]) => Math.round(v * 1000) / 1000))].sort((a, b) => b - a)
+    expect(treads[0]).toBeCloseTo(0, 2)
+    for (let i = 1; i < STEPS.many; i++) expect(treads[i - 1] - treads[i], `${i}`).toBeLessThan(0.18)
+    expect(-STEPS.many * STEPS.high).toBeLessThan(ground_(...at(STEPS.half, STEPS.end)) - BASE)
+  })
+  it('has windows on all four sides, and goes down into the ground', () => {
+    const panes: number[][] = []; for (let i = 0; i < s.corners; i++) if (s.feel[i * 4 + 3] % 32 === STUFF.glass) panes.push([...axes(s.pos[i * 3], s.pos[i * 3 + 2])])
+    const near = (own: (u: number, w: number) => boolean) => panes.filter(([u, w]) => own(u, w)).length / 4
+    expect(near((_, w) => w > SIDES.front - 0.8)).toBeGreaterThanOrEqual(24)
+    for (const side of [near((u) => u < SIDES.west + 0.9), near((u) => u > SIDES.east - 0.9)]) expect(side).toBeGreaterThanOrEqual(45)
+    expect(near((_, w) => w < SIDES.back + 0.9)).toBeGreaterThanOrEqual(24)
+    const low = corners()
+    for (const [u, w] of [[-20, SIDES.front], [20, SIDES.front], [SIDES.east, -10], [SIDES.east, -50], [SIDES.west, -30], [22, SIDES.back], [0, APSE.back], [-20, SIDES.back]] as const) {
+      const near_ = low.filter(([a, , c]) => (w === SIDES.front || w === SIDES.back || w === APSE.back ? Math.abs(c - w) < 0.6 && Math.abs(a - u) < 16 : Math.abs(a - u) < 0.6 && Math.abs(c - w) < 20))
+      expect(Math.min(...near_.map(([, v]) => v)), `${u}, ${w}`).toBeLessThan(ground_(...at(u, w)) - BASE)
+    }
+  })
+})
+
+/** Corners of a figure where it stands, in the axes of the house: across, over the floor of the porch, out into the street. */
+const shapes = forms(pack('models/cortes.bin.gz')), standing = (f: Figure) => {
+  const at_ = shapes.get(f.name)![0].getAttribute('position'), c = Math.cos(f.turn), k = Math.sin(f.turn), m = f.size ?? 1
+  return Array.from({ length: at_.count }, (_, i) => { const [x, y, z] = [at_.getX(i) * m, at_.getY(i) * m, at_.getZ(i) * m], [u, w] = axes(f.x + x * c - z * k, f.z + x * k + z * c); return [u, f.y + y - BASE, w] as const })
+}
+const span = (list: (readonly number[])[], k: number) => list.reduce(([a, b], p) => [Math.min(a, p[k]), Math.max(b, p[k])], [Infinity, -Infinity])
+const pavement = (x: number, z: number) => land.at(x, z) + 0.13
+
+describe('the figures of the house', () => {
+  const list = cortes[0].figures!(pavement), one = (name: string) => list.filter((f) => f.name === name)
+  it('are two lions that rest on the pedestals beside the steps, each a paw on its ball, larger than life', () => {
+    for (const [name, e] of [['leon_a', 1], ['leon_b', -1]] as const) {
+      expect(one(name)).toHaveLength(1)
+      const all = standing(one(name)[0]), [u0, u1] = span(all, 0), [v0, v1] = span(all, 1), [w0, w1] = span(all, 2)
+      const [from, to] = [PEDESTAL.from, PEDESTAL.to].map((u) => u * e).sort((a, b) => a - b)
+      expect(u0, name).toBeGreaterThan(from - 0.12); expect(u1, name).toBeLessThan(to + 0.12); expect(w1, name).toBeLessThan(PEDESTAL.front + 0.12)
+      expect(v0, name).toBeLessThan(0.2); expect(v1 - v0, name).toBeGreaterThan(1.6); expect(v1 - v0, name).toBeLessThan(2.6); expect(w1 - w0, name).toBeGreaterThan(1.5)
+    }
+  })
+  it('are thirty and more in the field of the pediment, under its slopes and not over its edge', () => {
+    expect(one('cortes')).toHaveLength(1)
+    const all = standing(one('cortes')[0]), [u0, u1] = span(all, 0)
+    expect(u1 - u0).toBeGreaterThan(9); expect(Math.abs(u1 + u0)).toBeLessThan(0.6)
+    for (const [u, v] of all) if (v > PEDIMENT.apex - PEDIMENT.fall * Math.abs(u)) throw new Error(`${u}, ${v} stands out of the slope`)
+  })
+  it('are light enough for a telephone: a far form of a tenth at most', () => {
+    for (const [name, [fine, , far]] of shapes) expect(far.index!.count / fine.index!.count, name).toBeLessThan(0.1)
+  })
+  it('stand where no cabinet or lamp of the street is put into the walls', () => {
+    const { room } = cortes[0]
+    BODY.forEach(([u, w], i) => { const [U, W] = BODY[(i + 1) % BODY.length], n = Math.ceil(Math.hypot(U - u, W - w)); for (let k = 0; k <= n; k++) { const [x, z] = at(u + ((U - u) * k) / n, w + ((W - w) * k) / n); expect(room.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 0.3), `${i}: ${k}`).toBe(true) } })
   })
 })

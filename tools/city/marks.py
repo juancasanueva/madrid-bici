@@ -198,11 +198,11 @@ MASSES["almudena"] = [
 # The market hall of San Miguel (src/city/miguel) under its two roofs: one looks through its glass, so all that is known of it are the eaves and the ridges. The Congreso (src/city/cortes) with its chamber, its front rooms and its courts.
 MARKET = Polygon([(-536.3, 280.6), (-525.2, 301.3), (-526.3, 304.2), (-575.5, 316.4), (-580.1, 293.5)])
 MASSES["miguel"] = [("opera", 7.1, MARKET.buffer(-.7, join_style=2)), ("opera", 7.8, MARKET.buffer(-5.2, join_style=2))]
-MASSES["congreso"] = [("opera", 12.6, cortes.plot(cortes.BODY).buffer(-.5, join_style=2)), ("opera", 15.2, cortes.plot([(-21, -58), (21.4, -58), (21.4, -8.6), (-21, -8.6)]))]
+MASSES["congreso"] = [("opera", 12.6, cortes.plot(cortes.BODY).buffer(-.5, join_style=2)), ("opera", 13.8, cortes.plot([(-21, -58), (21.4, -58), (21.4, -8.6), (-21, -8.6)]))]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
-        # Nave, towers and dome bring roofs of their own, and so does the market; only the wings lie flat.
-        bare = {"bare": True} if house == "miguel" or house == "almudena" and high != 16.6 else {}
+        # Nave, towers and dome bring roofs of their own, and so do the market and the Congreso; only the wings lie flat.
+        bare = {"bare": True} if house in ("miguel", "congreso") or house == "almudena" and high != 16.6 else {}
         out.append(dict(house=house, part=part, high=high, **bare, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))
 (RAW.parent / "landmarks.json").write_text(json.dumps(out))
 for way in (16322055, 192107181, 1353629692, 254145873, 4291319):
