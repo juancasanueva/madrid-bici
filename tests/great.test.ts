@@ -12,7 +12,7 @@ const front = (order: Order, floors: number, long: number, more: Partial<FrontOf
 /** Every sort of front there may be. */
 const many = GREAT.flatMap((order) => [2, 4, 5, 6, 8, 9, 11, 16].flatMap((floors) => [2.2, 5, 8.4, 14, 23, 41].flatMap((long) => [0.05, 0.3, 0.62, 0.9].map((seed) => front(order, floors, long, { seed, id: Math.round(long * 10 + seed * 100) })))))
 /** Those that fill the wall; all others are laid on it. */
-const FILLS = new Set<number>([C.blank, C.french, C.wide, C.stone, C.noble, C.arched, C.triple, C.gallery, C.band, C.deck, C.oriel])
+const FILLS = new Set<number>([C.blank, C.ringed, C.ringrow, C.stone, C.noble, C.arched, C.triple, C.gallery, C.band, C.deck, C.oriel])
 
 describe('how a great house is put together', () => {
   it('has a base, a middle and a top as soon as it is high enough, and they add up', () => {
@@ -42,6 +42,11 @@ describe('how a great house is put together', () => {
         for (let i = 1; i < row.length; i++) expect(row[i][0]).toBeCloseTo(row[i - 1][1], 3)
       }
     }
+  })
+  it('has balconies of its own, not those of the ordinary houses', () => {
+    const kinds = new Set(many.flatMap((f) => [f, { ...f, grand: false }]).flatMap((f) => compose(f).map((i) => i.kind)))
+    for (const kind of [C.ringed, C.ringrow]) expect(kinds.has(kind)).toBe(true)
+    for (const kind of [C.french, C.wide]) expect(kinds.has(kind)).toBe(false)
   })
   it('has no opening wider than its bay or higher than its storey, and nothing that pokes out at the sides', () => {
     for (const f of many) for (const i of compose(f)) {
@@ -146,7 +151,7 @@ describe('corners of great houses', () => {
   })
   it('no window of the fronts is cut by one', () => {
     const feet = cellsOf(made, C.tfoot)
-    for (const c of cellsOf(made, C.noble, C.arched, C.triple, C.gallery, C.band, C.deck, C.oriel, C.stone, C.french, C.wide)) for (const t of towers) {
+    for (const c of cellsOf(made, C.noble, C.arched, C.triple, C.gallery, C.band, C.deck, C.oriel, C.stone, C.ringed, C.ringrow)) for (const t of towers) {
       const away = Math.hypot(c[0] - t.x, c[2] - t.z)
       if (away > 9 || c[1] < feet[0][1] - 40) continue
       const foot = feet.find((k) => Math.hypot(k[0] - t.x, k[2] - t.z) < 0.01)!
@@ -241,7 +246,7 @@ describe('glazed bays of old houses', () => {
       list.sort((a, b) => a[1] - b[1])
       expect(list.length).toBe(3)
       list.forEach((b, i) => { expect(b[1]).toBeCloseTo(600 + 4.2 + i * 3.2, 2); expect(Math.floor(b[14] / 8) % 2).toBe(i ? 0 : 1) })
-      const over = cellsOf(made, C.french).find((c) => c[12] === list[0][12] && Math.hypot(c[0] - list[0][0], c[2] - list[0][2]) < 0.01 && c[1] > list[2][1] + 1)
+      const over = cellsOf(made, C.french, C.eared).find((c) => c[12] === list[0][12] && Math.hypot(c[0] - list[0][0], c[2] - list[0][2]) < 0.01 && c[1] > list[2][1] + 1)
       expect(over).toBeDefined(); expect(over![10]).toBeGreaterThan(0.8)
     }
   })

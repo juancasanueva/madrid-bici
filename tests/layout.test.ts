@@ -19,7 +19,7 @@ const old = town(60, 1890, { cafe: Array.from({ length: 60 }, (_, i) => [i * 14 
 
 describe('what hangs on the fronts', () => {
   it('plants stand on balconies only, in some houses', () => {
-    const balconies = new Set(cells(old, C.french, C.wide, C.simple, C.shutter).map((c) => `${c[X].toFixed(1)},${c[Y].toFixed(1)}`)), plants = cells(old, C.plants)
+    const balconies = new Set(cells(old, C.french, C.eared, C.wide, C.simple, C.shutter, C.shut).map((c) => `${c[X].toFixed(1)},${c[Y].toFixed(1)}`)), plants = cells(old, C.plants)
     expect(plants.length).toBeGreaterThan(40)
     expect(plants.length).toBeLessThan(balconies.size * 0.5)
     for (const p of plants) { expect(balconies.has(`${p[X].toFixed(1)},${p[Y].toFixed(1)}`)).toBe(true); expect(p[REACH]).toBeGreaterThan(0.3) }
@@ -81,7 +81,7 @@ describe('shops', () => {
   it('hang signs over the pavement high enough for a head, and clear of the windows', () => {
     let seen = 0
     for (const made of each) {
-      const holes = cells(made, C.french, C.simple, C.shutter, C.wide, C.stone, C.modern, C.panel).map((c) => box(c))
+      const holes = cells(made, C.french, C.eared, C.simple, C.shutter, C.shut, C.wide, C.stone, C.modern, C.panel).map((c) => box(c))
       for (const c of cells(made, C.blade)) {
         seen++
         expect(c[Y]).toBeGreaterThan(602.4)
@@ -94,7 +94,7 @@ describe('shops', () => {
   it('have nothing screwed on where a window or a door is', () => {
     let seen = 0
     for (const made of [...each, late]) {
-      const holes = cells(made, C.french, C.simple, C.shutter, C.wide, C.stone, C.modern, C.panel, C.door, C.lobby, C.grille, C.shop, C.entry).map((c) => box(c))
+      const holes = cells(made, C.french, C.eared, C.simple, C.shutter, C.shut, C.wide, C.stone, C.modern, C.panel, C.door, C.forged, C.lobby, C.grille, C.shop, C.entry).map((c) => box(c))
       // What hangs on the rail of a balcony stands out from the wall; cash machines are let into the shop front.
       for (const c of cells(made, C.note)) if (c[REACH] === 0) { seen++; expect(holes.filter((o) => cross(box(c), o))).toEqual([]) }
     }
@@ -161,7 +161,7 @@ describe('houses of the last seventy years', () => {
     expect(between).toBeGreaterThan(3)
   })
   it('tell their top storey, which lies in the shade of the eaves', () => {
-    const tops = cells(old, C.french, C.stone, C.simple, C.shutter).filter((c) => Math.floor(c[EXTRA] / LAST) === 1)
+    const tops = cells(old, C.french, C.stone, C.simple, C.shutter, C.shut).filter((c) => Math.floor(c[EXTRA] / LAST) === 1)
     expect(tops.length).toBeGreaterThan(30)
     for (const c of tops) expect(c[Y]).toBeCloseTo(600 + 4.4 + 3 * 3.4, 1)
   })

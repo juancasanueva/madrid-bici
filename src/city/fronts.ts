@@ -99,9 +99,10 @@ export const wall = (look: Look, walls: Walls, style: Dress, at: Node, up: Node,
     colour.assign(style.wall.rgb.mul(walls.grain(WALLS.brick, p)).mul(noise(at.mul(0.4)).mul(0.24).add(0.86)))
     slope.assign(walls.slope(WALLS.brick, p, 1.72, 0.006).clamp(-0.6, 0.6)); rough.assign(0.82)
   }).ElseIf(is(layer, FINISH.brick), () => {
-    const p = at.div(1.25)
-    colour.assign(style.wall.rgb.mul(look.grain(S.brick, p)).mul(noise(at.mul(0.4)).mul(0.3).add(0.82)))
-    slope.assign(look.rough(S.brick, p).xy.mul(0.8))
+    // Rows of six centimetres. The picture is of redder bricks than those of Madrid: only a third of its own colour is let through.
+    const p = at.div(1.46), g = walls.grain(WALLS.brick, p)
+    colour.assign(style.wall.rgb.mul(mix(vec3(dot(g, vec3(0.3, 0.5, 0.2))), g, 0.34)).mul(noise(at.mul(0.4)).mul(0.3).add(0.82)))
+    slope.assign(walls.slope(WALLS.brick, p, 1.46, 0.005).clamp(-0.6, 0.6))
   }).ElseIf(is(layer, FINISH.concrete), () => {
     colour.assign(style.wall.rgb.mul(mix(vec3(1), look.grain(S.concrete, at.div(3.1)), 0.9)))
     slope.assign(look.rough(S.concrete, at.div(3.1)).xy.mul(0.4))

@@ -26,7 +26,7 @@ function floors(list: Pick<Bay, 'u0' | 'u1' | 'make' | 'house' | 'middle'>[], se
         if (two === 2 && s === 0) continue
         if (b.house === 'panaderia' && b.middle && s) { out.push({ ...at(C.blank, s, 0), openW: 0.1, openH: 0.1, sill: 0 }); continue }
         const runs = s === 0 || b.house === 'panaderia' || (b.house && s === 1)
-        out.push(at(runs ? C.wide : C.french, s, s === 0 ? 0.62 : 0.5))
+        out.push(at(runs ? C.ringrow : C.ringed, s, s === 0 ? 0.62 : 0.5))
         if (s) out.push({ ...at(C.belt, s, 0), y: LOW + s * UP - 0.12, high: 0.4, openW: 1, openH: 1, sill: 0, depth: 0 })
       }
       out.push({ ...at(C.crown, 0, 0), y: HIGH, high: 1, openW: 1, openH: 1, sill: 0, depth: 0 })

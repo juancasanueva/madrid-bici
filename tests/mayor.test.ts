@@ -77,7 +77,7 @@ describe('the paintings on the Casa de la Panadería', () => {
   const boxes = quads.map((q) => ({ u0: Math.min(...q.map((p) => p.u)), u1: Math.max(...q.map((p) => p.u)), v0: Math.min(...q.map((p) => p.v)), v1: Math.max(...q.map((p) => p.v)), w: q[0].w }))
   it('lie before the wall and leave every window open', () => {
     const front = fronts(walls).find((f) => blocks[f.block * BLOCK.width + BLOCK.flags] >> 3 === PART.panaderia)!, from = 39.6
-    const windows = compose(front, town.arches).filter((i) => i.kind === C.wide)
+    const windows = compose(front, town.arches).filter((i) => i.kind === C.ringrow)
     expect(windows).toHaveLength(31)
     for (const b of boxes) { expect(b.w).toBeGreaterThan(0.02); expect(b.v0).toBeGreaterThanOrEqual(LOW - 0.01); expect(b.v1).toBeLessThan(HIGH) }
     for (const { u, y, openW, openH, sill } of windows) for (const b of boxes) {
