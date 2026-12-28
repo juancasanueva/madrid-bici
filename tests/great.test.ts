@@ -241,7 +241,7 @@ describe('glazed bays of old houses', () => {
       list.sort((a, b) => a[1] - b[1])
       expect(list.length).toBe(3)
       list.forEach((b, i) => { expect(b[1]).toBeCloseTo(600 + 4.2 + i * 3.2, 2); expect(Math.floor(b[14] / 8) % 2).toBe(i ? 0 : 1) })
-      const over = cellsOf(made, C.french).find((c) => c[12] === list[0][12] && Math.hypot(c[0] - list[0][0], c[2] - list[0][2]) < 0.01 && c[1] > list[2][1] + 1)
+      const over = cellsOf(made, C.french, C.eared).find((c) => c[12] === list[0][12] && Math.hypot(c[0] - list[0][0], c[2] - list[0][2]) < 0.01 && c[1] > list[2][1] + 1)
       expect(over).toBeDefined(); expect(over![10]).toBeGreaterThan(0.8)
     }
   })

@@ -1,6 +1,7 @@
 /** The pieces the fronts of ordinary houses and shops are made of. Those of the great houses are in stonework.ts. */
 import type * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
+import { door, eared, forged } from './doors'
 import { balcony } from './ironwork'
 import { drape, shut, toldo } from './shades'
 import { B, c, f, flatWall, h, hole, L, o, ONLY, P, Piece, R, shutters, surround, T, three, window, z, type X, type Y, type Z } from './piece'
@@ -12,10 +13,10 @@ export { P }
 export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12, grille: 13, simple: 14, plants: 15, toldo: 16, cool: 17, pipe: 18, loggia: 19, closed: 20, terrace: 21, glassy: 22, ribbon: 23, curtain: 24, panel: 25, attic: 26, fins: 27, coping: 28, lobby: 29, pane: 30, entry: 31, board: 32, roller: 33, blade: 34, lamp: 35, note: 36, cable: 37, canopy: 38,
   // The great houses, see stonework.ts and great.ts.
   noble: 39, arched: 40, triple: 41, gallery: 42, band: 43, deck: 44, oriel: 45, orielfoot: 46, orielcap: 47, pilaster: 48, pier: 49, column: 50, cornice: 51, string: 52, eaves: 53, balus: 54, tribune: 55, mansard: 56, garland: 57, shield: 58, urn: 59, pinnacle: 60,
-  // More of the ordinary houses: shutters that are closed, a blind of slats hung out.
-  shut: 61, drape: 62,
+  // More of the ordinary houses: shutters that are closed, a blind of slats hung out, doors of iron, frames with ears.
+  shut: 61, drape: 62, forged: 63, eared: 64,
   // Turrets: the shaders know them by coming last.
-  tfoot: 63, tstone: 64, tglass: 65, tband: 66, tring: 67, drum: 68, dome: 69, spire: 70, tflat: 71 }
+  tfoot: 65, tstone: 66, tglass: 67, tband: 68, tring: 69, drum: 70, dome: 71, spire: 72, tflat: 73 }
 
 export function pieces() {
   const far = flatWall()
@@ -139,18 +140,6 @@ export function pieces() {
     }
     if (fine) for (const s of [-1, 1]) p.quad([o(s, 0), low, out], [o(s, 0), h(0, -0.56), out], [o(s, 0), h(0, -0.24), z(0.05)], [o(s, 0), h(0, -0.2), z(0.05)], [s, 0, 0], P.iron)
     p.box(L, R, h(0, -0.14), h(0, -0.02), z(0.05), z(0.17), P.canvas, 'flrtb')
-  }
-  const door = (p: Piece, fine: boolean) => {
-    hole(p, P.trim)
-    surround(p, fine, true)
-    const back = z(0.02, -1)
-    p.quad([L, B, back], [R, B, back], [R, h(0.76), back], [L, h(0.76), back], [0, 0, 1], P.door)
-    p.quad([L, h(0.76), back], [R, h(0.76), back], [R, T, back], [L, T, back], [0, 0, 1], P.glass)
-    p.box(L, R, h(0.76, -0.04), h(0.76, 0.04), back, z(0.1, -1), P.door, 'ftb').box(o(0, -0.025), o(0, 0.025), B, h(0.76), back, z(0.07, -1), P.door, 'flr')
-    if (fine) {
-      for (const s of [-1, 1]) for (const [a, b] of [[0.04, 0.2], [0.24, 0.5], [0.54, 0.72]]) p.box(o(s < 0 ? -0.86 : 0.14), o(s < 0 ? -0.14 : 0.86), h(a), h(b), back, z(0.055, -1), P.door, 'flrtb')
-      for (let i = 1; i < 12; i++) p.box(o(-1 + i / 6, -0.008), o(-1 + i / 6, 0.008), h(0.78), T, back, z(0.06, -1), P.iron, 'flr')
-    }
   }
   const arcade = (p: Piece, fine: boolean) => {
     // Granite pillars and flat lintels, a deep walk behind; the fronts of its shops are painted on its wall (see facade.ts).
@@ -348,6 +337,7 @@ export function pieces() {
     ['entry', lined(entry)], ['board', [...three(board), three(board)[1]]], ['roller', [...three(roller), null]], ['blade', [...three(blade), null]], ['lamp', [...three(lamp), null]], ['note', [...three(note), null]], ['cable', [...three(cable), null]], ['canopy', [...three(canopy), null]],
     ...great.slice(0, turrets),
     ['shut', lined((p, q) => { shut(p, q); balcony(p, q, false, false) })], ['drape', [...three(drape), null]],
+    ['forged', lined(forged)], ['eared', lined((p, q) => { hole(p); window(p, q, q ? [0.33, 0.74] : [0.74]); eared(p, q); balcony(p, q, false, false) })],
     ...great.slice(turrets),
   ]
   return list

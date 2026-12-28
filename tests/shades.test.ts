@@ -37,7 +37,7 @@ describe('blinds of slats', () => {
     expect(list.length).toBeLessThan(40)
   })
   it('or straight down before the door, on balconies only and never under an awning', () => {
-    const balconies = new Map(cells(C.french, C.simple, C.wide, C.shutter).map(({ c }) => [key(c), c])), awnings = new Set(cells(C.toldo).map(({ c }) => key(c)))
+    const balconies = new Map(cells(C.french, C.eared, C.simple, C.wide, C.shutter).map(({ c }) => [key(c), c])), awnings = new Set(cells(C.toldo).map(({ c }) => key(c)))
     expect(hung.length).toBeGreaterThan(40)
     for (const { c } of hung) { expect(balconies.has(key(c)), key(c)).toBe(true); expect(awnings.has(key(c))).toBe(false); expect(c[10] === balconies.get(key(c))![10] || c[10] < 0.05).toBe(true) }
     const straight = hung.filter(({ c }) => c[10] < 0.05).length; expect(straight).toBeGreaterThan(5); expect(straight).toBeLessThan(hung.length * 0.6)
@@ -47,7 +47,7 @@ describe('blinds of slats', () => {
     expect(hung.some(({ c }) => pots.has(key(c)))).toBe(true); for (const { c } of over) expect(pots.has(key(c)), key(c)).toBe(false)
   })
   it('on some houses only, and not before every window there', () => {
-    const with_ = houses(hung), all = houses(cells(C.french, C.simple, C.wide, C.shutter))
+    const with_ = houses(hung), all = houses(cells(C.french, C.eared, C.simple, C.wide, C.shutter))
     expect(with_.size / all.size).toBeGreaterThan(0.15); expect(with_.size / all.size).toBeLessThan(0.55)
   })
 })

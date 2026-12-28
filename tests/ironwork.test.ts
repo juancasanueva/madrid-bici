@@ -3,7 +3,7 @@ import { C, P } from '../src/city/modules'
 import { ONLY } from '../src/city/piece'
 import { CELL_, put, reach, street } from './houses'
 
-const FRENCH = [C.french, C.simple, C.shutter]
+const FRENCH = [C.french, C.eared, C.simple, C.shutter]
 /** Where upright bars stand along an axis: middles of what is of iron, high and narrow. */
 const bars = (list: ReturnType<typeof put>, axis: number, on: (p: number[]) => boolean) => {
   const all = list.filter((t) => t.part === P.iron && t.at.every(on) && reach([t], 1)[1] - reach([t], 1)[0] > 0.5 && reach([t], axis)[1] - reach([t], axis)[0] < 0.04).map((t) => (reach([t], axis)[0] + reach([t], axis)[1]) / 2).sort((a, b) => a - b)
@@ -51,7 +51,7 @@ describe('balconies of ordinary houses', () => {
 })
 
 describe('what bears them', () => {
-  const cells = street().cells(C.french, C.simple, C.shutter, C.wide).map(({ c }) => c)
+  const cells = street().cells(C.french, C.eared, C.simple, C.shutter, C.wide).map(({ c }) => c)
   const plain = (c: Float32Array) => (c[14] & 8) > 0, floor = (c: Float32Array) => Math.round((c[1] - 604.4) / 3.4)
   it('scrolls carry the main floor of some houses, and nothing above it', () => {
     expect(cells.length).toBeGreaterThan(300)

@@ -11,6 +11,7 @@ import {
   storage, uint, varying, vec2, vec3, vec4, normalGeometry, positionGeometry, sign, type Node,
 } from '../look/tsl'
 import { BLOCK, H, W, WALL, type City } from './data'
+import { BRASS } from './doors'
 import { EXTRA, ORDERS, planOf, roofSigns } from './great'
 import { dice, noise, stones } from './ground'
 import { EDGE, GROUND, TIMES } from './habits'
@@ -166,7 +167,7 @@ export function buildFacades(city: City, light: Light) {
         inside.mulAssign(float(1).sub(glazed))
         const deep = select(kinds(C.closed), 0.1, max(cell2.y, select(round.greaterThan(0.5), DEEP, 0))), b = middle.add(slant.mul(deep)).toVar()
         const seen = inside.mul(step(abs(b.x), reach)).mul(step(0, b.y)).mul(step(b.y, tall)).toVar()
-        const paned = float(1).sub(select(kinds(C.door, C.shop, C.entry, C.arcade), 1, 0)), thin = step(blur, 0.14)
+        const paned = float(1).sub(select(kinds(C.door, C.forged, C.shop, C.entry, C.arcade), 1, 0)), thin = step(blur, 0.14)
         const share = max(fract(own.mul(13.7)).mul(1.9).sub(0.9), 0.04)
         If(inside.greaterThan(0.5), () => {
           // The sides of the hole, or its back.
@@ -183,7 +184,7 @@ export function buildFacades(city: City, light: Light) {
             }).ElseIf(paned.greaterThan(0.5), () => {
               const bars = max(step(half.sub(0.07), abs(b.x)).mul(float(1).sub(across)), max(step(abs(fract(b.x.div(cell.x).mul(3).add(0.5)).sub(0.5)), 0.03).mul(across), max(step(abs(b.x), 0.05).mul(float(1).sub(across)).mul(select(kinds(C.panel), 0, 1)), step(abs(b.y.sub(tall.mul(0.74))), 0.04).mul(float(1).sub(later))))).mul(thin)
               code.assign(select(b.y.greaterThan(tall.sub(share.mul(tall))), P.blind, select(bars.greaterThan(0.5), P.frame, P.glass)))
-            }).Else(() => { code.assign(select(kinds(C.door), P.door, select(isShop.mul(step(b.y, mix(0.09, 0.57, step(7.5, mod(cell3.z, 16))))).greaterThan(0.5), P.clad, select(isShop.mul(step(abs(abs(b.x).sub(half.mul(0.5))), half.mul(0.5).sub(0.05))).lessThan(0.5).and(isShop.greaterThan(0.5)), P.frame, P.shop)))) })
+            }).Else(() => { code.assign(select(kinds(C.door, C.forged), select(kinds(C.door), P.door, P.iron), select(isShop.mul(step(b.y, mix(0.09, 0.57, step(7.5, mod(cell3.z, 16))))).greaterThan(0.5), P.clad, select(isShop.mul(step(abs(abs(b.x).sub(half.mul(0.5))), half.mul(0.5).sub(0.05))).lessThan(0.5).and(isShop.greaterThan(0.5)), P.frame, P.shop)))) })
           })
           // What stands in the plane of the wall itself hides all that.
           const solid = step(7.5, mod(cell3.z, 16)), cutIn = select(kinds(C.loggia, C.attic), 1, 0)
@@ -317,7 +318,7 @@ export function buildFacades(city: City, light: Light) {
           // In walls of glass every pane has a room of its own.
           If(works.greaterThan(0.5), () => { const n = select(kinds(C.curtain), 2, 3), k = floor(middle.x.div(cell.x).add(0.5).mul(n)); mine.assign(fract(own.add(k.mul(0.381)))); wide.assign(cell.x.div(n)); q.x.assign(middle.x.sub(k.add(0.5).div(n).sub(0.5).mul(cell.x))) })
           If(works.greaterThan(0.5), () => { const g = office(q, mine, eye, tall, floor(positionWorld.y.div(cell.y))); colour.assign(g.colour); glow.assign(g.glow) })
-            .ElseIf(kinds(C.lobby), () => { colour.assign(vec3(0.012)); glow.assign(hall(walls, vec2(middle.x, middle.y), eye, style.seed)) })
+            .ElseIf(kinds(C.lobby, C.forged), () => { colour.assign(vec3(0.012)); glow.assign(hall(walls, vec2(middle.x, middle.y), eye, style.seed)) })
             .Else(() => { const g = pane(look, q, mine, eye, wide, blur); colour.assign(g.colour); glow.assign(g.glow) })
           rough.assign(0.05)
           // Old panes are never quite flat; new ones are, but each hangs its own way and bulges a little.
@@ -359,8 +360,13 @@ export function buildFacades(city: City, light: Light) {
           colour.assign(mix(colour, style.slats.rgb.mul(0.88), leaf).mul(float(1).sub(step(abs(middle.x), 0.009).mul(square).mul(0.75)))); slope.mulAssign(float(1).sub(leaf))
         }],
         [[P.door], () => {
-          const wood = mix(vec3(0.095, 0.05, 0.026), vec3(0.03, 0.055, 0.04), step(0.6, style.seed))
-          colour.assign(wood.mul(walls.grain(WALLS.wood, at.yx.div(1.4))).mul(noise(at.mul(vec2(26, 1.4))).mul(0.2).add(0.9))); rough.assign(0.36)
+          // Varnished, or painted nearly black, green or red; what one takes hold of is of brass.
+          const n = fract(style.seed.mul(TIMES.paint)).toVar(), painted = step(0.42, n), wood = mix(vec3(0.135, 0.071, 0.024), mix(vec3(0.017, 0.016, 0.016), mix(vec3(0.014, 0.04, 0.026), vec3(0.075, 0.014, 0.012), step(0.9, n)), step(0.68, n)), painted)
+          colour.assign(wood.mul(mix(walls.grain(WALLS.wood, at.yx.div(1.4)), vec3(1), painted.mul(0.8))).mul(noise(at.mul(vec2(26, 1.4))).mul(0.2).add(0.9)))
+          // Dust and scuffs where feet and rain reach.
+          colour.assign(mix(colour, vec3(0.16, 0.14, 0.12), smoothstep(0.7, 0, middle.y).mul(noise(at.mul(vec2(5, 3)))).mul(0.3))); rough.assign(0.36)
+          const brass = step(BRASS - 0.002, inCell.z.add(cell2.y))
+          colour.assign(mix(colour, vec3(0.62, 0.42, 0.16), brass)); metal.assign(brass); rough.assign(mix(rough, 0.28, brass))
         }],
         ...(stall ? [[[P.clad], () => {
           If(stall.front.lessThan(0.5), () => { colour.assign(style.trim.rgb.mul(noise(at.mul(vec2(3, 1))).mul(0.2).add(0.8))); rough.assign(0.6) }).Else(dressed)
@@ -499,7 +505,7 @@ export function buildFacades(city: City, light: Light) {
       const through = smoothstep(soft.negate(), soft, min(half.add(free).sub(abs(hit.x)), min(tall.sub(hit.y), hit.y.add(0.3))))
       const open = mix(1, through, step(0.02, sunk)).toVar()
       // Balconies and eaves throw theirs down the wall; near the rider the sharp shadows do that.
-      const away = smoothstep(38, 60, toEye.length()), reach = max(cell2.z.mul(select(kinds(C.wide, C.french, C.simple, C.shutter, C.shut, C.terrace), 1, 0)), 0)
+      const away = smoothstep(38, 60, toEye.length()), reach = max(cell2.z.mul(select(kinds(C.wide, C.french, C.eared, C.simple, C.shutter, C.shut, C.terrace), 1, 0)), 0)
       const over_ = mix(mix(select(reach.greaterThan(0.05), cell2.x.sub(0.1), 90), select(later.greaterThan(0.5), 90, -0.2), last), -0.1, under_), out_ = mix(mix(reach, mix(0.6, 0.36, great), last), 0.95, under_)
       const down = cell.y.add(over_).sub(inCell.y).div(max(ray.y, 0.05)), wide_ = select(kinds(C.wide, C.terrace), 9, half.add(0.28)).add(max(last, under_).mul(9))
       const shade = step(0, down).mul(smoothstep(soft.negate(), soft, out_.sub(facing.mul(down).add(sunk.negate())))).mul(step(abs(middle.x.add(ray.x.mul(down))), wide_)).mul(float(1).sub(low)).mul(away)
