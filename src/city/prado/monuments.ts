@@ -13,9 +13,9 @@ const GRANITE = lit(paint([0.13, 0.132, 0.132], 'stone', { rough: 0.82 })), MARB
 const SOUTHWARD = MUSEUM.turn - Math.PI / 2
 
 /** A rectangle about a place, half as wide and half as deep as told, against the clock from above. */
-const plan = (u: number, w: number, at = 0): Spot[] => [[-u, at + w], [u, at + w], [u, at - w], [-u, at - w]]
+export const plan = (u: number, w: number, at = 0): Spot[] => [[-u, at + w], [u, at + w], [u, at - w], [-u, at - w]]
 /** One storey of a pedestal: goes up along `form`, closed on top. */
-function tier(s: Shape, line: Spot[], form: readonly (readonly [number, number])[], what: Paint) { run(s, line, form, what); const [o, v] = form[form.length - 1]; lid(s, grown(line, o), v, what) }
+export function tier(s: Shape, line: Spot[], form: readonly (readonly [number, number])[], what: Paint) { run(s, line, form, what); const [o, v] = form[form.length - 1]; lid(s, grown(line, o), v, what) }
 
 /** Where each stands, which way the front of its pedestal looks and its figure, how far it reaches on the ground, how high its figure stands over it. */
 export const PAINTERS = {

@@ -129,7 +129,7 @@ export class Shape {
 }
 
 /** What the shader of the landmarks knows by number, see landmarks.ts; of what is turning, rough says when in the round it lights up. */
-export const STUFF = { plain: 0, blocks: 1, slate: 2, water: 3, brick: 4, stone: 5, glass: 6, tile: 8, cloth: 9, lamp: 10, turning: 11, mosaic: 12, setts: 13 } as const
+export const STUFF = { plain: 0, blocks: 1, slate: 2, water: 3, brick: 4, stone: 5, glass: 6, tile: 8, cloth: 9, lamp: 10, turning: 11, mosaic: 12, setts: 13, flint: 14 } as const
 /** Added where a thing stands free in a square: no lamps at its foot shine up at it, as they do at the great houses. */
 export const FREE = 32
 /** Added where lamps stand on a ledge high up a wall: instead of how rough it is, `feel` then tells how high over that ledge a place lies, less than nothing where they shine cold and white. */

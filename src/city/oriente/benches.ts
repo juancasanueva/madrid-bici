@@ -14,12 +14,12 @@ export const WOODEN: [number, number, number?][] = [[53, 10.5], [53.4, 0.3], [52
   [-40.8, 90.5, -Math.PI / 2], [-24, 100.5, 0], [-12.5, 90, 0], [-7.6, 103.6, Math.PI / 2], [6, 91.2, 0], [29.8, 111.5, Math.PI / 2]]
 export const STONES: Spot[] = [...[1, -1].flatMap((side) => [-49.2, -41, -33, -24.8, -16.8, 15.8, 23.6].map((u): Spot => [u, 12.1 * side])).filter(([u, w]) => !(u === 23.6 && w < 0)), [25.8, -5.1], [25.9, 4.7]]
 /** Half as long and deep, and how high one sits. */
-const LONG = 0.95, HIGH = 0.45, SLAB = { long: 1.3, deep: 0.42, high: 0.46 }
+export const LONG = 0.95, HIGH = 0.45, SLAB = { long: 1.3, deep: 0.42, high: 0.46 }
 
 const look = ([u, w, way]: [number, number, number?]) => way ?? Math.atan2(u, -w)
 const across = (u: number, w: number, turn: number, long: number) => fence([-1, 1].map((d): Spot => turned(ORIGIN, u + Math.cos(turn) * long * d, w + Math.sin(turn) * long * d)), 0.34)
 
-function wooden(s: Shape) {
+export function wooden(s: Shape) {
   for (let i = 0; i < 6; i++) s.box(-LONG, HIGH - 0.035, 0.22 - i * 0.078 - 0.03, LONG, HIGH, 0.22 - i * 0.078 + 0.03, WOOD)
   for (let i = 0; i < 5; i++) { const v = 0.55 + i * 0.075, w = -0.225 - i * 0.022; s.bar([-LONG, v, w], [LONG, v, w], 0.028, 0.06, WOOD, [0, 1, -0.28], true) }
   for (const u of [-LONG + 0.18, 0, LONG - 0.18]) {

@@ -113,7 +113,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
@@ -150,6 +150,16 @@ MASSES["prado"] = [
     ("opera", 6.8, prado(*rect(-106.5, -91, -27.1, -13.5))), ("opera", 3.4, prado(*rect(-106.5, -99, -39.2, -1.4))),
     ("opera", 6.1, prado((-51.6, -64.7), (62.4, -64.7), (62.4, -72.6), (24, -78.4), (-51.6, -85.6))),
 ]
+# The great hotel on the Plaza de Cánovas (src/city/canovas) about its yard with the glass dome, and the smaller one on the Plaza de la Lealtad (src/city/lealtad/hotel): up to the edge of the roof, and behind it the slate.
+GREAT = Polygon(streets.line(streets.ways[194167609])).buffer(0)
+MASSES["canovas"] = [("opera", 27.6, GREAT.buffer(-.75, join_style=2).difference(GREAT.buffer(-17, join_style=2))), ("opera", 32.6, GREAT.buffer(-4.6, join_style=2).difference(GREAT.buffer(-15, join_style=2))), ("opera", 9, GREAT.buffer(-16.9, join_style=2))]
+WHITEST = Polygon(streets.line(streets.ways[259583572])).buffer(0)
+LIGHTS = Polygon([(866.9, 299.6), (866.6, 286.6), (836.4, 287.3), (836.9, 300.1)])
+MASSES["lealtad"] = [("opera", 25.4, WHITEST.buffer(-.7, join_style=2).difference(LIGHTS)), ("opera", 28.6, WHITEST.buffer(-3.6, join_style=2).difference(LIGHTS.buffer(1.2, join_style=2))), ("opera", 7.6, LIGHTS)]
+# The church of San Jerónimo (src/city/jeronimos): porch, aisles, nave, transept, choir and towers; and the brick cube over the old cloister with the low house before it.
+MASSES["jeronimos"] = [("opera", 9.6, box(949.2, 401.6, 952.8, 413.4)), ("opera", 12.2, box(952.6, 396.2, 989, 418.8)), ("opera", 21.4, box(952.6, 401.6, 989, 413.5)), ("opera", 21.4, box(988.8, 397.9, 1000.6, 417.5)),
+                       ("opera", 19, Polygon([(1000.4, 401), (1004.9, 401.6), (1007.3, 403.9), (1007.2, 411.6), (1004.8, 413.9), (1000.4, 414.4)])), ("opera", 33.6, box(1001, 397.6, 1004.8, 401.3)), ("opera", 33.6, box(1000.9, 414.3, 1004.7, 417.4))]
+MASSES["claustro"] = [("opera", 19.4, box(951.6, 424, 988.4, 461.4)), ("opera", 7, Polygon([(941.6, 424.2), (941.6, 437), (944, 437), (944, 442), (951.7, 442), (951.7, 424.2)]))]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
         out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))

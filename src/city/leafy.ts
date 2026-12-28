@@ -20,10 +20,11 @@ const shaded = (paint: Paint, up: number, whole: number): Paint => ({ tone: pain
 /** The section of a hedge, from its left foot over the top to the right one: shares of half its width and of its height. */
 const SECTION = [[-0.93, 0], [-1, 0.45], [-0.99, 0.86], [-0.86, 0.985], [0, 1.01], [0.86, 0.985], [0.99, 0.86], [1, 0.45], [0.93, 0]] as const
 
-/** A hedge along a line on the map, cut square with its edges worn round; closed: it runs back into itself. */
-export function hedge(s: Shape, path: Spot[], low: number, wide: number, high: number, paint: Paint, { closed = false, step = 0.42 } = {}) {
+/** A hedge along a line on the map, cut square with its edges worn round; low: how high it stands, everywhere or at a place; closed: it runs back into itself. */
+export function hedge(s: Shape, path: Spot[], low: number | ((x: number, z: number) => number), wide: number, high: number, paint: Paint, { closed = false, step = 0.42 } = {}) {
   const line = divided(closed ? [...path, path[0]] : path, step), last = line.length - 1, n = SECTION.length, first = s.corners
   const ring = (i: number, pull: number, thin: number) => {
+    const foot = typeof low === 'number' ? low : low(...line[i])
     const a = line[i ? i - 1 : closed ? last - 1 : 0], b = line[i < last ? i + 1 : closed ? 1 : last], p = line[i], q = i ? line[i - 1] : a, r = i < last ? line[i + 1] : b
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l
     // At a corner the section is drawn out, or the hedge would grow thin there.
@@ -33,7 +34,7 @@ export function hedge(s: Shape, path: Spot[], low: number, wide: number, high: n
       // The line runs forward, its right is (-dz, dx).
       const off = (side * wide * more * thin) / 2, y = up * high * (thin < 1 ? 0.97 : 1), x = p[0] - dz * off + dx * pull, z = p[1] + dx * off + dz * pull, d = uneven(x, y, z) * Math.min(1, y * 5 + 0.2)
       const nx = -dz * nu + dx * pull * 9, nz = dx * nu + dz * pull * 9, long = Math.hypot(nx, ny, nz)
-      s.corner([x + -dz * nu * d, low + y + ny * d, z + dx * nu * d], [nx / long, ny / long, nz / long], shaded(paint, y, high))
+      s.corner([x + -dz * nu * d, foot + y + ny * d, z + dx * nu * d], [nx / long, ny / long, nz / long], shaded(paint, y, high))
     })
   }
   const steps: [number, number, number][] = closed ? [] : [[0, -0.07, 0.72]]

@@ -35,6 +35,8 @@ SIGHTS = [
     ("Congreso de los Diputados", 485, 197, 45, "1850", "Two bronze lions, cast from captured cannon, guard the steps."),
     ("Biblioteca Nacional", 1045, -617, 60, "1892", "A copy of every book printed in Spain is kept here."),
     ("Museo del Prado", 860, 490, 75, "1819", "Velázquez, Goya and Bosch under one roof."),
+    ("San Jerónimo el Real", 940, 402, 42, "1505", "The heirs to the crown were sworn in here for three hundred years; a king was married at its altar in 1906."),
+    ("Monumento a los Caídos por España", 816, 195.8, 36, "1840", "The flame burns where the French shot rebels of the second of May 1808."),
     ("Teatro Real", -700, -21, 50, "1850", "The opera house, opposite the royal palace."),
     ("Monumento a Cervantes", -848, -573, 40, "1929", "Don Quixote and Sancho Panza ride out in bronze."),
     ("Chocolatería San Ginés", -364, 144, 24, "1894", "Hot chocolate and churros, day and night."),
