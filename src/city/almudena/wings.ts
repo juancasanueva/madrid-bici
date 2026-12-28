@@ -14,12 +14,12 @@ const FRAME = paint([0.5, 0.5, 0.48], 'plain', { rough: 0.5 })
 /** The windows of the ground floor, the little ones over them, those of the upper floor: half as wide, foot and head; the band between, the cornice, the top of the parapet. */
 const ROWS = [[0.72, 2.2, 5.35], [0.6, 7.25, 8.15], [0.62, 10.6, 13.1]] as const, BAND = [9.45, 10.35] as const, EAVES = 14.3, CORNICE = 15.4, TOP = 16.9
 /** A side: its ends from left to right as one sees it from outside, its windows metres from the left end, blind ones without the little row; a wall down the slope; far: seen from the park. */
-export interface Side { left: Spot; right: Spot; windows: number[]; deep?: number; far?: boolean; niche?: number; saint?: 'king_a' | 'king_b' }
+export interface Side { left: Spot; right: Spot; windows: number[]; deep?: number; far?: boolean; niche?: number; saint?: 'peter' | 'paul' }
 const even = (long: number, n: number, from = 0, to = long) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n)
 /** The front stands in the land register in these places; the wings lie five metres behind the towers. */
 export const SIDES: Side[] = [
   { left: [54.9, 56.6], right: [19.45, 56.6], windows: even(35.45, 6, 4.2, 34.6) }, { left: [-19.45, 56.2], right: [-54.7, 56.2], windows: even(35.25, 6, 0.85, 31.1) },
-  { left: [66.8, 52], right: [54.9, 52], windows: [], niche: 5.95, saint: 'king_a' }, { left: [-54.7, 51.4], right: [-66.8, 51.4], windows: [], niche: 6.05, saint: 'king_b' },
+  { left: [66.8, 52], right: [54.9, 52], windows: [], niche: 5.95, saint: 'peter' }, { left: [-54.7, 51.4], right: [-66.8, 51.4], windows: [], niche: 6.05, saint: 'paul' },
   { left: [54.9, 52], right: [54.9, 56.6], windows: [] }, { left: [-54.7, 56.2], right: [-54.7, 51.4], windows: [] },
   { left: [66.8, 98.7], right: [66.8, 52], windows: even(46.7, 9) }, { left: [34, 98.7], right: [66.8, 98.7], windows: even(32.8, 6), far: true },
   { left: [-66.8, 51.4], right: [-66.8, 66.6], windows: even(15.2, 3), deep: 12, far: true }, { left: [-66.8, 66.6], right: [-54.7, 66.6], windows: even(12.1, 2), deep: 14, far: true }, { left: [-54.7, 65.7], right: [-21.4, 65.7], windows: even(33.3, 6), deep: 13, far: true },
@@ -62,7 +62,7 @@ function side(s: Shape, m: Side, seed: number) {
   if (m.deep) s.flat([[-0.3, -m.deep, 1], [l + 0.3, -m.deep, 1], [l + 0.14, -0.4, 0.14], [-0.14, -0.4, 0.14]], GREY)
 }
 /** The head of a pavilion: a saint of bronze in a tall niche, over him a great scene in white stone, a gable with a shield between scrolls. */
-function head(s: Shape, c: number, saint: 'king_a' | 'king_b', l: number) {
+function head(s: Shape, c: number, saint: 'peter' | 'paul', l: number) {
   const r = 1.12, foot = 2.1, from = 5.35, n = small ? 8 : 14, m = n / 2, deep = 1.05, at = (t: number, q: number): Spot => [c + Math.cos(t * Math.PI) * q, from + Math.sin(t * Math.PI) * q]
   // Between the courses and the round of the niche, and the niche itself.
   for (const e of [-1, 1]) { const [a, b] = [c + e * 1.32, c + e * r].sort((p, q) => p - q); quad(s, a, b, 2, from, 0) }
@@ -72,7 +72,7 @@ function head(s: Shape, c: number, saint: 'king_a' | 'king_b', l: number) {
   for (let i = 0; i < n; i++) { s.flat([bow(i / n, foot), bow((i + 1) / n, foot), bow((i + 1) / n, from), bow(i / n, from)], SHADOW); for (let j = 0; j < m; j++) { const p = (x: number, y: number): P3 => { const a = (y * Math.PI) / 2, q = Math.cos(a); return [c - Math.cos(x * Math.PI) * r * q, from + Math.sin(a) * r, -Math.sin(x * Math.PI) * deep * q] }; s.flat([p(i / n, j / m), p((i + 1) / n, j / m), p((i + 1) / n, (j + 1) / m), p(i / n, (j + 1) / m)], SHADOW) } }
   s.flat([...along(n, (t): P3 => bow(t, foot))].reverse(), PALE)
   ring(s, c, r, from, 0.28, 0, 0.14, PALE, n); for (const e of [-1, 1]) s.box(Math.min(c + e * r, c + e * (r + 0.28)), foot - 0.1, 0, Math.max(c + e * r, c + e * (r + 0.28)), from, 0.14, PALE, 'k')
-  s.box(c - r - 0.5, foot - 0.35, 0, c + r + 0.5, foot, 0.42, PALE, 'k').box(c - 0.7, foot, -0.6, c + 0.7, foot + 0.4, 0.3, PALE, 'b'); cast.put(s, saint, c, foot + 0.4, -0.15, 1.12)
+  s.box(c - r - 0.5, foot - 0.35, 0, c + r + 0.5, foot, 0.42, PALE, 'k').box(c - 0.7, foot, -0.6, c + 0.7, foot + 0.4, 0.3, PALE, 'b'); cast.put(s, saint, c, foot + 0.5, -0.15, 1.78)
   // The scene.
   const o = [c - 4.1, c + 4.1, 9.75, 13.9]
   quad(s, 0, o[0], BAND[1], EAVES, 0); quad(s, o[1], l, BAND[1], EAVES, 0); quad(s, o[0], o[1], o[2], o[3], 0.02, PALE); quad(s, o[0], o[1], o[3], EAVES, 0); framed(s, o, 0, 0.26, 0.16, PALE, 0.26)

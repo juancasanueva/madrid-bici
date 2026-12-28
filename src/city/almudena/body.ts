@@ -172,4 +172,4 @@ function hip(s: Shape, u: number, w0: number, w1: number, half: number) {
   s.flat([[u + half, v, w1], [u + half, v, w0], a, b], SLATE).flat([[u - half, v, w0], [u - half, v, w1], b, a], SLATE).flat([[u - half, v, w1], [u + half, v, w1], b], SLATE).flat([[u + half, v, w0], [u - half, v, w0], a], SLATE)
 }
 /** The saints and scenes of the body are carved when its parts are built. */
-export const angel = (s: Shape) => { here(s, 17.6, 62.6, FLOOR, Math.PI); s.box(-0.8, SKIRT, -0.8, 0.8, 18.6, 0.8, WARM, 'b').box(-1, 18.6, -1, 1, 19.1, 1, WARMER); carved.put(s, 'muse_a', 0, 19.1, 0, 1.7) }
+export const angel = (s: Shape) => { here(s, 17.6, 62.6, FLOOR, Math.PI); s.box(-0.8, SKIRT, -0.8, 0.8, 18.6, 0.8, WARM, 'b').box(-1, 18.6, -1, 1, 19.1, 1, WARMER); carved.put(s, 'angel', 0, 19.2, 0, 1.6) }

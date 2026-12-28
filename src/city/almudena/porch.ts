@@ -93,7 +93,7 @@ function upper(s: Shape) {
   pierced(s, LEDGE, 23.5, w, niches, 0.62, 19.6, 22.05, window); quad(s, -SIDE, SIDE, 23.5, HEAD + 0.2, w)
   reveal(s, window, w, 0.35, PALE); stained(s, window, w - 0.3, 0.62, 3, 4); framed(s, window, w, 0.42, 0.14, PALE); edged(s, -1.75, 1.75, w, [[0.14, 22.92], [0.2, 23], [0.42, 23.18], [0.46, 23.32], [0, 23.42]], PALE)
   edged(s, -SIDE, SIDE, w, strip(23.5, 23.78, 0.14), PALE)
-  for (const [i, c] of niches.entries()) { niche(s, c, 0.62, 19.6, 22.05, w, 0.62); carved.put(s, (['seated_a', 'king_f', 'king_d', 'seated_c'] as const)[i], c, 19.72, w - 0.16, i % 3 ? 0.8 : 0.86); s.box(c - 0.8, 19.42, w, c + 0.8, 19.6, w + 0.24, PALE, 'k') }
+  for (const [i, c] of niches.entries()) { niche(s, c, 0.62, 19.6, 22.05, w, 0.62); carved.put(s, i % 2 ? 'john' : 'scribe', c, 19.68, w - 0.14, 1.3 + 0.04 * i); s.box(c - 0.8, 19.42, w, c + 0.8, 19.6, w + 0.24, PALE, 'k') }
   // White scenes over the niches, and over the window one with a round head.
   for (const [i, c] of [-8.55, -4.4, 4.4, 8.55].entries()) { const o = [c - 1.3, c + 1.3, 24.15, 26]; framed(s, o, w, 0.12, 0.1, PALE); quad(s, o[0], o[1], o[2], o[3], w + 0.03, PALE); for (const e of [-1, 1]) carved.put(s, i % 2 === (e + 1) / 2 ? 'relief_a' : 'relief_b', c + e * 0.62, 24.3, w + 0.05, 0.78) }
   ring(s, 0, 1.3, 24.95, 0.16, w, 0.14, PALE, small ? 10 : 18, 1.15); s.flat([[-1.3, 23.78, w + 0.04], [1.3, 23.78, w + 0.04], [1.3, 24.95, w + 0.04], ...along(12, (t): P3 => [Math.cos(t * Math.PI) * 1.3, 24.95 + Math.sin(t * Math.PI) * 1.15, w + 0.04])], PALE); carved.put(s, 'seated_b', 0, 24.35, w + 0.05, 0.72)
@@ -135,8 +135,8 @@ function gable(s: Shape) {
   for (const e of [-1, 1]) ball(e * 2.55, y + 0.05, 0.4)
   ball(0, y + 2.75, 0.42)
   // She stands on a block, a ring of stars of bronze about her head.
-  s.box(-1, foot, back + 0.1, 1, foot + 0.55, front - 0.05, PALE, 'b'); carved.put(s, 'muse_c', 0, foot + 0.8, (front + back) / 2, 1.95)
-  const c = foot + 0.8 + 3.45, z = (front + back) / 2 - 0.1; s.tube(along(20, (t): P3 => [Math.cos(t * Math.PI * 2) * 0.72, c + Math.sin(t * Math.PI * 2) * 0.72, z]), 0.035, GOLD, 5)
+  s.box(-1, foot, back + 0.1, 1, foot + 0.55, front - 0.05, PALE, 'b'); carved.put(s, 'virgin', 0, foot + 0.68, (front + back) / 2, 2.15)
+  const c = foot + 0.68 + 3.75, z = (front + back) / 2 - 0.1; s.tube(along(20, (t): P3 => [Math.cos(t * Math.PI * 2) * 0.72, c + Math.sin(t * Math.PI * 2) * 0.72, z]), 0.035, GOLD, 5)
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; s.lathe([[0, -0.1], [0.08, 0], [0, 0.1]].map(([q, v]) => [q, c + Math.sin(a) * 0.72 + v] as const), 5, GOLD, Math.cos(a) * 0.72, z) }
 }
 
@@ -148,5 +148,5 @@ export function porch(s: Shape) {
   // The beams over both rows of columns run between the towers.
   const at = EDGE - 0.62, line: [number, number] = [-SIDE, SIDE]
   beam(s, line, FIRST + 0.1, LEDGE, 0.75, at + 0.62); beam(s, line, HEAD + 0.05, CROWN, 0.75, at + 0.5)
-  for (const [i, u] of [-10.4, -6.4, 6.4, 10.4].entries()) carved.put(s, (['muse_a', 'king_e', 'muse_b', 'muse_d'] as const)[i], u, PARAPET + 0.1, LINE + 0.05, i === 1 ? 1.16 : 1.66)
+  for (const [i, u] of [-10.4, -6.4, 6.4, 10.4].entries()) carved.put(s, (['isidro', 'cabeza', 'teresa', 'king_a'] as const)[i], u, PARAPET + 0.2, LINE + 0.05, i === 3 ? 1.4 : 2.1)
 }

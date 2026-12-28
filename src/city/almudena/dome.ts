@@ -10,6 +10,8 @@ import { arched, cell, CROSS, facade, finial, hoop, type Opening } from './body'
 import { cast, DARK, FLOOR, GOLD, IRON, LEAD, PALE, quad, SLATE, WARMER } from './plan'
 import { ball, cross } from './towers'
 
+/** The twelve on the balustrade, from Peter with his keys on. */
+const APOSTLES = ['peter', 'john', 'james', 'scribe', 'paul', 'john', 'james', 'scribe', 'john', 'james', 'paul', 'scribe'] as const
 /** The cornice of the square and the rail on it; the foot of the drum, its cornice; the foot of the dome and of the lantern, how wide both are; the lantern's cornice, its ball, the point of the cross. */
 export const LEVEL = 36.1, RAIL = 37.4, CORNICE = 44, DOME = 46.4, NECK = 56.6, HEAD = 62.6, BALL = 69.7, POINT = 74.8
 /** The eight corners of the drum, from the middle: four broad sides, four narrow ones. */
@@ -34,7 +36,7 @@ function square(s: Shape) {
   for (const [i, [u, w]] of corners.entries()) {
     const [p, q] = corners[(i + 1) % 4], l = facade(s, [u, m + w], [p, m + q]), z = -0.42, stops = [0.42, 9.1, l - 9.1, l - 0.42]
     for (const [k, c] of stops.entries()) { if (k < 3) s.box(c - 0.5, LEVEL, z - 0.5, c + 0.5, RAIL + 0.35, z + 0.5, PALE, 'b').box(c - 0.6, RAIL + 0.35, z - 0.6, c + 0.6, RAIL + 0.55, z + 0.6, PALE); if (k < 3) { const [a, b] = [c + 0.5, stops[k + 1] - 0.5], n = 2, step = (b - a) / n; for (let j = 0; j < n; j++) { balusters(s, a + j * step + (j ? 0.22 : 0), a + (j + 1) * step - (j + 1 < n ? 0.22 : 0), LEVEL, z, RAIL - LEVEL, PALE, small ? 0.75 : 0.5); if (j) s.box(a + j * step - 0.22, LEVEL, z - 0.22, a + j * step + 0.22, RAIL, z + 0.22, PALE, 'b') } } }
-    for (const [k, c] of stops.slice(0, 3).entries()) cast.put(s, (['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_f'] as const)[(i * 3 + k) % 6], c, RAIL + 0.55, z, 0.98)
+    for (const [k, c] of stops.slice(0, 3).entries()) cast.put(s, APOSTLES[i * 3 + k], c, RAIL + 0.63, z, 1.5)
   }
 }
 

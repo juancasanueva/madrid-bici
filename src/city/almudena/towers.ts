@@ -31,7 +31,7 @@ function base(s: Shape, k: number, inner: number) {
   for (const e of [-1, 1]) { const [a, b] = [e * h, e * (h - p)].sort((x, y) => x - y); quad(s, a, b, 1.5, FIRST - 0.75, 0); s.box(a, 1.5, w, b, FIRST - 0.7, 0, GREY, e < 0 ? 'lftbk' : 'rftbk'); edged(s, a - (e < 0 ? 0.1 : 0), b + (e > 0 ? 0.1 : 0), 0, [[0, FIRST - 0.75], [0.12, FIRST - 0.7], [0.14, FIRST - 0.4], [0.24, FIRST - 0.25], [0.24, FIRST], [0, FIRST]], PALE); quad(s, a, b, FIRST - 0.75, FIRST + 0.2, 0, PLAIN) }
   const u = h - p
   rusticated(s, -u, u, 1.5, 10.2, w); quad(s, -u, u, 10.2, FIRST + 0.2, w, PALE)
-  s.box(-u, 3.3, w, u, 4.05, w + 0.42, PALE, 'klr').box(-0.75, 4.05, w, 0.75, 4.35, w + 0.5, PALE, 'k'); carved.put(s, 'victory_a', 0.35, 4.35, w + 0.12, 1.05)
+  s.box(-u, 3.3, w, u, 4.05, w + 0.42, PALE, 'klr').box(-0.75, 4.05, w, 0.75, 4.35, w + 0.5, PALE, 'k'); carved.put(s, 'angel', 0, 4.45, w + 0.5, 2.25)
   s.box(-u, 9.85, w, u, 10.25, w + 0.24, PALE, 'klr'); carved.put(s, 'royal', 0, 10.45, w + 0.06, 0.74)
   for (const [i, e] of [-1, 1].entries()) carved.put(s, i ? 'genius_b' : 'genius_a', e * 1.42, 10.5, w - 0.02, 0.92)
   for (const e of [-1, 1]) s.box(e * 1.55 - 0.22, 8.4, w, e * 1.55 + 0.22, 8.75, w + 0.3, DARK, 'k')
