@@ -2,6 +2,8 @@
 import { paint, type P3, type Paint, type Shape } from '../../shape'
 import { fence, type Spot, type Thing } from '../../thing'
 import { at } from '../places'
+import { own } from '../../espana/houses/plan'
+import { banded, below, footing } from './hall'
 import { arch, balusters, bow, CARVED, column, DARK, DEEP, entablature, EVEN, face, FIRST, FRAME, framed, glazed, GRANITE, grille, IRON, ledge, LIVELY, moulding, PALE, pane, plain, reveal, ring, SECOND, SMOOTH, strip, TERRACE, walls, type Wall } from './plan'
 
 /** The corners of the land register, from left to right as seen from the garden: the arches below, and the wall over them. */
@@ -18,6 +20,16 @@ const lower = walls([[85.6, -17.6], ...bow(...LOW, SAG, [0, ...BELOW, LONG.low])
 /** At both sides the wall goes on for two bays, until the wings begin. */
 const upper = walls([[97.55, -19.3], [96, -20.2], ...bow(...HIGH, SAG, [0, ...ABOVE, LONG.high]), [97.5, 20.1], [98.4, 18.9]].slice(1, -1) as Spot[])
 
+/** Behind the arcade the ground floor goes on along both sides, then a short wall back to that of the wings. */
+const FLANKS = [walls([[97.55, -19.3], [96, -20.2], HIGH[0]]), walls([HIGH[1], [97.5, 20.1], [98.4, 18.9]])]
+function flanks(s: Shape, y: number, ground: (x: number, z: number) => number) {
+  FLANKS.flat().forEach((wall, i) => {
+    const { long, l, r } = wall, foot = footing(wall, y, ground)
+    face(s, wall, y); banded(s, wall, foot)
+    if (long > 3) for (const k of [0, 1]) below(s, (long * k) / 2, long / 2, foot, own(1850 + i, k), TERRACE)
+    else { plain(s, 0, long, foot, TERRACE, [], GRANITE); plain(s, 0, long, TERRACE, 17, [], SMOOTH); moulding(s, 0, long, entablature(16.95, FIRST, 0.78), PALE, l, r) }
+  })
+}
 /** One arch with its gate: the pane of milky glass in the round, dark panes below, bars of iron before them, open or shut. */
 function gate(s: Shape, wall: Wall, k: number, foot: number) {
   const { long } = wall, c = long / 2, { r, from, beam, deep } = ARCH
@@ -223,5 +235,5 @@ const feet = lower.slice(2, -1).map((w) => w.left)
 export const operaFront: Thing = {
   name: 'opera front', holes: [], lamps: [], room: [],
   posts: feet.flatMap(([u, w]) => { const [x, z] = at(u - 0.3, w); return fence([[x, z]], 0.75) }),
-  build(s, ground) { const y = ground(...at(78, 0)); arcade(s, y); body(s, y); flags(s, y); s.stand(0, 0, 0) },
+  build(s, ground) { const y = ground(...at(78, 0)); arcade(s, y); flanks(s, y, ground); body(s, y); flags(s, y); s.stand(0, 0, 0) },
 }

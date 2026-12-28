@@ -1,0 +1,27 @@
+# The hotels, the memorial and the church of the Paseo del Prado
+
+Objective: finish the Paseo del Prado with the two grand old hotels, the war memorial in its garden and the church behind the museum, after photographs, and close the opening in the side wall of the opera house. Branch `feat/paseo-del-prado-2` from `main` (`fec3e20`). Delivery: single-pr, one pull request for the round.
+Tests: `npx vitest run`, `npm run check`, `npm run build`; pictures with `tools/shot.mjs` against the dev server on port 5217; memory with `tools/weigh.mjs`.
+Places come from `data/raw/osm.json`, the land register and the picture from the air (PNOA), shapes from photographs (only looked at, nothing copied into the game).
+
+## Specs
+
+- S1 "the two grand old hotels": the great hotel on the Plaza de Cánovas del Castillo (1912), white, with its three round corners under small domes, and the smaller one on the Plaza de la Lealtad (1910), with its two round towers under slate, its slate roof and its garden terrace.
+- S2 "the war memorial with its obelisk": the monument in the Plaza de la Lealtad (1840): steps, the sarcophagus, the pedestal with its four statues, the obelisk, the flame; its round garden with railings, lawns, cypresses and paths.
+- S3 "the church of San Jerónimo behind the museum": the front with its portal and two towers, the nave with its buttresses, the choir, the great stairs down to the street; the brick cube over the old cloister that stands beside it.
+- S4 "close that opening in the opera house wall": no opening in the side wall of the opera house through which one looks into the empty building from the Plaza de Oriente.
+- S5 Assumptions, from standing rules: no real trademarks (the hotels carry no names); openly licensed sources only, credited; nobody rides or walks through walls, railings or beds; 60 pictures a second on the PC where it is so today; phones stay within the memory they have (about 920 MB at the peak) and get a lighter version where needed; houses hide only what cannot be seen; the light is baked anew; pictures and README.
+
+## Tasks
+
+- [ ] T1 (S4) The opening in the opera house. Inline.
+- [ ] T2 (S1, S2, S3, S5) The floor and the masses in the city data: hotels, terrace, garden of the memorial, church, stairs, cloister. Inline.
+- [ ] T3 (S2, S5) The memorial and its garden. Inline.
+- [ ] T4 (S1, S5) The smaller hotel with its terrace. Inline.
+- [ ] T5 (S1, S5) The great hotel. Inline.
+- [ ] T6 (S3, S5) The church, its stairs and the cloister. Inline.
+- [ ] T7 (S5) Light, people, pace, memory, comparison with photographs, README. Inline.
+
+## Log
+
+- L1 2026-12-28, the user: "yes". It accepted this proposal: "Next I'd finish the Paseo del Prado: the two grand old hotels, the war memorial with its obelisk, and the church of San Jerónimo behind the museum. They stand right around what we just built, so the whole stretch would feel complete. I'd close that opening in the opera house wall in the same round."

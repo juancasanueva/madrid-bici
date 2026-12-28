@@ -18,23 +18,24 @@ const TILES = paint([0.4, 0.4, 0.385], 'plain', { rough: 0.9 }), FLAT = paint([0
 function window_(s: Shape, hole: number[], own: number, wide: number, sill = 0.16, rows = [0.66]) { reveal(s, hole, 0, 0.34, DEEP); glazed(s, hole, -0.34, own, 2, rows, 0.045); framed(s, hole, 0, wide, 0.07, PALE, sill) }
 const lower = (low: number) => [[low, 0.14], [0.75, 0.14], [0.9, 0.05], [0.92, 0]].map(([v, w]) => [w, v] as const)
 
-/** One bay of a long wall: a low window in granite, a square one over it, a tall one with a balcony, a small one under the cornice. */
-function bay(s: Shape, u: number, wide: number, foot: number, r: ReturnType<typeof dice>) {
-  const c = u + wide / 2, a = [c - 0.62, c + 0.62, 1.75, 4.05], b = [c - 0.62, c + 0.62, 5.95, 7.7], d = [c - 0.68, c + 0.68, 9.75, 13], e = [c - 0.62, c + 0.62, 14.7, 16.3]
-  plain(s, u, u + wide, foot, 8.4, [a, b], GRANITE); plain(s, u, u + wide, 8.4, 17, [d, e], SMOOTH)
-  window_(s, a, DARK, 0.14); window_(s, b, r.next(), 0.14); window_(s, d, r.next(), 0.24, 0, [0.38, 0.72]); window_(s, e, r.next(), 0.2)
+/** The foot of a bay: a barred window in granite, a square one over it. */
+export function below(s: Shape, u: number, wide: number, foot: number, own: number, top = 8.4) {
+  const c = u + wide / 2, a = [c - 0.62, c + 0.62, 1.75, 4.05], b = [c - 0.62, c + 0.62, 5.95, 7.7]
+  plain(s, u, u + wide, foot, top, [a, b], GRANITE); window_(s, a, DARK, 0.14); window_(s, b, own, 0.14)
   for (let i = 1; i < 6; i++) { const x = a[0] + (i * 1.24) / 6; s.box(x - 0.013, a[2], -0.06, x + 0.013, a[3], -0.034, BARS, 'tbk') }
+}
+/** One bay of a long wall: over its foot a tall window with a balcony, a small one under the cornice. */
+function bay(s: Shape, u: number, wide: number, foot: number, r: ReturnType<typeof dice>) {
+  const c = u + wide / 2, d = [c - 0.68, c + 0.68, 9.75, 13], e = [c - 0.62, c + 0.62, 14.7, 16.3]
+  below(s, u, wide, foot, r.next()); plain(s, u, u + wide, 8.4, 17, [d, e], SMOOTH); window_(s, d, r.next(), 0.24, 0, [0.38, 0.72]); window_(s, e, r.next(), 0.2)
   s.box(d[0] - 0.42, 13.42, 0, d[1] + 0.42, 13.62, 0.4, PALE, 'k').box(d[0] - 0.4, 9.12, 0, d[1] + 0.4, 9.32, 0.62, PALE, 'k')
   grille(s, d[0] - 0.36, d[1] + 0.36, 9.32, 10.28, 0.56, 0.13)
 }
 const BARS = paint([0.02, 0.022, 0.022], 'plain', { rough: 0.5, metal: 0.25 })
-/** Base, bands and cornice of a wall of the hull. */
-function bands(s: Shape, { long, l, r }: Wall, foot: number) {
-  moulding(s, 0, long, lower(foot), EVEN, l, r); moulding(s, 0, long, strip(4.85, 5.1, 0.1), EVEN, l, r); moulding(s, 0, long, strip(8.4, 9.1, 0.3), EVEN, l, r)
-  moulding(s, 0, long, entablature(17, FIRST, 0.8), PALE, l, r)
-}
+/** The base and the bands of the ground floor. */
+export function banded(s: Shape, { long, l, r }: Wall, foot: number) { for (const form of [lower(foot), strip(4.85, 5.1, 0.1), strip(8.4, 9.1, 0.3)]) moulding(s, 0, long, form, EVEN, l, r) }
 /** Lowest ground before a wall, seen from its floor. */
-const footing = (w: Wall, y: number, ground: (x: number, z: number) => number) => Math.min(...[0, 0.5, 1].map((t) => { const [x, z] = at(w.left[0] + (w.right[0] - w.left[0]) * t, w.left[1] + (w.right[1] - w.left[1]) * t), k = 1.5; return ground(x - Math.sin(w.turn) * k, z + Math.cos(w.turn) * k) })) - y - 0.6
+export const footing = (w: Wall, y: number, ground: (x: number, z: number) => number) => Math.min(...[0, 0.5, 1].map((t) => { const [x, z] = at(w.left[0] + (w.right[0] - w.left[0]) * t, w.left[1] + (w.right[1] - w.left[1]) * t), k = 1.5; return ground(x - Math.sin(w.turn) * k, z + Math.cos(w.turn) * k) })) - y - 0.6
 
 /** The gallery over a wall: slender columns before dark glass, plain white at both ends. */
 function gallery(s: Shape, wall: Wall, blank: number, gap: number, r: ReturnType<typeof dice>) {
@@ -109,7 +110,7 @@ function hull(s: Shape, y: number, ground: (x: number, z: number) => number) {
     const skip = short ? 9.4 : 0, from = i === 1 ? skip : 0, to = wall.long - (i === 5 ? skip : 0)
     if (i === EAST) east(s, wall, foot)
     else { const n = Math.round((to - from) / 4.5); for (let k = 0; k < n; k++) bay(s, from + ((to - from) * k) / n, (to - from) / n, foot, r) }
-    bands(s, wall, foot)
+    banded(s, wall, foot); moulding(s, 0, wall.long, entablature(17, FIRST, 0.8), PALE, wall.l, wall.r)
     // What the cornice carries, up to the gallery.
     moulding(s, 0, wall.long, [[0.05, FIRST], [0.05, GALLERY - 0.1], [0.12, GALLERY - 0.08], [0.12, GALLERY + 0.02], [-1.2, GALLERY + 0.04]], WHITE, wall.l, wall.r)
     const up = over[i], first = s.corners

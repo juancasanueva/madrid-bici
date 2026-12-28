@@ -45,6 +45,24 @@ describe('the opera', () => {
       expect(low).toBeGreaterThan(y - 4)
     }
   })
+  it('is closed on both sides, from the arcade to the wings and from the pavement up: nobody looks into the empty house', () => {
+    const y = pavement(...at(78, 0)), tris: (readonly [number, number, number])[][] = []
+    for (const s of [built(operaFront, pavement), built(operaHall, pavement)]) { const c = corners(s); for (let i = 0; i < s.idx.length; i += 3) { const t = [c[s.idx[i]], c[s.idx[i + 1]], c[s.idx[i + 2]]]; if (Math.max(...t.map((p) => p[0])) > 80 && Math.min(...t.map((p) => p[0])) < 104) tris.push(t) } }
+    /** How far from the middle line one looking straight at the wall meets something first. */
+    const met = (side: number, u: number, v: number) => {
+      let far = 0
+      for (const [a, b, c] of tris) {
+        const area = (p: readonly number[], q: readonly number[], x: number, z: number) => (q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0]), d = area(a, b, c[0], c[1])
+        if (Math.abs(d) < 1e-6) continue
+        const [k, l, m] = [area(b, c, u, v) / d, area(c, a, u, v) / d, area(a, b, u, v) / d]
+        if (k >= -1e-6 && l >= -1e-6 && m >= -1e-6) far = Math.max(far, side * (k * a[2] + l * b[2] + m * c[2]))
+      }
+      return far
+    }
+    const open: string[] = []
+    for (const side of [-1, 1]) for (let u = 81.6; u < 103; u += 0.41) for (let v = y - 0.3; v < y + (u < 87.6 ? TERRACE - 0.2 : 18); v += 0.63) if (met(side, u, v) < 14.5) open.push(`${side < 0 ? 'north' : 'south'} ${u.toFixed(1)} ${(v - y).toFixed(1)}`)
+    expect(open).toEqual([])
+  })
   it('is a wall to those who walk and ride', () => {
     for (const [u, w] of [[84, 0], [92, -17], [92, 17], [120, -20], [120, 20], [185, 0], [150, 30]]) expect(wall(...at(u, w)), `${u}, ${w}`).toBeLessThan(0)
     for (const [u, w] of [[77.5, 0], [77.5, 12]]) expect(wall(...at(u, w)), `${u}, ${w}`).toBeGreaterThan(1)
