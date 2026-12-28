@@ -19,6 +19,9 @@ const mix = (a: Spot, b: Spot, t: number): Spot => [a[0] + (b[0] - a[0]) * t, a[
 export function rim(s: Shape, outer: Spot[], inner: Spot[], top: number, out: number, inn: number, r: Dice, { long = 1.7, closed = false, bevel = 0.02, of = GRANITE } = {}) {
   const n = closed ? outer.length : outer.length - 1
   for (let i = 0; i < n; i++) {
+    const m = mix(outer[i], inner[i], 0.5), q = mix(outer[(i + 1) % outer.length], inner[(i + 1) % outer.length], 0.5), low = Math.min(out, inn)
+    // Mortar within, or light shines through the joints.
+    s.flat([[m[0], low, m[1]], [q[0], low, q[1]], [q[0], top - bevel - 0.012, q[1]], [m[0], top - bevel - 0.012, m[1]]], WET, true)
     const j = (i + 1) % outer.length, many = Math.max(1, Math.round(length(outer[i], outer[j]) / long / (small ? 2 : 1))), gap = 0.004 / many
     for (let k = 0; k < many; k++) {
       const f = k / many + (many > 1 ? gap : 0), g = (k + 1) / many - (many > 1 ? gap : 0), a = mix(outer[i], outer[j], f), b = mix(outer[i], outer[j], g), c = mix(inner[i], inner[j], f), d = mix(inner[i], inner[j], g), what = grey(r, of), y = top + r.range(-0.006, 0.006)
@@ -55,8 +58,8 @@ export function step(s: Shape, u0: number, u1: number, w: number, deep: number, 
   for (let k = 0; k < many; k++) { const a = u0 + ((u1 - u0) * k) / many + 0.002, b = u0 + ((u1 - u0) * (k + 1)) / many - 0.002; s.box(a, y - rise - 0.03, w - deep, b, y, w, grey(r), k ? (k + 1 < many ? 'lrkb' : 'lkb') : many > 1 ? 'rkb' : 'kb') }
 }
 
-/** The edge of the causeway over the water, against the clock: from the terrace out along the south side, round and back; and half a metre in from it. */
-const BANK: Spot[] = [CAUSEWAY[1], CAUSEWAY[2], CAUSEWAY[3], CAUSEWAY[4]], BANKED: Spot[] = [[-6.09, 9.3], [-7.39, 62.35], [7.84, 62.6], [6.42, 9.4]]
+/** The edge of the causeway over the water, against the clock: from the terrace out along the south side, round and back, both ends under the rim of the pool; and half a metre in from it. */
+const BANK: Spot[] = [[-6.54, 9.2], CAUSEWAY[2], CAUSEWAY[3], [6.87, 9.2]], BANKED: Spot[] = [[-6.09, 9.2], [-7.39, 62.35], [7.84, 62.6], [6.42, 9.2]]
 /** Along the terrace, its outside to the right. */
 const WALL: Spot[] = [TERRACE[4], TERRACE[5], TERRACE[6], TERRACE[7], TERRACE[0], TERRACE[1]]
 /** The end of the pool towards the way in, both sides of the causeway. */

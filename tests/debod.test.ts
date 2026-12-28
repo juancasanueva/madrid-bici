@@ -130,6 +130,12 @@ describe('the rims of the pools and the steps', () => {
     const edge = all.filter(([u, w]) => Math.abs(w - 78) < 0.7 && Math.abs(u) < 15); expect(edge.length).toBeGreaterThan(20); expect(span(edge, 2)[1]).toBeCloseTo(HIGH.rim, 1)
     for (let k = 0; k < RISE.steps; k++) { const run = (RISE.foot - RISE.top) / RISE.steps, y = HIGH.causeway + ((k + 1) * (HIGH.terrace - HIGH.causeway)) / RISE.steps; expect(all.some(([u, w, v]) => Math.abs(u) < 6 && Math.abs(w - RISE.foot + k * run) < 0.02 && Math.abs(v - y) < 0.02), `${k}`).toBe(true) }
   })
+  it('let no light through the joints between their blocks', () => {
+    // Between their two faces a wall of mortar runs without a gap, along the outer end of the pool.
+    const mid = all.filter(([u, w]) => Math.abs(w - 78.1) < 0.15 && Math.abs(u) < 25), wall: number[][] = []
+    for (let i = 0; i < s.idx.length; i += 3) { const t = [0, 1, 2].map((k) => all[s.idx[i + k]]); if (t.every((p) => mid.includes(p)) && span(t, 2)[1] > HIGH.rim - 0.12) wall.push(span(t, 0)) }
+    for (let u = -12; u < 12; u += 0.25) expect(wall.some(([a, b]) => u >= a && u <= b), `${u}`).toBe(true)
+  })
   it('are sat on, the feet on the square', () => {
     const seats = by('pools and terrace of the temple').seats!(pavement); expect(seats.length).toBeGreaterThan(60)
     for (const p of seats) { expect(p.high).toBeCloseTo(LEVEL + HIGH.rim, 1); floor.at(p.x + Math.sin(p.look) * 0.9, p.z - Math.cos(p.look) * 0.9); expect(floor.tag, `${axes(p.x, p.z)}`).not.toBe(WATER) }
