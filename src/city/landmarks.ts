@@ -21,7 +21,7 @@ import { bays, stone } from './stone'
 import type { Thing } from './thing'
 
 /** Without more it stands on the ground; or at the height `up`, on the roof of a house or level with its floor, or on the ground so many metres in front of it. */
-interface Spot { name: string; x: number; z: number; turn: number; up?: number; roof?: number; floor?: number; before?: number; size?: number; /** Its wall has no bays as near to it as this. */ clear?: number; /** Doors and loggias cut so deep into the house. */ deep?: number }
+interface Spot { name: string; x: number; z: number; turn: number; up?: number; roof?: number; floor?: number; size?: number; /** Its wall has no bays as near to it as this. */ clear?: number; /** Doors and loggias cut so deep into the house. */ deep?: number }
 /** The turn that makes a thing look along (dx, dz). */
 const facing = (dx: number, dz: number) => Math.atan2(-dx, dz)
 /** Places drawn as seen from the front of a house, as in tools/city/marks.py: x to the right, o towards the eye. */
@@ -35,7 +35,6 @@ export const SPOTS: Spot[] = [
   { name: 'metropolis', x: 444.6, z: -76.6, turn: facing(1, 0.1), up: 9.7 + 26.8 },
   { name: 'telefonica', x: 51.4, z: -240.3, turn: 0.105, roof: PART.telefonica },
   { name: 'correos', x: -109.6, z: 171.1, turn: -0.122, up: 10.3 + 23.1 },
-  { name: 'francisco', x: -1021.5, z: 843, turn: facing(0.945, -0.327), before: 33 },
   { name: 'chapel', x: -989, z: -107, turn: facing(-0.11, 0.993), roof: HOUSE.palacio },
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
   { name: 'tor_mast', x: -818, z: -711, turn: 0.5, roof: PART.torreTop }, { name: 'capitol', x: -331, z: -248.4, turn: facing(1, 0), roof: PART.capitolTop },
@@ -171,8 +170,8 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const parts: Part[] = []
   const still = (o: THREE.Object3D) => { o.updateMatrixWorld(true); o.traverse((c) => (c.matrixAutoUpdate = false)); group.add(o) }
   const block = (name: string, x: number, z: number, turn: number) => { const c = Math.cos(turn), s = Math.sin(turn); for (const p of outline(name)) poles.push({ x: x + p.x * c - p.z * s, z: z + p.x * s + p.z * c, r: p.r }) }
-  for (const { name, x, z, turn, up, roof, floor, before = 0, size = 1, deep } of SPOTS) {
-    const y = up ?? (floor ? floors.get(floor)! : roof ? roofs.get(roof)! : city.land.at(x - Math.sin(turn) * before, z + Math.cos(turn) * before) + KERB)
+  for (const { name, x, z, turn, up, roof, floor, size = 1, deep } of SPOTS) {
+    const y = up ?? (floor ? floors.get(floor)! : roof ? roofs.get(roof)! : city.land.at(x, z) + KERB)
     for (const shadow of [false, true]) {
       const mesh = add(shapes.get(name)!, shadow)
       // Things turn as in the façades: x' = x cos - z sin.
