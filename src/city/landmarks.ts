@@ -131,8 +131,8 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
   return f.build()
 }
 
-/** A thing that can be left out while houses hide it: its middle, how far it reaches to the sides, its top. */
-interface Part { what: THREE.Object3D; x: number; z: number; r: number; top: number }
+/** A thing that can be left out while houses hide it: its middle, how far it reaches to the sides, its top, and what it is a piece of. */
+interface Part { what: THREE.Object3D; x: number; z: number; r: number; top: number; whole?: THREE.Box3 }
 /** What has its place already, as a thing to be left out. */
 export function partOf(what: THREE.Mesh): Part {
   if (!what.geometry.boundingBox) what.geometry.computeBoundingBox()
@@ -152,13 +152,14 @@ export class Hiding {
 
   look(eye: THREE.Vector3, over: number) {
     const { parts } = this, jumped = this.last.distanceTo(eye) > 5, many = jumped ? parts.length : Math.ceil(parts.length / ROUND)
-    if (jumped || this.at === 0) this.last.copy(eye)
+    if (jumped) this.last.copy(eye)
     for (let k = 0; k < many; k++) {
       const p = parts[this.at]
-      p.what.visible = over > ALOFT || !this.skyline.hides(eye, p.x, p.z, p.r, p.top, this.gates)
+      p.what.visible = over > ALOFT || !this.skyline.hides(eye, p.x, p.z, p.r, p.top, this.gates, p.whole)
       const { geometry } = p.what as THREE.Mesh
       if (geometry) thinned(geometry, Math.hypot(p.x - eye.x, p.z - eye.z) - p.r)
       this.at = (this.at + 1) % parts.length
+      if (!this.at) this.last.copy(eye)
     }
   }
 }
@@ -218,7 +219,10 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const herd = new Herd(kinds, records, of, stride, (read) => read(3), (view) => { const m = bays(light, view); return kinds.map(() => [m]) })
   group.add(herd.group)
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
-  const placed = (whole: THREE.BufferGeometry, name: string, of?: THREE.Material) => { for (const shape of cut(whole)) for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) parts.push(partOf(mesh)) } }
+  const placed = (all: THREE.BufferGeometry, name: string, of?: THREE.Material) => {
+    const pieces = cut(all), whole = pieces.reduce((box, g) => box.union(g.boundingBox!), new THREE.Box3())
+    for (const shape of pieces) for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) parts.push({ ...partOf(mesh), whole }) }
+  }
   const glass: P3[][] = [], pictures = new Shape()
   for (const thing of things) thing.painted?.(pictures)
   if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }

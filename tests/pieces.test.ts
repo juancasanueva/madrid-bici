@@ -37,6 +37,28 @@ describe('a large shape in pieces', () => {
   it('stays whole if it is small', () => expect(cut(new Shape().box(0, 0, 0, 90, 5, 90, PAINT).build())).toHaveLength(1))
 })
 
+describe('shapes of every kind in pieces', () => {
+  /** A net of 200 by 100 squares; short: its corners are counted in two bytes. */
+  const net = (place: (u: number, v: number) => [number, number, number], short: boolean) => {
+    const pos: number[] = [], idx: number[] = []
+    for (let i = 0; i <= 200; i++) for (let j = 0; j <= 100; j++) pos.push(...place(i, j / 10))
+    for (let i = 0; i < 200; i++) for (let j = 0; j < 100; j++) { const a = i * 101 + j; idx.push(a, a + 1, a + 102, a, a + 102, a + 101) }
+    return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)).setIndex(new THREE.BufferAttribute(short ? new Uint16Array(idx) : new Uint32Array(idx), 1))
+  }
+  it.each<[string, (u: number, v: number) => [number, number, number]]>([['flat in x', (u, v) => [1000, v, u]], ['flat in z', (u, v) => [u, v, -800]], ['flat in height', (u, v) => [u, 3, v * 20]]])('keep every triangle once: %s', (_, place) => {
+    for (const short of [true, false]) {
+      const whole = net(place, short), pieces = cut(whole), p = new THREE.Vector3()
+      expect(pieces.length).toBeGreaterThan(1)
+      expect(pieces.flatMap((g) => triangles(g)).sort()).toEqual(triangles(whole).sort())
+      expect(pieces.every((g) => [...g.index!.array].every((k) => g.boundingBox!.containsPoint(p.fromBufferAttribute(g.attributes.position, k))))).toBe(true)
+    }
+  })
+  it('stay one piece if they are a single small triangle', () => {
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0.01, 0, 0, 0, 0.01, 0]), 3)).setIndex([0, 1, 2])
+    expect(cut(g).map((c) => triangles(c))).toEqual([triangles(g)])
+  })
+})
+
 describe('a piece seen from afar', () => {
   const g = cut(front())[1], drawn = (away: number) => { thinned(g, away); return triangles(g, Math.min(g.drawRange.count, g.index!.count)) }
   const all = triangles(g).length, wall = (t: string) => t.split(' ').every((p) => p.endsWith(',0.000'))
@@ -49,6 +71,11 @@ describe('a piece seen from afar', () => {
     const ball = (t: string) => { const y = Number(t.split(' ')[0].split(',')[1]); return y > 2.7 && y < 3.3 && !wall(t) }
     expect(left.filter(ball)).toHaveLength(was.filter(ball).length)
     expect(left.filter((t) => !wall(t) && Number(t.split(' ')[0].split(',')[1]) < 2)).toHaveLength(0)
+  })
+  it('never vanishes whole, even if all of it is thin', () => {
+    const s = new Shape()
+    for (let u = 0; u < 400; u++) s.lathe([[0.05, 0], [0.08, 0.12], [0.05, 0.25]], 10, PAINT, u / 4, 1)
+    for (const g of cut(s.build())) { thinned(g, 900); expect(g.drawRange.count).toBeGreaterThan(0) }
   })
   it('has everything again when one comes back', () => { drawn(900); expect(drawn(20)).toHaveLength(all) })
 })

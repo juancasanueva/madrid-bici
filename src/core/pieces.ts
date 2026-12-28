@@ -63,8 +63,9 @@ export function cut(whole: THREE.BufferGeometry): THREE.BufferGeometry[] {
     g.setIndex(new THREE.BufferAttribute(sorted.slice(from, to), 1))
     g.boundingBox = around(p, sorted, from, to)
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
-    // How many corners are drawn close by, and at each distance from which something is left out.
-    g.userData.steps = Array.from({ length: steps }, (_, s) => ends[(k + 1) * steps - s] * 3 - from)
+    // How many corners are drawn close by, and at each distance from which something is left out. No piece vanishes whole.
+    const drawn: number[] = g.userData.steps = []
+    for (let s = 0; s < steps; s++) drawn.push(ends[(k + 1) * steps - s] * 3 - from || drawn[s - 1])
     out.push(g)
   }
   return out
