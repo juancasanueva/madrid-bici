@@ -36,6 +36,7 @@ const GLYPHS: Record<string, [number, Line[]]> = {
   0: [0.56, [arc(0.28, 0.5, 0.28, 0.5, 0.25, 1.25)]], 1: [0.22, [[[0, 0.78], [0.22, 1], [0.22, 0]]]],
   2: [0.54, [[...arc(0.27, 0.74, 0.26, 0.26, 0.45, -0.1), [0, 0], [0.54, 0]]]], 4: [0.58, [[[0.42, 0], [0.42, 1], [0, 0.3], [0.58, 0.3]]]], 8: [0.54, [[...arc(0.27, 0.77, 0.22, 0.23, -0.25, 0.75)], [...arc(0.27, 0.27, 0.27, 0.27, 0.25, 1.25)]]],
   9: [0.54, [[...arc(0.27, 0.72, 0.27, 0.28, 0, 1), ...arc(0.05, 0.72, 0.49, 0.72, 0, -0.2)]]],
+  '!': [0, [[[0, 1], [0, 0.3]], arc(0, 0.03, 0.03, 0.03, 0, 1)]], '¡': [0, [[[0, 0.7], [0, 0]], arc(0, 0.97, 0.03, 0.03, 0, 1)]],
   '.': [0, [arc(0, 0.03, 0.03, 0.03, 0, 1)]], ',': [0.05, [[[0.05, 0.06], [0, -0.12]]]], '-': [0.3, [[[0, 0.5], [0.3, 0.5]]]], '·': [0, [arc(0, 0.5, 0.05, 0.05, 0, 1)]],
 }
 const BARE: Record<string, string> = { Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U' }
@@ -60,6 +61,8 @@ export function strokes(text: string, gap = 0.2): { wide: number; lines: Line[] 
 /** A band of one width along a line, its corners cut to fit: pairs of points left and right of it. */
 export function band(all: Line, wide: number): [[number, number], [number, number]][] {
   const line = all.filter(([u, v], i) => !i || Math.hypot(u - all[i - 1][0], v - all[i - 1][1]) > wide * 0.12)
+  // A dot that is no wider than the band itself.
+  if (line.length < 2) { const [u, v] = line[0], h = wide / 2; return [[[u - h, v + h], [u - h, v - h]], [[u + h, v + h], [u + h, v - h]]] }
   const shut = line.length > 2 && Math.hypot(line[0][0] - line[line.length - 1][0], line[0][1] - line[line.length - 1][1]) < 1e-6
   return line.map((p, i) => {
     const last = line.length - 1, a = i ? line[i - 1] : shut ? line[last - 1] : null, b = i < last ? line[i + 1] : shut ? line[1] : null

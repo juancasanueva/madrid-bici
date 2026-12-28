@@ -1,4 +1,4 @@
-/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles, the Puerta de Alcalá, the fountain of Neptune and the Prado Museum: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
+/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles, the Puerta de Alcalá, the fountain of Neptune, the Prado Museum and the Plaza de la Lealtad: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
 import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../../core/herd'
 import { packed, type Pack } from '../../core/load'
@@ -51,9 +51,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // Of the fountain of Neptune.
   'neptune', 'conch', 'paddle', 'seahorse_a', 'seahorse_b', 'seawater',
   // Of the Prado Museum and its garden.
-  'ancon', 'corinth', 'vase', 'homage', 'muse_a', 'muse_b', 'muse_c', 'muse_d', 'shield_a', 'shield_b', 'shield_c', 'shield_d', 'velaz', 'goya', 'murillo', 'maja', 'dreams'] as const
+  'ancon', 'corinth', 'vase', 'homage', 'muse_a', 'muse_b', 'muse_c', 'muse_d', 'shield_a', 'shield_b', 'shield_c', 'shield_d', 'velaz', 'goya', 'murillo', 'maja', 'dreams',
+  // Of the memorial in the Plaza de la Lealtad.
+  'patria', 'virtud', 'valor', 'constancia', 'laurels', 'wreath'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -71,7 +73,9 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // One rides round them at twenty metres and more.
   neptune: [34, 95, 800], conch: [32, 90, 700], paddle: [28, 80, 500], seahorse_a: [32, 90, 650], seahorse_b: [32, 90, 650], seawater: [32, 95, 700],
   ancon: [16, 48, 340], corinth: [16, 48, 420], vase: [15, 45, 380], homage: [42, 120, 900], muse_a: [15, 46, 400], muse_b: [15, 46, 400], muse_c: [15, 46, 400], muse_d: [15, 46, 400], shield_a: [15, 45, 300], shield_b: [15, 45, 300], shield_c: [15, 45, 300], shield_d: [15, 45, 300],
-  velaz: [24, 75, 600], goya: [24, 75, 600], murillo: [24, 75, 600], maja: [20, 60, 450], dreams: [22, 70, 600] }
+  velaz: [24, 75, 600], goya: [24, 75, 600], murillo: [24, 75, 600], maja: [20, 60, 450], dreams: [22, 70, 600],
+  // Nine metres up, over a platform nobody rides on.
+  patria: [26, 75, 550], virtud: [26, 75, 550], valor: [26, 75, 550], constancia: [26, 75, 550], laurels: [22, 60, 350], wreath: [20, 55, 320] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
