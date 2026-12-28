@@ -566,6 +566,8 @@ export function strips(from: number, to: number, high: number): [number, number,
   return to - high > 0.1 ? [[bottom, high, true], [high, top, false]] : [[bottom, top, true]]
 }
 
+/** Metres along a square of the map whose plain walls are drawn at once. */
+const YARDS = 150
 function plainWalls(city: City, made: Layout) {
   const { blocks } = city, more = slits(city.walls, blocks), walls = new Float32Array(city.walls.length + more.length)
   walls.set(city.walls); walls.set(more, city.walls.length)
@@ -576,7 +578,7 @@ function plainWalls(city: City, made: Layout) {
   for (let i = 0; i < walls.length; i += WALL.width) {
     const jog = Math.hypot(walls[i + WALL.x1] - walls[i + WALL.x0], walls[i + WALL.z1] - walls[i + WALL.z0]) < 0.36
     if ((walls[i + WALL.kind] === 0 && !jog) || made.clothed.has(i)) continue
-    const key = Math.floor((walls[i + 1] + W / 2) / 300) + Math.ceil(W / 300 + 1) * Math.floor((walls[i + 2] + H / 2) / 300)
+    const key = Math.floor((walls[i + 1] + W / 2) / YARDS) + Math.ceil(W / YARDS + 1) * Math.floor((walls[i + 2] + H / 2) / YARDS)
     if (!bins.has(key)) bins.set(key, [])
     const [b, , , , , from, to] = walls.subarray(i, i + 7), high = from < 0.5 && (jog || i >= city.walls.length) ? Math.min(stone(b), to) : 0
     for (const piece of strips(from, to, high)) bins.get(key)!.push([i, ...piece])
@@ -602,6 +604,8 @@ function plainWalls(city: City, made: Layout) {
     g.setAttribute('metre', new THREE.BufferAttribute(met, 4))
     g.setAttribute('block', new THREE.BufferAttribute(blk, 1))
     g.setIndex(new THREE.BufferAttribute(idx, 1))
+    // Asked for where houses hide what lies behind them.
+    g.computeBoundingBox()
     g.computeBoundingSphere()
     return g
   })

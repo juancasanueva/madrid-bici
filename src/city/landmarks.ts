@@ -3,10 +3,11 @@ import { small as handheld } from '../core/small'
 import * as THREE from 'three/webgpu'
 import type { Lamp } from '../light/lamps'
 import { Herd, SHADOW_LAYER } from '../core/herd'
+import { cut, thinned } from '../core/pieces'
 import type { Skyline } from '../core/skyline'
 import type { Light } from '../look/lit'
 import { BLOCK, KERB, type City } from './data'
-import { fountains, without } from './jets'
+import { fountains } from './jets'
 import { GLASS, lay, PART, shaded, stand, stock, straightened, wanted, type Dressed, type Piece } from './kits'
 import { cupolas, HOUSE, type Layout } from './layout'
 import { greenery } from './leafy'
@@ -29,7 +30,6 @@ const before = (x: number, z: number, dx: number, dz: number) => (a: number, o: 
 const SPAIN = before(-728.9, -662.5, -0.8176, 0.5757), ARTS = before(502, -35, -0.272, -0.962)
 
 export const SPOTS: Spot[] = [
-  { name: 'neptuno', x: 707.8, z: 320.5, turn: facing(-0.93, -0.366) },
   { name: 'carlos', x: -130.3, z: 147.8, turn: facing(-0.63, 0.777) },
   { name: 'felipe', x: -414.3, z: 295.2, turn: facing(0.998, -0.055) },
   { name: 'oso', x: -9.1, z: 119.1, turn: facing(-0.19, -0.98) },
@@ -40,7 +40,6 @@ export const SPOTS: Spot[] = [
   { name: 'francisco', x: -1021.5, z: 843, turn: facing(0.945, -0.327), before: 33 },
   { name: 'clock', x: -990, z: 12.8, turn: facing(-0.11, 0.993), roof: HOUSE.palacio },
   { name: 'chapel', x: -989, z: -107, turn: facing(-0.11, 0.993), roof: HOUSE.palacio },
-  { name: 'velazquez', x: 846, z: 488.6, turn: facing(-0.98, 0.196), before: 8 },
   { name: 'congreso', x: 511.7, z: 221.3, turn: facing(-0.363, 0.932), before: 10 },
   { name: 'debod', x: -1284.6, z: -669.9, turn: facing(0.966, -0.26) },
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
@@ -61,7 +60,7 @@ const LANTERN = 6
 const RAILS: [number, number, number, number][] = [[-957.5, 162.3, -1065.5, 153.2]]
 /** What stands on the ground: from x to x, half the depth, 1 for round. The gate is open between its piers. */
 const FEET: Record<string, [number, number, number, number][]> = {
-  neptuno: [[-7.7, 7.7, 7.7, 1]], carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
+  carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
 }
 
 /** Small round posts along the outline, for wheels and feet alike. */
@@ -132,8 +131,14 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
   return f.build()
 }
 
-/** A thing that can be left out while houses hide it: its middle, how far it reaches to the sides, its top. */
-interface Part { what: THREE.Object3D; x: number; z: number; r: number; top: number }
+/** A thing that can be left out while houses hide it: its middle, how far it reaches to the sides, its top, and what it is a piece of. */
+interface Part { what: THREE.Object3D; x: number; z: number; r: number; top: number; whole?: THREE.Box3 }
+/** What has its place already, as a thing to be left out. */
+export function partOf(what: THREE.Mesh): Part {
+  if (!what.geometry.boundingBox) what.geometry.computeBoundingBox()
+  const { min, max } = what.geometry.boundingBox!.clone().applyMatrix4(what.matrixWorld)
+  return { what, x: (min.x + max.x) / 2, z: (min.z + max.z) / 2, r: Math.hypot(max.x - min.x, max.z - min.z) / 2, top: max.y }
+}
 /** In so many pictures every part is looked at once. */
 const ROUND = 12
 /** Metres over the ground from which everything is drawn. */
@@ -147,19 +152,20 @@ export class Hiding {
 
   look(eye: THREE.Vector3, over: number) {
     const { parts } = this, jumped = this.last.distanceTo(eye) > 5, many = jumped ? parts.length : Math.ceil(parts.length / ROUND)
-    if (jumped || this.at === 0) this.last.copy(eye)
+    if (jumped) this.last.copy(eye)
     for (let k = 0; k < many; k++) {
       const p = parts[this.at]
-      p.what.visible = over > ALOFT || !this.skyline.hides(eye, p.x, p.z, p.r, p.top, this.gates)
+      p.what.visible = over > ALOFT || !this.skyline.hides(eye, p.x, p.z, p.r, p.top, this.gates, p.whole)
+      const { geometry } = p.what as THREE.Mesh
+      if (geometry) thinned(geometry, Math.hypot(p.x - eye.x, p.z - eye.z) - p.r)
       this.at = (this.at + 1) % parts.length
+      if (!this.at) this.last.copy(eye)
     }
   }
 }
 
 export async function buildLandmarks(city: City, light: Light, made: Layout, things: Thing[] = [], pavement = (x: number, z: number) => city.land.at(x, z) + KERB) {
   const shapes = await shaded('models/landmarks.bin.gz', (m) => TEXTURE[m] ?? 0)
-  // The water of the great fountain flies (see jets.ts); in the model it stands still.
-  shapes.set('neptuno', without(shapes.get('neptuno')!, TEXTURE.jet))
   const group = new THREE.Group(), poles: Pole[] = [], material = stone(light)
   const roofs = new Map<number, number>(), floors = new Map<number, number>()
   for (let b = 0; b < city.blocks.length; b += BLOCK.width) { const house = city.blocks[b + BLOCK.flags] >> 3; if (house) { roofs.set(house, Math.max(roofs.get(house) ?? -1e3, city.blocks[b + BLOCK.foot] + city.blocks[b + BLOCK.high])); floors.set(house, city.blocks[b + BLOCK.foot]) } }
@@ -170,13 +176,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
     if (shadow) mesh.layers.set(SHADOW_LAYER)
     return mesh
   }
-  const parts: Part[] = [], box = new THREE.Box3(), size_ = new THREE.Vector3()
-  /** To be left out where it is hidden. The object has its place already. */
-  const hideable = (what: THREE.Object3D, shape: THREE.BufferGeometry) => {
-    if (!shape.boundingBox) shape.computeBoundingBox()
-    box.copy(shape.boundingBox!).applyMatrix4(what.matrixWorld).getSize(size_)
-    parts.push({ what, x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r: Math.hypot(size_.x, size_.z) / 2, top: box.max.y })
-  }
+  const parts: Part[] = []
   const still = (o: THREE.Object3D) => { o.updateMatrixWorld(true); o.traverse((c) => (c.matrixAutoUpdate = false)); group.add(o) }
   const block = (name: string, x: number, z: number, turn: number) => { const c = Math.cos(turn), s = Math.sin(turn); for (const p of outline(name)) poles.push({ x: x + p.x * c - p.z * s, z: z + p.x * s + p.z * c, r: p.r }) }
   for (const { name, x, z, turn, up, roof, floor, before = 0, size = 1, deep } of SPOTS) {
@@ -190,7 +190,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
       mesh.name = name
       if (deep) mesh.userData.recess = new THREE.Vector4(-Math.sin(turn), Math.cos(turn), z * Math.cos(turn) - x * Math.sin(turn), deep)
       still(mesh)
-      if (!shadow) hideable(mesh, mesh.geometry)
+      if (!shadow) parts.push(partOf(mesh))
     }
     block(name, x, z, turn)
   }
@@ -219,7 +219,10 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const herd = new Herd(kinds, records, of, stride, (read) => read(3), (view) => { const m = bays(light, view); return kinds.map(() => [m]) })
   group.add(herd.group)
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
-  const placed = (shape: THREE.BufferGeometry, name: string, of?: THREE.Material) => { for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) hideable(mesh, shape) } }
+  const placed = (all: THREE.BufferGeometry, name: string, of?: THREE.Material) => {
+    const pieces = cut(all), whole = pieces.reduce((box, g) => box.union(g.boundingBox!), new THREE.Box3())
+    for (const shape of pieces) for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) parts.push({ ...partOf(mesh), whole }) }
+  }
   const glass: P3[][] = [], pictures = new Shape()
   for (const thing of things) thing.painted?.(pictures)
   if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }
@@ -239,5 +242,5 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
   shining.push(...things.flatMap((t) => t.lamps))
   lanterns.push(...things.flatMap((t) => t.halos ?? []))
-  return { group, herd, figures, poles, parts, lanterns, shining, clipped, fountains: [...fountains(city.town.ponds, SPOTS, (x, z) => city.land.at(x, z) + KERB), ...things.flatMap((t) => t.jets?.(pavement) ?? [])] }
+  return { group, herd, figures, poles, parts, lanterns, shining, clipped, fountains: [...fountains(city.town.ponds, (x, z) => city.land.at(x, z) + KERB), ...things.flatMap((t) => t.jets?.(pavement) ?? [])] }
 }

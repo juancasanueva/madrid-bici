@@ -1,5 +1,5 @@
 /** Tells what houses hide from the street, so that great models far behind them are not drawn. */
-import { DataUtils } from 'three/webgpu'
+import { type Box3, DataUtils } from 'three/webgpu'
 import { throughs } from './herd'
 
 /** Metres of a square of the map; its lowest point counts, so that a gap is never taken for a wall. */
@@ -12,6 +12,13 @@ const OVER = 1
 const APART = 5
 /** What is part of a house or stands close before one is not hidden by it. */
 const CLOSE = 6
+
+/** Metres from the eye to where a line enters a box; less than nought from inside, and without end if it passes by. */
+function entered(eye: { x: number; z: number }, ex: number, ez: number, { min, max }: Box3) {
+  const a = (min.x - eye.x) / ex, b = (max.x - eye.x) / ex, c = (min.z - eye.z) / ez, d = (max.z - eye.z) / ez
+  const from = Math.max(Math.min(a, b), Math.min(c, d))
+  return from > Math.min(Math.max(a, b), Math.max(c, d)) ? Infinity : from
+}
 
 export class Skyline {
   private readonly low: Float32Array
@@ -52,18 +59,28 @@ export class Skyline {
     return false
   }
 
-  /** Whether houses hide all of a thing: its middle, how far it reaches to the sides, its top, and the ways that lead through houses. */
-  hides(eye: { x: number; y: number; z: number }, x: number, z: number, r: number, top: number, gates: [number, number, number, number, number][]) {
+  /** Whether houses hide all of a thing: its middle, how far it reaches to the sides, its top, the ways that lead through houses, and the house it is a piece of. That one does not hide it: the map knows nothing of its porches. */
+  hides(eye: { x: number; y: number; z: number }, x: number, z: number, r: number, top: number, gates: [number, number, number, number, number][], whole?: Box3) {
     const dx = x - eye.x, dz = z - eye.z, long = Math.hypot(dx, dz)
     if (long < r + CLOSE) return false
-    for (let n = Math.ceil((2 * r) / APART), k = 0; k <= n; k++) {
-      const side = r * ((2 * k) / n - 1)
-      if (!this.blocked(eye, x - (dz / long) * side, top, z + (dx / long) * side, r + CLOSE)) return false
+    // A round thing fills this angle to each side of its middle, more than its middle alone would.
+    const spread = Math.asin(r / long), turn = Math.atan2(dz, dx)
+    for (let n = Math.ceil((2 * spread * long) / APART), k = 0; k <= n; k++) {
+      const off = spread * ((2 * k) / n - 1), middle = long * Math.cos(off), half = Math.sqrt(Math.max(r * r - (long * Math.sin(off)) ** 2, 0)), ex = Math.cos(turn + off), ez = Math.sin(turn + off)
+      // Its near side stands highest in the picture; seen from over its top, its far side.
+      const near = middle - half, to = top > eye.y ? near : middle + half
+      if (!this.blocked(eye, eye.x + ex * to, top, eye.z + ez * to, to - (whole ? Math.min(near, entered(eye, ex, ez, whole)) : near) + CLOSE)) return false
     }
-    // Through a way under a house one may see its foot.
-    return !throughs(gates, eye.x, eye.z).some(([gx, gz, half]) => {
-      const wx = gx - eye.x, wz = gz - eye.z, t = Math.min(Math.max((wx * dx + wz * dz) / (long * long), 0), 1)
-      return t > 0 && Math.hypot(wx - dx * t, wz - dz * t) < half + r * t + 0.8
+    // Through a way under a house one may see its foot, if one sees that way.
+    return !throughs(gates, eye.x, eye.z).some(([gx, gz, half, deep]) => {
+      const wx = gx - eye.x, wz = gz - eye.z, to = Math.hypot(wx, wz)
+      // In such a way there is a roof overhead, but nothing is hidden.
+      if (to < deep + half + 2.5) return true
+      const off = Math.abs(Math.atan2(wx * dz - wz * dx, wx * dx + wz * dz))
+      if (to > long + r || off >= spread + Math.asin(Math.min((half + 0.8) / to, 1))) return false
+      // As high as the line to the top of the thing, where it stands nearest, runs over the way.
+      const y = eye.y + Math.max(top - eye.y, 0) * Math.min(to / (long - r), 1)
+      return [-1, 0, 1].some((side) => !this.blocked(eye, gx - (wz / to) * half * side, y, gz + (wx / to) * half * side, deep + half + CLOSE))
     })
   }
 }

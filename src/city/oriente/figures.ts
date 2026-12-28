@@ -1,4 +1,4 @@
-/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles and the Puerta de Alcalá: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
+/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles, the Puerta de Alcalá, the fountain of Neptune and the Prado Museum: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
 import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../../core/herd'
 import { packed, type Pack } from '../../core/load'
@@ -28,6 +28,8 @@ export const OF = {
   /** The white stone of Colmenar on the Puerta de Alcalá, cleaned a few years ago. */
   colmenar: { tone: [0.76, 0.728, 0.66], rough: 0.76, metal: 0, grime: 0.42 },
   bronze: { tone: [0.075, 0.082, 0.07], rough: 0.5, metal: 0.62, grime: 0.95 },
+  /** Dark bronze that is waxed and has hardly turned. */
+  umber: { tone: [0.074, 0.07, 0.062], rough: 0.46, metal: 0.55, grime: 0.12 },
   /** Bronze nearly black, with a breath of green. */
   patina: { tone: [0.05, 0.082, 0.066], rough: 0.52, metal: 0.45, grime: 0.42 },
   /** Bronze gone green. */
@@ -45,9 +47,13 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // And on the Banco de España.
   'medusa', 'medal_a', 'medal_b', 'pillar', 'maid', 'genius_a', 'genius_b', 'wealth',
   // Of the Puerta de Alcalá and the gate of the Retiro.
-  'ionic', 'satyr', 'lionhead', 'festoon', 'horns', 'swag', 'drop', 'majesty', 'seated_a', 'seated_b', 'seated_c', 'seated_d', 'panoply_a', 'panoply_b', 'panoply_c', 'panoply_d', 'children_a', 'children_b'] as const
+  'ionic', 'satyr', 'lionhead', 'festoon', 'horns', 'swag', 'drop', 'majesty', 'seated_a', 'seated_b', 'seated_c', 'seated_d', 'panoply_a', 'panoply_b', 'panoply_c', 'panoply_d', 'children_a', 'children_b',
+  // Of the fountain of Neptune.
+  'neptune', 'conch', 'paddle', 'seahorse_a', 'seahorse_b', 'seawater',
+  // Of the Prado Museum and its garden.
+  'ancon', 'corinth', 'vase', 'homage', 'muse_a', 'muse_b', 'muse_c', 'muse_d', 'shield_a', 'shield_b', 'shield_c', 'shield_d', 'velaz', 'goya', 'murillo', 'maja', 'dreams'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -61,7 +67,11 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   medusa: [28, 80, 700], medal_a: [18, 50, 300], medal_b: [18, 50, 300], pillar: [32, 90, 600], maid: [24, 70, 500], genius_a: [34, 95, 700], genius_b: [34, 95, 700], wealth: [40, 110, 900],
   // On the Puerta de Alcalá: ten metres up and more.
   ionic: [17, 48, 420], satyr: [17, 48, 300], lionhead: [18, 50, 340], festoon: [18, 52, 320], horns: [18, 52, 320], swag: [24, 60, 340], drop: [24, 60, 300], majesty: [36, 100, 1000],
-  seated_a: [26, 75, 700], seated_b: [26, 75, 700], seated_c: [26, 75, 700], seated_d: [26, 75, 700], panoply_a: [28, 80, 800], panoply_b: [28, 80, 800], panoply_c: [32, 88, 800], panoply_d: [32, 88, 800], children_a: [18, 55, 450], children_b: [18, 55, 450] }
+  seated_a: [26, 75, 700], seated_b: [26, 75, 700], seated_c: [26, 75, 700], seated_d: [26, 75, 700], panoply_a: [28, 80, 800], panoply_b: [28, 80, 800], panoply_c: [32, 88, 800], panoply_d: [32, 88, 800], children_a: [18, 55, 450], children_b: [18, 55, 450],
+  // One rides round them at twenty metres and more.
+  neptune: [34, 95, 800], conch: [32, 90, 700], paddle: [28, 80, 500], seahorse_a: [32, 90, 650], seahorse_b: [32, 90, 650], seawater: [32, 95, 700],
+  ancon: [16, 48, 340], corinth: [16, 48, 420], vase: [15, 45, 380], homage: [42, 120, 900], muse_a: [15, 46, 400], muse_b: [15, 46, 400], muse_c: [15, 46, 400], muse_d: [15, 46, 400], shield_a: [15, 45, 300], shield_b: [15, 45, 300], shield_c: [15, 45, 300], shield_d: [15, 45, 300],
+  velaz: [24, 75, 600], goya: [24, 75, 600], murillo: [24, 75, 600], maja: [20, 60, 450], dreams: [22, 70, 600] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */

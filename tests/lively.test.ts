@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { by, walked } from '../src/city/alcala/places'
 import type { Town } from '../src/city/data'
 import { busyName, lively } from '../src/city/lively'
+import { by as before } from '../src/city/prado/places'
 
 const town: Town = JSON.parse(readFileSync('public/city/town.json', 'utf8'))
 const much = lively(town)
@@ -34,6 +35,11 @@ describe('how busy a street is', () => {
       const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, nx = -(b[1] - a[1]) / long, nz = (b[0] - a[0]) / long
       for (const side of [-1, 1]) expect(much(x + nx * side * (w / 2 + 3), z + nz * side * (w / 2 + 3))).toBeGreaterThan(0.7)
     }
+  })
+  it('knows where people wait before the Prado Museum', () => {
+    // Before the portico and before the northern stairs there are crowds; along the galleries and about Murillo it is calmer.
+    for (const [x, z] of [before(0, 14), before(8, 6), before(-116, -14)]) expect(much(x, z)).toBeGreaterThan(0.7)
+    for (const [x, z] of [before(-34, 5), before(34, 5), before(112, -12)]) { expect(much(x, z)).toBeGreaterThan(0.35); expect(much(x, z)).toBeLessThan(0.6) }
   })
   it('knows the squares that no street leads across', () => {
     for (const [x, z] of [[-414, 295], [-440, 310], [150, 382], walked(20, 8), walked(10, 0)]) expect(much(x, z)).toBeGreaterThan(0.6)

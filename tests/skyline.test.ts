@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { Hiding } from '../src/city/landmarks'
+import { Hiding, partOf } from '../src/city/landmarks'
 import { Skyline } from '../src/core/skyline'
 
 /** 400 by 200 metres, one point a metre: a street along z = 100, a row of houses 20 m high from z = 40 to 80, a yard inside it. */
@@ -28,6 +28,47 @@ describe('what houses hide', () => {
     expect(sees(eye(100, 100), 100, 20, 5, 12, [[x, z0, x, z1, 5]])).toBe(true)
     expect(sees(eye(180, 100), 180, 20, 5, 12, [[x, z0, x, z1, 5]])).toBe(false)
   })
+  it('is nothing for an eye that is in such a way, under the house', () => {
+    const [x, z0] = at(100, 80), [, z1] = at(100, 40), way: [number, number, number, number, number][] = [[x, z0, x, z1, 5]]
+    for (const z of [78, 60, 50, 41]) { expect(sees(eye(100, z), 100, 20, 5, 12, way), `${z}`).toBe(true); expect(sees(eye(100, z), 100, 120, 5, 12, way), `${z}`).toBe(true) }
+  })
+  it('is all behind a way that is hidden itself', () => {
+    // From the yard behind the row the way through another row, farther on, leads nowhere one could look.
+    const two = Float32Array.from(map)
+    for (let z = 110; z < 130; z++) for (let x = 0; x < wide; x++) two[z * wide + x] = 20
+    const [x, z0] = at(100, 80), [, z1] = at(100, 40), both = new Skyline(wide, high).lay(two, 0, high, 1), from = eye(100, 150), [a, b] = at(100, 20)
+    expect(both.hides(from, a, b, 5, 12, [[x, z0, x, z1, 5]])).toBe(true)
+    expect(both.hides(from, a, b, 60, 12, [[x, z0, x, z1, 5]])).toBe(true)
+  })
+  it('is not the near side of something deep that rises over the houses before it', () => {
+    // A line to its middle meets the houses; its near side stands under a steeper one.
+    expect(sees(eye(100, 150), 100, 34, 1, 40)).toBe(true)
+    expect(sees(eye(100, 150), 100, -26, 60, 40)).toBe(true)
+  })
+  it('is not the near corner of something wide that shows through a gap far to the side', () => {
+    const row = new Float32Array(wide * high)
+    for (let z = 72; z < 80; z++) for (let x = 0; x < wide; x++) row[z * wide + x] = x >= 128 && x < 144 ? 0 : 20
+    const gap = new Skyline(wide, high).lay(row, 0, high, 1), [a, b] = at(100, -30), [c, d] = at(168, 39)
+    expect(gap.hides(eye(100, 120), c, d, 1, 10, [])).toBe(false)
+    expect(gap.hides(eye(100, 120), a, b, 99, 10, [])).toBe(false)
+  })
+  it('is not the near corner of something wide that shows through a way far to the side', () => {
+    const row = new Float32Array(wide * high)
+    for (let z = 72; z < 80; z++) for (let x = 0; x < wide; x++) row[z * wide + x] = 20
+    const thin = new Skyline(wide, high).lay(row, 0, high, 1), [a, b] = at(100, -230), [x, z0] = at(152, 80), [, z1] = at(152, 72)
+    expect(thin.hides(eye(100, 120), a, b, 300, 10, [])).toBe(true)
+    expect(thin.hides(eye(100, 120), a, b, 300, 10, [[x, z0, x, z1, 10]])).toBe(false)
+    expect(thin.hides(eye(100, 120), a, b, 200, 10, [[x, z0, x, z1, 10]])).toBe(true)
+  })
+  it('is no piece of a house behind its own front, which may have a porch, but one behind other houses', () => {
+    const [x, z] = at(100, 45), [x0, z0] = at(60, 40), [x1, z1] = at(140, 80), whole = new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, 20, z1))
+    expect(city.hides(eye(100, 100), x, z, 3, 12, [])).toBe(true)
+    expect(city.hides(eye(100, 100), x, z, 3, 12, [], whole)).toBe(false)
+    expect(city.hides(eye(100, 60), x, z, 3, 12, [], whole)).toBe(false)
+    const two = Float32Array.from(map)
+    for (let z = 110; z < 130; z++) for (let x = 0; x < wide; x++) two[z * wide + x] = 20
+    expect(new Skyline(wide, high).lay(two, 0, high, 1).hides(eye(100, 150), x, z, 3, 12, [], whole)).toBe(true)
+  })
   it('comes out the same from strips, finer points and padded rows', () => {
     const same = new Skyline(wide, high), long = wide * 2 + 32
     for (const from of [0, 50, 100, 150]) {
@@ -49,6 +90,14 @@ describe('heights as half floats', () => {
   })
 })
 
+describe('what can be hidden', () => {
+  it('knows its middle, its reach and its top from its shape and its place', () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 8))
+    mesh.position.set(100, 5, -20); mesh.updateMatrixWorld()
+    expect(partOf(mesh)).toEqual({ what: mesh, x: 100, z: -20, r: 5, top: 7 })
+  })
+})
+
 describe('Hiding', () => {
   const parts = Array.from({ length: 30 }, (_, i) => ({ what: new THREE.Object3D(), x: i, z: 0, r: 1, top: 10 }))
   const all = { hides: () => true }, seen = () => parts.filter((p) => p.what.visible).length
@@ -61,6 +110,25 @@ describe('Hiding', () => {
     expect(seen()).toBeGreaterThan(20)
     for (let i = 0; i < 12; i++) h.look(new THREE.Vector3(0.1, 2, 0), 2)
     expect(seen()).toBe(0)
+  })
+  it('never looks at everything again on a ride', () => {
+    let asked = 0
+    const many = Array.from({ length: 31 }, (_, i) => ({ what: new THREE.Object3D(), x: i, z: 0, r: 1, top: 10 })), h = new Hiding(many, { hides: () => (asked++, true) }, [])
+    h.look(new THREE.Vector3(0, 2, 0), 2)
+    for (let i = 1; i < 200; i++) { asked = 0; h.look(new THREE.Vector3(i * 0.2, 2, 0), 2); expect(asked).toBe(3) }
+  })
+  it('knows of a piece which house it belongs to', () => {
+    const whole = new THREE.Box3(), asked: unknown[] = []
+    new Hiding([{ ...parts[0], whole }, parts[1]], { hides: (...a) => { asked.push(a[6]); return false } }, []).look(new THREE.Vector3(0, 2, 0), 2)
+    expect(asked).toEqual([whole, undefined])
+  })
+  it('leaves the finest parts out of what is far away', () => {
+    const shape = new THREE.BufferGeometry(), what = new THREE.Mesh(shape), h = new Hiding([{ what, x: 500, z: 0, r: 20, top: 10 }], { hides: () => false }, [])
+    shape.userData.steps = [60, 30, 12]
+    h.look(new THREE.Vector3(480, 2, 0), 2)
+    expect(shape.drawRange.count).toBe(60)
+    h.look(new THREE.Vector3(0, 2, 0), 2)
+    expect(shape.drawRange.count).toBe(12)
   })
   it('shows everything from above', () => {
     new Hiding(parts, all, []).look(new THREE.Vector3(0, 40, 0), 38)

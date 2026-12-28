@@ -23,6 +23,9 @@ A bicycle ride through the centre of Madrid in the browser. It begins before a w
 | ![The corner of the Banco de España at dusk, with its clock and its golden ball](docs/banco.webp) | ![The Palacio de Linares on the Plaza de Cibeles, mirrored in the wet street](docs/linares.webp) |
 | ![The Puerta de Alcalá in the evening: the ten columns and the royal arms over its three arches](docs/alcala.webp) | ![The Puerta de Alcalá from the Cibeles side by day, trophies on its parapet, rosemary in the beds](docs/alcala-west.webp) |
 | ![The entrance to the Retiro in the evening: two great piers with children on top, the iron gates open, gilded flames over them](docs/retiro-gate.webp) | ![The pool behind the gate of the Retiro in its bed of pansies, the wall of water and the steps to the avenue](docs/retiro-pool.webp) |
+| ![The fountain of Neptuno at sunset: two rings of falling water, tall jets on either side of the god, flowers round the pool](docs/neptuno.webp) | ![Neptuno by day on his shell with the trident, water falling over both rims](docs/neptuno-day.webp) |
+| ![The Prado Museum in the evening: Velázquez in bronze before the six lit columns](docs/prado.webp) | ![The front of the Prado Museum by day, visitors on the wet paving between the lawns](docs/prado-day.webp) |
+| ![Statues, urns and medallions between the arches of the long gallery of the Prado Museum in the evening](docs/prado-gallery.webp) | ![Murillo in his garden of red hedges by the southern front of the Prado Museum](docs/murillo.webp) |
 | ![The great gate of the garden of Buenavista in the evening, a bench and the way down to the Metro before it](docs/buenavista.webp) | ![The crowd on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
 
 These are pictures of the running game.
@@ -32,7 +35,7 @@ These are pictures of the running game.
 You need a browser with WebGPU (current Chrome, Edge or Safari), a real graphics card and Node.js 22.12 or newer.
 
 ```sh
-git clone https://github.com/juancasanueva/madrid-bici.git   # about 255 MB
+git clone --depth 1 https://github.com/juancasanueva/madrid-bici.git   # about 110 MB, 510 MB with the whole history
 cd madrid-bici
 npm install
 npm run dev      # then open http://localhost:5199
@@ -84,6 +87,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/city/espana` | The Plaza de España: slabs, bands and light lines of its paving (`paving.ts`), beds with their edges and every plant in them (`beds.ts`, `planting.ts`), the road that dives under the pavement (`tunnel.ts`), the monument to Cervantes, the café of broken green tiles, sculptures, playground and ways down (`pieces.ts`), the two fountains, and four houses around (`houses`). `mould.ts` draws mouldings round any outline, over sloping ground, too |
 | `src/city/cibeles` | The Plaza de Cibeles: the goddess on her chariot in the three basins (`fountain.ts`), box, flags, tall lamps and the way down to the Metro about her (`square.ts`), the Palacio de Linares, the wall and gates of the garden of Buenavista with its palace, the front of the Palacio de Cibeles (`palace`) and the Banco de España with its corner, clock and golden ball (`bank`). `masonry.ts` holds what these great houses share. The level roofs behind their fronts come with the city (`tools/city/marks.py`) |
 | `src/city/alcala` | The Plaza de la Independencia: the Puerta de Alcalá with its two different fronts, coffered arches and statues (`gate`), the lamps that light it, the stone and the milestone (`island.ts`), and the way into the Retiro with its piers, iron gates, railing, pool, wall of water and steps (`retiro`). `places.ts` and `tools/city/alcala.py` hold the same measures, one for what stands there and one for the ground under it |
+| `src/city/prado` | The Paseo del Prado: the fountain of Neptuno with his sea horses, both falls and the jets (`fountain.ts`), its flowers, clipped shrubs, flagpoles and masts (`square.ts`), the Prado Museum with all its fronts, statues, medallions, relief and roofs (`museum`), Velázquez, Goya and Murillo on their pedestals (`monuments.ts`), and the garden round it (`garden.ts`). `places.ts` and `tools/city/prado.py` hold the same measures |
 | `src/city/flag.ts` | Flags that fly in the wind |
 | `src/city/sprigs.ts` | Single sprigs on the hedges near by |
 | `src/city/shut.ts` | The grounds nobody is put into: beds, basins, ramps and planters |
@@ -96,7 +100,8 @@ npm run build    # static files in dist/, ready for any web host
 | `src/core/diary.ts` | Phones and tablets: notes how far the game gets, for the start after a crash |
 | `src/limit` | The page `limit.html`: how much memory a device allows |
 | `src/core/order.ts` | Halos, spray and fountains are drawn after the recorded groups; three.js alone would paint the houses over them |
-| `src/core/skyline.ts` | Knows the roofs, so that great buildings behind other houses are not drawn |
+| `src/core/skyline.ts` | Knows the roofs, so that what lies behind other houses is not drawn |
+| `src/core/pieces.ts` | Cuts great shapes into squares of the map, each hidden or out of view by itself, and leaves out from afar what is thinner than half a point of the picture |
 | `src/light` | It is afternoon or evening, and neither the sun nor the lamps move: house shadows are worked out once on loading; one sharp shadow map follows the rider |
 | `src/light/air.ts` | How much sky every spot of the streets sees, and the light that walls and streets throw back there. It comes ready made (`public/look/air-*.webp`); without the files the game works it out itself, which takes a few seconds |
 | `src/light/aside.ts` | The light of every street lamp and the shade of the leaves, worked out by four workers while the city goes on being built |
@@ -107,7 +112,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/ui` | Map, street names, speed, sights and settings. What is set there is kept in the browser (`settings.ts`) |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
 | `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle, the painting and the letters of the title page |
-| `tools/figures` | Python: the statues, shaped out of distance formulas after photographs of the real ones, in three finenesses each. `oriente.py` writes `public/models/oriente.bin.gz`, `espana.py` those about Cervantes and the nymphs of the fountain, `cibeles.py` the goddess, her lions and the children, `palaces.py` what is carved on the palaces and the bank, `alcala.py` the arms, children, trophies, masks and capitals of the Puerta de Alcalá and the children on the gate of the Retiro. It says so when a piece hangs loose, for that would be left out |
+| `tools/figures` | Python: the statues, shaped out of distance formulas after photographs of the real ones, in three finenesses each. `oriente.py` writes `public/models/oriente.bin.gz`, `espana.py` those about Cervantes and the nymphs of the fountain, `cibeles.py` the goddess, her lions and the children, `palaces.py` what is carved on the palaces and the bank, `alcala.py` the arms, children, trophies, masks and capitals of the Puerta de Alcalá and the children on the gate of the Retiro, `neptuno.py` the sea god with his horses and dolphins, `museo.py` the relief, statues, medallions and painters of the Prado Museum. Each says so when a piece hangs loose, for that would be left out |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks, and what Blender exports from them; `tools/assets/pack.py` turns the exports into the files of the game |
 | `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file, and `tools/assets/mend.py`, run after it, puts right a few faces the export gets wrong. `clutter.py` makes the kiosks, plants and other small things |
 

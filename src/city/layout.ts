@@ -58,7 +58,6 @@ const ARCADE: Kit = { over: 8, bays: ['arcade'], high: 9.1, wide: 4.8 }
 export const KITS: Record<number, Kit[]> = {
   [HOUSE.palacio]: [{ over: 20, bays: ['royal_a', 'royal_b'], pier: ['royal_c', 2], high: 31, wide: 5.6 }, ARCADE],
   [HOUSE.almudena]: [ARCADE],
-  [HOUSE.prado]: [{ over: 9, bays: ['prado_bay'], high: 16.5, wide: 5.4, ground: true }],
   [HOUSE.miguel]: [{ over: 5, bays: ['market'], high: 7, wide: 3.7 }],
   ...GREAT,
 }
