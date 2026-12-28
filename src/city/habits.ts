@@ -1,3 +1,5 @@
+import { dice } from '../core/dice'
+
 /**
  * What else the number of an ordinary old house decides. The shaders work the same out of the same number, so nothing has
  * to be sent to the graphics card for it: `TIMES` tells by how much to multiply it, the rest of the fraction is a throw.
@@ -20,3 +22,7 @@ export const scrolled = (seed: number) => throw_(seed, TIMES.scrolls) < 0.45
 export const doorOf = (seed: number): 'iron' | 'glazed' | 'wood' => { const t = throw_(seed, TIMES.door); return t < 0.24 ? 'iron' : t < 0.56 ? 'glazed' : 'wood' }
 /** Whether its windows over the main floor have frames with ears instead of cornices. */
 export const hasEars = (seed: number) => throw_(seed, TIMES.ears) < 0.55
+/** What the roof rests on, by the number of the house: rafters of wood only where there are tiles. */
+export const eavesOf = (seed: number, tiled: boolean): 'wood' | 'plain' | 'brackets' => { const t = (seed * 67.9) % 1; return tiled && t < 0.5 ? 'wood' : t < (tiled ? 0.74 : 0.5) ? 'plain' : 'brackets' }
+/** Whether dormers look out of its tiles; by its plot, as the roofs know nothing of its style. */
+export const hasDormers = (plot: number) => dice(plot + 613).next() < 0.42

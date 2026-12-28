@@ -7,7 +7,8 @@ import { compose, EXTRA, LOOKS, orderOf, roofSigns, towerItems, towersOf, type E
 import { GREAT, mitre, PART, type Dressed, type Kit } from './kits'
 import { arcades as arcadesOf, compose as composeMayor, INSIDE, shopFronts, SHOPS } from './mayor/fronts'
 import { FLOOR, inMayor } from './mayor/places'
-import { doorOf, hasEars, scrolled } from './habits'
+import { DORMER, EDGE_OF, tilesAt } from './cornices'
+import { doorOf, eavesOf, hasDormers, hasEars, scrolled } from './habits'
 import { C } from './modules'
 import { BLADE, designShop, FRONT, HOMES, KIND, ROOMS, type Shop } from './shops'
 import { CARDS, SIGNS_A_TRADE } from './signs'
@@ -166,6 +167,18 @@ function joins(all: Front[], blocks: Float32Array, lower = false) {
   }
 }
 
+/** How deep a house is behind a place on one of its fronts: metres to its own wall over against it, endless where it leans against another as high. */
+function depths(walls: Float32Array) {
+  const of = new Map<number, number[]>()
+  for (let i = 0; i < walls.length; i += WALL.width) { const b = walls[i + WALL.block]; if (!of.has(b)) of.set(b, []); of.get(b)!.push(i) }
+  return (block: number, x: number, z: number, inX: number, inZ: number) => of.get(block)!.reduce((least, i) => {
+    const px = walls[i + WALL.x0] - x, pz = walls[i + WALL.z0] - z, ux = walls[i + WALL.x1] - walls[i + WALL.x0], uz = walls[i + WALL.z1] - walls[i + WALL.z0], d = inX * uz - inZ * ux
+    if (Math.abs(d) < 1e-6) return least
+    const back = (px * uz - pz * ux) / d, along = (px * inZ - pz * inX) / d
+    return along >= 0 && along <= 1 && back > 0.05 ? Math.min(least, back) : least
+  }, Infinity)
+}
+
 /** Four groups of four numbers a cell. */
 export const CELL = 16
 export const TRADES = ['food', 'bar', 'clothes', 'books', 'pharmacy', 'bakery', 'bank', 'hotel', 'other'] as const
@@ -233,7 +246,7 @@ export function layout(city: City): Layout {
     for (const c of w.covers) hidden.set(`${c.front},${c.at}`, c.long)
     for (const i of towerItems(w)) { cells.push(w.x, i.y, w.z, w.turn, w.r * 2, i.high, 1.1, 1.95, 0.72, 0, w.r, dice(Math.round(w.x * 31 + w.z * 17 + i.y * 7)).next(), w.block, i.kind, 0, 0); kinds.push(i.kind) }
   }
-  const joined = joins(all, blocks), over = joins(all, blocks, true), lettered = new Set(roofSigns(city, styles, all, towers).map((s) => s.block))
+  const deepAt = depths(walls), joined = joins(all, blocks), over = joins(all, blocks, true), lettered = new Set(roofSigns(city, styles, all, towers).map((s) => s.block))
   /** Whether a short face belongs to a round corner: the wall turns gently at one of its ends. */
   const gentle = (turn?: number) => turn !== undefined && Math.abs(turn) > 0.02 && Math.abs(turn) < 0.33
   /** Houses that have their rain pipe. */
@@ -458,7 +471,19 @@ export function layout(city: City): Layout {
         const at = plateOf(bay[i].x + nx * 4, bay[i].z + nz * 4)
         if (at >= 0) note(i === 0 ? 0.62 : long - 0.62, foot + low - 0.55, 0.68, 0.34, NOTE.street + at)
       }
-      if (!great && !inside && (floors > 1 || long > 3)) put(way === 'none' ? C.crown : C.coping, i, foot + t[BLOCK.high], 1, 1, 1, 0, 0, 0, 0)
+      if (!great && !inside && (floors > 1 || long > 3)) {
+        const top = foot + t[BLOCK.high]
+        if (way !== 'none') put(C.coping, i, top, 1, 1, 1, 0, 0, 0, 0)
+        else {
+          // What runs along the front meets its like round the corner, or is closed where the house ends.
+          const first = i === 0 ? joined(index, 'start') : 0, last = i === n - 1 ? joined(index, 'end') : 0, ends = first === undefined || last === undefined ? EXTRA.closed : 0
+          const tiled = (t[BLOCK.flags] & 4) > 0, rests = manner === 'old' ? eavesOf(st.seed, tiled) : 'brackets', edge = EDGE_OF[rests]
+          put(rests === 'wood' ? C.rafters : rests === 'plain' ? C.mould : C.corbels, i, top, 1, 1, 1, first ?? 0, last ?? 0, 0, ends)
+          if (tiled) put(C.tiles, i, top, 1, 1, tilesAt(edge), first ?? 0, last ?? 0, edge, ends)
+          // A dormer in every second bay, where there is a house behind it.
+          if (tiled && manner === 'old' && i % 2 === 1 && i < n - 1 && floors > 2 && hasDormers(t[BLOCK.plot]) && deepAt(front.block, front.x0 + ax * w * (i + 0.5), front.z0 + az * w * (i + 0.5), -nx, -nz) > DORMER.back + 0.8) put(C.dormer, i, top, 1, 0.8, 1.02, 0.98, 0.9, 0, 0)
+        }
+      }
     }
     if (great) {
       const end = (at: 'start' | 'end'): End => { const m = joined(index, at); return { cover: hidden.get(`${index},${at}`) ?? 0, mitre: m ?? 0, free: m === undefined } }

@@ -1,6 +1,7 @@
 /** The pieces the fronts of ordinary houses and shops are made of. Those of the great houses are in stonework.ts. */
 import type * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
+import { brackets, dormer, eavesFar, mould, rafters, tiles } from './cornices'
 import { door, eared, forged } from './doors'
 import { balcony } from './ironwork'
 import { drape, shut, toldo } from './shades'
@@ -13,15 +14,16 @@ export { P }
 export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12, grille: 13, simple: 14, plants: 15, toldo: 16, cool: 17, pipe: 18, loggia: 19, closed: 20, terrace: 21, glassy: 22, ribbon: 23, curtain: 24, panel: 25, attic: 26, fins: 27, coping: 28, lobby: 29, pane: 30, entry: 31, board: 32, roller: 33, blade: 34, lamp: 35, note: 36, cable: 37, canopy: 38,
   // The great houses, see stonework.ts and great.ts.
   noble: 39, arched: 40, triple: 41, gallery: 42, band: 43, deck: 44, oriel: 45, orielfoot: 46, orielcap: 47, pilaster: 48, pier: 49, column: 50, cornice: 51, string: 52, eaves: 53, balus: 54, tribune: 55, mansard: 56, garland: 57, shield: 58, urn: 59, pinnacle: 60,
-  // More of the ordinary houses: shutters that are closed, a blind of slats hung out, doors of iron, frames with ears.
-  shut: 61, drape: 62, forged: 63, eared: 64,
+  // More of the ordinary houses: shutters that are closed, a blind of slats hung out, doors of iron, frames with ears, eaves of wood and of plaster, the edge of the tiles, dormers.
+  shut: 61, drape: 62, forged: 63, eared: 64, rafters: 65, mould: 66, corbels: 67, tiles: 68, dormer: 69,
   // Turrets: the shaders know them by coming last.
-  tfoot: 65, tstone: 66, tglass: 67, tband: 68, tring: 69, drum: 70, dome: 71, spire: 72, tflat: 73 }
+  tfoot: 70, tstone: 71, tglass: 72, tband: 73, tring: 74, drum: 75, dome: 76, spire: 77, tflat: 78 }
 
 export function pieces() {
   const far = flatWall()
   const lined = (make: (p: Piece, fine: boolean) => void) => [...three(make), far]
   const blank = new Piece().quad([c(-1), f(0), z()], [c(1), f(0), z()], [c(1), f(1), z()], [c(-1), f(1), z()], [0, 0, 1], P.wall).build()
+  /** Round the Plaza Mayor. */
   const crown = (p: Piece, fine: boolean) => {
     // The eaves: steps of moulding, blocks under the last one, a gutter.
     const steps: [number, number, number][] = fine ? [[-0.62, -0.5, 0.06], [-0.5, -0.36, 0.12], [-0.16, -0.06, 0.55], [-0.06, 0.06, 0.62], [0.06, 0.14, 0.68]] : [[-0.62, -0.36, 0.12], [-0.16, 0.14, 0.65]]
@@ -30,7 +32,8 @@ export function pieces() {
     if (fine) for (let i = 0; i < 6; i++) p.box(c(-1 + (i + 0.3) / 3), c(-1 + (i + 0.7) / 3), f(0, -0.36), f(0, -0.16), z(), z(0.46), P.trim, 'flrb')
   }
   // From the air there are thousands of them.
-  const eavesFar = new Piece().box(c(-1), c(1), f(0, -0.16), f(0, 0.14), z(), z(0.65), P.trim, 'ftb').quad([c(-1), f(0, -0.62), z(0.1)], [c(1), f(0, -0.62), z(0.1)], [c(1), f(0, -0.16), z(0.1)], [c(-1), f(0, -0.16), z(0.1)], [0, 0, 1], P.trim).build()
+  const crownFar = new Piece().box(c(-1), c(1), f(0, -0.16), f(0, 0.14), z(), z(0.65), P.trim, 'ftb').quad([c(-1), f(0, -0.62), z(0.1)], [c(1), f(0, -0.62), z(0.1)], [c(1), f(0, -0.16), z(0.1)], [c(-1), f(0, -0.16), z(0.1)], [0, 0, 1], P.trim).build()
+  const once = (make: (p: Piece) => void) => { const p = new Piece(); make(p); return p.build() }
   const belt = (p: Piece, fine: boolean) => {
     p.box(c(-1), c(1), f(0, -0.12), f(0, 0.1), z(), z(0.11), P.trim, 'ftb')
     if (fine) p.box(c(-1), c(1), f(0, 0.1), f(0, 0.17), z(), z(0.17), P.trim, 'ftb')
@@ -319,7 +322,7 @@ export function pieces() {
     ['door', lined(door)],
     ['arcade', lined(arcade)],
     ['bay', [...three(bay), bayFar]],
-    ['crown', [...three(crown), eavesFar]],
+    ['crown', [...three(crown), crownFar]],
     ['belt', [...three(belt), null]],
     ['gate', [through, through, through]],
     ['grille', lined((p, q) => {
@@ -338,6 +341,9 @@ export function pieces() {
     ...great.slice(0, turrets),
     ['shut', lined((p, q) => { shut(p, q); balcony(p, q, false, false) })], ['drape', [...three(drape), null]],
     ['forged', lined(forged)], ['eared', lined((p, q) => { hole(p); window(p, q, q ? [0.33, 0.74] : [0.74]); eared(p, q); balcony(p, q, false, false) })],
+    ['rafters', [...three(rafters), once((p) => eavesFar(p, 0.92, 0.38, 0.1, P.door))]], ['mould', [...three(mould), once((p) => eavesFar(p, 0.47, -0.3, -0.02, P.trim))]],
+    ['corbels', [...three(brackets), once((p) => eavesFar(p, 0.67, -0.4, -0.08, P.trim))]],
+    ['tiles', [0, 1, 2].map((level) => once((p) => tiles(p, level)))], ['dormer', [0, 1, 2].map((level) => once((p) => dormer(p, level)))],
     ...great.slice(turrets),
   ]
   return list

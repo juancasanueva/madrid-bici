@@ -1,6 +1,8 @@
 /** What stands on the roofs: chimneys, aerials, coolers, skylights and the huts over the stairs. */
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
+import { DORMER } from './cornices'
+import { hasDormers } from './habits'
 import { BLOCK, WALL, type City } from './data'
 import { Faces } from './models'
 
@@ -72,8 +74,8 @@ export function rooftops(city: City): OnRoof[] {
     const sizes = list.map(area), whole = sizes.reduce((s, a) => s + a, 0)
     if (whole < 28) continue
     const r = dice(b * 7 + 13), tiled = (flags & 4) > 0,
-      // Behind the balustrades of great houses there may be a steep roof or a sign.
-      edge = flags & 1 && !tiled ? 4.8 : 0, stood: { x: number; z: number; r: number }[] = []
+      // Behind the balustrades of great houses there may be a steep roof or a sign, behind the eaves of others dormers.
+      edge = flags & 1 && !tiled ? 4.8 : tiled && hasDormers(blocks[t + BLOCK.plot]) ? DORMER.back + 0.9 : 0, stood: { x: number; z: number; r: number }[] = []
     const place = (name: string, need: number) => {
       for (let go = 0; go < 5; go++) {
         let p = r.next() * whole, k = 0

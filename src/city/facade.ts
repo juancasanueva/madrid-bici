@@ -4,6 +4,7 @@ import { evening } from '../light/hour'
 import { stow } from '../core/lean'
 import { Herd, reader, settled, type Kind, type View } from '../core/herd'
 import type { Light } from '../look/lit'
+import { mossy, roundTiles, TILE } from '../look/tiles'
 import { bend, S } from '../look/surfaces'
 import { clad, hall, is, lettered, office, pane, seenRoom, Signs, slatted, spot, wall, WALLS, Walls, type Dress } from './fronts'
 import {
@@ -11,6 +12,7 @@ import {
   storage, uint, varying, vec2, vec3, vec4, normalGeometry, positionGeometry, sign, type Node,
 } from '../look/tsl'
 import { BLOCK, H, W, WALL, type City } from './data'
+import { TILES } from './cornices'
 import { BRASS } from './doors'
 import { EXTRA, ORDERS, planOf, roofSigns } from './great'
 import { dice, noise, stones } from './ground'
@@ -27,7 +29,7 @@ import { AJAR } from './shades'
 import { slits } from './walls'
 
 /** How far the small things are drawn. */
-const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.drape]: [50, 230, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0], [C.fins]: [45, 200, 900], [C.coping]: [45, 150, 5000], [C.pane]: [40, 140, 0], [C.board]: [30, 110, 1600], [C.roller]: [40, 160, 0], [C.blade]: [35, 190, 0], [C.lamp]: [30, 90, 0], [C.note]: [30, 85, 0], [C.cable]: [35, 110, 0], [C.canopy]: [35, 260, 0],
+const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.corbels]: [42, 120, 5000], [C.mould]: [42, 120, 5000], [C.rafters]: [42, 120, 5000], [C.tiles]: [36, 130, 1500], [C.dormer]: [50, 160, 2500], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.drape]: [50, 230, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0], [C.fins]: [45, 200, 900], [C.coping]: [45, 150, 5000], [C.pane]: [40, 140, 0], [C.board]: [30, 110, 1600], [C.roller]: [40, 160, 0], [C.blade]: [35, 190, 0], [C.lamp]: [30, 90, 0], [C.note]: [30, 85, 0], [C.cable]: [35, 110, 0], [C.canopy]: [35, 260, 0],
   [C.orielfoot]: [38, 120, 1200], [C.orielcap]: [38, 120, 2000], [C.pilaster]: [34, 110, 5000], [C.pier]: [34, 110, 5000], [C.column]: [42, 140, 5000], [C.cornice]: [34, 90, 2500], [C.string]: [30, 80, 900], [C.eaves]: [36, 110, 2500], [C.balus]: [30, 80, 1200], [C.tribune]: [34, 100, 900], [C.mansard]: [45, 140, 5000],
   [C.garland]: [30, 90, 0], [C.shield]: [38, 130, 0], [C.urn]: [30, 100, 1200], [C.pinnacle]: [40, 120, 3000], [C.tfoot]: [40, 130, 2500], [C.tring]: [45, 140, 5000], [C.dome]: [60, 200, 5000], [C.spire]: [60, 200, 5000], [C.tflat]: [50, 160, 5000] }
 /** Whose shadow is cast by the coarsest copy. */
@@ -38,7 +40,7 @@ const NONE = new Set<number>([C.blank, C.belt, C.pane, C.note, C.cable, C.lamp, 
 const STREET = new Set<number>([C.shop, C.entry, C.arcade, C.plants, C.toldo, C.drape, C.cool, C.board, C.roller, C.blade, C.lamp, C.note, C.cable, C.canopy])
 /** What each shader can paint: the shorter the list, the faster it runs. */
 const USED = {
-  house: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.base, P.zinc, P.slab, P.slate, P.lead, P.flute, P.lace],
+  house: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.base, P.zinc, P.slab, P.slate, P.lead, P.flute, P.lace, P.tile],
   street: [P.wall, P.shop, P.clad, P.sign, P.frame, P.base, P.trim, P.iron, P.metal, P.roller, P.blade, P.note, P.canvas, P.wire, P.bulb, P.leaf, P.pot, P.awning, P.vent],
   far: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.sign, P.shop, P.clad],
   clear: [P.clear],
@@ -82,7 +84,7 @@ export function buildFacades(city: City, light: Light) {
       const closed = step(7.5, mod(g3.z, 16)), gone = select(only.equal(2), float(1).sub(closed), select(only.equal(3), closed, select(only.equal(6), float(1).sub(mod(g3.z, 2)), select(only.equal(7), float(1).sub(floor(mod(g3.z, 4).div(2))), 0))))
       const p = vec3(
         // What runs along two fronts is cut slantwise where they meet.
-        positionGeometry.x.mul(g1.z).mul(0.5).add(positionGeometry.y.mul(g1.x).mul(0.5)).add(positionGeometry.z).add(select(only.equal(5), out.x.mul(select(positionGeometry.y.greaterThan(0), g2.x, g2.y.negate())), 0)),
+        positionGeometry.x.mul(g1.z).mul(0.5).add(positionGeometry.y.mul(g1.x).mul(0.5)).add(positionGeometry.z).add(select(only.equal(5), out.x.add(out.z.mul(g2.z)).mul(select(positionGeometry.y.greaterThan(0), g2.x, g2.y.negate())), 0)),
         high.x.mul(g1.w).add(high.y.mul(g1.y)).add(high.z.mul(g2.x)).add(high.w).sub(drop),
         out.x.add(out.y.mul(g2.y)).add(out.z.mul(g2.z)),
       ).mul(float(1).sub(gone))
@@ -343,6 +345,15 @@ export function buildFacades(city: City, light: Light) {
           colour.assign(mix(style.wall.rgb.mul(0.09).add(0.006), iron, mix(line, 0.55, far_))); rough.assign(0.5)
           slope.assign(vec2(0, 0))
         }],
+        [[P.tile], () => {
+          // On a dormer the rows run down to its sides. The clay of each house has a tone of its own.
+          const aside = step(abs(dot(face.xz, outward)), abs(dot(face.xz, axis))), wide_ = cell.x.div(TILES)
+          const row = roundTiles(mix(middle.x.add(cell.x.mul(0.5)), inCell.z, aside), mix(inCell.z.negate(), abs(middle.x).negate(), aside), mix(wide_, float(TILE.wide), aside))
+          const upward = smoothstep(0.3, 0.7, face.y), tone = fract(style.seed.mul(31.3)), clay = mix(vec3(0.3, 0.155, 0.095), vec3(0.4, 0.27, 0.19), tone).mul(noise(at.mul(1.7)).mul(0.5).add(0.72))
+          // Farther off the row of their feet is painted on one edge.
+          const u = fract(middle.x.div(wide_)).sub(0.5).mul(2), feet = mix(vec3(1), vec3(mix(0.28, 1, step(abs(u), 0.62))), smoothstep(0.008, 0.02, blur).mul(step(abs(face.y), 0.4)).mul(saturate(float(1.2).sub(blur.mul(5)))))
+          colour.assign(clay.mul(mix(feet, row.colour, upward))); colour.assign(mix(colour, vec3(0.1, 0.09, 0.055), mossy(at).mul(0.35))); slope.assign(vec2(row.slope.mul(upward), 0)); rough.assign(0.86)
+        }],
         [[P.metal], () => { colour.assign(mix(style.frame.rgb, style.trim.rgb.mul(0.8), select(kinds(C.fins, C.coping), 1, 0)).mul(noise(at.mul(vec2(3, 0.7))).mul(0.16).add(0.88))); rough.assign(0.38) }],
         [[P.louvre], () => {
           const sl = slatted(style.slats.rgb, middle.y, 0.055, blur)
@@ -360,12 +371,12 @@ export function buildFacades(city: City, light: Light) {
           colour.assign(mix(colour, style.slats.rgb.mul(0.88), leaf).mul(float(1).sub(step(abs(middle.x), 0.009).mul(square).mul(0.75)))); slope.mulAssign(float(1).sub(leaf))
         }],
         [[P.door], () => {
-          // Varnished, or painted nearly black, green or red; what one takes hold of is of brass.
-          const n = fract(style.seed.mul(TIMES.paint)).toVar(), painted = step(0.42, n), wood = mix(vec3(0.135, 0.071, 0.024), mix(vec3(0.017, 0.016, 0.016), mix(vec3(0.014, 0.04, 0.026), vec3(0.075, 0.014, 0.012), step(0.9, n)), step(0.68, n)), painted)
+          // Varnished, or painted nearly black, green or red; what one takes hold of is of brass. Under the eaves it is bare and dark.
+          const leaves = select(kinds(C.door), 1, 0), n = fract(style.seed.mul(TIMES.paint)).toVar(), painted = step(0.42, n).mul(leaves), wood = mix(mix(mix(vec3(0.085, 0.046, 0.026), mix(vec3(0.095, 0.05, 0.026), vec3(0.03, 0.055, 0.04), step(0.6, style.seed)), great), vec3(0.135, 0.071, 0.024), leaves), mix(vec3(0.017, 0.016, 0.016), mix(vec3(0.014, 0.04, 0.026), vec3(0.075, 0.014, 0.012), step(0.9, n)), step(0.68, n)), painted)
           colour.assign(wood.mul(mix(walls.grain(WALLS.wood, at.yx.div(1.4)), vec3(1), painted.mul(0.8))).mul(noise(at.mul(vec2(26, 1.4))).mul(0.2).add(0.9)))
           // Dust and scuffs where feet and rain reach.
-          colour.assign(mix(colour, vec3(0.16, 0.14, 0.12), smoothstep(0.7, 0, middle.y).mul(noise(at.mul(vec2(5, 3)))).mul(0.3))); rough.assign(0.36)
-          const brass = step(BRASS - 0.002, inCell.z.add(cell2.y))
+          colour.assign(mix(colour, vec3(0.16, 0.14, 0.12), smoothstep(0.7, 0, middle.y).mul(noise(at.mul(vec2(5, 3)))).mul(leaves.mul(0.3)))); rough.assign(0.36)
+          const brass = step(BRASS - 0.002, inCell.z.add(cell2.y)).mul(leaves)
           colour.assign(mix(colour, vec3(0.62, 0.42, 0.16), brass)); metal.assign(brass); rough.assign(mix(rough, 0.28, brass))
         }],
         ...(stall ? [[[P.clad], () => {

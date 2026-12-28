@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu'
 
 /** What a face is made of. */
-export const P = { wall: 0, trim: 1, frame: 2, glass: 3, iron: 4, louvre: 5, slab: 6, door: 7, awning: 8, shop: 9, sign: 10, dark: 11, base: 12, blind: 13, leaf: 14, pot: 15, vent: 16, zinc: 17, metal: 18, tinted: 19, clear: 20, clad: 21, blade: 22, note: 23, roller: 24, bulb: 25, wire: 26, canvas: 27, slate: 28, lead: 29, flute: 30, lace: 31 }
+export const P = { wall: 0, trim: 1, frame: 2, glass: 3, iron: 4, louvre: 5, slab: 6, door: 7, awning: 8, shop: 9, sign: 10, dark: 11, base: 12, blind: 13, leaf: 14, pot: 15, vent: 16, zinc: 17, metal: 18, tinted: 19, clear: 20, clad: 21, blade: 22, note: 23, roller: 24, bulb: 25, wire: 26, canvas: 27, slate: 28, lead: 29, flute: 30, lace: 31, tile: 32 }
 /**
  * Corners that depend on the cell: a blind's lower edge, or a face only cells with (solid) or without (open) a closed rail have.
  * mitre: moves along the wall for every metre it stands out, so that what runs along two fronts meets at the corner.
