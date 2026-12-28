@@ -26,7 +26,7 @@ export const SKYLINE = FRONT.flatMap(({ from, to, u, bays }, k) => Array.from({ 
 })).filter((p, i, all) => !all.some((q, k) => k !== i && Math.hypot(q.u - p.u, q.w - p.w) < 3 && (q.king === p.king ? k < i : q.king)))
 const WHO = 'dbeacfbdeacf'
 
-function urn(s: Shape, v: number) {
+export function urn(s: Shape, v: number) {
   s.box(-0.36, v, -0.36, 0.36, v + 0.3, 0.36, WORN, 'b')
   s.lathe(([[0.3, 0.3], [0.12, 0.42], [0.1, 0.52], [0.24, 0.66], [0.36, 0.9], [0.4, 1.16], [0.36, 1.2], [0.42, 1.26], [0.42, 1.32], [0.24, 1.42], [0.12, 1.52], [0.13, 1.62], [0.06, 1.72], [0, 1.78]] as [number, number][]).map(([r, y]) => [r, v + y]), small ? 7 : 10, WORN)
 }

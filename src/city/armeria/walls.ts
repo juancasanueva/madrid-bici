@@ -3,7 +3,7 @@ import { small } from '../../core/small'
 import { ancon } from './brackets'
 import { lantern } from '../oriente/lamps'
 import { balusters, framed, glazed, moulding, reveal } from '../oriente/opera/plan'
-import { paint, type P3, type Shape } from '../shape'
+import { paint, type P3, type Paint, type Shape } from '../shape'
 import { lit } from '../mayor/arcades'
 import { along, GOLD, IRON, PALE } from './iron'
 
@@ -24,10 +24,15 @@ export function courses(s: Shape, u0: number, u1: number, v0: number, v1: number
     put(from, u1)
   }
 }
+/** A moulding along a wall that stands at w: `form` metres before it, and up; closed at an end that meets nothing. */
+export function edged(s: Shape, u0: number, u1: number, w: number, form: readonly (readonly [number, number])[], what: Paint, l = 0, r = 0, ends = 'lr') {
+  moulding(s, u0, u1, form.map(([o, v]) => [w + o, v] as const), what, l, r, '')
+  for (const [u, e, name] of [[u0, l, 'l'], [u1, r, 'r']] as const) if (!e && ends.includes(name)) for (let i = 0; i + 1 < form.length; i++) { const [[a, v0], [b, v1]] = [form[i], form[i + 1]]; if (v1 - v0 < 1e-4 || a + b < 1e-3) continue; const f: P3[] = [[u, v0, w + a], [u, v0, w], [u, v1, w], [u, v1, w + b]]; s.flat(name === 'r' ? f : f.reverse(), what) }
+}
 /** The foot of a wall: pale blocks with a round on top, down into the ground. */
-export const footed = (s: Shape, u0: number, u1: number, w = 0, l = 0, r = 0, deep = -0.5) => moulding(s, u0, u1, [[w + 0.13, deep], [w + 0.13, 0.62], [w + 0.1, 0.7], [w + 0.14, 0.78], [w + 0.1, 0.88], [w + 0.02, 0.92], [w, FOOT]], PALE, l, r)
-export const banded = (s: Shape, u0: number, u1: number, w = 0, l = 0, r = 0, ends = 'lr') => moulding(s, u0, u1, [[w, BAND[0]], [w + 0.07, BAND[0] + 0.03], [w + 0.07, BAND[0] + 0.24], [w + 0.14, BAND[1] - 0.08], [w + 0.14, BAND[1] - 0.02], [w, BAND[1]]], PALE, l, r, ends)
-export const crowned = (s: Shape, u0: number, u1: number, w = 0, l = 0, r = 0) => moulding(s, u0, u1, [[w, EAVES - 0.32], [w + 0.05, EAVES - 0.3], [w + 0.05, EAVES], [w + 0.16, EAVES + 0.1], [w + 0.2, EAVES + 0.3], [w + 0.46, EAVES + 0.42], [w + 0.48, EAVES + 0.66], [w + 0.6, EAVES + 0.82], [w + 0.6, CORNICE - 0.02], [w, CORNICE + 0.04]], PALE, l, r)
+export const footed = (s: Shape, u0: number, u1: number, w = 0, l = 0, r = 0, deep = -0.5) => edged(s, u0, u1, w, [[0.13, deep], [0.13, 0.62], [0.1, 0.7], [0.14, 0.78], [0.1, 0.88], [0.02, 0.92], [0, FOOT]], PALE, l, r)
+export const banded = (s: Shape, u0: number, u1: number, w = 0, l = 0, r = 0, ends = 'lr') => edged(s, u0, u1, w, [[0, BAND[0]], [0.07, BAND[0] + 0.03], [0.07, BAND[0] + 0.24], [0.14, BAND[1] - 0.08], [0.14, BAND[1] - 0.02], [0, BAND[1]]], PALE, l, r, ends)
+export const crowned = (s: Shape, u0: number, u1: number, w = 0, l = 0, r = 0) => edged(s, u0, u1, w, [[0, EAVES - 0.32], [0.05, EAVES - 0.3], [0.05, EAVES], [0.16, EAVES + 0.1], [0.2, EAVES + 0.3], [0.46, EAVES + 0.42], [0.48, EAVES + 0.66], [0.6, EAVES + 0.82], [0.6, CORNICE - 0.02], [0, CORNICE + 0.04]], PALE, l, r)
 /** The balustrade over a stretch that begins and ends in the middle of a pillar: two openings between low blocks; far: seen from the park only. */
 export function parapet(s: Shape, u0: number, u1: number, w = 0.1, far = false) {
   const m = (u0 + u1) / 2, half = 0.24, end = 0.85
@@ -43,7 +48,7 @@ export function window_(s: Shape, c: number, seed: number, w = 0, far = false) {
   reveal(s, tall, w, deep, PALE); glazed(s, tall, w - deep, seed, 2, far ? [0.42] : [0.22, 0.42, 0.62, 0.82], 0.045, WHITE)
   framed(s, tall, w, 0.24, 0.13, PALE); s.box(c - half - 0.42, foot - 0.2, w, c + half + 0.42, foot, w + 0.34, PALE, 'k').box(c - half - 0.24, FOOT - 0.05, w, c + half + 0.24, foot - 0.2, w + 0.08, PALE, 'ktb')
   if (!far) for (const e of [-1, 1]) ancon(s, c + e * (half + 0.12), foot - 0.2, w + 0.08, 0.95)
-  moulding(s, c - half - 0.36, c + half + 0.36, [[w + 0.12, head + 0.24], [w + 0.16, head + 0.3], [w + 0.16, head + 0.46], [w + 0.4, head + 0.62], [w + 0.44, head + 0.76], [w, head + 0.84]], PALE)
+  edged(s, c - half - 0.36, c + half + 0.36, w, [[0.12, head + 0.24], [0.16, head + 0.3], [0.16, head + 0.46], [0.4, head + 0.62], [0.44, head + 0.76], [0, head + 0.84]], PALE)
   reveal(s, less, w, deep, GREY); glazed(s, less, w - deep, (seed * 7.3) % 1, 2, small || far ? [] : [0.5], 0.045, WHITE)
 }
 /** What the courses leave free for such windows. */

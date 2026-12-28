@@ -31,10 +31,9 @@ def turned(x, z, dx, dz, shape):
 
 
 # Whole models that take the place of a house, or stand where the cadastre has none. The same places as SPOTS in landmarks.ts.
-almudena = unary_union([box(-20.3, -48, 20.3, .4), box(-34, -65, 34, -47.3), box(-25, -84, 25, -64), Point(0, -83).buffer(20.5)])
 francisco = unary_union([Point(0, 0).buffer(30.4), box(-25.6, 15, 25.6, 26)])
 PLANS = [
-    ("almudena", -1017, 208.8, .113, -.9936, almudena, True), ("francisco", -1021.5, 843, .945, -.327, francisco, True),
+    ("francisco", -1021.5, 843, .945, -.327, francisco, True),
     ("congreso", 511.7, 221.3, -.363, .932, box(-10.4, .2, 10.4, 9), True),
     ("debod", -1284.6, -669.9, .966, -.26, box(-6.3, -12.5, 6.3, 5.5), False), ("cervantes", -849.75, -572.7, -.82, .572, unary_union([box(-8.6, -6.5, 8.6, 12), box(-1.3, 11, 1.3, 15.4), Point(0, -6.5).buffer(7.2)]), False),
     ("oriente", -820.2, -33, .99, -.1, box(-5.1, -3.8, 5.1, 3.8), False),
@@ -114,7 +113,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13, "almudena": .13}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
@@ -166,14 +165,41 @@ def armoury(*pts):
     return Polygon([armeria.place(u, w) for u, w in pts])
 
 
-for name, ring in (("wing_west", [(-83, -146.05), (-64.6, -146.05), (-64.6, -141.5), (-53.7, -141.5), (-53.7, .6), (-83, .6)]), ("wing_east", [(55.2, -128.3), (57.1, -128.3), (57.2, -128.6), (61.5, -128.6), (61.5, -94.3), (83, -94.3), (83, 0), (55.2, 0)])):
+for name, ring in (("wing_west", [(-83, -146.05), (-64.6, -146.05), (-64.6, -141.5), (-53.7, -141.5), (-53.7, .6), (-83, .6)]), ("wing_east", [(55.2, -128.3), (57.1, -128.3), (57.2, -128.6), (61.5, -128.6), (61.5, -94.3), (83, -94.3), (83, 0), (55.2, 0)]),
+                   # Under the clock the front of the palace steps forward (clock.ts).
+                   ("clock", [(-10.15, -149.6), (10.45, -149.6), (10.45, -144.6), (-10.15, -144.6)]),
+                   # The cathedral (src/city/almudena): the houses behind it stay.
+                   ("cathedral", [(-66.9, 51.2), (-54.6, 51.2), (-54.6, 55.9), (-19.7, 55.9), (-19.7, 50.9), (19.7, 50.9), (19.7, 55.9), (54.9, 55.9), (54.9, 51.8), (67, 51.8), (67, 98.9), (34.4, 98.9), (34.4, 128.4), (27.2, 128.4), (27.2, 138.2), (23.8, 140.8), (20.2, 140.8),
+                                  (14.2, 143.9), (11.9, 148.1), (5, 151.1), (1.4, 152.7), (-2, 152.7), (-6.4, 150.7), (-9.7, 150.3), (-12.6, 147.9), (-14.8, 143.8), (-20.8, 140.7), (-24.4, 140.7), (-27.2, 137.9), (-27.7, 125.3), (-36, 125.3), (-36, 96.6), (-34.7, 93.8), (-19.3, 93.8), (-19.3, 67.2), (-21.7, 67.2), (-21.7, 66), (-54.6, 66), (-54.6, 66.7), (-66.9, 66.7)])):
     c = armoury(*ring)
     out.append(dict(name=name, x=round(c.centroid.x, 2), z=round(c.centroid.y, 2), ring=[[round(a, 2), round(b, 2)] for a, b in c.exterior.coords], cut=True, solid=False))
 MASSES["armeria"] = [("opera", 9.9, armoury((-81.9, -145.9), (-64.6, -145.9), (-64.6, -141.5), (-54.3, -141.5), (-54.3, -128.2), (-60.3, -128.2), (-60.3, -85.4), (-81.9, -85.4))), ("opera", 9.9, armoury((-81.2, -45.4), (-60.3, -45.4), (-60.3, -20.6), (-54.3, -20.6), (-54.3, .1), (-81.2, .1))),
-                     ("opera", 9.9, armoury((55.55, -20.6), (60.8, -20.6), (60.8, -94.25), (81.9, -94.25), (81.9, -.5), (55.55, -.5))), ("opera", 9.9, armoury((60.8, -128.3), (61.6, -128.3), (61.6, -94.3), (60.8, -94.3)))]
+                     ("opera", 9.9, armoury((55.55, -20.6), (60.8, -20.6), (60.8, -94.25), (81.9, -94.25), (81.9, -.5), (55.55, -.5))), ("opera", 9.9, armoury((60.8, -128.3), (61.6, -128.3), (61.6, -94.3), (60.8, -94.3))),
+                     ("opera", 30.9, armoury((-10.05, -149.5), (10.35, -149.5), (10.35, -147.1), (-10.05, -147.1)))]
+
+
+def around(u, w, r, n=16):
+    return armoury(*[(u + r * math.cos(k * math.tau / n), w + r * math.sin(k * math.tau / n)) for k in range(n)])
+
+
+OCTAGON = [(-6.8, 100.7), (6.8, 100.7), (10.3, 104.2), (10.3, 117.9), (6.8, 121.4), (-6.8, 121.4), (-10.3, 117.9), (-10.3, 104.2)]
+MASSES["almudena"] = [
+    # The wings along the square, the cloister behind the eastern one; the floor of the porch, the wall behind its columns, the towers up to their bells and their points.
+    ("opera", 16.6, armoury((-66.6, 51.6), (-54.8, 51.6), (-54.8, 56.4), (-19.3, 56.4), (-19.3, 65.6), (-54.8, 65.6), (-54.8, 66.4), (-66.6, 66.4))),
+    ("opera", 16.6, armoury((19.3, 56.8), (55.2, 56.8), (55.2, 52.2), (66.6, 52.2), (66.6, 98.5), (34.1, 98.5), (34.1, 65.5), (19.3, 65.5)).difference(armoury((40.7, 72.5), (59.3, 72.5), (59.3, 91), (40.7, 91)))),
+    ("opera", 2.9, armoury((-12.4, 51.5), (12.4, 51.5), (12.4, 56), (-12.4, 56))), ("opera", 28, armoury((-12.4, 55.9), (12.4, 55.9), (12.4, 58.3), (-12.4, 58.3))),
+    *[("opera", high, armoury(*[(e * 15.9 + a * r, 54.75 + b * r) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])) for e in (-1, 1) for high, r in ((33.5, 3.4), (50, 1.6))],
+    # Nave, aisles, the arms of the cross, the square under the drum, the drum, the dome, the lantern, the choir and the chapels round it.
+    ("opera", 28, armoury((-6.8, 58.2), (6.7, 58.2), (6.7, 97.4), (-6.8, 97.4))), ("opera", 12.6, armoury((-18.9, 58.2), (18.9, 58.2), (18.9, 97.2), (-18.9, 97.2))),
+    ("opera", 28.6, armoury((-35.6, 104.2), (33.9, 104.2), (33.9, 117.9), (-35.6, 117.9))), ("opera", 12.6, armoury((-35.6, 97), (33.9, 97), (33.9, 124.7), (-35.6, 124.7))),
+    ("opera", 36, armoury((-13.5, 97.4), (13.5, 97.4), (13.5, 124.6), (-13.5, 124.6))), ("opera", 46.5, armoury(*OCTAGON)), ("opera", 53, around(0, 111, 7.6)), ("opera", 65, around(0, 111, 2.1, 8)),
+    ("opera", 28, armoury((-6.8, 117.9), (6.7, 117.9), (6.7, 134.2), (5.2, 138.3), (2, 140.7), (-2.2, 140.7), (-5.7, 138.2), (-6.8, 134.2))),
+    ("opera", 12.6, armoury((-27.4, 124.6), (27, 124.6), (26.2, 137.8), (23.7, 140.3), (20.2, 140.3), (14, 143.2), (11.7, 147.8), (5, 150.4), (1.4, 152.2), (-2, 152.2), (-6.4, 150.1), (-9.7, 149.8), (-12.4, 147.7), (-14.6, 143.3), (-20.8, 140.2), (-24.4, 140.2), (-26.9, 137.6)))]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
-        out.append(dict(house=house, part=part, high=high, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))
+        # Nave, towers and dome bring roofs of their own; only the wings lie flat.
+        bare = {"bare": True} if house == "almudena" and high != 16.6 else {}
+        out.append(dict(house=house, part=part, high=high, **bare, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))
 (RAW.parent / "landmarks.json").write_text(json.dumps(out))
 for way in (16322055, 192107181, 1353629692, 254145873, 4291319):
     p = Polygon(streets.line(streets.ways[way]))

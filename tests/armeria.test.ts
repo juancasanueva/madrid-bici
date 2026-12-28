@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { armeria } from '../src/city/armeria'
 import { BAYS, OPEN, STEP } from '../src/city/armeria/arcades'
+import { CLOCK } from '../src/city/armeria/clock'
 import { gate, PIER, WAY } from '../src/city/armeria/gate'
 import { EAST, LINE, PILLARS, railing, WEST } from '../src/city/armeria/railing'
 import { ARCADES, at, axes, BEDS, COURT, LAMPS, LAWN, ORIGIN, POSTS, SQUARE } from '../src/city/armeria/places'
 import { Floor } from '../src/city/floor'
 import { Shape } from '../src/city/shape'
 import type { Thing } from '../src/city/thing'
+import { open } from './rays'
 import { field, ground, land, town } from './town'
 
 const floor = new Floor(ground(), land), FLAGS = 17, GRASS = 4, SOIL = 14
@@ -101,4 +103,20 @@ describe('the arcades', () => {
 
 describe('the parapet over the park', () => {
   it('keeps riders on the square', () => { for (let w = 2; w < 50; w += 0.2) expect(free(SQUARE.west - 0.2, w, 0.1), `${w}`).toBe(false) })
+})
+
+describe('the clock front of the palace', () => {
+  const front = by('clock front'), all = corners(built(front)), before = CLOCK.w
+  it('has four columns that stop wheels, and three doors a rider can roll up to between them', () => {
+    for (const u of [-9.05, -3.2, 3.2, 9.05]) expect(free(CLOCK.u + u, before + 1.45, 0.3), `${u}`).toBe(false)
+    for (const u of [-6.15, 0, 6.15]) for (let w = before + 1.2; w < before + 8; w += 0.3) expect(free(CLOCK.u + u, w, 0.7) && field.wall(...at(CLOCK.u + u, w)) > 0.7, `${u}, ${w}`).toBe(true)
+  })
+  it('carries the gilded dial under the arms, the bell and a flag over the roof', () => {
+    expect(Math.max(...all.map((c) => c[2]))).toBeCloseTo(53.7 + 0.13, 0)
+    const names = front.figures!(pavement).map((f) => f.name); for (const n of ['crest', 'royal', 'king_a', 'king_b', 'king_c', 'king_e']) expect(names, n).toContain(n)
+    const [flag] = front.flags!(pavement), [u] = axes(flag.x, flag.z); expect(flag.y).toBeGreaterThan(50); expect(Math.abs(u - CLOCK.u)).toBeCloseTo(8.7, 1)
+  })
+  it('stands before the wall of the palace and does not reach far into the court', () => { for (const [u, w, y] of all) if (y < 30) expect(w, `${u}, ${y}`).toBeLessThan(before + 4); expect(field.wall(...at(CLOCK.u, before + 6))).toBeGreaterThan(3) })
+  it('is closed: nobody sees the sky through it', () => { expect(open(built(front), at, [[0, -128, 1.8], [-14, -136, 1.8], [9, -135, 1.8]], { u: [-9, 9.3], y: [0.6, 27], w: before - 1.4 })).toEqual([]) })
+  it('is built of whole numbers of corners and no more than it needs', () => { const s = built(front); expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true); expect(s.idx.length / 3).toBeLessThan(45_000) })
 })

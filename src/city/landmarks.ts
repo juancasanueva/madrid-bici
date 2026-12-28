@@ -37,7 +37,6 @@ export const SPOTS: Spot[] = [
   { name: 'correos', x: -109.6, z: 171.1, turn: -0.122, up: 10.3 + 23.1 },
   { name: 'almudena', x: -1017, z: 208.8, turn: facing(0.113, -0.9936), before: 6 },
   { name: 'francisco', x: -1021.5, z: 843, turn: facing(0.945, -0.327), before: 33 },
-  { name: 'clock', x: -990, z: 12.8, turn: facing(-0.11, 0.993), roof: HOUSE.palacio },
   { name: 'chapel', x: -989, z: -107, turn: facing(-0.11, 0.993), roof: HOUSE.palacio },
   { name: 'congreso', x: 511.7, z: 221.3, turn: facing(-0.363, 0.932), before: 10 },
   { name: 'debod', x: -1284.6, z: -669.9, turn: facing(0.966, -0.26) },
