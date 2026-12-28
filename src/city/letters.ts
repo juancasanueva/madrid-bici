@@ -9,6 +9,7 @@ const arc = (x: number, y: number, rx: number, ry: number, from: number, to: num
 const B = 0.13, T = 0.065
 /** One high: how wide, and its strokes with how thick each is; serifs are strokes as well. */
 const CAPITALS: Record<string, [number, [Spot[], number][]]> = {
+  B: [0.7, [[[[0.17, 0], [0.17, 1]], B], [[[0, 0.97], [0.32, 0.97]], T], [arc(0.32, 0.755, 0.23, 0.215, 0.26, -0.26), 0.1], [[[0.32, 0.53], [0.17, 0.53]], T], [arc(0.34, 0.275, 0.28, 0.245, 0.26, -0.26), 0.11], [[[0, 0.03], [0.36, 0.03]], T]]],
   M: [0.98, [[[[0.12, 0], [0.16, 1]], T], [[[0.15, 1], [0.48, 0.02]], B], [[[0.48, 0.02], [0.82, 1]], T], [[[0.82, 1], [0.87, 0]], B], [[[0, 0.03], [0.24, 0.03]], T], [[[0.74, 0.03], [1, 0.03]], T]]],
   U: [0.82, [[[[0.17, 1], [0.17, 0.32], ...arc(0.42, 0.32, 0.25, 0.3, 0.5, 0.76)], B], [[...arc(0.42, 0.32, 0.25, 0.3, 0.74, 1), [0.67, 1]], T], [[[0, 0.97], [0.34, 0.97]], T], [[[0.52, 0.97], [0.82, 0.97]], T]]],
   S: [0.56, [[[...arc(0.29, 0.745, 0.21, 0.215, 0.07, 0.72), ...arc(0.27, 0.255, 0.23, 0.225, 0.22, -0.43)], 0.105]]],
@@ -28,15 +29,15 @@ const CAPITALS: Record<string, [number, [Spot[], number][]]> = {
   X: [0.84, [[[[0.12, 1], [0.7, 0]], B], [[[0.12, 0], [0.68, 1]], T], [[[0, 0.03], [0.26, 0.03]], T], [[[0, 0.97], [0.28, 0.97]], T], [[[0.54, 0.03], [0.86, 0.03]], T], [[[0.54, 0.97], [0.82, 0.97]], T]]],
   T: [0.72, [[[[0.36, 0], [0.36, 1]], B], [[[0.02, 0.76], [0.02, 0.97], [0.7, 0.97], [0.7, 0.76]], T], [[[0.2, 0.03], [0.52, 0.03]], T]]],
 }
-/** Sets a text about c, its foot at v on a wall at w, so high; gap: between two letters, in parts of their height. Their sides are seen on small screens too: aslant they are half of what one reads. Gives back how wide it is. */
-export function lettered(s: Shape, text: string, c: number, v: number, w: number, high: number, out = 0.09, gap = 0.17) {
+/** Sets a text about c, its foot at v on a wall at w, so high; gap: between two letters, in parts of their height; what: of what they are made. Their sides are seen on small screens too: aslant they are half of what one reads. Gives back how wide it is. */
+export function lettered(s: Shape, text: string, c: number, v: number, w: number, high: number, out = 0.09, gap = 0.17, what = BLACK) {
   const wide = [...text].reduce((x, a) => x + (a === ' ' ? 0.5 : CAPITALS[a][0] + gap), -gap); let x = -wide / 2
   for (const a of text) {
     if (a === ' ') { x += 0.5; continue }
     for (const [line, thick] of CAPITALS[a][1]) {
       const pairs = band(line.map(([p, q]) => [c + (x + p) * high, v + q * high]), thick * high)
-      pairs.forEach(([l1, r1], i) => { if (!i) return; const [l0, r0] = pairs[i - 1]; s.flat([[...r0, w + out], [...r1, w + out], [...l1, w + out], [...l0, w + out]], BLACK); s.flat([[...l0, w], [...l0, w + out], [...l1, w + out], [...l1, w]], BLACK).flat([[...r0, w + out], [...r0, w], [...r1, w], [...r1, w + out]], BLACK) })
-      for (const [[l0, r0], e] of [[pairs[0], 0], [pairs[pairs.length - 1], 1]] as const) s.flat(e ? [[...r0, w + out], [...r0, w], [...l0, w], [...l0, w + out]] : [[...l0, w + out], [...l0, w], [...r0, w], [...r0, w + out]], BLACK)
+      pairs.forEach(([l1, r1], i) => { if (!i) return; const [l0, r0] = pairs[i - 1]; s.flat([[...r0, w + out], [...r1, w + out], [...l1, w + out], [...l0, w + out]], what); s.flat([[...l0, w], [...l0, w + out], [...l1, w + out], [...l1, w]], what).flat([[...r0, w + out], [...r0, w], [...r1, w], [...r1, w + out]], what) })
+      for (const [[l0, r0], e] of [[pairs[0], 0], [pairs[pairs.length - 1], 1]] as const) s.flat(e ? [[...r0, w + out], [...r0, w], [...l0, w], [...l0, w + out]] : [[...l0, w + out], [...l0, w], [...r0, w], [...r0, w + out]], what)
     }
     x += CAPITALS[a][0] + gap
   }

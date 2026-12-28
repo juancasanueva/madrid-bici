@@ -13,3 +13,5 @@ export const BODY: Spot[] = [[-32.5, 0.2], [-24.6, -2.3], [-24.6, -3.6], [24.6, 
 export const OPEN = -8.5
 /** The garden behind its railing in front of the left wing, and the bed to the right of the steps. */
 export const GARDEN: Spot[] = [[-66.6, 17.2], [-48.4, -5], [-40.6, 2], [-36.6, 11.2], [-45.6, 16.7], [-56.6, 24.7], [-58.8, 24.1], [-62.6, 21.8]], BED: Spot[] = [[15.2, -3.4], [24.2, -3.4], [24.2, 4.6], [15.2, 4.6]]
+/** The line of the hedge about the garden and before the left arcade, up to the steps; that of the bed. The street lies to the right of both. */
+export const HEDGE: Spot[] = [[-48.2, -5.4], [-66.6, 17.2], [-62.6, 21.8], [-58.8, 24.1], [-56.6, 24.7], [-45.6, 16.7], [-36.6, 11.2], [-15.8, 6.2]], ASIDE: Spot[] = [[15.8, 4.4], [24, 4.4], [24, -3]]
