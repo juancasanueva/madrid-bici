@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { Triangle, Vector3 } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { jeronimos } from '../src/city/jeronimos'
@@ -5,12 +6,14 @@ import { church } from '../src/city/jeronimos/church'
 import { cube } from '../src/city/jeronimos/cube'
 import { ANNEX, CHURCH, CUBE, level, STAIRS, YARD } from '../src/city/jeronimos/places'
 import { yard } from '../src/city/jeronimos/yard'
+import { MONUMENT } from '../src/city/lealtad/places'
+import { lively } from '../src/city/lively'
 import type { Figure } from '../src/city/oriente/figures'
 import { Shape } from '../src/city/shape'
 import { inside } from '../src/city/streets'
 import type { Spot, Thing } from '../src/city/thing'
 import marks from '../data/landmarks.json'
-import { land } from './town'
+import { land, town } from './town'
 
 const ground = (x: number, z: number) => land.at(x, z) + 0.13
 type Mass = { house?: string; high: number; foot?: number; ring: number[][] }
@@ -144,4 +147,13 @@ describe('the cube over the old cloister', () => {
   it('goes down into the ground', () => { rooted(s, [CUBE.west, 443], [CUBE.west, 461]); rooted(s, [952, CUBE.south], [988, CUBE.south]); rooted(s, [ANNEX.west, 424], [ANNEX.west, 437]); rooted(s, [CUBE.east, 425], [CUBE.east, 461]) })
   it('hides the plain blocks of the records, from above too', () => covers('claustro', s))
   it('has a row of eleven tall windows', () => { const seen = new Set<number>(); for (let i = 0; i < s.feel.length; i += 4) if (s.feel[i + 3] % 128 === 6 && s.pos[(i / 4) * 3] < CUBE.west + 0.8) seen.add(s.tone[(i / 4) * 3 + 2]); expect(seen.size).toBeGreaterThanOrEqual(11) })
+})
+
+describe('the new places of the Paseo del Prado', () => {
+  it('draw people: before the stairs of the church, about the memorial', () => { const much = lively(town); for (const [x, z] of [[928, 407], [934, 396], [MONUMENT.x + 14, MONUMENT.z], [MONUMENT.x, MONUMENT.z - 18]] as const) expect(much(x, z), `${x}, ${z}`).toBeGreaterThan(0.4) })
+  it('are sights to be found from where one can ride', () => {
+    const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }
+    expect(sights.length).toBe(36); expect(new Set(sights.map((s) => s.name)).size).toBe(36)
+    for (const [name, x, z] of [['San Jerónimo el Real', 928, 407], ['San Jerónimo el Real', 928, 386], ['Monumento a los Caídos por España', MONUMENT.x - 24, MONUMENT.z]] as const) { const s = sights.find((q) => q.name === name); expect(s, name).toBeDefined(); expect(Math.hypot(x - s!.x, z - s!.z), name).toBeLessThan(s!.near) }
+  })
 })
