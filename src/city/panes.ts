@@ -5,14 +5,14 @@ import { abs, cameraPosition, dot, float, mix, normalize, normalWorldGeometry, p
 import { noise } from '../look/noise'
 import type { P3 } from './shape'
 
-/** Panes of three or four corners, flat each by itself, so that every one shows another piece of the sky. */
-export function panes(list: P3[][]) {
+/** Panes of three or four corners, flat each by itself, so that every one shows another piece of the sky. outer: those of halls that nobody enters; seen from within, through the hall, they are left out. */
+export function panes(list: P3[][], outer: P3[][] = []) {
   const pos: number[] = [], nor: number[] = [], idx: number[] = []
-  for (const p of list) {
+  for (const [which, both] of [[list, true], [outer, false]] as const) for (const p of which) {
     const [a, b, c] = [p[0], p[1], p[p.length - 1]], u = [0, 1, 2].map((k) => b[k] - a[k]), v = [0, 1, 2].map((k) => c[k] - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n), k = pos.length / 3
     if (l < 1e-6) continue
     for (const q of p) { pos.push(...q); nor.push(n[0] / l, n[1] / l, n[2] / l) }
-    for (let i = 1; i + 1 < p.length; i++) idx.push(k, k + i, k + i + 1)
+    for (let i = 1; i + 1 < p.length; i++) { idx.push(k, k + i, k + i + 1); if (both) idx.push(k, k + i + 1, k + i) }
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx)
@@ -20,7 +20,7 @@ export function panes(list: P3[][]) {
 }
 
 export function clear(light: Light) {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false })
+  const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false })
   // Seen from either side it looks to the eye.
   const eye = normalize(cameraPosition.sub(positionWorld)), n = normalize(normalWorldGeometry), toward = n.mul(dot(n, eye).sign()), facing = saturate(abs(dot(n, eye)))
   // Dust of the street, thicker near the foot, and what the rain made of it.

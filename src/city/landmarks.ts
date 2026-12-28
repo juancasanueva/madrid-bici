@@ -37,7 +37,6 @@ export const SPOTS: Spot[] = [
   { name: 'correos', x: -109.6, z: 171.1, turn: -0.122, up: 10.3 + 23.1 },
   { name: 'francisco', x: -1021.5, z: 843, turn: facing(0.945, -0.327), before: 33 },
   { name: 'chapel', x: -989, z: -107, turn: facing(-0.11, 0.993), roof: HOUSE.palacio },
-  { name: 'congreso', x: 511.7, z: 221.3, turn: facing(-0.363, 0.932), before: 10 },
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
   { name: 'tor_mast', x: -818, z: -711, turn: 0.5, roof: PART.torreTop }, { name: 'capitol', x: -331, z: -248.4, turn: facing(1, 0), roof: PART.capitolTop },
   { name: 'met_drum', x: 444, z: -77.2, turn: facing(1, 0.1), floor: HOUSE.metropolis }, { name: 'cor_front', ...before(-109.8, 168.7, -0.115, -0.993)(0, 0.45), clear: 2.4, floor: HOUSE.correos, deep: 2.5 },
@@ -208,17 +207,17 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
     const pieces = cut(all), whole = pieces.reduce((box, g) => box.union(g.boundingBox!), new THREE.Box3())
     for (const shape of pieces) for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) parts.push({ ...partOf(mesh), whole }) }
   }
-  const glass: P3[][] = [], pictures = new Shape()
+  const glass: P3[][] = [], outer: P3[][] = [], pictures = new Shape()
   for (const thing of things) thing.painted?.(pictures)
   if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }
   const s = new Shape()
-  for (const thing of things) { glass.push(...thing.build(s.clear(), pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
+  for (const thing of things) { (thing.closed ? outer : glass).push(...thing.build(s.clear(), pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
   // Only a large screen shows single sprigs on the hedges, see sprigs.ts: a small one need not keep the shapes they grow on.
   const clipped: Shape[] = [], green = things.some((thing) => thing.leafy) ? greenery(light) : undefined
   for (const thing of things) if (thing.leafy) { const all = handheld ? s.clear() : new Shape(); thing.leafy(all, pavement); if (!handheld) clipped.push(all); if (all.corners) placed(all.build(), `${thing.name}, green`, green) }
   const figures = await buildFigures(light, things.flatMap((thing) => thing.figures?.(pavement) ?? []))
   group.add(figures.group)
-  if (glass.length) { const mesh = new THREE.Mesh(panes(glass), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }
+  if (glass.length + outer.length) { const mesh = new THREE.Mesh(panes(glass, outer), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }
   const works = new THREE.Mesh(masonry(city, made.gates, fronts, bare, poles), material)
   works.receiveShadow = true
   works.matrixAutoUpdate = false

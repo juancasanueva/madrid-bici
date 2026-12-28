@@ -7,8 +7,9 @@ import { dice } from '../core/dice'
 import { Herd, reader, type Kind } from '../core/herd'
 import { small } from '../core/small'
 import { SUN } from '../light/bake'
+import { evening } from '../light/hour'
 import type { Light } from '../look/lit'
-import { attribute, cameraPosition, cos, cross, dFdx, dFdy, dot, finding, flat, float, floor as down, Fn, fract, If, int, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, shared, sign, sin, smoothstep, sqrt, storage, texture, unpackHalf2x16, varying, vec3, vec4, type Node } from '../look/tsl'
+import { attribute, cameraPosition, cos, cross, dFdx, dFdy, dot, finding, flat, float, floor as down, Fn, fract, If, int, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, shared, sign, sin, smoothstep, sqrt, step, storage, texture, unpackHalf2x16, varying, vec3, vec4, type Node } from '../look/tsl'
 import { Crowd, gesture, type Place, zebras } from './crowd'
 import type { City } from './data'
 import type { Driving } from './driving'
@@ -30,6 +31,8 @@ export const PIECE = { body: 0, head: 1, hair: 2, pack: 3, scarf: 4, phone: 5, w
 /** A person has three walks, the last one with the telephone; then waits, talks, listens or types; and on a chair sits, chats, leans on the table, drinks or reads. */
 const WALKS = 3, TYPING = 2
 export const STAYS = { wait: 0, talk: 1, hear: 2, type: 3, sit: 4, chat: 5, lean: 6, sip: 7, read: 8 }
+/** Added to what a corner belongs to where somebody stands in a hall: its lamps hang over their heads, and count for more after sunset. */
+const HALL = 16, lamps = (colour: Node, n: Node) => colour.mul(vec3(1, 0.7, 0.4)).mul(saturate(n.y.mul(0.6).add(0.4)).mul(0.62).add(0.08)).mul(mix(0.35, 1, evening))
 /** Dyes for what is worn above and below; a dye multiplies the photographed cloth. */
 const tints = (list: number[]) => list.map((h) => new THREE.Color(h))
 const TOPS = tints([0xffffff, 0xffffff, 0xffffff, 0xd6d0c6, 0xa9b0ba, 0x8f9680, 0xcbb09a, 0x7d8490, 0xc8d0d8, 0xb87a70, 0xd8c08a, 0x5d626c])
@@ -164,11 +167,11 @@ export class People {
           out.assign(select(is(PIECE.glass), select(zone.greaterThan(1.5).or(has(17)), vec3(0.78, 0.74, 0.66), vec3(0.62, 0.3, 0.045)), out))
           return select(is(PIECE.head).or(is(PIECE.hair)), dye(HAIRS, worn.shiftRight(13).bitAnd(7)), out)
         })()
-        const about = flat(vec4(tint, float(joints.w)))
+        const about = flat(vec4(tint, float(joints.w).add(select(has(18), HALL, 0))))
         const spot = attribute('uv', 'vec2')
         const texel = texture(map, spot)
         const found = finding(() => {
-          const t = texel.toVar(), r = afar ? vec3(0) : texture(relief, spot).rgb.toVar(), part = about.w.add(0.5).floor().toVar()
+          const t = texel.toVar(), r = afar ? vec3(0) : texture(relief, spot).rgb.toVar(), tag = about.w.add(0.5).floor().toVar(), within = step(HALL, tag).toVar(), part = tag.sub(within.mul(HALL)).toVar()
           const at = (k: number) => select(part.equal(k), float(1), float(0))
           const wet = at(PIECE.wet), strand = at(PIECE.hair), phone = at(PIECE.phone).toVar(), glass = at(PIECE.glass).toVar()
           const hair = max(strand, at(PIECE.head).mul(t.a)).toVar()
@@ -183,7 +186,7 @@ export class People {
           shape.mulAssign(select(strand.greaterThan(0.5).and(dot(shape, eye).lessThan(0)), -1, 1))
           // Less sky reaches what looks down: under the chin, the arms, the hem of a coat.
           const crease = (n: Node) => saturate(n.y.negate()).mul(-0.38).add(1).mul(mix(1, 0.62, wet))
-          if (afar) return { colour, rough: mix(mix(float(0.75), 0.5, max(skin, hair)), 0.10, max(max(wet, phone), glass.mul(0.9))), slope: shape.xy, metal: shape.z, crease: crease(shape), glow: phone.mul(lit(t.rgb)).mul(0.5) }
+          if (afar) return { colour, rough: mix(mix(float(0.75), 0.5, max(skin, hair)), 0.10, max(max(wet, phone), glass.mul(0.9))), slope: shape.xy, metal: shape.z, crease: crease(shape), glow: phone.mul(lit(t.rgb)).mul(0.5).add(lamps(colour, shape).mul(within)) }
           const beam = bake.sunColour.mul(bake.sunlit(positionWorld.add(shape.mul(0.05))).mul(SUN)).toVar()
           const px = dFdx(positionWorld), py = dFdy(positionWorld), ux = dFdx(spot), uy = dFdy(spot)
           const a = cross(py, shape).toVar(), b = cross(shape, px).toVar()
@@ -207,13 +210,13 @@ export class People {
           const sheen = vec3(ring(-0.12, 90).mul(0.10)).add(colour.mul(ring(0.08, 18).mul(0.55))).mul(saturate(facing.mul(0.8).add(0.25))).mul(hair)
           // Fibres stand up at the edge of wool and cotton.
           const fuzz = pow(float(1).sub(saturate(dot(shape, eye))), 4).mul(saturate(facing.add(0.35))).mul(0.22).mul(cloth)
-          const glow = beam.mul(colour.mul(flesh.add(fuzz)).add(sheen)).add(phone.mul(lit(t.rgb)).mul(0.5))
+          const glow = beam.mul(colour.mul(flesh.add(fuzz)).add(sheen)).add(phone.mul(lit(t.rgb)).mul(0.5)).add(lamps(colour, normal).mul(within))
           const rough = mix(mix(mix(float(0.92).sub(r.z.mul(0.55)), float(0.60).sub(r.z.mul(0.34)), skin), float(0.52).sub(r.z.mul(0.2)), hair), 0.10, max(max(wet, phone), glass.mul(0.9)))
           // The normal travels in the places of slope and metal; nobody here is made of metal.
           return { colour, rough, slope: normal.xy, metal: normal.z, crease: crease(normal), glow }
         })
         light.dress(m, { albedo: found.colour, rough: found.rough, normal: vec3(found.slope, found.metal), face, shine: 0.035, crease: found.crease, glow: found.glow })
-        ;(m as any).maskNode = about.w.sub(PIECE.hair).abs().greaterThan(0.5).or(texel.a.greaterThan(0.4))
+        ;(m as any).maskNode = about.w.mod(HALL).sub(PIECE.hair).abs().greaterThan(0.5).or(texel.a.greaterThan(0.4))
         return m
       }
       const near = dress(false), far = dress(true)
@@ -236,7 +239,7 @@ export class People {
   private write() {
     const { rows, floor, head, time } = this
     this.crowd.walkers.forEach((w, i) => {
-      const o = i * 16, p = head.people[this.of[i]], v = this.walk[i], y = w.seat ? w.seat.high - p.seat * rows[o + 10] : floor.at(w.x, w.z), jumped = Math.abs(rows[o] - w.x) + Math.abs(rows[o + 2] - w.z) > 2
+      const o = i * 16, p = head.people[this.of[i]], v = this.walk[i], y = w.seat ? w.seat.high - (w.seat.stands ? 0 : p.seat * rows[o + 10]) : floor.at(w.x, w.z), jumped = Math.abs(rows[o] - w.x) + Math.abs(rows[o + 2] - w.z) > 2
       for (let k = 0; k < 4; k++) rows[o + 12 + k] = rows[o + k]
       rows[o + 8] = rows[o + 4]; rows[o + 9] = rows[o + 5]
       rows[o] = w.x; rows[o + 1] = jumped ? y : rows[o + 1] + (y - rows[o + 1]) * 0.35; rows[o + 2] = w.z; rows[o + 3] = w.heading
@@ -244,9 +247,9 @@ export class People {
       rows[o + 4] = (((w.walked / (p.paces[v] * p.periods[v] * rows[o + 10])) % 1) + v) * head.walk
       rows[o + 5] = w.rest < 0.01 ? 0 : w.rest > 0.99 ? 1 : w.rest
       const { kind, part } = gesture(w, time)
-      // On a chair nobody carries a pack; whoever drinks holds a glass, one in three a cup.
-      rows[o + 7] = w.seat ? this.worn[i] - (Math.floor(this.worn[i] / 128) % 2) * 128 + (kind === 'sip' ? 65536 + (w.seed < 0.1 ? 131072 : 0) : 0) : this.worn[i]
-      rows[o + 11] = (STAYS[w.phone && !w.seat ? 'type' : kind] + Math.min(part, 0.9999)) * head.stay
+      // On a chair nobody carries a pack; whoever drinks holds a glass, one in three a cup. In a hall one stands in the light of its lamps.
+      rows[o + 7] = w.seat ? this.worn[i] - (Math.floor(this.worn[i] / 128) % 2) * 128 + (kind === 'sip' ? 65536 + (w.seed < 0.1 ? 131072 : 0) : 0) + (w.seat.lit ? 262144 : 0) : this.worn[i]
+      rows[o + 11] = (STAYS[w.phone && (!w.seat || w.seat.stands) ? 'type' : kind] + Math.min(part, 0.9999)) * head.stay
       if (jumped) { for (let k = 0; k < 4; k++) rows[o + 12 + k] = rows[o + k]; rows[o + 8] = rows[o + 4]; rows[o + 9] = rows[o + 5] }
     })
     this.herd.data.needsUpdate = true

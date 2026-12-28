@@ -8,6 +8,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 import armeria
+import cortes
 from area import RAW
 from build import Map
 
@@ -34,7 +35,6 @@ def turned(x, z, dx, dz, shape):
 francisco = unary_union([Point(0, 0).buffer(30.4), box(-25.6, 15, 25.6, 26)])
 PLANS = [
     ("francisco", -1021.5, 843, .945, -.327, francisco, True),
-    ("congreso", 511.7, 221.3, -.363, .932, box(-10.4, .2, 10.4, 9), True),
     ("debod", -1280, -672.9, .978, -.2086, unary_union([box(-6.2, -19.8, 6.2, 0), box(-12.08, -5.6, -6.2, -1.15)]), False), ("cervantes", -849.75, -572.7, -.82, .572, unary_union([box(-8.6, -6.5, 8.6, 12), box(-1.3, 11, 1.3, 15.4), Point(0, -6.5).buffer(7.2)]), False),
     ("oriente", -820.2, -33, .99, -.1, box(-5.1, -3.8, 5.1, 3.8), False),
     # The gate of the botanical garden towards the museum, which the records take for a house of four storeys.
@@ -43,7 +43,7 @@ PLANS = [
 for name, x, z, dx, dz, plan, cut in PLANS:
     shape = turned(x, z, dx, dz, plan)
     out.append(dict(name=name, x=x, z=z, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], cut=cut))
-# Small works of the records that stand where a model does: the platform in the pool of Debod, a sentry box on the steps of the Congress.
+# Small works of the records that stand where a model does: the platform in the pool of Debod, a sentry box before the Congress.
 out += [dict(name="pool", x=-1247, z=-681, r=34, solid=False, cut=True), dict(name="box", x=508.5, z=239, r=4, solid=False),
         # The lift of the car park under the Plaza de Oriente, built by the game.
         dict(name="lift", x=-770.2, z=10.4, r=4, solid=False),
@@ -113,7 +113,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13, "almudena": .13}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13, "almudena": .13, "miguel": 10.3, "congreso": 5.1}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
@@ -195,10 +195,14 @@ MASSES["almudena"] = [
     ("opera", 36, armoury((-13.5, 97.4), (13.5, 97.4), (13.5, 124.6), (-13.5, 124.6))), ("opera", 46.5, armoury(*OCTAGON)), ("opera", 53, around(0, 111, 7.6)), ("opera", 65, around(0, 111, 2.1, 8)),
     ("opera", 28, armoury((-6.8, 117.9), (6.7, 117.9), (6.7, 134.2), (5.2, 138.3), (2, 140.7), (-2.2, 140.7), (-5.7, 138.2), (-6.8, 134.2))),
     ("opera", 12.6, armoury((-27.4, 124.6), (27, 124.6), (26.2, 137.8), (23.7, 140.3), (20.2, 140.3), (14, 143.2), (11.7, 147.8), (5, 150.4), (1.4, 152.2), (-2, 152.2), (-6.4, 150.1), (-9.7, 149.8), (-12.4, 147.7), (-14.6, 143.3), (-20.8, 140.2), (-24.4, 140.2), (-26.9, 137.6)))]
+# The market hall of San Miguel (src/city/miguel) under its two roofs: one looks through its glass, so all that is known of it are the eaves and the ridges. The Congreso (src/city/cortes) with its chamber, its front rooms and its courts.
+MARKET = Polygon([(-536.3, 280.6), (-525.2, 301.3), (-526.3, 304.2), (-575.5, 316.4), (-580.1, 293.5)])
+MASSES["miguel"] = [("opera", 7.1, MARKET.buffer(-.7, join_style=2)), ("opera", 7.8, MARKET.buffer(-5.2, join_style=2))]
+MASSES["congreso"] = [("opera", 12.6, cortes.plot(cortes.BODY).buffer(-.5, join_style=2)), ("opera", 13.8, cortes.plot([(-21, -58), (21.4, -58), (21.4, -8.6), (-21, -8.6)]))]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
-        # Nave, towers and dome bring roofs of their own; only the wings lie flat.
-        bare = {"bare": True} if house == "almudena" and high != 16.6 else {}
+        # Nave, towers and dome bring roofs of their own, and so do the market and the Congreso; only the wings lie flat.
+        bare = {"bare": True} if house in ("miguel", "congreso") or house == "almudena" and high != 16.6 else {}
         out.append(dict(house=house, part=part, high=high, **bare, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))
 (RAW.parent / "landmarks.json").write_text(json.dumps(out))
 for way in (16322055, 192107181, 1353629692, 254145873, 4291319):

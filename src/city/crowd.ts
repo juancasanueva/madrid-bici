@@ -68,7 +68,7 @@ export interface Walker {
 export const STAY = 9.6
 export type Gesture = 'wait' | 'talk' | 'hear' | 'sit' | 'chat' | 'lean' | 'sip' | 'read'
 /** What somebody on a seat has in mind for as long as they sit: the telephone, a drink, elbows on the table, or company. */
-const habit = (w: Walker): Gesture => (w.phone ? 'read' : w.seat!.of !== 'table' ? 'sit' : w.seed < 0.3 ? 'sip' : w.seed > 0.82 ? 'lean' : 'sit')
+const habit = (w: Walker): Gesture => (w.phone ? 'read' : w.seat!.stands || (w.seat!.of !== 'table' && w.seat!.of !== 'counter') ? 'sit' : w.seed < 0.3 ? 'sip' : w.seed > 0.82 ? 'lean' : 'sit')
 /**
  * What somebody who stands or sits does with hands and head: those who have met take turns. part: 0 to 1 through the round.
  * Meeting and parting count from the next round on, for only its ends share an attitude.
@@ -77,12 +77,13 @@ export function gesture(w: Walker, time: number): { kind: Gesture; part: number 
   const { seat } = w, at = time / STAY + (seat && habit(w) === 'sit' ? (seat.with[0].x * 0.37 + 512) % 1 : w.beat), round = Math.floor(at), part = at - round, o = w.with
   if (seat) {
     const kind = habit(w)
-    if (kind !== 'sit') return { kind, part }
+    if (kind !== 'sit' && !seat.stands) return { kind, part }
     if (w.round !== round) {
       w.round = round
       const all = seat.with.filter((s) => s.taken && habit(s.taken) === 'sit')
       w.met = all.length > 1 && all[round % all.length] === seat
     }
+    if (seat.stands) return { kind: w.met ? 'talk' : seat.with.some((s) => s.taken && s !== seat) ? 'hear' : 'wait', part }
     return { kind: w.met ? 'chat' : 'sit', part }
   }
   // Who shows a place to others stops now and then to look; they listen, or look about.
