@@ -27,8 +27,12 @@ describe('the garden of the memorial', () => {
   it('lies in a wood with ways through it to every gate', () => {
     for (const { at: [x, z] } of GATES) { const out = 4 / Math.hypot(x - MONUMENT.x, z - MONUMENT.z); expect(tag(x + (x - MONUMENT.x) * out, z + (z - MONUMENT.z) * out), `${x}, ${z}`).toBe(SLAB) }
     for (const [x, z] of [[780, 180], [778, 225], [832, 160], [852, 190], [835, 232], [800, 234]] as const) expect(tag(x, z), `${x}, ${z}`).toBe(LAWN)
-    const wood = town.trees.filter(([x, z]) => x > 767 && x < 861 && z > 145 && z < 246); expect(wood.length).toBeGreaterThan(48); expect(wood.length).toBeLessThan(95)
+    const wood = town.trees.filter(([x, z]) => x > 767 && x < 861 && z > 145 && z < 246); expect(wood.length).toBeGreaterThan(40); expect(wood.length).toBeLessThan(95)
     expect(wood.filter((t) => t[2] === 2).length).toBeGreaterThanOrEqual(4); expect(wood.filter((t) => t[2] === 8).length).toBeGreaterThanOrEqual(4)
+  })
+  it('has its great planes beside the promenade no closer together than those by the museum: each costs the ride a tenth of a millisecond', () => {
+    const planes = town.trees.filter(([x, z, kind]) => kind === 0 && x > 765 && x < 806 && z > 130 && z < 262); expect(planes.length).toBeGreaterThan(9); expect(planes.length).toBeLessThan(16)
+    for (const a of planes) for (const b of planes) if (a !== b) expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `${a}`).toBeGreaterThan(8.5)
   })
   it('leaves the monument, the ways and the view of it from the promenade free of trees and lamps', () => {
     for (const t of [...town.trees, ...town.lamps, ...town.benches]) { const dx = t[0] - MONUMENT.x, dz = t[1] - MONUMENT.z, u = dx * Math.cos(MONUMENT.turn) + dz * Math.sin(MONUMENT.turn), w = -dx * Math.sin(MONUMENT.turn) + dz * Math.cos(MONUMENT.turn); expect(Math.hypot(u, w), `${t}`).toBeGreaterThan(9); if (Math.hypot(u, w) < 26 && w > 8) expect(Math.abs(u), `${t}`).toBeGreaterThan(1.8) }

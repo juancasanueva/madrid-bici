@@ -23,7 +23,7 @@ TERRACE = Polygon([(821.1, 272.9), (788.5, 273.5), (790.4, 314), (823.4, 313.7),
 CHURCHYARD, HIGH, STREET = (941.9, 385.3, 1010.8, 423.4), ((952, 5.1), (1006, 5.8)), 930
 
 PLANE, ROUNDED, CYPRESS, SMALL, HOLM, CEDAR = 0, 1, 2, 3, 7, 8
-APART = 9.3
+APART = 12
 # Single trees: x, z, kind, height. The young ones of the forecourt, cypresses on the lawns, old ones behind the monument and in the wood, two on the terrace of the hotel.
 SINGLE = [(800.2, 197, ROUNDED, 5.6), (802, 187.6, ROUNDED, 6), (800, 182.6, ROUNDED, 6.4), (791.6, 199.4, ROUNDED, 5.4), (789.8, 193.8, ROUNDED, 6), (793.4, 185.6, ROUNDED, 6.4),
           (807.4, 213.6, CYPRESS, 8.4), (804.9, 217.6, CYPRESS, 9), (817.6, 214.6, CYPRESS, 7.8), (806.4, 176.4, CYPRESS, 9), (798.4, 213.6, SMALL, 5), (829, 217.6, ROUNDED, 10.5), (822.4, 212.4, HOLM, 11), (837, 205.8, ROUNDED, 10),
