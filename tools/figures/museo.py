@@ -15,6 +15,7 @@ from clay import Clay, rot, steps
 from espana import Person, V, bodice, bun, seated, skirt
 from palaces import fruit
 from person import TURN
+from relief import Relief
 
 
 def fronds(c, base, up, out, long, wide, roll=0.3, k=0.006, thick=0.026, lobes=5, round_=0.4):
@@ -282,51 +283,10 @@ def homage():
     ground = lambda x: 0.1 + 0.035 * np.sin(x * 2.3) + 0.02 * np.sin(x * 7.1)
     c.put(lambda x, y, z: np.maximum(y - ground(x) - 0.03 * np.cos(z * 9), z - 0.3 - 0.02 * np.sin(x * 11)) * 0.8, (-5.27, 0, 0), (5.27, 0.22, 0.34), 0.02)
 
-    def of(x, yaw, size=1.06, up=0.0, z=0.03, **joints):
-        """Somebody who stands there; the frame to go on in, too."""
-        q = Person(**joints)
-        q.c = c
-        return q, c.within(rot(yaw), (x, ground(x) + up, z), size)
-
-    def woman(x, yaw, seed, face, size=1.06, z=0.03, head="band", dress=1.0, **joints):
-        q, here = of(x, yaw, size, 0.0, z, **{**dict(shoulderR=(-0.175, 1.43, 0), shoulderL=(0.175, 1.43, 0), head=(0, 1.7, 0.03)), **joints})
-        with here:
-            dressed(q, seed, 0.03, dress).arm("R", None, ((0.2, 0.2, -1), (1, 0.4, 0)), 0.95).arm("L", None, ((-0.2, 0.2, -1), (-1, 0.4, 0)), 0.95)
-            crowned(q, *face, seed, head, 1.04)
-        return q
-
-    def torso(q, full=1.05):
-        """A bare body, softly modelled: at this height a deep line down the belly would look like a cut."""
-        q.body(full=full)
-        for s in (-1, 1):
-            c.limb(q.j["chest"] + (0.15 * s, -0.02, 0.0), q.j["waist"] + (0.12 * s, 0.02, 0.02), 0.04, 0.034, 0.05)
-            c.limb(q.j["waist"] + (0.045 * s, 0.1, 0.085), q.j["waist"] + (0.04 * s, -0.06, 0.09), 0.03, 0.026, 0.04)
-        return q
-
-    def man(x, yaw, face, size=1.06, z=0.03, **more):
-        joints, looks = {k: v for k, v in more.items() if isinstance(v, tuple)}, {k: v for k, v in more.items() if not isinstance(v, tuple)}
-        q, here = of(x, yaw, size, 0.0, z, **joints)
-        with here:
-            torso(q).leg("R").leg("L").arm("R").arm("L").face(*face, **looks)
-        return q
-
-    drape = lambda rows, seed, many=7, deep=0.05, thick=0.02, out=(0, 0, 1): cloth(c, rows, thick, deep, many, seed, 0.02, 0.0, out, 0.55, 0.06)
-
-    def wrap(x, half, top, hem, seed, slant=0.0, flare=1.25, bulge=0.25, many=8):
-        """A cloak wound about the hips of somebody who stands there: it goes round the body on both sides."""
-        rows = []
-        for t in np.linspace(0, 1, 7):
-            a = (t - 0.5) * np.pi * 1.08
-            at = lambda w, y, k: (x + np.sin(a) * half * w, y, 0.0 + np.cos(a) * bulge * k)
-            rows.append([at(0.8, top + 0.05 - slant * (t - 0.5), 0.72), at(1.0, top - 0.04 - slant * (t - 0.5), 1.02), at(0.5 + flare / 2, (top + hem) / 2 - slant * (t - 0.5) * 0.8, 1.08), at(flare, hem + slant * (t - 0.5) * 0.6 + 0.03 * np.sin(t * 9 + seed), 1.02)])
-        cloth(c, rows, 0.02, 0.05, many, seed, 0.03, 0.0, (0, 0, 1), 0.6, 0.05)
+    f = Relief(c, ground)
+    of, sits, woman, torso, man, drape, wrap = f.of, f.sits, f.woman, f.torso, f.man, f.drape, f.wrap
     # A woman with a compass at the left end.
     woman(-4.86, 0.25, 71, (0.3, -0.05), elbowR=(-0.27, 1.13, 0.0), handR=(-0.2, 0.88, 0.14), elbowL=(0.26, 1.15, 0.0), handL=(0.1, 0.98, 0.2))
-
-    def sits(x, yaw, up, size, z=0.02, **joints):
-        q = seated(**joints)
-        q.c = c
-        return q, c.within(rot(yaw), (x, ground(x) + up, z), size)
     # Saturn with wings, bearded, on a rock; a scythe behind him.
     c.ball((-4.0, 0.42, 0.04), (0.42, 0.34, 0.22), 0.05)
     q, here = sits(-3.92, -1.0, 0.18, 1.1, kneeR=(-0.13, 0.56, 0.44), footR=(-0.18, 0.05, 0.5), kneeL=(0.14, 0.62, 0.42), footL=(0.12, 0.1, 0.62), elbowR=(-0.3, 0.86, 0.14), handR=(-0.16, 0.78, 0.4), elbowL=(0.3, 0.84, 0.12), handL=(0.12, 0.8, 0.42), head=(0, 1.26, 0.06))
