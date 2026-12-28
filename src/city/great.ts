@@ -76,9 +76,9 @@ export function compose(f: FrontOf): Item[] {
     }
     if (f.round && wide >= 1 && wide < 1.75) { fits(Math.min(usual, wide - 0.54, 1), t - 1.12 - raise, 0.52 + raise, 0.28); if (items[items.length - 1].kind !== C.blank) items[items.length - 1].kind = C.stone; return items[items.length - 1] }
     if (wide < 1.7) kind = C.blank
-    else if (wide < 2.6 && kind !== C.french && kind !== C.oriel) kind = C.stone
+    else if (wide < 2.6 && kind !== C.ringed && kind !== C.oriel) kind = C.stone
     if (kind === C.noble) fits(Math.min(usual, wide - 1.05), t - 1.32, 0.12, 0.3)
-    else if (kind === C.french || kind === C.wide) fits(Math.min(usual, wide - 0.9), t - 0.95, 0.1, 0.28, kind === C.wide ? 0.72 : 0.5)
+    else if (kind === C.ringed || kind === C.ringrow) fits(Math.min(usual, wide - 0.9), t - 0.95, 0.1, 0.28, kind === C.ringrow ? 0.72 : 0.5)
     else if (kind === C.stone) fits(Math.min(usual, wide - 0.85), t - 1.12 - raise, 0.52 + raise, 0.28)
     else if (kind === C.arched) { const o = Math.min(usual, wide - 0.95, (t - 0.72) / 1.56), h = o * 1.56; fits(o, h, Math.max(0.1, Math.min(0.75, t - 0.48 - h)), 0.3) }
     else if (kind === C.triple) fits(Math.min(wide - 1.05, 3), t - 1.25, 0.78, 0.3)
@@ -148,7 +148,7 @@ export function compose(f: FrontOf): Item[] {
     p.tiers.forEach((count, t) => {
       const lastTier = t === p.tiers.length - 1, less = lastTier ? 0.98 : 0.36
       for (let j = 0; j < count; j++, s++) {
-        const here = j === count - 1 ? less : 0.12, kind = j === 0 && count > 1 ? C.noble : j === count - 1 ? (throw_(7) < 0.3 && here < 0.9 ? C.arched : C.stone) : j % 2 ? C.french : C.stone
+        const here = j === count - 1 ? less : 0.12, kind = j === 0 && count > 1 ? C.noble : j === count - 1 ? (throw_(7) < 0.3 && here < 0.9 ? C.arched : C.stone) : j % 2 ? C.ringed : C.stone
         storey(s, () => [kind, { less: here }], j === count - 1 && lastTier ? EXTRA.under : 0)
         if (j === 0 && count > 1 && t === 0) for (let i = 0; i < n; i++) if (grand ? i % 2 === Math.round(mid) % 2 : isMiddle(i)) { const c = items.find((q) => q.y === Y(s) && q.kind === C.noble && Math.abs(q.u - at(i + 0.5)) < 0.01); if (c && w - c.openW > 1.25) hang(C.tribune, i, c.y, c.openW, c.openH, c.sill, 0.82) }
       }
@@ -173,13 +173,13 @@ export function compose(f: FrontOf): Item[] {
     base(false, over)
     for (let s = p.base, j = 0; s < topped; s++, j++) {
       const less = s === topped - 1 ? 0.36 : 0.1
-      storey(s, (i) => (s >= start && bay.has(i) ? [C.oriel] : s < start && bay.has(i) ? [C.stone, { less: 0.95 }] : [s === start ? (grand ? C.noble : C.wide) : j % 3 === 2 ? C.stone : C.french, { less }]))
+      storey(s, (i) => (s >= start && bay.has(i) ? [C.oriel] : s < start && bay.has(i) ? [C.stone, { less: 0.95 }] : [s === start ? (grand ? C.noble : C.ringrow) : j % 3 === 2 ? C.stone : C.ringed, { less }]))
     }
     for (const c of items.filter((i) => i.kind === C.oriel && i.y < Y(start) + 0.1)) add(C.orielfoot, c.u, c.wide, c.y, 1, c.openW, 1, 0, 0, c.reach)
     for (const c of items.filter((i) => i.kind === C.oriel && i.y > Y(topped - 1) - 0.1)) add(C.orielcap, c.u, c.wide, Y(topped), 1, c.openW, 1, 0, 0, c.reach, p.top && throw_(5) < 0.6 ? EXTRA.closed : 0)
     if (p.top || p.base < start) along(C.string, p.top ? Y(topped) : Y(start) - 0.02)
     const arches = throw_(7) < 0.5
-    for (let s = topped; s <= last; s++) storey(s, (i) => (bay.has(i) && s === topped ? [C.french, { less: 0.98 }] : [arches ? C.arched : C.stone, { less: s === last ? 1 : 0.1, k: 0.95 }]), s === last ? EXTRA.under : 0)
+    for (let s = topped; s <= last; s++) storey(s, (i) => (bay.has(i) && s === topped ? [C.ringed, { less: 0.98 }] : [arches ? C.arched : C.stone, { less: s === last ? 1 : 0.1, k: 0.95 }]), s === last ? EXTRA.under : 0)
     for (let i = 0; i < n; i++) if (w > 2.6 && !bay.has(i) && p.top) hang(C.garland, i, Y(topped - 1) + (grand ? 0 : up), Math.min(f.wide * 0.85, w - 1.2), 0.54)
     along(f.flat || throw_(9) < 0.5 ? C.cornice : C.eaves, roof)
     parapet(roof + 0.3, throw_(13) < 0.6 ? 'urns' : 'none')
@@ -203,12 +203,12 @@ export function compose(f: FrontOf): Item[] {
   } else if (order === 'brick') {
     const bay = new Set(throw_(3) < 0.55 && w > 2.5 && p.mid > 1 ? (n >= 5 ? [1, n - 2] : n === 3 ? [1] : []) : []), start = Math.max(p.base, 1)
     base(throw_(5) < 0.5, (i, m) => bay.size > 0 && (m !== n || bay.has(i)))
-    for (let s = p.base, j = 0; s < topped; s++, j++) storey(s, (i, m) => (s >= start && bay.has(i) ? [C.oriel] : s < start && bay.has(i) ? [C.stone, { less: 0.95 }] : [j === 0 ? C.noble : s === topped - 1 && throw_(7) < 0.5 ? C.arched : j % 2 ? C.french : C.stone, { less: s === topped - 1 ? 0.36 : 0.1, extra: ends(i, m) }]))
+    for (let s = p.base, j = 0; s < topped; s++, j++) storey(s, (i, m) => (s >= start && bay.has(i) ? [C.oriel] : s < start && bay.has(i) ? [C.stone, { less: 0.95 }] : [j === 0 ? C.noble : s === topped - 1 && throw_(7) < 0.5 ? C.arched : j % 2 ? C.ringed : C.stone, { less: s === topped - 1 ? 0.36 : 0.1, extra: ends(i, m) }]))
     for (const c of items.filter((i) => i.kind === C.oriel && i.y < Y(start) + 0.1)) add(C.orielfoot, c.u, c.wide, c.y, 1, c.openW, 1, 0, 0, c.reach)
     for (const c of items.filter((i) => i.kind === C.oriel && i.y > Y(topped - 1) - 0.1)) add(C.orielcap, c.u, c.wide, Y(topped), 1, c.openW, 1, 0, 0, c.reach, EXTRA.closed)
     pillars(C.pilaster, Y(p.base), p.mid * up - 0.34, 0.62, (i) => i === 0 || i === n || (n >= 4 && (i === 1 || i === n - 1) && !bay.size))
     if (p.top) along(C.string, Y(topped))
-    for (let s = topped; s <= last; s++) storey(s, (i, m) => [bay.has(i) && s === topped ? C.french : s === last ? C.gallery : C.arched, { less: s === last ? 0.95 : 0.1, extra: ends(i, m) }], s === last ? EXTRA.under : 0)
+    for (let s = topped; s <= last; s++) storey(s, (i, m) => [bay.has(i) && s === topped ? C.ringed : s === last ? C.gallery : C.arched, { less: s === last ? 0.95 : 0.1, extra: ends(i, m) }], s === last ? EXTRA.under : 0)
     if (!p.top) along(C.string, Y(1))
     along(C.eaves, roof)
     parapet(roof + 0.32, 'points')

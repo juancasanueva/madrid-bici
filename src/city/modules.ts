@@ -3,7 +3,7 @@ import type * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import { brackets, dormer, eavesFar, mould, rafters, tiles } from './cornices'
 import { door, eared, forged } from './doors'
-import { balcony } from './ironwork'
+import { balcony, ringed } from './ironwork'
 import { drape, shut, toldo } from './shades'
 import { B, c, f, flatWall, h, hole, L, o, ONLY, P, Piece, R, shutters, surround, T, three, window, z, type X, type Y, type Z } from './piece'
 import { stonework } from './stonework'
@@ -16,8 +16,10 @@ export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5
   noble: 39, arched: 40, triple: 41, gallery: 42, band: 43, deck: 44, oriel: 45, orielfoot: 46, orielcap: 47, pilaster: 48, pier: 49, column: 50, cornice: 51, string: 52, eaves: 53, balus: 54, tribune: 55, mansard: 56, garland: 57, shield: 58, urn: 59, pinnacle: 60,
   // More of the ordinary houses: shutters that are closed, a blind of slats hung out, doors of iron, frames with ears, eaves of wood and of plaster, the edge of the tiles, dormers.
   shut: 61, drape: 62, forged: 63, eared: 64, rafters: 65, mould: 66, corbels: 67, tiles: 68, dormer: 69,
+  // `french` and `wide` with the balconies of the great houses and of the Plaza Mayor.
+  ringed: 70, ringrow: 71,
   // Turrets: the shaders know them by coming last.
-  tfoot: 70, tstone: 71, tglass: 72, tband: 73, tring: 74, drum: 75, dome: 76, spire: 77, tflat: 78 }
+  tfoot: 72, tstone: 73, tglass: 74, tband: 75, tring: 76, drum: 77, dome: 78, spire: 79, tflat: 80 }
 
 export function pieces() {
   const far = flatWall()
@@ -310,11 +312,13 @@ export function pieces() {
   for (const s of [-1, 1]) gate.box(s < 0 ? o(-1, -0.42) : o(1), s < 0 ? o(-1) : o(1, 0.42), f(0), h(1, 0.42), z(), z(0.09), P.base, 'flrt')
   gate.box(o(-1), o(1), h(1), h(1, 0.42), z(), z(0.09), P.base, 'ftb').box(o(0, -0.28), o(0, 0.28), h(1, -0.04), h(1, 0.52), z(), z(0.17), P.base, 'flrtb')
   const through = gate.build()
+  /** A window down to the floor in a frame of stone. */
+  const tall = (p: Piece, fine: boolean) => { hole(p); window(p, fine, fine ? [0.33, 0.74] : [0.74]); surround(p, fine, true) }
   const great = stonework(), turrets = great.findIndex(([name]) => name === 'tfoot')
   const list: [string, (THREE.BufferGeometry | null)[]][] = [
     ['blank', [blank, blank, far]],
-    ['french', lined((p, q) => { hole(p); window(p, q, q ? [0.33, 0.74] : [0.74]); surround(p, q, true); balcony(p, q, false) })],
-    ['wide', lined((p, q) => { hole(p); window(p, q, q ? [0.33, 0.74] : [0.74]); surround(p, q, true); balcony(p, q, true) })],
+    ['french', lined((p, q) => { tall(p, q); balcony(p, q, false) })],
+    ['wide', lined((p, q) => { tall(p, q); balcony(p, q, true) })],
     ['shutter', lined((p, q) => { hole(p); window(p, q, q ? [0.5] : []); balcony(p, q, false); shutters(p, q) })],
     ['stone', lined((p, q) => { hole(p, P.trim); window(p, q, [0.72], 2); surround(p, q, false); p.box(o(-1, -0.2), o(1, 0.2), h(0, -0.14), h(0, 0), z(), z(0.16), P.trim, 'ftblr') })],
     ['modern', lined((p, q) => { hole(p); window(p, q, [], 3); p.box(o(-1, -0.03), o(1, 0.03), h(0, -0.06), h(0, 0), z(), z(0.05), P.trim, 'ftb') })],
@@ -344,6 +348,7 @@ export function pieces() {
     ['rafters', [...three(rafters), once((p) => eavesFar(p, 0.92, 0.38, 0.1, P.door))]], ['mould', [...three(mould), once((p) => eavesFar(p, 0.47, -0.3, -0.02, P.trim))]],
     ['corbels', [...three(brackets), once((p) => eavesFar(p, 0.67, -0.4, -0.08, P.trim))]],
     ['tiles', [0, 1, 2].map((level) => once((p) => tiles(p, level)))], ['dormer', [0, 1, 2].map((level) => once((p) => dormer(p, level)))],
+    ['ringed', lined((p, q) => { tall(p, q); ringed(p, q, false) })], ['ringrow', lined((p, q) => { tall(p, q); ringed(p, q, true) })],
     ...great.slice(turrets),
   ]
   return list

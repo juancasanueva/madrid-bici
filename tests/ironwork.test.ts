@@ -50,6 +50,16 @@ describe('balconies of ordinary houses', () => {
   })
 })
 
+describe('balconies of the great houses and of the Plaza Mayor', () => {
+  it('keep their rings between two rails and have no lace', () => {
+    for (const kind of [C.ringed, C.ringrow]) {
+      const all = put(kind, 0), rings = all.filter((t) => t.part === P.iron && t.at.every((p) => Math.abs(p[1] - 0.94) < 0.06 && p[2] > CELL_.reach - 0.02) && reach([t], 1)[1] - reach([t], 1)[0] < 0.06)
+      expect(all.filter((t) => t.part === P.lace)).toHaveLength(0); expect(all.filter((t) => t.part === P.slab).length).toBeGreaterThan(5)
+      expect(rings.length).toBeGreaterThan(150)
+    }
+  })
+})
+
 describe('what bears them', () => {
   const cells = street().cells(C.french, C.eared, C.simple, C.shutter, C.wide).map(({ c }) => c)
   const plain = (c: Float32Array) => (c[14] & 8) > 0, floor = (c: Float32Array) => Math.round((c[1] - 604.4) / 3.4)

@@ -4,7 +4,7 @@
  * that a balcony costs the graphics card little although there are thousands of them.
  */
 import { face, type Spot } from './carve'
-import { c, h, o, ONLY, P, type Piece, type X, z, type Z } from './piece'
+import { c, h, o, ONLY, P, type Piece, type X, type Y, z, type Z } from './piece'
 
 /** Metres over the floor of the balcony: the lace from `foot` to `band`, the rail up to `top`. The shader paints the lace by the first two. */
 export const RAIL = { foot: 0.075, band: 0.225, knot: 0.62, top: 1.02 }
@@ -80,4 +80,45 @@ export function balcony(p: Piece, fine: boolean, wide: boolean, scrolls = true) 
     }
   }
   p.only = ONLY.always
+}
+
+/** The balcony of the great houses and of the Plaza Mayor: a slab with an edge under it, bars from floor to rail, a row of rings between the two upper rails. */
+export function ringed(p: Piece, fine: boolean, wide: boolean) {
+  const l = wide ? c(-1) : o(-1, -0.28), r = wide ? c(1) : o(1, 0.28)
+  const at = (t: number): X => [l[0] + (r[0] - l[0]) * t, l[1] + (r[1] - l[1]) * t, l[2] + (r[2] - l[2]) * t]
+  const lip = z(0, 0, 1), high = 1.02
+  p.box(l, r, h(0, -0.13), h(0, -0.01), z(), z(0.04, 0, 1), P.slab, wide ? 'ftb' : 'ftblr')
+  if (fine) p.box([l[0], l[1], l[2] + 0.06], [r[0], r[1], r[2] - 0.06], h(0, -0.2), h(0, -0.13), z(), z(-0.05, 0, 1), P.slab, wide ? 'fb' : 'fblr')
+  const rail = (y: number, t: number) => {
+    p.box(l, r, h(0, y), h(0, y + t), z(-0.03, 0, 1), lip, P.iron, fine ? 'ftbk' : 'f')
+    if (!wide && fine) p.box(l, at(0.012), h(0, y), h(0, y + t), z(), lip, P.iron, 'lrt').box(at(0.988), r, h(0, y), h(0, y + t), z(), lip, P.iron, 'lrt')
+  }
+  rail(high, 0.045); rail(0.09, 0.025)
+  if (fine) rail(0.86, 0.018)
+  const bars = fine ? (wide ? 22 : 17) : 9
+  for (let i = 0; i <= bars; i++) {
+    const t = i / bars, x = at(t), g = fine ? 0.009 : 0.013
+    p.box([x[0], x[1], x[2] - g], [x[0], x[1], x[2] + g], h(0, 0), h(0, high), z(-0.024, 0, 1), z(-0.006, 0, 1), P.iron, fine ? 'flr' : 'f')
+    if (fine && i < bars) {
+      // Rings between the two upper rails, as on the old forged ones.
+      const m = at(t + 0.5 / bars), k = 6, q = 0.042
+      for (let a = 0; a < k; a++) {
+        const u = (a / k) * Math.PI * 2, v = ((a + 1) / k) * Math.PI * 2, y = 0.94
+        const pt = (an: number, rr: number): [X, Y, Z] => [[m[0], m[1], m[2] + Math.cos(an) * rr], h(0, y + Math.sin(an) * rr), z(-0.012, 0, 1)]
+        p.quad(pt(u, q + 0.008), pt(v, q + 0.008), pt(v, q - 0.006), pt(u, q - 0.006), [0, 0, 1], P.iron)
+      }
+    }
+  }
+  if (!wide) {
+    for (const e of [0, 1]) for (let i = 1; i < (fine ? 4 : 1); i++) {
+      const x = at(e)
+      p.box([x[0], x[1], x[2] - 0.009], [x[0], x[1], x[2] + 0.009], h(0, 0), h(0, high), z(-0.009, 0, i / 4), z(0.009, 0, i / 4), P.iron, 'flrk')
+    }
+  }
+  if (fine) for (const t of [0.1, 0.9]) {
+    // Scrolled brackets under the slab.
+    const x = at(t)
+    p.box([x[0], x[1], x[2] - 0.045], [x[0], x[1], x[2] + 0.045], h(0, -0.42), h(0, -0.13), z(), z(0.02, 0, 0.35), P.trim, 'flrb')
+    p.box([x[0], x[1], x[2] - 0.045], [x[0], x[1], x[2] + 0.045], h(0, -0.27), h(0, -0.13), z(0, 0, 0.35), z(-0.05, 0, 0.8), P.trim, 'flrb')
+  }
 }
