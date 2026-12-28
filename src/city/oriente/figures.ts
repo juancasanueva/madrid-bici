@@ -38,6 +38,9 @@ export const OF = {
   patina: { tone: [0.05, 0.082, 0.066], rough: 0.52, metal: 0.45, grime: 0.42 },
   /** Bronze gone green. */
   verdigris: { tone: [0.13, 0.2, 0.155], rough: 0.66, metal: 0.3, grime: 0.9 },
+  /** The granite on the front of San Francisco el Grande, and the American walnut of its doors. */
+  granite: { tone: [0.37, 0.365, 0.35], rough: 0.82, metal: 0, grime: 0.4 },
+  walnut: { tone: [0.15, 0.072, 0.034], rough: 0.46, metal: 0, grime: 0.7 },
 } as const
 export type Stuff = keyof typeof OF
 

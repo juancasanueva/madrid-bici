@@ -11,12 +11,12 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 
 ## Tasks
 - [x] T1 Ground: the masses of the Bolsa at its real place with its garden, those of San Francisco with the terrace before it and its square, the old model gone (S1, S2, S4) · inline · `2845135` · RED 7 failed on the old city, GREEN 11
-- [x] T2 Bolsa: walls, wings, arcades, sides, roofs (S1, S4) · inline · second commit · house tests written after the house, no RED seen
-- [x] T3 Bolsa: portico, steps, clock, name, arms and round heads, light on the columns (S1) · inline · second commit · as T2
-- [x] T4 Bolsa: garden, hedges, railings, lanterns, visitors (S1) · inline · second commit · RED 3 failed before the garden was written, GREEN 16
-- [ ] T5 San Francisco: front, towers, drum, dome, lantern, domes of the chapels (S2) · inline
-- [ ] T6 San Francisco: carved wooden doors, gates and railing (S2) · inline
-- [ ] T7 San Francisco: the square with planting, benches, lamps and visitors (S2) · inline
+- [x] T2 Bolsa: walls, wings, arcades, sides, roofs (S1, S4) · inline · `bc39d19` · house tests written after the house, no RED seen
+- [x] T3 Bolsa: portico, steps, clock, name, arms and round heads, light on the columns (S1) · inline · `bc39d19` · as T2
+- [x] T4 Bolsa: garden, hedges, railings, lanterns, visitors (S1) · inline · `bc39d19` · RED 3 failed before the garden was written, GREEN 16
+- [x] T5 San Francisco: front, towers, drum, dome, lantern, domes of the chapels (S2) · inline · third commit · RED: the test file failed, its modules were missing; GREEN 17
+- [x] T6 San Francisco: carved wooden doors, gates and railing (S2) · inline · third commit · as T5
+- [x] T7 San Francisco: the square with planting, benches, lamps and visitors (S2) · inline · third commit · as T5
 - [ ] T8 Light, pace, memory, README, checks (S3) · inline
 
 ## Log
@@ -24,3 +24,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - L2 2026-12-28, places from the street map and the land register. Bolsa: middle of the portico's front (877.1,143.35) turned by 0.8745, portico 21.5 m wide, wall behind it 3.6 m back, wings 24.6 to 32.5 m to both sides, the round hall behind about (912,115). San Francisco: rotunda about (-1025.7,845.5), its front looks to (0.936,-0.351), towers beside it, chapels round it at 31 m. The dome is 33 m across, about 58 m high, 72 with its lantern.
 - L3 2026-12-28, ground done: full suite in three shards 1266 passed, tsc clean. Garden trees of San Francisco moved off the pavement; `field.road` is positive on the carriageway.
 - L4 2026-12-28, Bolsa done: pictures looked at in both lights against the photographs. Hoods over the side windows rewritten as slabs in a bow. Full suite 1275 of 1276 passed; `tests/cervantes.test.ts` ran into its time limit on a machine under load 16 and passes alone (8 of 8, 4 s). tsc clean.
+- L5 2026-12-28, San Francisco done: looked at from the square, the gate, the porch, the south, the balustrade and the air in both lights, against the photographs. The front is built flat and then bent about its round (`bent` in `plan.ts`). Corrected after the pictures: the wall bulged through the straight doors, so it is open behind them; the leaves of the railing stood in their pillars; the plaster on the brick was too tidy; a chapel's ring came through the eaves. The scenes on the doors are of our own making, no description of the real ones was found. Full suite in three shards 1287 passed, tsc clean.
