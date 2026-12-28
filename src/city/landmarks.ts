@@ -1,7 +1,6 @@
 /** What everybody knows Madrid by: gates, fountains, riders of bronze, and the tops of the great houses. */
 import { small as handheld } from '../core/small'
 import * as THREE from 'three/webgpu'
-import type { Lamp } from '../light/lamps'
 import { Herd, SHADOW_LAYER } from '../core/herd'
 import { cut, thinned } from '../core/pieces'
 import type { Skyline } from '../core/skyline'
@@ -19,7 +18,7 @@ import { Shape, type P3 } from './shape'
 import { BASIN } from './sol/places'
 import { buildFigures } from './oriente/figures'
 import { bays, stone } from './stone'
-import type { Halo, Thing } from './thing'
+import type { Thing } from './thing'
 
 /** Without more it stands on the ground; or at the height `up`, on the roof of a house or level with its floor, or on the ground so many metres in front of it. */
 interface Spot { name: string; x: number; z: number; turn: number; up?: number; roof?: number; floor?: number; before?: number; size?: number; /** Its wall has no bays as near to it as this. */ clear?: number; /** Doors and loggias cut so deep into the house. */ deep?: number }
@@ -55,9 +54,6 @@ const PINS: { roof: number; x: number; z: number; turn: number }[] = [
   ...[-29.7, 29.7].flatMap((x) => [-0.6, -5, -39.2].map((o) => ({ roof: PART.espana, ...SPAIN(x, o) }))),
   ...[-35.2, 35.2].flatMap((x) => [-6.8, -33.2].map((o) => ({ roof: PART.espanaSide, ...SPAIN(x, o) }))),
 ]
-/** The railing before the Plaza de la Armería, and how high the lanterns on its pillars hang. */
-const LANTERN = 6
-const RAILS: [number, number, number, number][] = [[-957.5, 162.3, -1065.5, 153.2]]
 /** What stands on the ground: from x to x, half the depth, 1 for round. The gate is open between its piers. */
 const FEET: Record<string, [number, number, number, number][]> = {
   carlos: [[-1.9, 1.9, 3, 0]], felipe: [[-2.35, 2.35, 3.45, 0]], oso: [[-1.45, 1.45, 1.6, 0]], bib_front: [[-10.2, 10.2, 9.9, 0]], cib_gate: [[-8.1, -7.1, 0.9, 0], [-3.9, -2.5, 0.9, 0], [2.5, 3.9, 0.9, 0], [7.1, 8.1, 0.9, 0]],
@@ -194,7 +190,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
     }
     block(name, x, z, turn)
   }
-  // The great houses, bay by bay, then the railings.
+  // The great houses, bay by bay, then what is small.
   const fronts = straightened(made.dressed)
   for (const d of fronts) if (d.kit.ground) {
     const long = Math.hypot(d.x1 - d.x0, d.z1 - d.z0), nx = (d.z1 - d.z0) / long, nz = -(d.x1 - d.x0) / long
@@ -203,14 +199,6 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const laid = lay(fronts, shapes), bare = laid.bare, small: Piece[] = []
   // A model before a wall is open where its doors are: no bay behind it.
   const pieces = laid.pieces.filter((p) => !SPOTS.some((s) => s.clear && Math.hypot(s.x - p.x, s.z - p.z) < s.clear))
-  /** The lanterns on the pillars of the railings, one at the far end of every piece. */
-  const lanterns: Halo[] = []
-  for (const [x0, z0, x1, z1] of RAILS) {
-    const long = Math.hypot(x1 - x0, z1 - z0), n = Math.round(long / 5)
-    for (let i = 0; i < n; i++) { const x = x0 + ((x1 - x0) * (i + 0.5)) / n, z = z0 + ((z1 - z0) * (i + 0.5)) / n; small.push(stand(shapes.get('rail')!, x, city.land.at(x, z) + KERB, z, Math.atan2(-(z1 - z0), -(x1 - x0)))) }
-    for (let i = 1; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n; lanterns.push({ x, y: city.land.at(x, z) + KERB + LANTERN, z, r: 0.75, tone: [0.62, 0.4, 0.17] }) }
-    for (let i = 0; i <= long; i += 0.8) poles.push({ x: x0 + ((x1 - x0) * i) / long, z: z0 + ((z1 - z0) * i) / long, r: 0.45 })
-  }
   for (const c of cupolas(city, made.styles)) small.push(stand(shapes.get(c.kind ? 'corner_b' : 'corner_a')!, c.x, c.y, c.z, c.turn, c.size))
   for (const p of PINS) small.push(stand(shapes.get('esp_pin')!, p.x, roofs.get(p.roof)!, p.z, p.turn))
   // The glass over the passage of the Palacio de Cibeles.
@@ -239,8 +227,6 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   works.matrixAutoUpdate = false
   group.add(works)
   group.name = 'landmarks'
-  const shining: Lamp[] = lanterns.map(({ x, z }) => ({ x, z, high: LANTERN, power: 0.72, tone: [1, 0.69, 0.38], reach: 22 }))
-  shining.push(...things.flatMap((t) => t.lamps))
-  lanterns.push(...things.flatMap((t) => t.halos ?? []))
+  const shining = things.flatMap((t) => t.lamps), lanterns = things.flatMap((t) => t.halos ?? [])
   return { group, herd, figures, poles, parts, lanterns, shining, clipped, fountains: [...fountains(city.town.ponds, (x, z) => city.land.at(x, z) + KERB), ...things.flatMap((t) => t.jets?.(pavement) ?? [])] }
 }

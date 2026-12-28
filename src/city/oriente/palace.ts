@@ -15,7 +15,7 @@ const MIDDLE = FRONT[2], CENTRE = (MIDDLE.from + MIDDLE.to) / 2, WIDE = (MIDDLE.
 /** How far the beam over the half columns stands before the wall, and where on it the balustrade runs. */
 const OUT = 1.06, EDGE = 2.05
 
-const LIME = lit(paint([0.5, 0.465, 0.4], 'stone', { rough: 0.8 })), WORN = lit(paint([0.56, 0.53, 0.46], 'stone', { rough: 0.85 }))
+export const LIME = lit(paint([0.5, 0.465, 0.4], 'stone', { rough: 0.8 })), WORN = lit(paint([0.56, 0.53, 0.46], 'stone', { rough: 0.85 }))
 /** Seen from the square its left end lies in the south. */
 const stretch = (u: number, from: number, to: number): Wall => walls([[u, to], [u, from]] as Spot[])[0]
 
@@ -59,7 +59,7 @@ function arms(s: Shape, v: number, w: number) {
 }
 
 const LEAF = paint([0.6, 0.6, 0.575], 'plain', { rough: 0.6 }), DARK = paint([0.02, 0.021, 0.022], 'plain', { rough: 0.4 }), WROUGHT = paint([0.022, 0.024, 0.023], 'plain', { rough: 0.45, metal: 0.25 })
-const GOLD = paint([0.68, 0.46, 0.12], 'plain', { rough: 0.32, metal: 0.25 }), GREEN = paint([0.03, 0.085, 0.045], 'plain', { rough: 0.35, metal: 0.2 }), GLOBE = paint([1, 0.8, 0.52], 'lamp', { glow: 2.2 })
+export const GOLD = paint([0.68, 0.46, 0.12], 'plain', { rough: 0.32, metal: 0.25 }), GREEN = paint([0.03, 0.085, 0.045], 'plain', { rough: 0.35, metal: 0.2 }), GLOBE = paint([1, 0.8, 0.52], 'lamp', { glow: 2.2 })
 /** The door: half as wide, up to its lintel, the round over it; the masonry it is set in stands so far before the wall. */
 const DOOR = { half: 1.62, high: 5.1, r: 1.72, wide: 3.02, top: 8.9, out: 1.0, deep: 0.55 }
 /** The lamps on both sides of it, metres from its middle and before the wall. */

@@ -285,7 +285,8 @@ export function buildGround(city: City, light: Light) {
       rough.assign(mix(mix(mix(0.52, 0.76, v), 0.84, f.pale), 0.88, loose))
       slope.assign(mix(mix(look.rough(S.granite, place).xy.mul(0.24).add(vec2(v, other).sub(0.5).mul(0.03)), bed.xy.mul(0.85), f.pale), relief.xy.mul(0.7), loose))
       crease.assign(float(1).sub(joint.mul(0.42)))
-      walked(joint)
+      // Chewing gum shows on slabs, hardly on the rough ground.
+      const fresh = colour.toVar(); walked(joint); colour.assign(mix(colour, fresh, loose.mul(0.75)))
       stands.assign(hollow.sub(0.68).add(mix(joint.mul(0.05).add(v.sub(0.5).mul(0.045)), smoothstep(0.9, 0.4, cobble.x).mul(0.06), f.pale)))
     }).ElseIf(is(12), () => {
       // The Plaza de España: slabs nearly white, cut into triangles, bands of cobbles and of small stones between them.

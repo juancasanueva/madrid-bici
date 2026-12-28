@@ -18,18 +18,18 @@ export const GREAT: [number, number][] = [[-87.8, 47.8], [-87.8, 64.3], [-88.1, 
 export const HIGH = 4.05
 const ARMS = 4.3, REACH = 0.92, OVER = 5.05
 
-/** Glass that opens upwards between bars, under a gallery of leaves, a dome and a crown; r: how large. */
-export function lantern(s: Shape, u: number, v: number, w: number, k = 1) {
+/** Glass that opens upwards between bars, under a gallery of leaves, a dome and a crown; k: how large; gilt: what its leaves and its crown are made of. */
+export function lantern(s: Shape, u: number, v: number, w: number, k = 1, gilt = IRON) {
   const at = (line: [number, number][]) => line.map(([r, y]): [number, number] => [r * k, v + y * k])
   s.lathe(at([[0.02, -0.16], [0.05, -0.12], [0.03, -0.08], [0.06, -0.04], [0.15, 0]]), 10, IRON, u, w).lathe(at([[0.145, 0], [0.215, 0.5]]), 12, GLASS, u, w)
   s.lathe(at([[0.225, 0.49], [0.245, 0.5], [0.25, 0.54], [0.225, 0.56], [0.225, 0.61], [0.262, 0.63], [0.262, 0.655], [0.23, 0.67], [0.215, 0.74], [0.17, 0.82], [0.095, 0.88], [0.085, 0.92], [0.1, 0.935], [0.1, 0.96], [0.05, 0.965], [0, 0.97]]), 14, IRON, u, w)
   for (const a of around(4)) { const c = Math.cos(a), z = Math.sin(a), p = (r: number, y: number): P3 => [u + c * r * k, v + y * k, w + z * r * k]; s.bar(p(0.148, 0), p(0.22, 0.5), 0.014 * k, 0.014 * k, IRON, [c, 0, z]).tube([p(0.05, -0.12), p(0.13, -0.1), p(0.165, -0.02)], 0.011 * k, IRON, 4) }
   // The gallery, and the crown on top.
-  for (const a of around(12)) { const c = Math.cos(a), z = Math.sin(a), p = (r: number, y: number): P3 => [u + c * r * k, v + y * k, w + z * r * k]; s.tube([p(0.258, 0.64), p(0.272, 0.7), p(0.262, 0.745)], [0.024 * k, 0.018 * k, 0.003], IRON, 4) }
-  for (const a of around(8, 0.5)) { const c = Math.cos(a), z = Math.sin(a), p = (r: number, y: number): P3 => [u + c * r * k, v + y * k, w + z * r * k]; s.tube([p(0.095, 0.95), p(0.118, 1), p(0.108, 1.045)], [0.017 * k, 0.012 * k, 0.003], IRON, 4) }
+  for (const a of around(12)) { const c = Math.cos(a), z = Math.sin(a), p = (r: number, y: number): P3 => [u + c * r * k, v + y * k, w + z * r * k]; s.tube([p(0.258, 0.64), p(0.272, 0.7), p(0.262, 0.745)], [0.024 * k, 0.018 * k, 0.003], gilt, 4) }
+  for (const a of around(8, 0.5)) { const c = Math.cos(a), z = Math.sin(a), p = (r: number, y: number): P3 => [u + c * r * k, v + y * k, w + z * r * k]; s.tube([p(0.095, 0.95), p(0.118, 1), p(0.108, 1.045)], [0.017 * k, 0.012 * k, 0.003], gilt, 4) }
 }
 /** A star of flutes, one ring of the shaft. */
-const star = (r: number, y: number): P3[] => around(small ? 14 : 24).map((a, i) => { const d = i % 2 ? r * 0.86 : r; return [Math.cos(a) * d, y, -Math.sin(a) * d] })
+export const star = (r: number, y: number): P3[] => around(small ? 14 : 24).map((a, i) => { const d = i % 2 ? r * 0.86 : r; return [Math.cos(a) * d, y, -Math.sin(a) * d] })
 /** The foot and the shaft, up to `top`; k: how stout. */
 export function post(s: Shape, top: number, k: number) {
   s.lathe(([[0.27, -0.2], [0.27, 0.1], [0.24, 0.14], [0.2, 0.17], [0.18, 0.22], [0.165, 0.7], [0.19, 0.74], [0.19, 0.79], [0.15, 0.83], [0.12, 0.9], [0.135, 1.0], [0.125, 1.12], [0.1, 1.2], [0.115, 1.23], [0.115, 1.27], [0.085, 1.3]] as [number, number][]).map(([r, y]) => [r * k, y]), 16, IRON)
@@ -51,6 +51,22 @@ function arm(s: Shape, a: number) {
 const map = (list: [number, number][]) => list.map(([u, w]) => { const [x, z] = turned(ORIGIN, u, w); return { x, z } })
 const single = map(POSTS), many = map(GREAT), TONE: [number, number, number] = [0.62, 0.42, 0.19], WARM: Lamp['tone'] = [1, 0.74, 0.44]
 
+/** Five lanterns each, one over four, wherever they stand; floor: how high the pavement lies there. */
+export const candelabra = (name: string, places: { x: number; z: number }[], floor: number): Thing => ({
+  name, holes: [],
+  posts: places.map((p) => ({ ...p, r: 0.42 })), room: places.map((p) => ({ ...p, r: 1.2 })),
+  lamps: places.map((p) => ({ ...p, high: ARMS + 0.4, power: 1, tone: WARM, reach: 28 })),
+  halos: places.flatMap(({ x, z }) => [{ x, y: floor + OVER + 0.26, z, r: 0.8, tone: TONE }, ...around(4).map((a) => { const [p, q] = turned({ x, z, turn: ORIGIN.turn }, Math.cos(a) * REACH, Math.sin(a) * REACH); return { x: p, y: floor + ARMS + 0.24, z: q, r: 0.7, tone: TONE } })]),
+  build(s, ground) {
+    for (const { x, z } of places) {
+      s.stand(x, ground(x, z), z, ORIGIN.turn)
+      s.lathe([[0.46, -0.2], [0.46, 0.12], [0.43, 0.16], [0.36, 0.17]], 8, paint([0.4, 0.39, 0.365], 'stone', { rough: 0.8 }))
+      post(s, OVER, 1.35); for (const a of around(4)) arm(s, a); lantern(s, 0, OVER, 0)
+    }
+    s.stand(0, 0, 0)
+  },
+})
+
 export const lamps: Thing[] = [
   {
     name: 'lanterns', holes: [],
@@ -59,18 +75,5 @@ export const lamps: Thing[] = [
     halos: single.map(({ x, z }) => ({ x, y: -0.87 + HIGH + 0.26, z, r: 0.75, tone: TONE })),
     build(s, ground) { for (const { x, z } of single) { s.stand(x, ground(x, z), z, ORIGIN.turn); post(s, HIGH, 1); lantern(s, 0, HIGH, 0) } s.stand(0, 0, 0) },
   },
-  {
-    name: 'candelabra', holes: [],
-    posts: many.map((p) => ({ ...p, r: 0.42 })), room: many.map((p) => ({ ...p, r: 1.2 })),
-    lamps: many.map((p) => ({ ...p, high: ARMS + 0.4, power: 1, tone: WARM, reach: 28 })),
-    halos: many.flatMap(({ x, z }) => [{ x, y: -0.87 + OVER + 0.26, z, r: 0.8, tone: TONE }, ...around(4).map((a) => { const [p, q] = turned({ x, z, turn: ORIGIN.turn }, Math.cos(a) * REACH, Math.sin(a) * REACH); return { x: p, y: -0.87 + ARMS + 0.24, z: q, r: 0.7, tone: TONE } })]),
-    build(s, ground) {
-      for (const { x, z } of many) {
-        s.stand(x, ground(x, z), z, ORIGIN.turn)
-        s.lathe([[0.46, -0.2], [0.46, 0.12], [0.43, 0.16], [0.36, 0.17]], 8, paint([0.4, 0.39, 0.365], 'stone', { rough: 0.8 }))
-        post(s, OVER, 1.35); for (const a of around(4)) arm(s, a); lantern(s, 0, OVER, 0)
-      }
-      s.stand(0, 0, 0)
-    },
-  },
+  candelabra('candelabra', many, -0.87),
 ]

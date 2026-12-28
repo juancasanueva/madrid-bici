@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { armeria } from '../src/city/armeria'
+import { gate, PIER, WAY } from '../src/city/armeria/gate'
+import { EAST, LINE, PILLARS, railing, WEST } from '../src/city/armeria/railing'
 import { ARCADES, at, axes, BEDS, COURT, LAMPS, LAWN, ORIGIN, POSTS, SQUARE } from '../src/city/armeria/places'
 import { Floor } from '../src/city/floor'
+import { Shape } from '../src/city/shape'
+import type { Thing } from '../src/city/thing'
 import { field, ground, land, town } from './town'
 
 const floor = new Floor(ground(), land), FLAGS = 17, GRASS = 4, SOIL = 14
@@ -37,4 +42,32 @@ describe('the ground of the court and the square', () => {
     for (const [x, z] of [...town.lamps, ...town.benches, ...town.trees, ...town.bins] as unknown as number[][]) { const [u, w] = axes(x, z); expect(u > ARCADES.west && u < SQUARE.east && w > COURT.north && w < SQUARE.south, `${u}, ${w}`).toBe(false) }
   })
   it('lets wheels pass where its lamps stand, but for the lamps', () => { for (const [u, w] of [...LAMPS, ...POSTS]) expect(field.wall(...at(u, w)), `${u}, ${w}`).toBeGreaterThan(3) })
+})
+
+describe('the gate, the railing and the lamps', () => {
+  const pavement = (x: number, z: number) => land.at(x, z) + 0.13, by = (name: string) => armeria.find((t) => t.name === name)!
+  const built = (t: Thing) => { const s = new Shape(); t.build(s, pavement); return s }
+  const corners = (s: Shape) => Array.from({ length: s.corners }, (_, i) => [...axes(s.pos[i * 3], s.pos[i * 3 + 2]), s.pos[i * 3 + 1]] as const)
+  const free = (u: number, w: number, r: number) => armeria.every((t) => t.posts.every((p) => { const [a, b] = axes(p.x, p.z); return Math.hypot(a - u, b - w) > p.r + r }))
+  it('stand on the line between the court and the square, from house to house', () => {
+    const all = corners(built(railing)); expect(Math.min(...all.map((c) => c[0]))).toBeCloseTo(WEST, 0); expect(Math.max(...all.map((c) => c[0]))).toBeCloseTo(EAST, 0)
+    expect(all.every(([, w]) => Math.abs(w - LINE) < 1.1)).toBe(true)
+    for (const u of PILLARS) for (const e of [1, -1]) expect(Math.max(...all.filter((c) => Math.abs(c[0] - u * e) < 0.6).map((c) => c[2])), `${u * e}`).toBeCloseTo(5.94, 1)
+  })
+  it('have a gate as high as three men with an urn on each pier, and leaves that let a rider through', () => {
+    const all = corners(built(gate)); expect(Math.max(...all.map((c) => c[2]))).toBeGreaterThan(PIER.crown)
+    expect(gate.figures!(pavement).map((f) => f.name).sort()).toEqual(['festoon', 'festoon', 'royal', 'royal', 'urn', 'urn'])
+    expect(WAY * 2).toBeGreaterThan(2)
+    for (let w = -6; w <= 6; w += 0.1) expect(free(0, w, 0.7), `${w}`).toBe(true)
+  })
+  it('let nobody through anywhere else', () => { for (let u = WEST; u < EAST; u += 0.1) if (Math.abs(u) > 1.3) expect(Array.from({ length: 31 }, (_, i) => LINE - 1.5 + i * 0.1).every((w) => free(u, w, 0.3)), `${u}`).toBe(false) })
+  it('shine: four great lamps in their rings, six green ones at the gates, eight on the square', () => {
+    const many = armeria.flatMap((t) => t.lamps.map(({ x, z }) => axes(x, z))); expect(many).toHaveLength(LAMPS.length + 6 + POSTS.length)
+    for (const [u, w] of LAMPS) { expect(free(u, w, 0)).toBe(false); expect(many.some(([a, b]) => Math.hypot(a - u, b - w) < 0.1)).toBe(true) }
+    expect(armeria.flatMap((t) => t.halos ?? [])).toHaveLength(LAMPS.length * 5 + 6 + POSTS.length * 5)
+    const great = corners(built(by('great lamps of the court'))); expect(Math.max(...great.map((c) => c[2]))).toBeCloseTo(9.3, 0)
+  })
+  it('are built of whole numbers of corners and no more than they need', () => {
+    for (const [name, most] of [['railing of the court', 75_000], ['gate of the court', 40_000], ['great lamps of the court', 46_000]] as const) { const s = built(by(name)); expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite), name).toBe(true); expect(s.idx.length / 3, name).toBeLessThan(most); expect(s.idx.length / 3).toBeGreaterThan(5000) }
+  })
 })
