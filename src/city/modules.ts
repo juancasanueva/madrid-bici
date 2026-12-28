@@ -2,6 +2,7 @@
 import type * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import { balcony } from './ironwork'
+import { drape, shut, toldo } from './shades'
 import { B, c, f, flatWall, h, hole, L, o, ONLY, P, Piece, R, shutters, surround, T, three, window, z, type X, type Y, type Z } from './piece'
 import { stonework } from './stonework'
 
@@ -11,8 +12,10 @@ export { P }
 export const C = { blank: 0, french: 1, wide: 2, shutter: 3, stone: 4, modern: 5, shop: 6, door: 7, arcade: 8, bay: 9, crown: 10, belt: 11, gate: 12, grille: 13, simple: 14, plants: 15, toldo: 16, cool: 17, pipe: 18, loggia: 19, closed: 20, terrace: 21, glassy: 22, ribbon: 23, curtain: 24, panel: 25, attic: 26, fins: 27, coping: 28, lobby: 29, pane: 30, entry: 31, board: 32, roller: 33, blade: 34, lamp: 35, note: 36, cable: 37, canopy: 38,
   // The great houses, see stonework.ts and great.ts.
   noble: 39, arched: 40, triple: 41, gallery: 42, band: 43, deck: 44, oriel: 45, orielfoot: 46, orielcap: 47, pilaster: 48, pier: 49, column: 50, cornice: 51, string: 52, eaves: 53, balus: 54, tribune: 55, mansard: 56, garland: 57, shield: 58, urn: 59, pinnacle: 60,
+  // More of the ordinary houses: shutters that are closed, a blind of slats hung out.
+  shut: 61, drape: 62,
   // Turrets: the shaders know them by coming last.
-  tfoot: 61, tstone: 62, tglass: 63, tband: 64, tring: 65, drum: 66, dome: 67, spire: 68, tflat: 69 }
+  tfoot: 63, tstone: 64, tglass: 65, tband: 66, tring: 67, drum: 68, dome: 69, spire: 70, tflat: 71 }
 
 export function pieces() {
   const far = flatWall()
@@ -197,15 +200,6 @@ export function pieces() {
       }
     }
   }
-  /** A sunblind let out over the balcony, with a loose hem. */
-  const toldo = (p: Piece) => {
-    const l = o(-1, -0.2), r = o(1, 0.2), top = h(1, 0.1), low = h(1, -0.62), hem = h(1, -0.82), out = z(0.2, 0, 1), wall = z(0.05)
-    p.quad([l, low, out], [r, low, out], [r, top, wall], [l, top, wall], [0, 0.8, 0.6], P.awning)
-    p.quad([r, low, out], [l, low, out], [l, top, wall], [r, top, wall], [0, -0.8, -0.6], P.awning)
-    p.quad([l, hem, out], [r, hem, out], [r, low, out], [l, low, out], [0, 0, 1], P.awning)
-    p.quad([r, hem, out], [l, hem, out], [l, low, out], [r, low, out], [0, 0, -1], P.awning)
-    p.box(o(-1, -0.2), o(1, 0.2), h(1, 0.06), h(1, 0.2), z(), z(0.13), P.awning, 'ftblr')
-  }
   /** The outside half of a cooler on its brackets. */
   const cool = (p: Piece, fine: boolean) => {
     p.box(c(1, -0.38), c(1, 0.38), h(1, -0.62), h(1, -0.08), z(0.05), z(0.33), P.vent, 'flrtb')
@@ -324,6 +318,7 @@ export function pieces() {
   for (const s of [-1, 1]) gate.box(s < 0 ? o(-1, -0.42) : o(1), s < 0 ? o(-1) : o(1, 0.42), f(0), h(1, 0.42), z(), z(0.09), P.base, 'flrt')
   gate.box(o(-1), o(1), h(1), h(1, 0.42), z(), z(0.09), P.base, 'ftb').box(o(0, -0.28), o(0, 0.28), h(1, -0.04), h(1, 0.52), z(), z(0.17), P.base, 'flrtb')
   const through = gate.build()
+  const great = stonework(), turrets = great.findIndex(([name]) => name === 'tfoot')
   const list: [string, (THREE.BufferGeometry | null)[]][] = [
     ['blank', [blank, blank, far]],
     ['french', lined((p, q) => { hole(p); window(p, q, q ? [0.33, 0.74] : [0.74]); surround(p, q, true); balcony(p, q, false) })],
@@ -351,7 +346,9 @@ export function pieces() {
     ['loggia', lined(loggia)], ['closed', lined(closed)], ['terrace', lined(terrace)], ['glassy', lined(glassy)], ['ribbon', lined(ribbon)], ['curtain', lined(curtain)], ['panel', lined(panel)], ['attic', lined(attic)],
     ['fins', [...three(fins), three(fins)[1]]], ['coping', [...three(coping), three(coping)[1]]], ['lobby', lined(lobby)], ['pane', [...three(pane), null]],
     ['entry', lined(entry)], ['board', [...three(board), three(board)[1]]], ['roller', [...three(roller), null]], ['blade', [...three(blade), null]], ['lamp', [...three(lamp), null]], ['note', [...three(note), null]], ['cable', [...three(cable), null]], ['canopy', [...three(canopy), null]],
-    ...stonework(),
+    ...great.slice(0, turrets),
+    ['shut', lined((p, q) => { shut(p, q); balcony(p, q, false, false) })], ['drape', [...three(drape), null]],
+    ...great.slice(turrets),
   ]
   return list
 }

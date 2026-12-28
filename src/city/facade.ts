@@ -22,10 +22,11 @@ import { buildRoofSigns } from './roofsigns'
 import { SHOP, shopRow } from './shops'
 import { CARDS } from './signs'
 import { DEEP, SPRING } from './stonework'
+import { AJAR } from './shades'
 import { slits } from './walls'
 
 /** How far the small things are drawn. */
-const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0], [C.fins]: [45, 200, 900], [C.coping]: [45, 150, 5000], [C.pane]: [40, 140, 0], [C.board]: [30, 110, 1600], [C.roller]: [40, 160, 0], [C.blade]: [35, 190, 0], [C.lamp]: [30, 90, 0], [C.note]: [30, 85, 0], [C.cable]: [35, 110, 0], [C.canopy]: [35, 260, 0],
+const UNTIL: Record<number, number[]> = { [C.belt]: [45, 160, 0], [C.crown]: [45, 130, 5000], [C.plants]: [30, 95, 0], [C.toldo]: [60, 260, 0], [C.drape]: [50, 230, 0], [C.cool]: [40, 150, 0], [C.pipe]: [45, 170, 0], [C.fins]: [45, 200, 900], [C.coping]: [45, 150, 5000], [C.pane]: [40, 140, 0], [C.board]: [30, 110, 1600], [C.roller]: [40, 160, 0], [C.blade]: [35, 190, 0], [C.lamp]: [30, 90, 0], [C.note]: [30, 85, 0], [C.cable]: [35, 110, 0], [C.canopy]: [35, 260, 0],
   [C.orielfoot]: [38, 120, 1200], [C.orielcap]: [38, 120, 2000], [C.pilaster]: [34, 110, 5000], [C.pier]: [34, 110, 5000], [C.column]: [42, 140, 5000], [C.cornice]: [34, 90, 2500], [C.string]: [30, 80, 900], [C.eaves]: [36, 110, 2500], [C.balus]: [30, 80, 1200], [C.tribune]: [34, 100, 900], [C.mansard]: [45, 140, 5000],
   [C.garland]: [30, 90, 0], [C.shield]: [38, 130, 0], [C.urn]: [30, 100, 1200], [C.pinnacle]: [40, 120, 3000], [C.tfoot]: [40, 130, 2500], [C.tring]: [45, 140, 5000], [C.dome]: [60, 200, 5000], [C.spire]: [60, 200, 5000], [C.tflat]: [50, 160, 5000] }
 /** Whose shadow is cast by the coarsest copy. */
@@ -33,7 +34,7 @@ const COARSE = new Set<number>([C.cornice, C.string, C.eaves, C.balus, C.oriel, 
 /** Cast none: too flat to be missed, or their shade is worked out by the shader. */
 const NONE = new Set<number>([C.blank, C.belt, C.pane, C.note, C.cable, C.lamp, C.noble, C.arched, C.triple, C.gallery, C.band])
 /** Pieces drawn by the shader for shops and small things, the rest is the house itself. */
-const STREET = new Set<number>([C.shop, C.entry, C.arcade, C.plants, C.toldo, C.cool, C.board, C.roller, C.blade, C.lamp, C.note, C.cable, C.canopy])
+const STREET = new Set<number>([C.shop, C.entry, C.arcade, C.plants, C.toldo, C.drape, C.cool, C.board, C.roller, C.blade, C.lamp, C.note, C.cable, C.canopy])
 /** What each shader can paint: the shorter the list, the faster it runs. */
 const USED = {
   house: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.base, P.zinc, P.slab, P.slate, P.lead, P.flute, P.lace],
@@ -213,7 +214,7 @@ export function buildFacades(city: City, light: Light) {
         const edge = max(abs(x).sub(half), max(y.sub(tall), y.negate()))
         const ring = step(0, edge).mul(step(edge, mix(0.17, 0.05, later))).mul(step(0.5, kind)).mul(max(float(1).sub(later), select(kinds(C.panel), 1, 0))).mul(paned).mul(float(1).sub(across)).mul(select(kinds(C.oriel, C.bay, C.tglass, C.gallery, C.band, C.arched, C.tstone, C.drum), 0, 1))
         code.assign(select(ring.greaterThan(0.5), select(later.greaterThan(0.5), P.metal, P.trim), code))
-        const slatsHere = select(kinds(C.shutter), 1, 0).mul(step(half, abs(x))).mul(step(abs(x), half.mul(1.52))).mul(step(0, y)).mul(step(y, tall))
+        const slatsHere = max(select(kinds(C.shutter), 1, 0).mul(step(half, abs(x))).mul(step(abs(x), half.mul(1.52))), select(kinds(C.shut), 1, 0).mul(step(abs(x), half))).mul(step(0, y)).mul(step(y, tall))
         code.assign(select(slatsHere.greaterThan(0.5), P.louvre, code))
         const isWide = select(kinds(C.wide, C.terrace), 1, 0), full = select(kinds(C.terrace), 1, 0)
         const rail = step(0.05, cell2.z).mul(float(1).sub(isShop)).mul(select(kinds(C.glassy), 0, 1))
@@ -344,7 +345,11 @@ export function buildFacades(city: City, light: Light) {
         [[P.metal], () => { colour.assign(mix(style.frame.rgb, style.trim.rgb.mul(0.8), select(kinds(C.fins, C.coping), 1, 0)).mul(noise(at.mul(vec2(3, 0.7))).mul(0.16).add(0.88))); rough.assign(0.38) }],
         [[P.louvre], () => {
           const sl = slatted(style.slats.rgb, middle.y, 0.055, blur)
-          colour.assign(sl.colour.mul(noise(at.mul(5)).mul(0.2).add(0.85))); slope.assign(sl.slope); rough.assign(0.6)
+          // A leaf has a frame round its slats and a rail across: folded back beside the opening, to, or ajar.
+          const back = select(kinds(C.shutter), 1, 0), ajar = select(kinds(C.shut), 1, 0).mul(step(-0.02, inCell.z)), wide_ = half.mul(select(back.greaterThan(0.5), 0.26, select(ajar.greaterThan(0.5), (1 - AJAR.to) / 2, 0.5)))
+          const u = abs(abs(middle.x).sub(select(back.greaterThan(0.5), half.mul(1.26).add(0.03), select(ajar.greaterThan(0.5), half.sub(wide_), wide_)))), v = min(min(middle.y.sub(0.03), tall.sub(middle.y).sub(0.02)), abs(middle.y.sub(tall.mul(0.42))).add(0.045))
+          const wood = max(step(wide_.sub(0.055), u), step(v, 0.085)).mul(select(kinds(C.shutter, C.shut), 1, 0)), seam_ = step(abs(middle.x), 0.008).mul(select(kinds(C.shut), 1, 0))
+          colour.assign(mix(sl.colour, style.slats.rgb.mul(0.94), wood).mul(noise(at.mul(5)).mul(0.2).add(0.85)).mul(float(1).sub(seam_.mul(0.8)))); slope.assign(sl.slope.mul(float(1).sub(wood))); rough.assign(0.6)
         }],
         [[P.blind], () => {
           const sl = slatted(mix(style.slats.rgb, vec3(0.62, 0.58, 0.5), step(0.6, fract(style.seed.mul(13)))).mul(fract(own.mul(77)).mul(0.24).add(0.8)), middle.y, 0.045, blur)
@@ -452,6 +457,11 @@ export function buildFacades(city: City, light: Light) {
           const n = fract(style.seed.mul(47.1)), cloth = mix(mix(vec3(0.035, 0.12, 0.06), vec3(0.42, 0.33, 0.2), step(0.45, n)), vec3(0.32, 0.07, 0.035), step(0.75, n))
           const stripe = step(0.5, fract(middle.x.div(0.32))).mul(step(0.5, fract(style.seed.mul(19.9))))
           colour.assign(mix(cloth, vec3(0.55, 0.52, 0.45), stripe.mul(0.85)).mul(noise(at.mul(vec2(3, 0.9))).mul(0.3).add(0.72))); rough.assign(0.9)
+          If(kinds(C.drape), () => {
+            // Slats of wood on cords, green, or bleached like straw.
+            const slat = slatted(mix(vec3(0.022, 0.085, 0.045), vec3(0.3, 0.21, 0.11), step(0.68, fract(style.seed.mul(61.3)))), middle.y, 0.026, blur), cord = step(abs(fract(middle.x.div(0.42)).sub(0.5)), 0.014)
+            colour.assign(mix(slat.colour.mul(noise(at.mul(vec2(2, 5))).mul(0.45).add(0.75)), vec3(0.4, 0.37, 0.3), cord.mul(0.28))); slope.assign(slat.slope)
+          })
           // Seen from below the sun comes through.
           glow.assign(colour.mul(smoothstep(0, -0.5, face.y)).mul(light.bake.sunlit(positionWorld.add(vec3(0, 0.4, 0)), 0.5)).mul(vec3(1.1, 0.95, 0.7)))
         }],
@@ -489,7 +499,7 @@ export function buildFacades(city: City, light: Light) {
       const through = smoothstep(soft.negate(), soft, min(half.add(free).sub(abs(hit.x)), min(tall.sub(hit.y), hit.y.add(0.3))))
       const open = mix(1, through, step(0.02, sunk)).toVar()
       // Balconies and eaves throw theirs down the wall; near the rider the sharp shadows do that.
-      const away = smoothstep(38, 60, toEye.length()), reach = max(cell2.z.mul(select(kinds(C.wide, C.french, C.simple, C.shutter, C.terrace), 1, 0)), 0)
+      const away = smoothstep(38, 60, toEye.length()), reach = max(cell2.z.mul(select(kinds(C.wide, C.french, C.simple, C.shutter, C.shut, C.terrace), 1, 0)), 0)
       const over_ = mix(mix(select(reach.greaterThan(0.05), cell2.x.sub(0.1), 90), select(later.greaterThan(0.5), 90, -0.2), last), -0.1, under_), out_ = mix(mix(reach, mix(0.6, 0.36, great), last), 0.95, under_)
       const down = cell.y.add(over_).sub(inCell.y).div(max(ray.y, 0.05)), wide_ = select(kinds(C.wide, C.terrace), 9, half.add(0.28)).add(max(last, under_).mul(9))
       const shade = step(0, down).mul(smoothstep(soft.negate(), soft, out_.sub(facing.mul(down).add(sunk.negate())))).mul(step(abs(middle.x.add(ray.x.mul(down))), wide_)).mul(float(1).sub(low)).mul(away)

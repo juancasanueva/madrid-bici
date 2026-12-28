@@ -16,8 +16,8 @@ Photographs are only looked at, nothing is copied into the game. How a house is 
 ## Tasks
 
 - [x] T1 (S3, S5) Walls: bricks, scored plaster, granite ground floors, strips at the corners. Inline. `tests/habits.test.ts` RED (no module), then GREEN. `c4c554b`.
-- [x] T2 (S1, S5) Balconies and their ironwork. Inline. `tests/ironwork.test.ts` RED, then GREEN.
-- [ ] T3 (S2, S5) Shutters, blinds over the rail, awnings. Inline.
+- [x] T2 (S1, S5) Balconies and their ironwork. Inline. `tests/ironwork.test.ts` RED, then GREEN. `66a28eb`.
+- [x] T3 (S2, S5) Shutters, blinds over the rail, awnings. Inline. `tests/shades.test.ts` RED, then GREEN.
 - [ ] T4 (S3, S5) Doors and window frames. Inline.
 - [ ] T5 (S4, S5) Eaves, cornices, tiles, dormers. Inline.
 - [ ] T6 (S5, S6) Pace, memory, light, comparison with photographs, README. Inline.
@@ -29,3 +29,4 @@ Photographs are only looked at, nothing is copied into the game. How a house is 
 - L3 2026-12-28, against photographs of the Cava Baja, the Calle de Embajadores, the Calle de Jesús y María and the Calle de la Libertad: rows of bricks are 9 cm high instead of 6 and too red; the lines in the plaster look drawn; balcony slabs are 13 to 20 cm thick; the sides of balconies have three bars; every house has the same eaves; no roof has a dormer; no blind hangs over a rail; no ground floor is of granite.
 - L4 2026-12-28, T1: what a house does is worked out of its number in the layout and in the shaders alike (`src/city/habits.ts`), so nothing more is sent to the graphics card. Colour pass in the Cava Baja 5.96 ms, `main` 6.00; all passes 11.13 and 11.32.
 - L5 2026-12-28, T2: `tests/ironwork.test.ts` seen RED (5 of 6: slab 0.19 m, no lace, 590 triangles, open ends, scrolls everywhere), then GREEN. New `src/city/ironwork.ts`: slab with a 7.5 cm edge over a hollow, bars 12 cm apart with a knot each, a painted band of cast lace (four patterns), rails that shut both ends of a long balcony, scrolls only under the main floor of about half the houses. Triangles near by: french 590 to under 480, coarse under 120. Looked at in the Cava Baja, Lavapiés, Plaza Mayor, Sol and Gran Vía. Time at 1920x1080, three rounds in turns: colour pass `main` 5.92/6.19/5.92 ms, new 5.91/5.93/5.89; all passes 11.12-11.33 against 11.08-11.15.
+- L6 2026-12-28, T3: `tests/shades.test.ts` seen RED (8 of 8), then GREEN; a ninth, that no blind goes through flowers, RED and GREEN after it. New `src/city/shades.ts` and the kinds `shut` and `drape`: in houses with shutters 18 to 34 of a hundred are closed, some with a leaf ajar; in about a third of the houses blinds of slats hang over the rails or before the doors (9280 in the city); awnings have arms, and in half the houses a hem cut into waves. Cava Baja, three rounds in turns: colour pass `main` 5.99/5.96/5.84 ms, new 5.87/5.89/5.60; all passes 11.02-11.27 against 10.79-11.01.

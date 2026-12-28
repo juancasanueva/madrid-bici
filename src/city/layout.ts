@@ -308,6 +308,8 @@ export function layout(city: City): Layout {
     const flowers = living && some.chance(manner === 'old' ? 0.45 : manner === 'stone' ? 0.16 : 0.4) ? some.range(0.15, 0.6) : 0
     const shades = living && some.chance(way === 'brick' ? 0.8 : manner === 'modern' ? 0.45 : manner === 'old' ? 0.2 : 0.04) ? some.range(0.35, 0.8) : 0, cooled = way === 'brick' || way === 'terrace' ? 0.16 : manner === 'old' ? 0.035 : 0
     const simple = manner === 'old' && some.chance(0.4)
+    // Blinds of slats over the rails, shutters that stay closed, awnings with a cut hem: by a throw of their own.
+    const shade = dice(t[BLOCK.plot] + 4177), blinds = manner === 'old' && living && shade.chance(0.36) ? shade.range(0.18, 0.5) : 0, closing_ = shade.range(0.18, 0.34), waves = manner === 'old' && shade.chance(0.55) ? 8 : 0
     const bare: number = simple ? C.simple : C.french
     // Later houses: where their terraces are, whether people have glazed them in, fins before the panes, a top floor that steps back.
     const cut = terraced(way, n, some), closing = some.range(0.15, 0.5), solid = some.chance(0.45), finned = (way === 'office' && some.chance(0.55)) || (way === 'curtain' && some.chance(0.3))
@@ -317,9 +319,12 @@ export function layout(city: City): Layout {
     /** Flower pots, a sunblind or a cooler on the cell just made. */
     const hang = (i: number, y: number, up: number) => {
       const kind = kinds[kinds.length - 1], [openW, openH, sill, depth, reach] = cells.last.slice(6, 11)
-      const cutIn = kind === C.loggia, railed = cutIn || kind === C.french || kind === C.wide || kind === C.simple || kind === C.shutter || kind === C.terrace || kind === C.glassy
-      if (railed && some.chance(flowers)) put(C.plants, i, y, up, openW, openH, sill, depth, reach, 0)
-      if (railed && some.chance(shades)) put(C.toldo, i, y, up, openW, openH, sill, depth, cutIn ? 0.95 : reach, 0)
+      const cutIn = kind === C.loggia, railed = cutIn || kind === C.french || kind === C.wide || kind === C.simple || kind === C.shutter || kind === C.shut || kind === C.terrace || kind === C.glassy
+      const potted = railed && some.chance(flowers)
+      if (potted) put(C.plants, i, y, up, openW, openH, sill, depth, reach, 0)
+      if (railed && some.chance(shades)) put(C.toldo, i, y, up, openW, openH, sill, depth, cutIn ? 0.95 : reach, waves)
+      // Over the rail, or, a third of them and where flowers are, straight down before the door.
+      else if (blinds && railed && kind !== C.shut && shade.chance(blinds)) put(C.drape, i, y, up, openW, openH, sill, depth, shade.chance(0.3) || potted ? 0.02 : reach, 0)
       // Between this window and the one before it, where the wall is wide enough.
       const margin = (w - openW) / 2
       if (i > 0 && margin > 0.42 && free > 0.42 && kind !== C.bay && some.chance(cooled)) put(C.cool, i, y, up, openW, openH, sill, depth, 0, 0)
@@ -438,6 +443,7 @@ export function layout(city: City): Layout {
           else if (bays[i]) put(C.french, i, y, up, Math.min(1.7, w - 0.9), up - 1.35, 0.1, 0.26, 0.92, bare_)
           else if (last && topKind === C.stone) put(C.stone, i, y, up, wide * 0.9, up - 1.75, 0.85, 0.22, 0, ends)
           else if (s === 1 && st.seed > 0.45) put(C.wide, i, y, up, wide, tall, 0.1, 0.26, 0.6, bare_)
+          else if (shuttered && shade.chance(closing_)) put(C.shut, i, y, up, wide, tall, 0.1, 0.26, s === 1 ? 0.6 : 0.48, ends + (shade.chance(0.6) ? 8 : 0))
           else put(shuttered ? C.shutter : bare, i, y, up, wide, tall, 0.1, 0.26, s === 1 ? 0.6 : 0.48, bare_)
         }
         hang(i, y, up)

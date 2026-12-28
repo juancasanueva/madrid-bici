@@ -14,7 +14,7 @@ const GAP = 0.122
 const BAR = 0.0085, FAR = 0.0155
 
 /** Slab and railing before one opening, or, wide, from cell to cell and shut where the row ends. */
-export function balcony(p: Piece, fine: boolean, wide: boolean) {
+export function balcony(p: Piece, fine: boolean, wide: boolean, scrolls = true) {
   const l = wide ? c(-1) : o(-1, -0.28), r = wide ? c(1) : o(1, 0.28), move = (x: X, m: number): X => [x[0], x[1], x[2] + m]
   const at = (t: number, m = 0): X => [l[0] + (r[0] - l[0]) * t, l[1] + (r[1] - l[1]) * t, l[2] + (r[2] - l[2]) * t + m]
   const lip = (m = 0): Z => z(m, 0, 1), wall = z(), out = (n: number[], ...at: Spot[]) => face(p, at, P.slab, n)
@@ -67,7 +67,7 @@ export function balcony(p: Piece, fine: boolean, wide: boolean) {
     p.only = ONLY.right; side(move(r, -0.03), 1)
     p.only = ONLY.always
   }
-  if (!fine) return
+  if (!fine || !scrolls) return
   // Scrolls of plaster under the main floor of some houses; the cell says where.
   p.only = ONLY.open
   const line: [number, number, number][] = [[0, -0.42, 0], [0.05, -0.42, 0], [0.09, -0.36, 0.05], [0.07, -0.28, 0.24], [0.03, -0.235, 0.6], [-0.02, -0.19, 0.78], [-0.02, low, 0.78]]
