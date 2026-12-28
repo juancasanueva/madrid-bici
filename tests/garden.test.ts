@@ -43,6 +43,17 @@ describe('the green of the Plaza de Oriente', () => {
   it('puts the table trees in the strip before the lawns', () => {
     for (const [u, w] of TABLES) { expect(Math.abs(w)).toBeGreaterThan(41.5); expect(Math.abs(w)).toBeLessThan(44.5); expect(LAWNS.some(([a, b]) => u >= a - 0.5 && u <= b + 0.5)).toBe(true) }
   })
+  it('ends in faces that look along its line, not up: the leaves would smear there', () => {
+    for (const line of [[[0, 0], [4, 0]], [[1, 5], [1, 2]]] as [number, number][][]) {
+      const s = hedge(new Shape(), line, 0, 0.8, 0.6, BOX), [a, b] = line, l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
+      for (const e of [-1, 1]) {
+        const end = e < 0 ? a : b, own: number[] = []
+        for (let t = 0; t < s.idx.length; t += 3) if (s.idx.slice(t, t + 3).every((i) => ((s.pos[i * 3] - end[0]) * d[0] + (s.pos[i * 3 + 2] - end[1]) * d[1]) * e > 0.01)) own.push(...s.idx.slice(t, t + 3))
+        expect(own.length).toBeGreaterThanOrEqual(21)
+        for (const i of own) expect((s.nor[i * 3] * d[0] + s.nor[i * 3 + 2] * d[1]) * e, `${end}`).toBeGreaterThan(0.9)
+      }
+    }
+  })
   it('builds hedges and drums that face outwards', () => {
     for (const s of [hedge(new Shape(), [[0, 0], [4, 0], [4, 3]], 0, 0.8, 0.6, BOX), hedge(new Shape(), [[0, 0], [4, 0], [4, 3], [0, 3]], 0, 0.8, 0.6, BOX, { closed: true }), clipped(new Shape(), 1, 1, 0, drum(1.5, 2), BOX)]) {
       let wrong = 0, whole = 0

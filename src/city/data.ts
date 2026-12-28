@@ -14,7 +14,7 @@ export interface Town {
   /** Ways into the Plaza Mayor under its houses: which side, metres along it, how wide; see mayor/places.ts. */
   arches: [side: number, u: number, wide: number][]
   /** Beds of the Plaza de España and the Plaza de Cibeles, against the clock as seen from above; see tools/city/espana.py and cibeles.py. */
-  beds: [kind: 'lawn' | 'shrub' | 'bank' | 'meadow' | 'row' | 'flower' | 'rosemary' | 'silver', edge: [number, number][]][]
+  beds: [kind: 'lawn' | 'shrub' | 'bank' | 'meadow' | 'row' | 'flower' | 'rosemary' | 'silver' | 'lily', edge: [number, number][]][]
   /** Where the Cuesta de San Vicente dives under that square, see tools/city/espana.py: lines along the rim, the road to their left, each point with its place, the height of the road and of the ground; the lane where it runs unseen under the pavement; how deep the road lies under the park. */
   tunnel: { level: number; walls: Record<'right' | 'left' | 'between' | 'behind' | 'north' | 'mouth' | 'south', [number, number, number, number][]>; lane: [number, number, number, number][] }
 }

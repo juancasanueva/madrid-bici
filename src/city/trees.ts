@@ -86,6 +86,8 @@ const MAGNOLIA: Spec = { high: 9, clear: 0.95, wide: 4.6, lean: 0, trunk: 0.19, 
 const PINE: Spec = { high: 12, clear: 5, wide: 6.6, lean: 1.9, trunk: 0.34, limbs: 7, branches: 4, twigs: 4, sprays: 9, card: 1.05, sheet: 3, belly: 0.42, shape: 'crown', bark: S.bark, evergreen: true }
 /** An old cedar: a straight trunk, and long boughs that lie one over the other like shelves. */
 const CEDAR: Spec = { high: 16, clear: 2.2, wide: 6.4, lean: 0, trunk: 0.36, limbs: 13, branches: 2, twigs: 3, sprays: 10, card: 1.42, sheet: 3, belly: 0.2, shape: 'crown', bark: S.bark, evergreen: true, shelves: true }
+/** A great fir: a dark cone down to the ground, bough over bough. */
+const FIR: Spec = { high: 16.5, clear: 0.4, wide: 3.7, lean: 0, trunk: 0.3, limbs: 40, branches: 2, twigs: 2, sprays: 8, card: 1.3, sheet: 3, belly: 0.08, shape: 'crown', bark: S.bark, evergreen: true, shelves: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -93,7 +95,7 @@ export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
   { name: 'elm', spec: ELM, seed: 5 }, { name: 'elm', spec: ELM, seed: 17 }, { name: 'elm', spec: thin(ELM), seed: 29 },
   { name: 'acacia', spec: ACACIA, seed: 41 }, { name: 'acacia', spec: thin(ACACIA), seed: 53 },
   { name: 'cypress', spec: CYPRESS, seed: 3 }, { name: 'oak', spec: OAK, seed: 61 },
-  { name: 'magnolia', spec: MAGNOLIA, seed: 71 }, { name: 'pine', spec: PINE, seed: 83 }, { name: 'cedar', spec: CEDAR, seed: 97 },
+  { name: 'magnolia', spec: MAGNOLIA, seed: 71 }, { name: 'pine', spec: PINE, seed: 83 }, { name: 'cedar', spec: CEDAR, seed: 97 }, { name: 'fir', spec: FIR, seed: 101 },
 ]
 const KINDS = (name: string) => SPECIES.flatMap((s, i) => (s.name === name ? [i] : []))
 const PLANES = KINDS('plane'), ELMS = KINDS('elm'), ACACIAS = KINDS('acacia')
@@ -226,6 +228,7 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   else if (sort === 6) kind = KINDS('pine')[0]
   else if (sort === 7) kind = KINDS('oak')[0]
   else if (sort === 8) kind = KINDS('cedar')[0]
+  else if (sort === 9) kind = KINDS('fir')[0]
   else if (green && r.chance(0.16)) kind = KINDS('oak')[0]
   else if (room >= 4 && (sort === 0 || around.avenue ? r.chance(0.86) : green && r.chance(0.45))) kind = r.pick(PLANES)
   else kind = r.chance(0.6) ? r.pick(ELMS) : r.pick(ACACIAS)

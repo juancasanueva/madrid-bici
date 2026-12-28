@@ -42,7 +42,12 @@ export function hedge(s: Shape, path: Spot[], low: number | ((x: number, z: numb
   if (!closed) steps.push([last, 0.07, 0.72])
   steps.forEach((t) => ring(...t))
   for (let j = 0; j + 1 < steps.length; j++) for (let k = 0; k + 1 < n; k++) { const a = first + j * n + k, b = a + n; s.idx.push(a, a + 1, b + 1, a, b + 1, b) }
-  if (!closed) for (const [j, turn] of [[0, 1], [steps.length - 1, -1]]) for (let k = 1; k + 1 < n; k++) { const a = first + j * n; s.idx.push(...(turn > 0 ? [a, a + k + 1, a + k] : [a, a + k, a + k + 1])) }
+  // Its ends have corners of their own that look along the line: the leaves lie the way a face looks.
+  if (!closed) for (const [j, turn] of [[0, 1], [steps.length - 1, -1]]) {
+    const [p, q] = turn > 0 ? [line[0], line[1]] : [line[last], line[last - 1]], l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, own = s.corners, foot = typeof low === 'number' ? low : low(...p)
+    for (let k = 0; k < n; k++) { const c = (first + j * n + k) * 3; s.corner([s.pos[c], s.pos[c + 1], s.pos[c + 2]], [(p[0] - q[0]) / l, 0, (p[1] - q[1]) / l], shaded(paint, s.pos[c + 1] - foot, high)) }
+    for (let k = 1; k + 1 < n; k++) s.idx.push(...(turn > 0 ? [own, own + k + 1, own + k] : [own, own + k, own + k + 1]))
+  }
   return s
 }
 

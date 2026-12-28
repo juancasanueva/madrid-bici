@@ -32,6 +32,7 @@ describe('which tree stands where', () => {
   })
   it('plants cypresses where they are known, and no planes in tight streets', () => {
     expect(name(plant([5, 5, 2, 0], 1, open))).toBe('cypress')
+    for (const [kind, is] of [[5, 'magnolia'], [6, 'pine'], [7, 'oak'], [8, 'cedar'], [9, 'fir']] as const) expect(name(plant([5, 5, kind, 0], 1, open))).toBe(is)
     for (let i = 0; i < 200; i++) expect(name(plant([2.2, i, 1, 0], i, beside))).not.toBe('plane')
   })
   it('gives avenues their planes and parks some evergreens', () => {
