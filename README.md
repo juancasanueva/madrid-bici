@@ -9,7 +9,7 @@ A bicycle ride through the centre of Madrid in the browser. It begins before a w
 | | |
 | --- | --- |
 | ![The tiles fall and the city stands behind them](docs/fall.webp) | ![Flying down the Gran Vía past the Telefónica into the sunset](docs/flight.webp) |
-| ![Sunset over the Casa de Campo from the railing of the Royal Palace](docs/palace.webp) | ![The Gran Vía and the Telefónica tower in the evening](docs/telefonica.webp) |
+| ![Sunset over the Casa de Campo from the square between the cathedral and the Royal Palace](docs/palace.webp) | ![The Gran Vía and the Telefónica tower in the evening](docs/telefonica.webp) |
 | ![Great houses of the 1920s on the Gran Vía](docs/houses.webp) | ![Riding down the Calle de la Cava Baja after a shower](docs/cava-baja.webp) |
 | ![People at a café table and out for a walk on the Gran Vía](docs/terrace.webp) | ![The Gran Vía in the afternoon, a bus coming up the street](docs/afternoon.webp) |
 | ![The Metrópolis building at dusk, a table outside a restaurant and pigeons around a bench](docs/metropolis.webp) | ![The Casa de la Panadería with its painted front on the Plaza Mayor](docs/panaderia.webp) |
@@ -28,6 +28,8 @@ A bicycle ride through the centre of Madrid in the browser. It begins before a w
 | ![Statues, urns and medallions between the arches of the long gallery of the Prado Museum in the evening](docs/prado-gallery.webp) | ![Murillo in his garden of red hedges by the southern front of the Prado Museum](docs/murillo.webp) |
 | ![The great hotel on the Plaza de Cánovas del Castillo at dusk: three round corners under small domes, palms and a café before it](docs/hotel.webp) | ![The white hotel on the Plaza de la Lealtad by day, behind the hedge of its terrace](docs/lealtad.webp) |
 | ![The memorial of the second of May in the evening: the obelisk, the sarcophagus and the fire that never goes out](docs/memorial.webp) | ![The church of San Jerónimo el Real in the evening over its great stairs, the brick cube over the cloister beside it](docs/jeronimos.webp) |
+| ![The cathedral of the Almudena in the evening: lamps shine behind the columns of both its porches and in the belfries](docs/almudena.webp) | ![The Plaza de la Armería by day: clipped cones and posts with chains along the street, visitors before the cathedral](docs/armeria.webp) |
+| ![The court of the Royal Palace at dusk: the clock front and the arcades under their lamps](docs/armeria-court.webp) | ![A guide with a group before the railing of the court](docs/armeria-guide.webp) |
 | ![The great gate of the garden of Buenavista in the evening, a bench and the way down to the Metro before it](docs/buenavista.webp) | ![The crowd on the Calle de Fuencarral, from the saddle](docs/fuencarral.webp) |
 | ![Balconies of the Calle de la Cava Baja by day: ironwork with cast lace, blinds of slats let out over the rails, shutters, awnings and eaves of wood](docs/balconies.webp) | ![The Calle de la Cava Baja in the evening: granite ground floors, glazed bays on their brackets, lit taverns](docs/cava-evening.webp) |
 
@@ -96,6 +98,8 @@ npm run build    # static files in dist/, ready for any web host
 | `src/city/canovas` | The great hotel by the fountain of Neptuno, with its four fronts and three round corners (`hotel`), and the pavement with palms and a café before it |
 | `src/city/jeronimos` | The church of San Jerónimo el Real (`church`), its yard with walls, railings and the great stairs (`yard.ts`), and the brick cube over the old cloister (`cube.ts`). `gothic.ts` holds the pointed arches, pinnacles and walls of rubble between bricks |
 | `src/city/wound.ts` | Lays a front that was built straight round a tower, or along a street that swings |
+| `src/city/armeria` | The court of the Royal Palace and the square before the cathedral: the great gate and the railing (`gate.ts`, `railing.ts`), the arcades with their vaults of brick (`arcades.ts`), the clock front (`clock.ts`), lamps, the garden along the street, and where visitors sit and guides stand with their groups (`visitors.ts`). `places.ts` and `tools/city/armeria.py` hold the same measures |
+| `src/city/almudena` | The cathedral of the Almudena: the front with its two porches (`porch.ts`), the towers and their bells, the wings along the square, nave and choir (`body.ts`) and the dome with its twelve apostles |
 | `src/city/flag.ts` | Flags that fly in the wind |
 | `src/city/sprigs.ts` | Single sprigs on the hedges near by |
 | `src/city/shut.ts` | The grounds nobody is put into: beds, basins, ramps and planters |
@@ -120,7 +124,7 @@ npm run build    # static files in dist/, ready for any web host
 | `src/ui` | Map, street names, speed, sights and settings. What is set there is kept in the browser (`settings.ts`) |
 | `tools/city` | Python: open data in, compact files in `public/city` out |
 | `tools/assets` | Python: surfaces, leaves, rooms, vehicles, people, sounds, the rider's gloves and bicycle, the painting and the letters of the title page |
-| `tools/figures` | Python: the statues, shaped out of distance formulas after photographs of the real ones, in three finenesses each. `oriente.py` writes `public/models/oriente.bin.gz`, `espana.py` those about Cervantes and the nymphs of the fountain, `cibeles.py` the goddess, her lions and the children, `palaces.py` what is carved on the palaces and the bank, `alcala.py` the arms, children, trophies, masks and capitals of the Puerta de Alcalá and the children on the gate of the Retiro, `neptuno.py` the sea god with his horses and dolphins, `museo.py` the relief, statues, medallions and painters of the Prado Museum, `lealtad.py` the four statues, the medal and the wreaths of the memorial. Each says so when a piece hangs loose, for that would be left out |
+| `tools/figures` | Python: the statues, shaped out of distance formulas after photographs of the real ones, in three finenesses each. `oriente.py` writes `public/models/oriente.bin.gz`, `espana.py` those about Cervantes and the nymphs of the fountain, `cibeles.py` the goddess, her lions and the children, `palaces.py` what is carved on the palaces and the bank, `alcala.py` the arms, children, trophies, masks and capitals of the Puerta de Alcalá and the children on the gate of the Retiro, `neptuno.py` the sea god with his horses and dolphins, `museo.py` the relief, statues, medallions and painters of the Prado Museum, `lealtad.py` the four statues, the medal and the wreaths of the memorial, `almudena.py` the Virgin, the angels, saints and apostles of the cathedral. Each says so when a piece hangs loose, for that would be left out |
 | `models` | Blender files of the bicycle, street furniture, vehicles and landmarks, and what Blender exports from them; `tools/assets/pack.py` turns the exports into the files of the game |
 | `tools/blender` | Scripts that build the palace, the churches and the other monuments inside `models/landmarks.blend`; `finish.py` writes the model file, and `tools/assets/mend.py`, run after it, puts right a few faces the export gets wrong. `clutter.py` makes the kiosks, plants and other small things |
 

@@ -1,5 +1,6 @@
 /** Things built in code that stand free in the streets, each with all that the rest of the city has to know of it. */
 import type { Lamp } from '../light/lamps'
+import type { Place } from './crowd'
 import type { Hole } from './hole'
 import type { Flag } from './flag'
 import type { Fountain } from './jets'
@@ -24,6 +25,8 @@ export interface Thing {
   lamps: Lamp[]
   halos?: Halo[]
   seats?: (ground: (x: number, z: number) => number) => Seat[]
+  /** Where somebody shows it to others. */
+  tours?: Place[]
   /** Puts it together, where it belongs on the map; gives back its panes of clear glass. ground: how high the pavement lies at a place. */
   build(s: Shape, ground: (x: number, z: number) => number): P3[][] | void
   /** What is painted on its walls: corners that carry their place in the sheet of frescoes, see mayor/fresco.ts. */
