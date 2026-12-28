@@ -1,4 +1,4 @@
-/** The Congreso de los Diputados. */
+/** The Congreso de los Diputados and the square before it. */
 import type { Figure } from '../oriente/figures'
 import type { Pole } from '../props'
 import { Shape } from '../shape'
@@ -7,6 +7,7 @@ import { at, BODY, ORIGIN } from './places'
 import { BASE, carved } from './plan'
 import { COLUMNS, MAST, PEDESTAL, porch, ROW, STEPS } from './porch'
 import { roofs } from './roof'
+import { plaza } from './square'
 import { walls } from './walls'
 
 type Ground = (x: number, z: number) => number
@@ -34,4 +35,4 @@ const house: Thing = {
   figures: (ground) => { if (!carved.list.length) build(new Shape(), ground); return carved.list.map((f): Figure => ({ ...f, of: 'colmenar', lit: 'ledge', ...MADE[f.name] })) },
   flags: () => { const [x, z] = at(0, MAST.w); return [{ x, y: BASE + MAST.top - 0.15, z, way: [Math.cos(ORIGIN.turn), Math.sin(ORIGIN.turn)], long: 3.3 }] },
 }
-export const cortes: Thing[] = [house]
+export const cortes: Thing[] = [house, ...plaza]

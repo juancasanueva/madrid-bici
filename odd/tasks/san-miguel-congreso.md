@@ -15,9 +15,9 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T1 Ground: the hollow mass of the market with its level floor, the masses of the Congreso at their real place, the Plaza de las Cortes with its beds, hedge and trees (S1, S2, S6) · inline · RED 4 failed on the old city, GREEN after the build
 - [x] T2 Market: iron frame, clear glass, roof inside and out, stalls with counters and lamps; measured before anything else is built (S1, S4, S5) · inline
 - [x] T3 People at the counters of the market, on stools and standing (S1, S4) · inline · RED 3 failed without places and gestures, then GREEN
-- [ ] T4 Congreso: portico, bronze doors, wings, sides, roofs (S2, S6) · inline
-- [ ] T5 Relief in the pediment, the two lions, Cervantes on his pedestal (S2, S6) · inline
-- [ ] T6 The Plaza de las Cortes: railing, lamps, flag, benches, trees, visitors (S2, S6) · inline
+- [x] T4 Congreso: portico, bronze doors, wings, sides, roofs (S2, S6) · inline
+- [x] T5 Relief in the pediment, the two lions, Cervantes on his pedestal (S2, S6) · inline
+- [x] T6 The Plaza de las Cortes: railing, lamps, flag, benches, trees, visitors (S2, S6) · inline
 - [ ] T7 Light, pace, memory, README, checks (S3) · inline
 
 ## Log
@@ -26,3 +26,6 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - L3 2026-12-28, T1: the ground tests failed first (4 of them) and pass on the rebuilt city. A covered footbridge really joins the Congreso with the house across its western street, so walls over 12 m may end there. The masses of the market stand just under its tiles (7.1 and 7.8 m), so that they hide of the city what the roof hides.
 - L4 2026-12-28, T2: made by eye from photographs, its tests written after it (no RED claimed). The parts of the market cost 0.3 to 0.5 ms on the card from the square before it. Measured beside the glass a new build seemed 4 to 7 ms slower than the live one: most of that was the game working out its own light in the first half minute, for the light had not been baked for the new city. Half a minute later 17 ms against 14.3 ms before the blank wall of the live version, the time of the processor alike. To be measured again with the light baked (T7). Panes of a closed hall are no longer drawn from within.
 - L5 2026-12-28, T3: places at a counter are a new kind of seat; those on their feet stand and talk as in the street, one at a time. Who is inside gets the light of the hall in the material of the people.
+- L6 2026-12-28, T4: the house made by eye from photographs, its tests written after it (no RED claimed): 11 passed. The roofs of the map covered the new ones, so its masses now stand below them. Electric cabinets of the street stood sunk in its walls: the house now claims the ground along its whole outline.
+- L7 2026-12-28, T5: lions, Cervantes and the relief are shaped by `tools/figures/cortes.py`; the helpers for reliefs moved out of the museum's into `tools/figures/relief.py`, whose relief comes out the same to the last number (fingerprint c78b21bb before and after). The lions are of dark bronze lit from the ledge: in the green bronze of the other statues they were either green or black in the evening.
+- L8 2026-12-28, T6: the square, its tests written after it. The test of the lamps found the glow of the westernmost lantern 44 cm too low; the slope is now fitted there.

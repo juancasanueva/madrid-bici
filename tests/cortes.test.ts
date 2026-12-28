@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { cortes } from '../src/city/cortes'
 import { APSE, BASE, SIDES, TOP } from '../src/city/cortes/plan'
 import { COLUMNS, NAME, PEDESTAL, PEDIMENT, ROW, STEPS } from '../src/city/cortes/porch'
+import { CUBES, GREAT, LAMPS, LOOKS, RINGS, slope, STEP, STONES, UP, WALL as RIM, WOODEN } from '../src/city/cortes/square'
 import { at, axes, BED, BODY, CERVANTES, HEDGE, ORIGIN, SQUARE } from '../src/city/cortes/places'
 import { BLOCK, WALL, wallTable } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
@@ -10,6 +11,7 @@ import { Floor } from '../src/city/floor'
 import { forms, type Figure } from '../src/city/oriente/figures'
 import { SPOTS } from '../src/city/landmarks'
 import { STUFF, Shape } from '../src/city/shape'
+import type { Spot } from '../src/city/thing'
 import { pack, unpacked } from './files'
 import { field, ground, land, town } from './town'
 
@@ -132,5 +134,55 @@ describe('the figures of the house', () => {
   it('stand where no cabinet or lamp of the street is put into the walls', () => {
     const { room } = cortes[0]
     BODY.forEach(([u, w], i) => { const [U, W] = BODY[(i + 1) % BODY.length], n = Math.ceil(Math.hypot(U - u, W - w)); for (let k = 0; k <= n; k++) { const [x, z] = at(u + ((U - u) * k) / n, w + ((W - w) * k) / n); expect(room.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 0.3), `${i}: ${k}`).toBe(true) } })
+  })
+})
+
+describe('the square before the Congreso', () => {
+  const by = (part: string) => cortes.filter((t) => t.name.includes(part)), [monument] = by('Cervantes'), [bed] = by('hedge'), [cubes] = by('cubes'), [benches] = by('benches')
+  const trees = town.trees.map(([x, z]) => axes(x, z)), away = (a: Spot, list: Spot[]) => Math.min(...list.map((b) => Math.hypot(a[0] - b[0], a[1] - b[1])))
+  const hedge = (u: number, w: number) => Math.min(...HEDGE.slice(1).map((b, i) => { const a = HEDGE[i], [dx, dz] = [b[0] - a[0], b[1] - a[1]], t = Math.min(1, Math.max(0, ((u - a[0]) * dx + (w - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(a[0] + dx * t - u, a[1] + dz * t - w) }))
+  it('has Cervantes on his pedestal, who looks over the street at the house, and four scenes in bronze under him', () => {
+    const y = pavement(...at(...CERVANTES)), list = monument.figures!(pavement), [man, ...scenes] = list
+    expect(man.name).toBe('cervantes_b'); expect(axes(man.x, man.z)[0]).toBeCloseTo(CERVANTES[0], 3)
+    const feet = span(standing(man), 1)[0] + BASE - y; expect(Math.abs(feet - UP.top)).toBeLessThan(0.2)
+    const [u, w] = [-Math.sin(LOOKS), Math.cos(LOOKS)]; expect(w).toBeLessThan(-0.8); expect(u).toBeGreaterThan(0)
+    expect(scenes).toHaveLength(4); for (const f of scenes) { expect(f.y - y).toBeGreaterThan(UP.die); expect(f.y - y).toBeLessThan(UP.flutes) }
+  })
+  it('has steps about him that people sit on with their feet on the ring below', () => {
+    const seats = monument.seats!(pavement), y = pavement(...at(...CERVANTES)); expect(seats).toHaveLength(12)
+    for (const p of seats) {
+      const r = Math.hypot(...axes(p.x, p.z).map((v, i) => v - CERVANTES[i]) as Spot), [u, w] = axes(p.x + Math.sin(p.look) * 0.4, p.z - Math.cos(p.look) * 0.4)
+      expect(p.high - y).toBeCloseTo(RINGS[2][1]); expect(r).toBeLessThan(RINGS[1][0]); expect(Math.hypot(u - CERVANTES[0], w - CERVANTES[1])).toBeGreaterThan(RINGS[1][0])
+    }
+    expect(monument.posts.length).toBeGreaterThan(12)
+  })
+  it('is closed to the street in the east by a hedge in a trough of granite, with a long step to sit on before it', () => {
+    const s = new Shape(), g = new Shape(); bed.build(s, pavement); bed.leafy!(g, pavement); expect(g.idx.length).toBeGreaterThan(3000)
+    for (let i = 0; i < s.corners; i += 7) { const [x, y, z] = [s.pos[i * 3], s.pos[i * 3 + 1], s.pos[i * 3 + 2]]; expect(hedge(...axes(x, z))).toBeLessThan(STEP.off + 0.25); expect(y - pavement(x, z)).toBeLessThan(RIM.high + 0.12) }
+    const seats = bed.seats!(pavement); expect(seats.length).toBeGreaterThan(40)
+    for (const p of seats) { const [u, w] = axes(p.x, p.z), [a, b] = axes(p.x + Math.sin(p.look), p.z - Math.cos(p.look)); expect(hedge(a, b), `${u}, ${w}`).toBeGreaterThan(hedge(u, w) + 0.5); expect(hedge(u, w)).toBeGreaterThan(RIM.off) }
+  })
+  it('keeps cars off with cubes along both kerbs, that stand on the pavement and let people through', () => {
+    for (const [u, w] of CUBES) { expect(field.road(...at(u, w)), `${u}, ${w}`).toBeLessThan(-0.3); expect(field.road(...at(u, w)), `${u}, ${w}`).toBeGreaterThan(-2.2); expect(away([u, w], CUBES.filter(([a]) => a !== u))).toBeGreaterThan(1.6) }
+    expect(cubes.posts).toHaveLength(CUBES.length)
+  })
+  it('has benches and lamps that stand clear of the trees, the bed, the road and of each other', () => {
+    const wooden = WOODEN.map(([u, w]): Spot => [u, w]), all: Spot[] = [...STONES, ...wooden, ...LAMPS, ...GREAT]
+    all.forEach((p, i) => {
+      const what = `${p}`; expect(away(p, trees), what).toBeGreaterThan(1); expect(hedge(...p), what).toBeGreaterThan(STEP.off + 0.3); expect(away(p, all.filter((_, k) => k !== i)), what).toBeGreaterThan(1.6); expect(away(p, CUBES), what).toBeGreaterThan(0.6)
+      expect(Math.hypot(p[0] - CERVANTES[0], p[1] - CERVANTES[1]), what).toBeGreaterThan(4.5); expect(field.road(...at(...p)), what).toBeLessThan(-0.5); expect(field.wall(...at(...p)), what).toBeGreaterThan(0.8)
+    })
+    expect(benches.seats!(pavement).length).toBeGreaterThan(24)
+    // The glow hangs in the lanterns, though the land falls.
+    for (const [u, w] of [...LAMPS, ...GREAT]) expect(Math.abs(slope(u, w) - pavement(...at(u, w))), `${u}, ${w}`).toBeLessThan(0.25)
+  })
+  it('is shown to two groups, who stand on open ground', () => {
+    const tours = cortes.flatMap((t) => t.tours ?? []); expect(tours).toHaveLength(2)
+    for (const { x, z } of tours) { expect(field.road(x, z)).toBeLessThan(-1.5); expect(field.wall(x, z)).toBeGreaterThan(1.5); expect(away(axes(x, z), trees)).toBeGreaterThan(1); expect(cortes.every((t) => t.posts.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + 0.3))).toBe(true) }
+  })
+  it('is made of numbers and of no more faces than it needs', () => {
+    let faces = 0
+    for (const t of cortes) { const s = new Shape(); t.build(s, pavement); expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite) && s.tone.every(Number.isFinite), t.name).toBe(true); faces += s.idx.length / 3 }
+    expect(faces).toBeLessThan(400_000)
   })
 })
