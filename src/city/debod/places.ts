@@ -25,7 +25,18 @@ export const EDGE: Spot[] = [
   [19.7, -94.5], [18.7, -87], [17.8, -80.6], [20.8, -73.1], [21.5, -67], [23.4, -54.3], [26, -42.2], [24.9, -32.2], [25.2, -21.9], [26.8, -7.6], [29.9, 13.5], [34, 32.8], [35.3, 48.4], [38.1, 66.4], [41.2, 80.4], [45.2, 88.4], [43, 96.1], [37.2, 101.8],
   [-34, 101.1], [-37.4, 94.3], [-40.2, 83.5], [-40.8, 75.2], [-37.9, 58.4], [-34.7, 40.7], [-30.1, 24.3], [-27.4, -0.7], [-25.1, -25.8], [-22.4, -38.5], [-23.4, -53], [-21.6, -66], [-20, -75.8], [-19.8, -81.9], [-21.6, -90], [-17.9, -95.3], [-13.6, -94.2], [15, -93.9],
 ]
-/** The stairs from the street: the landing before the memorial, its wall behind it; the flights from both ends of the square down to the landing, and the last steps. */
-export const STAIRS = { wall: 105.6, half: 7.6, from: 107.4, to: 112.9, top: 30, tread: 0.36, rise: 0.15, flight: 6, flights: 4, last: 9 }
+/** Steps: four from the causeway up to the terrace, from w to w, and four up to the causeway from both sides, from u out to u. */
+export const RISE = { steps: 4, top: 2.95, foot: 4.35 }
+export const SIDES: Spot[] = [[6.83, 8.39], [-6.46, -8.63]], SIDE: Spot = [5.4, 8.23]
+/** The stairs from the street: along the outside of the wall under the lawn, down from arms of the square at both ends to a landing before the memorial, which stands in a recess, and nine steps more. */
+export const STAIRS = { wall: 105.6, recess: [-4.35, 4.53] as Spot, front: 107.4, to: 112.9, half: 7.6, top: 30, end: 35, tread: 0.36, rise: 0.15, flight: 6, flights: 4, last: 9 }
 /** How deep the landing lies under the square. */
 export const LANDING = STAIRS.flight * STAIRS.flights * STAIRS.rise
+/** Where the flights begin, metres in from their top, and how long the landings between them are. */
+export const REST = (STAIRS.top - STAIRS.half - STAIRS.flights * STAIRS.flight * STAIRS.tread) / (STAIRS.flights - 1)
+/** How deep one stands under the square on the stairs, on the treads as they are laid. */
+export function descent(u: number) {
+  const { top, tread, rise, flight, flights } = STAIRS, off = top - Math.abs(u); let deep = 0
+  for (let k = 0; k < flights; k++) { const way = off - k * (flight * tread + REST); if (way > 0) deep = (k * flight + Math.min(Math.floor(way / tread + 1e-6) + 1, flight)) * rise }
+  return deep
+}

@@ -44,7 +44,7 @@ function house(s: Shape, u: number, w: number, half: number, deep: number, lean:
 }
 
 /** The two inner capitals: palm leaves in two rounds that roll over at their tips. The two outer ones were never finished: the mason had only cut the blocks out of which such leaves were to come. */
-function capital(s: Shape, u: number, w: number, v: number, carved: boolean, r: ReturnType<typeof dice>) {
+export function capital(s: Shape, u: number, w: number, v: number, carved: boolean, r: ReturnType<typeof dice>, whole = true) {
   const n = small ? 16 : 32, what = hued(r, SAND, 0), tau = Math.PI * 2
   // Bands that tie the bundle.
   for (let i = 0; i < 3; i++) s.lathe([[0.335, v - 0.2 + i * 0.06], [0.362, v - 0.18 + i * 0.06], [0.335, v - 0.15 + i * 0.06]], small ? 10 : 18, what, u, w)
@@ -72,7 +72,8 @@ function capital(s: Shape, u: number, w: number, v: number, carved: boolean, r: 
     tier(ring(0.56, 0.62, 0.13), ring(0.59, 0.665, 0.16), ring(0.71, 0.69, 0.17), ring(0.73, 0.68, 0.17))
     tier(ring(0.72, 0.66, 0.02), ring(0.75, 0.72, 0.035), ring(0.84, 0.725, 0.04), ring(0.87, 0.69, 0.03))
   }
-  s.box(u - 0.35, v + 0.86, w - 0.35, u + 0.35, v + 1.01, w + 0.35, hued(r, SAND, 0), 't')
+  s.box(u - 0.35, v + 0.86, w - 0.35, u + 0.35, v + (whole ? 1.01 : 0.88), w + 0.35, hued(r, SAND, 0), whole ? 't' : '')
+  return what
 }
 
 /** A low wall between two columns: blocks, a frame of rolls, a hollow on top. */
