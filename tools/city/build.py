@@ -27,6 +27,7 @@ import alcala
 import cibeles
 import mayor
 import espana
+import lealtad
 import oriente
 import prado
 from crowns import crowns
@@ -51,14 +52,14 @@ HALF_W, HALF_H = W / 2, H / 2
 KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 444, -77), ("bellas", 509, -6), ("correos", -110, 171),
          ("palacio", -1000, 7), ("almudena", -1016, 261), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299), ("cervantes", 578, -122), ("biblioteca", 1120, -590),
          ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486), ("hotel", -770, -505),
-         ("linares", 890, -190), ("buenavista", 676, -255)]
+         ("linares", 890, -190), ("buenavista", 676, -255), ("canovas", 583, 330), ("lealtad", 829, 290), ("jeronimos", 970, 408), ("claustro", 960, 450)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
 STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "miguel": (6.8,)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
 PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia", "opera"]
 FIRST_PART = 40
 # Houses that share their plot with others.
-ALONE = ("linares", "buenavista")
+ALONE = ("linares", "buenavista", "jeronimos")
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
@@ -426,6 +427,7 @@ def main():
     row, col = np.indices(land.shape)
     land = mayor.levelled(land, (col * 5.0 - HALF_W, row * 5.0 - HALF_H))
     land = alcala.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
+    land = lealtad.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
     ground = Ground(land)
     # Not rounded, as little as the walls are.
     pack.save(OUT / "terrain.bin.gz", dict(high=land.astype(np.float32).ravel()))
@@ -662,9 +664,9 @@ def main():
     espana.turning(streets, ways)
     spain.bank = spain.bank.difference(espana.DIVES)
     carriage = prado.asphalt(streets, alcala.asphalt(streets, carriage.difference(cibeles.KERBED).buffer(0)))
-    neptune = prado.laid(streets)
+    neptune, loyal = prado.laid(streets), lealtad.laid(streets)
     gate = alcala.laid(streets)
-    shared = unary_union([line(w).buffer(w["width"] / 2, cap_style=2) for w in ways if w["flush"]]).difference(solid.buffer(0.9)).difference(carriage.buffer(0.3))
+    shared = unary_union([line(w).buffer(w["width"] / 2, cap_style=2) for w in ways if w["flush"]]).difference(solid.buffer(0.9)).difference(carriage.buffer(0.3)).difference(loyal.ground)
     say('carriage')
     green = lambda t: t.get("landuse") in ("grass", "flowerbed", "meadow", "forest") or t.get("leisure") == "garden" and t.get("access") != "private" or t.get("natural") in ("scrub", "shrubbery")
     lawn = unary_union([p for p, t in streets.areas(green)])
@@ -692,6 +694,8 @@ def main():
     bank, plaza, park = bank.union(gate.soil), plaza.union(gate.median).union(gate.half), park.union(alcala.CLEAR)
     # And the islands about Neptuno.
     lawn, bank, plaza = lawn.difference(neptune.islands).union(neptune.lawn), bank.union(neptune.soil), plaza.difference(neptune.islands)
+    # And the garden of the memorial.
+    lawn, bank, plaza, park = lawn.difference(loyal.ground).union(loyal.lawn), bank.union(loyal.soil), plaza.difference(loyal.ground).union(loyal.slabs), park.difference(loyal.ground.union(lealtad.TERRACE)).union(loyal.sand)
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
     layers["asphalt"], layers["dive"] = carriage.difference(espana.DIVES), espana.DIVES
@@ -699,7 +703,7 @@ def main():
     edge = carriage.buffer(0.28, join_style=2).difference(carriage)
     layers["kerb"] = edge.intersection(rest)
     rest = rest.difference(edge)
-    curved = bank.intersection(gate.soil.union(neptune.soil))
+    curved = bank.intersection(unary_union([gate.soil, neptune.soil, loyal.soil]))
     for name, shape in (("bank", curved), ("isle", gate.isle), ("court", alcala.COURT), ("stairs", alcala.STAIRS), ("terrace", alcala.TERRACE), ("track", gate.cycles), ("water", water), ("sett", shared), ("grass", lawn), ("square", oriente.SQUARE), ("earth", oriente.EARTH), ("turf", spain.turf), ("soil", spain.soil), ("bank", bank), ("track", spain.track), ("bare", spain.sand), ("paved", spain.ground), ("slab", plaza), ("sand", park)):
         # The beds about the Puerta de Alcalá are drawn in bows, and one walks right beside them.
         shape = shapely.simplify(shape, 0.03 if shape is curved or name == "isle" else 0.15).buffer(0)
@@ -755,11 +759,10 @@ def main():
     def raster(shape, res=1):
         im = Image.new("L", (W * res, H * res), 0)
         d = ImageDraw.Draw(im)
-        for p in polygons(shape):
-            d.polygon([((x + HALF_W) * res - .5, (z + HALF_H) * res - .5) for x, z in p.exterior.coords], fill=1)
-        for p in polygons(shape):
-            for h in p.interiors:
-                d.polygon([((x + HALF_W) * res - .5, (z + HALF_H) * res - .5) for x, z in h.coords], fill=0)
+        # The largest first: what stands in the yard of another comes after that yard is cut out.
+        for p in sorted(polygons(shape), key=lambda p: -Polygon(p.exterior).area):
+            for ring, on in [(p.exterior, 1), *((h, 0) for h in p.interiors)]:
+                d.polygon([((x + HALF_W) * res - .5, (z + HALF_H) * res - .5) for x, z in ring.coords], fill=on)
         return np.array(im) > 0
     def signed(mask, res):
         return (ndimage.distance_transform_edt(mask) - ndimage.distance_transform_edt(~mask)) / res
@@ -947,11 +950,11 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
         kind = (tags.get("species", "") + tags.get("genus", "") + tags.get("taxon", "")).lower()
         k = 0 if "platan" in kind else 2 if any(s in kind for s in ("cupres", "cedr", "pin", "abies")) or tags.get("leaf_type") == "needleleaved" else 3 if any(s in kind for s in ("olea", "ligustr", "prunus", "citrus", "magnol", "lagerst")) else 4 if any(s in kind for s in ("phoenix", "trachy", "washing")) else 1
         trees.append([r2(x), r2(z), k, number(tags.get("height"), 0)])
-    for t in oriente.trees() + espana.trees(streets) + cibeles.trees() + alcala.trees(streets) + prado.trees(streets):
+    for t in oriente.trees() + espana.trees(streets) + cibeles.trees() + alcala.trees(streets) + prado.trees(streets) + lealtad.trees(streets):
         taken.add((round(t[0] / 1.5), round(t[1] / 1.5)))
         trees.append(t)
     for _, (x, z), tags in streets.points(lambda t: t.get("natural") == "tree"):
-        if not oriente.ours(x, z) and not espana.ours(streets, x, z) and not cibeles.ours(x, z) and not alcala.ours(streets, x, z) and not prado.ours(streets, x, z):
+        if not oriente.ours(x, z) and not espana.ours(streets, x, z) and not cibeles.ours(x, z) and not alcala.ours(streets, x, z) and not prado.ours(streets, x, z) and not lealtad.ours(streets, x, z):
             plant(x, z, tags)
     for w in streets.ways.values():
         if w.get("tags", {}).get("natural") == "tree_row" and len(streets.line(w)) > 1:
@@ -959,7 +962,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             for at in np.arange(0, row.length, 7):
                 plant(*row.interpolate(at).coords[0], w["tags"])
     # Parks are woods the street map hardly knows: their trees are those seen from the air, clear of the paths.
-    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")]).difference(oriente.GROUND).difference(espana.laid(streets).ground).difference(unary_union([cibeles.GARDEN, cibeles.BASIN, cibeles.KERBED, alcala.CLEAR, alcala.laid(streets).isle, alcala.laid(streets).paved, prado.laid(streets).islands, prado.laid(streets).woods, prado.GARDEN, prado.OVAL, prado.ROWED, prado.CLEARING]))
+    park = unary_union(parks() + [p for p, t in streets.areas(lambda t: t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "forest") or t.get("natural") == "wood")]).difference(oriente.GROUND).difference(espana.laid(streets).ground).difference(unary_union([cibeles.GARDEN, cibeles.BASIN, cibeles.KERBED, alcala.CLEAR, alcala.laid(streets).isle, alcala.laid(streets).paved, prado.laid(streets).islands, prado.laid(streets).woods, prado.GARDEN, prado.OVAL, prado.ROWED, prado.CLEARING, lealtad.laid(streets).ground, lealtad.TERRACE]))
     paths = [LineString(streets.line(w)).buffer(1.9) for w in streets.ways.values() if w.get("tags", {}).get("highway") in ("footway", "path", "pedestrian", "cycleway", "steps", "track", "service") and len(streets.line(w)) > 1]
     wood = park.intersection(AREA).difference(unary_union([solid.buffer(2.5), *paths]))
     shapely.prepare(wood)
@@ -1011,9 +1014,9 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             out.append([r2(x), r2(z), r2(math.atan2(d[1], d[0])), tags])
         return out
     bare = lambda rows: [row[:3] for row in rows]
-    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1])]
+    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1])]
     signals = bare(spots(lambda t: "traffic_signals" in str(t.get("highway", "")) or t.get("crossing") == "traffic_signals"))
-    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1])]
+    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1])]
     bins = bare(spots(lambda t: t.get("amenity") == "waste_basket"))
     stops = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("highway") == "bus_stop", 1.4)]
     metro = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("railway") == "subway_entrance")]

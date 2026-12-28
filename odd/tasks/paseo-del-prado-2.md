@@ -14,8 +14,8 @@ Places come from `data/raw/osm.json`, the land register and the picture from the
 
 ## Tasks
 
-- [ ] T1 (S4) The opening in the opera house. Inline.
-- [ ] T2 (S1, S2, S3, S5) The floor and the masses in the city data: hotels, terrace, garden of the memorial, church, stairs, cloister. Inline.
+- [x] T1 (S4) The opening in the opera house. Inline. `9ca9286`; `tests/opera.test.ts` RED, then GREEN.
+- [x] T2 (S1, S2, S3, S5) The floor and the masses in the city data: hotels, terrace, garden of the memorial, church, stairs, cloister. Inline. `tests/lealtad.test.ts` 4 RED, then GREEN; 997 tests pass.
 - [ ] T3 (S2, S5) The memorial and its garden. Inline.
 - [ ] T4 (S1, S5) The smaller hotel with its terrace. Inline.
 - [ ] T5 (S1, S5) The great hotel. Inline.
@@ -25,3 +25,5 @@ Places come from `data/raw/osm.json`, the land register and the picture from the
 ## Log
 
 - L1 2026-12-28, the user: "yes". It accepted this proposal: "Next I'd finish the Paseo del Prado: the two grand old hotels, the war memorial with its obelisk, and the church of San Jerónimo behind the museum. They stand right around what we just built, so the whole stretch would feel complete. I'd close that opening in the opera house wall in the same round."
+- L2 2026-12-28, T1: the opera house had no ground storey behind its side arcades, so one looked under the walls into the empty shell. Both flanks have a banded ground floor with doors now.
+- L3 2026-12-28, T2: heights of the hotels, the memorial and the church were measured from photographs with cameras solved from known corners (errors about 0.15 to 0.3 m). The test found an older slip in `tools/city/build.py`: the raster of the walls erased every building that stands in the yard of another one, so one could have ridden through it; polygons are now drawn from the largest to the smallest, each with its holes.
