@@ -15,8 +15,8 @@ Photographs are only looked at, nothing is copied into the game. How a house is 
 
 ## Tasks
 
-- [x] T1 (S3, S5) Walls: bricks, scored plaster, granite ground floors, strips at the corners. Inline. `tests/habits.test.ts` RED (no module), then GREEN.
-- [ ] T2 (S1, S5) Balconies and their ironwork. Inline.
+- [x] T1 (S3, S5) Walls: bricks, scored plaster, granite ground floors, strips at the corners. Inline. `tests/habits.test.ts` RED (no module), then GREEN. `c4c554b`.
+- [x] T2 (S1, S5) Balconies and their ironwork. Inline. `tests/ironwork.test.ts` RED, then GREEN.
 - [ ] T3 (S2, S5) Shutters, blinds over the rail, awnings. Inline.
 - [ ] T4 (S3, S5) Doors and window frames. Inline.
 - [ ] T5 (S4, S5) Eaves, cornices, tiles, dormers. Inline.
@@ -28,3 +28,4 @@ Photographs are only looked at, nothing is copied into the game. How a house is 
 - L2 2026-12-28, before: a french window with its balcony costs 590 triangles near the rider (204 of them rings in the railing, 32 blocky brackets), 90 from 38 m, 2 from 125 m. In the Calle de la Cava Baja all passes take 11.1 ms at 1920x1080, the colour pass 5.9.
 - L3 2026-12-28, against photographs of the Cava Baja, the Calle de Embajadores, the Calle de Jesús y María and the Calle de la Libertad: rows of bricks are 9 cm high instead of 6 and too red; the lines in the plaster look drawn; balcony slabs are 13 to 20 cm thick; the sides of balconies have three bars; every house has the same eaves; no roof has a dormer; no blind hangs over a rail; no ground floor is of granite.
 - L4 2026-12-28, T1: what a house does is worked out of its number in the layout and in the shaders alike (`src/city/habits.ts`), so nothing more is sent to the graphics card. Colour pass in the Cava Baja 5.96 ms, `main` 6.00; all passes 11.13 and 11.32.
+- L5 2026-12-28, T2: `tests/ironwork.test.ts` seen RED (5 of 6: slab 0.19 m, no lace, 590 triangles, open ends, scrolls everywhere), then GREEN. New `src/city/ironwork.ts`: slab with a 7.5 cm edge over a hollow, bars 12 cm apart with a knot each, a painted band of cast lace (four patterns), rails that shut both ends of a long balcony, scrolls only under the main floor of about half the houses. Triangles near by: french 590 to under 480, coarse under 120. Looked at in the Cava Baja, Lavapiés, Plaza Mayor, Sol and Gran Vía. Time at 1920x1080, three rounds in turns: colour pass `main` 5.92/6.19/5.92 ms, new 5.91/5.93/5.89; all passes 11.12-11.33 against 11.08-11.15.

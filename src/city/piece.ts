@@ -5,12 +5,13 @@
 import * as THREE from 'three/webgpu'
 
 /** What a face is made of. */
-export const P = { wall: 0, trim: 1, frame: 2, glass: 3, iron: 4, louvre: 5, slab: 6, door: 7, awning: 8, shop: 9, sign: 10, dark: 11, base: 12, blind: 13, leaf: 14, pot: 15, vent: 16, zinc: 17, metal: 18, tinted: 19, clear: 20, clad: 21, blade: 22, note: 23, roller: 24, bulb: 25, wire: 26, canvas: 27, slate: 28, lead: 29, flute: 30 }
+export const P = { wall: 0, trim: 1, frame: 2, glass: 3, iron: 4, louvre: 5, slab: 6, door: 7, awning: 8, shop: 9, sign: 10, dark: 11, base: 12, blind: 13, leaf: 14, pot: 15, vent: 16, zinc: 17, metal: 18, tinted: 19, clear: 20, clad: 21, blade: 22, note: 23, roller: 24, bulb: 25, wire: 26, canvas: 27, slate: 28, lead: 29, flute: 30, lace: 31 }
 /**
  * Corners that depend on the cell: a blind's lower edge, or a face only cells with (solid) or without (open) a closed rail have.
  * mitre: moves along the wall for every metre it stands out, so that what runs along two fronts meets at the corner.
+ * right, left: only in the first or the last cell of a front, at the side where it ends (the pieces look the other way than the wall is counted).
  */
-export const ONLY = { always: 0, blind: 1, solid: 2, open: 3, low: 4, mitre: 5 }
+export const ONLY = { always: 0, blind: 1, solid: 2, open: 3, low: 4, mitre: 5, right: 6, left: 7 }
 
 /** Along the façade: share of half the opening, share of half the cell, metres. */
 export type X = [number, number, number]
@@ -117,47 +118,6 @@ export function surround(p: Piece, fine: boolean, crown: boolean) {
   if (crown) {
     p.box(o(-1, -w - 0.1), o(1, w + 0.1), h(1, w + 0.16), h(1, w + 0.25), z(), z(0.2), P.trim)
     p.box(o(-1, -w - 0.04), o(1, w + 0.04), h(1, w + 0.08), h(1, w + 0.16), z(), z(0.12), P.trim, 'flrb')
-  }
-}
-
-/** Slab and iron railing; wide ones run from cell to cell. */
-export function balcony(p: Piece, fine: boolean, wide: boolean) {
-  const l = wide ? c(-1) : o(-1, -0.28), r = wide ? c(1) : o(1, 0.28)
-  const at = (t: number): X => [l[0] + (r[0] - l[0]) * t, l[1] + (r[1] - l[1]) * t, l[2] + (r[2] - l[2]) * t]
-  const lip = z(0, 0, 1), high = 1.02
-  p.box(l, r, h(0, -0.13), h(0, -0.01), z(), z(0.04, 0, 1), P.slab, wide ? 'ftb' : 'ftblr')
-  if (fine) p.box([l[0], l[1], l[2] + 0.06], [r[0], r[1], r[2] - 0.06], h(0, -0.2), h(0, -0.13), z(), z(-0.05, 0, 1), P.slab, wide ? 'fb' : 'fblr')
-  const rail = (y: number, t: number) => {
-    p.box(l, r, h(0, y), h(0, y + t), z(-0.03, 0, 1), lip, P.iron, fine ? 'ftbk' : 'f')
-    if (!wide && fine) p.box(l, at(0.012), h(0, y), h(0, y + t), z(), lip, P.iron, 'lrt').box(at(0.988), r, h(0, y), h(0, y + t), z(), lip, P.iron, 'lrt')
-  }
-  rail(high, 0.045); rail(0.09, 0.025)
-  if (fine) rail(0.86, 0.018)
-  const bars = fine ? (wide ? 22 : 17) : 9
-  for (let i = 0; i <= bars; i++) {
-    const t = i / bars, x = at(t), g = fine ? 0.009 : 0.013
-    p.box([x[0], x[1], x[2] - g], [x[0], x[1], x[2] + g], h(0, 0), h(0, high), z(-0.024, 0, 1), z(-0.006, 0, 1), P.iron, fine ? 'flr' : 'f')
-    if (fine && i < bars) {
-      // Rings between the two upper rails, as on the old forged ones.
-      const m = at(t + 0.5 / bars), k = 6, q = 0.042
-      for (let a = 0; a < k; a++) {
-        const u = (a / k) * Math.PI * 2, v = ((a + 1) / k) * Math.PI * 2, y = 0.94
-        const pt = (an: number, rr: number): [X, Y, Z] => [[m[0], m[1], m[2] + Math.cos(an) * rr], h(0, y + Math.sin(an) * rr), z(-0.012, 0, 1)]
-        p.quad(pt(u, q + 0.008), pt(v, q + 0.008), pt(v, q - 0.006), pt(u, q - 0.006), [0, 0, 1], P.iron)
-      }
-    }
-  }
-  if (!wide) {
-    for (const e of [0, 1]) for (let i = 1; i < (fine ? 4 : 1); i++) {
-      const x = at(e)
-      p.box([x[0], x[1], x[2] - 0.009], [x[0], x[1], x[2] + 0.009], h(0, 0), h(0, high), z(-0.009, 0, i / 4), z(0.009, 0, i / 4), P.iron, 'flrk')
-    }
-  }
-  if (fine) for (const t of [0.1, 0.9]) {
-    // Scrolled brackets under the slab.
-    const x = at(t)
-    p.box([x[0], x[1], x[2] - 0.045], [x[0], x[1], x[2] + 0.045], h(0, -0.42), h(0, -0.13), z(), z(0.02, 0, 0.35), P.trim, 'flrb')
-    p.box([x[0], x[1], x[2] - 0.045], [x[0], x[1], x[2] + 0.045], h(0, -0.27), h(0, -0.13), z(0, 0, 0.35), z(-0.05, 0, 0.8), P.trim, 'flrb')
   }
 }
 

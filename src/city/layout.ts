@@ -7,6 +7,7 @@ import { compose, EXTRA, LOOKS, orderOf, roofSigns, towerItems, towersOf, type E
 import { GREAT, mitre, PART, type Dressed, type Kit } from './kits'
 import { arcades as arcadesOf, compose as composeMayor, INSIDE, shopFronts, SHOPS } from './mayor/fronts'
 import { FLOOR, inMayor } from './mayor/places'
+import { scrolled } from './habits'
 import { C } from './modules'
 import { BLADE, designShop, FRONT, HOMES, KIND, ROOMS, type Shop } from './shops'
 import { CARDS, SIGNS_A_TRADE } from './signs'
@@ -300,7 +301,7 @@ export function layout(city: City): Layout {
     const luck = dice(t[BLOCK.plot] + 991), glazed = manner === 'old' && !plain && n >= 2 && floors >= 4 && w > 2.3 && (st.seed > 0.74 || luck.chance(0.32)), kindly = luck.next()
     const bays = Array.from({ length: n }, (_, i) => glazed && (n === 2 ? i === 1 : n > 4 && kindly < 0.25 ? i % 2 === 1 : n % 2 && kindly < 0.55 ? i === (n - 1) / 2 : i === 0 || i === n - 1))
     const shuttered = manner === 'old' && st.seed < 0.3
-    const topKind = floors >= 5 && (st.seed * 7) % 1 < 0.35 ? C.stone : C.french
+    const topKind: number = floors >= 5 && (st.seed * 7) % 1 < 0.35 ? C.stone : C.french
     const some = dice(t[BLOCK.plot] + 77)
     // What the people of the house have hung out.
     const way = st.way, living = way === 'none' || way === 'brick' || way === 'terrace' || way === 'light'
@@ -431,13 +432,13 @@ export function layout(city: City): Layout {
           if (long_) put(C.wide, i, y, up, wide, up - 0.95, 0.1, 0.3, 0.7, ends)
           else put(C.stone, i, y, up, last ? wide * 0.8 : wide, last ? up - 1.55 : up - 1.25, 0.6, 0.28, 0, ends)
         } else {
-          const tall = last ? up - 1.35 : up - 1.0
+          const tall = last ? up - 1.35 : up - 1.0, bare_ = ends + (s === 1 && scrolled(st.seed) ? 0 : 8)
           if (bays[i] && !last) put(C.bay, i, y, up, Math.min(1.7, w - 0.9), 2.4, 0.1, 0.1, 0.75, s === 1 ? 8 : 0)
           // Its roof is the balcony of the storey above.
-          else if (bays[i]) put(C.french, i, y, up, Math.min(1.7, w - 0.9), up - 1.35, 0.1, 0.26, 0.92, ends)
+          else if (bays[i]) put(C.french, i, y, up, Math.min(1.7, w - 0.9), up - 1.35, 0.1, 0.26, 0.92, bare_)
           else if (last && topKind === C.stone) put(C.stone, i, y, up, wide * 0.9, up - 1.75, 0.85, 0.22, 0, ends)
-          else if (s === 1 && st.seed > 0.45) put(C.wide, i, y, up, wide, tall, 0.1, 0.26, 0.6, ends)
-          else put(shuttered ? C.shutter : bare, i, y, up, wide, tall, 0.1, 0.26, s === 1 ? 0.6 : 0.48, ends)
+          else if (s === 1 && st.seed > 0.45) put(C.wide, i, y, up, wide, tall, 0.1, 0.26, 0.6, bare_)
+          else put(shuttered ? C.shutter : bare, i, y, up, wide, tall, 0.1, 0.26, s === 1 ? 0.6 : 0.48, bare_)
         }
         hang(i, y, up)
         if (s < 4 && kinds[kinds.length - 1] === bare && r.chance(0.02)) note(w * (i + 0.5), y + 0.26, 0.62, 0.62, CARDS.let, 0.5)

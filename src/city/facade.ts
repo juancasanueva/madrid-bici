@@ -14,6 +14,7 @@ import { BLOCK, H, W, WALL, type City } from './data'
 import { EXTRA, ORDERS, planOf, roofSigns } from './great'
 import { dice, noise, stones } from './ground'
 import { EDGE, GROUND, TIMES } from './habits'
+import { RAIL } from './ironwork'
 import { CELL, FINISH, LAST, layout, NOTE, WAYS, type Layout } from './layout'
 import { FLOOR } from './mayor/places'
 import { C, P, pieces } from './modules'
@@ -35,7 +36,7 @@ const NONE = new Set<number>([C.blank, C.belt, C.pane, C.note, C.cable, C.lamp, 
 const STREET = new Set<number>([C.shop, C.entry, C.arcade, C.plants, C.toldo, C.cool, C.board, C.roller, C.blade, C.lamp, C.note, C.cable, C.canopy])
 /** What each shader can paint: the shorter the list, the faster it runs. */
 const USED = {
-  house: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.base, P.zinc, P.slab, P.slate, P.lead, P.flute],
+  house: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.base, P.zinc, P.slab, P.slate, P.lead, P.flute, P.lace],
   street: [P.wall, P.shop, P.clad, P.sign, P.frame, P.base, P.trim, P.iron, P.metal, P.roller, P.blade, P.note, P.canvas, P.wire, P.bulb, P.leaf, P.pot, P.awning, P.vent],
   far: [P.wall, P.glass, P.trim, P.frame, P.blind, P.metal, P.iron, P.tinted, P.louvre, P.door, P.sign, P.shop, P.clad],
   clear: [P.clear],
@@ -76,7 +77,7 @@ export function buildFacades(city: City, light: Light) {
     const local = Fn(() => {
       const only = floor(out.w.div(100).add(0.001)), share = max(fract(g2.w.mul(13.7)).mul(1.9).sub(0.9), 0.04)
       const drop = share.mul(select(only.equal(1), g1.w, select(only.equal(4), 2.05, 0)))
-      const closed = step(7.5, mod(g3.z, 16)), gone = select(only.equal(2), float(1).sub(closed), select(only.equal(3), closed, 0))
+      const closed = step(7.5, mod(g3.z, 16)), gone = select(only.equal(2), float(1).sub(closed), select(only.equal(3), closed, select(only.equal(6), float(1).sub(mod(g3.z, 2)), select(only.equal(7), float(1).sub(floor(mod(g3.z, 4).div(2))), 0))))
       const p = vec3(
         // What runs along two fronts is cut slantwise where they meet.
         positionGeometry.x.mul(g1.z).mul(0.5).add(positionGeometry.y.mul(g1.x).mul(0.5)).add(positionGeometry.z).add(select(only.equal(5), out.x.mul(select(positionGeometry.y.greaterThan(0), g2.x, g2.y.negate())), 0)),
@@ -116,6 +117,8 @@ export function buildFacades(city: City, light: Light) {
       const own = cell2.w
       const toEye = positionWorld.sub(cameraPosition)
       const eye = vec3(dot(toEye.xz, axis), toEye.y, dot(toEye.xz, outward)).toVar()
+      // Railings are black, on some houses a green nearly as dark.
+      const iron = mix(vec3(0.016, 0.017, 0.018), vec3(0.012, 0.028, 0.02), step(0.78, fract(style.seed.mul(53.3))))
       const colour = vec3(0.5).toVar(), rough = float(0.85).toVar(), slope = vec2(0).toVar(), crease = float(1).toVar(), glow = vec3(0).toVar(), metal = float(0).toVar()
       const code = part.toVar(), sunk = max(inCell.z.negate(), 0).toVar()
       const kind = cell3.y, kinds = (...n: number[]) => is(kind, ...n)
@@ -215,7 +218,7 @@ export function buildFacades(city: City, light: Light) {
         const isWide = select(kinds(C.wide, C.terrace), 1, 0), full = select(kinds(C.terrace), 1, 0)
         const rail = step(0.05, cell2.z).mul(float(1).sub(isShop)).mul(select(kinds(C.glassy), 0, 1))
         const railed = rail.mul(step(y, 1.02)).mul(step(-0.2, y)).mul(max(step(abs(x), half.add(0.28)), isWide))
-        const solid = max(max(step(0.97, y), step(y, 0.02)), full.mul(step(7.5, mod(cell3.z, 16))))
+        const solid = max(max(step(0.97, y), max(step(y, 0.02), step(abs(y.sub(0.15)), 0.075).mul(step(fract(x.mul(9.1)), 0.6)))), full.mul(step(7.5, mod(cell3.z, 16))))
         const cover = railed.mul(max(mix(step(0.68, fract(x.mul(6.5))), step(0.7, dice(floor(vec2(x.mul(20), y.mul(20))))), step(0.05, blur)), solid))
         code.assign(select(cover.greaterThan(0.5), select(y.lessThan(0.02).or(full.mul(solid).greaterThan(0.5)), P.slab, P.iron), code))
         If(cover.greaterThan(0.5), () => { sunk.assign(0) })
@@ -328,7 +331,16 @@ export function buildFacades(city: City, light: Light) {
           colour.assign(select(kinds(C.curtain), style.wall.rgb.mul(0.8), vec3(0.42, 0.47, 0.46)).mul(mine.mul(0.14).add(0.93))); rough.assign(0.07)
           slope.assign(vec2(fract(mine.mul(9.3)).sub(0.5), fract(mine.mul(31.7)).sub(0.5)).mul(0.03))
         }],
-        [[P.iron], () => { colour.assign(vec3(0.016, 0.017, 0.018)); rough.assign(0.48) }],
+        [[P.iron], () => { colour.assign(iron); rough.assign(0.48) }],
+        [[P.lace], () => {
+          // Cast iron, one of four patterns a house; between its lines one looks into the shade behind.
+          const kind_ = floor(fract(style.seed.mul(TIMES.lace)).mul(4)), step_ = 0.15, u = fract(at.x.div(step_)).sub(0.5).mul(step_), v = middle.y.sub((RAIL.foot + RAIL.band) / 2), soft = blur.mul(0.7).add(0.001), wave = sin(at.x.div(step_).mul(Math.PI * 2)).mul(0.046)
+          const rings = min(abs(vec2(u, v).length().sub(0.05)), min(abs(vec2(abs(u).sub(step_ / 2), v).length().sub(0.026)), vec2(u, v).length().sub(0.004))), waves = min(abs(v.sub(wave)), abs(v.add(wave)))
+          const net = min(abs(abs(u).div(0.075).add(abs(v).div(0.075)).sub(1)).mul(0.053), abs(vec2(u, v).length().sub(0.022))), curls = min(abs(vec2(u, v.add(0.028)).length().sub(0.044)), min(abs(vec2(abs(u).sub(0.055), v.sub(0.04)).length().sub(0.024)), abs(u)))
+          const line = smoothstep(soft, soft.negate(), select(kind_.lessThan(0.5), rings, select(kind_.lessThan(1.5), waves, select(kind_.lessThan(2.5), net, curls))).sub(0.0075)), far_ = smoothstep(0.02, 0.05, blur)
+          colour.assign(mix(style.wall.rgb.mul(0.09).add(0.006), iron, mix(line, 0.55, far_))); rough.assign(0.5)
+          slope.assign(vec2(0, 0))
+        }],
         [[P.metal], () => { colour.assign(mix(style.frame.rgb, style.trim.rgb.mul(0.8), select(kinds(C.fins, C.coping), 1, 0)).mul(noise(at.mul(vec2(3, 0.7))).mul(0.16).add(0.88))); rough.assign(0.38) }],
         [[P.louvre], () => {
           const sl = slatted(style.slats.rgb, middle.y, 0.055, blur)

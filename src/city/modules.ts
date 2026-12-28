@@ -1,7 +1,8 @@
 /** The pieces the fronts of ordinary houses and shops are made of. Those of the great houses are in stonework.ts. */
 import type * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
-import { B, balcony, c, f, flatWall, h, hole, L, o, ONLY, P, Piece, R, shutters, surround, T, three, window, z, type X, type Y, type Z } from './piece'
+import { balcony } from './ironwork'
+import { B, c, f, flatWall, h, hole, L, o, ONLY, P, Piece, R, shutters, surround, T, three, window, z, type X, type Y, type Z } from './piece'
 import { stonework } from './stonework'
 
 export { P }
