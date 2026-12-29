@@ -40,6 +40,8 @@ import sabatini
 import villa
 import isidro
 import encarnacion
+import cruz
+import longoria
 from crowns import crowns
 sys.path.append(str(OUT.parents[1] / "tools/assets"))
 import pack
@@ -65,14 +67,14 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
          ("linares", 890, -190), ("buenavista", 676, -255), ("canovas", 583, 330), ("lealtad", 829, 290), ("jeronimos", 970, 408), ("claustro", 960, 450), ("armeria", -1061.6, 13.4), ("bolsa", 885, 118),
          # The old houses on the Plaza de la Villa by a place in what stays of their plots.
          ("colon", 1112, -777), ("torres", 964, -837), ("villa", -722, 328), ("lujanes", -628, 326), ("lujan", -648, 352), ("cisneros", -695, 370),
-         ("isidro", -351, 580), ("encarnacion", -800, -230)]
+         ("isidro", -351, 580), ("encarnacion", -800, -230), ("cruz", -299, 380), ("longoria", 498, -812)]
 # Houses that go by the number of another: the old school beside San Isidro.
 ALSO = [("isidro", *isidro.SCHOOL)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
 STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "villa": (5, 8, 10.2, 12, 14.6), "lujanes": (4, 6, 9, 11.6), "lujan": (4, 5.6, 8.8, 12, 15.2, 18.4, 21.6), "cisneros": (4, 7, 10, 13, 13), "isidro": (5, 9, 12.5, 16.6), "encarnacion": (5, 7.4, 10, 13)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
 PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia", "opera"]
-FIRST_PART = 40
+FIRST_PART = 64
 # Houses that share their plot with others.
 ALONE = ("linares", "buenavista", "jeronimos", "armeria", "almudena", "congreso", "francisco", "villa", "lujanes", "lujan", "cisneros", "isidro", "encarnacion")
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
@@ -496,6 +498,7 @@ def main():
     say("parts", len(parts), "blocks", len(blocks), "plots", len(plots))
 
     known = {}
+    assert len(KNOWN) < FIRST_PART
     for k, (name, x, z) in [*enumerate(KNOWN), *((next(i for i, one in enumerate(KNOWN) if one[0] == name), (name, x, z)) for name, x, z in ALSO)]:
         here = {b[0] for b in blocks if b[2].distance(Point(x, z)) < 1} or {min(blocks, key=lambda b: b[2].distance(Point(x, z)))[0]}
         # The low wings of the palace are of its own plot: that keeps the looks of the palace.
@@ -693,7 +696,7 @@ def main():
     green = lambda t: t.get("landuse") in ("grass", "flowerbed", "meadow", "forest") or t.get("leisure") == "garden" and t.get("access") != "private" or t.get("natural") in ("scrub", "shrubbery")
     lawn = unary_union([p for p, t in streets.areas(green)])
     park = unary_union([p for p, t in streets.areas(lambda t: t.get("leisure") == "park")] + parks())
-    water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")]).difference(oriente.GROUND).union(oriente.WATER).difference(unary_union([Point(*at).buffer(12) for at in (espana.CLOUD, espana.SHELL)])).difference(unary_union([cibeles.BASIN, alcala.YARD, prado.BASIN]))
+    water = unary_union([p for p, t in streets.areas(lambda t: t.get("natural") == "water" or t.get("amenity") == "fountain")]).difference(oriente.GROUND).union(oriente.WATER).difference(unary_union([Point(*at).buffer(12) for at in (espana.CLOUD, espana.SHELL)])).difference(unary_union([cibeles.BASIN, alcala.YARD, prado.BASIN, Point(*cruz.ORFEO).buffer(4)]))
     plaza = unary_union([p for p, t in streets.areas(lambda t: t.get("highway") == "pedestrian" or t.get("place") == "square")]
                         + [line(dict(nodes=[n for n in w["nodes"] if n in streets.at])).buffer(5) for w in streets.ways.values()
                            if w.get("tags", {}).get("highway") == "pedestrian" and w.get("tags", {}).get("area") != "yes" and w.get("tags", {}).get("layer", "0") in ("0", "1") and len([n for n in w["nodes"] if n in streets.at]) > 1])
@@ -1042,7 +1045,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
     say("trees seen from the air", len(trees) - known)
     off_road = carriage.buffer(0.35)
     shapely.prepare(off_road)
-    trees = [t for t in trees if not off_road.contains(Point(t[0], t[1]))]
+    trees = longoria.trees([t for t in trees if not off_road.contains(Point(t[0], t[1]))])
 
     kerb = [LineString(c[i:i + 9]) for p in polygons(carriage) for r in [p.exterior, *p.interiors] for c in [list(r.coords)] for i in range(0, len(c) - 1, 8)]
     edges = shapely.STRtree(kerb)
@@ -1117,7 +1120,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
                         c = [[r2(x), r2(z)] for x, z in piece.coords]
                         if all(inside(*q, 4) for q in c):
                             walks.append(c)
-    ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0]) and not oriente.open_(*p.centroid.coords[0]) and not espana.open_(streets, *p.centroid.coords[0]) and not cibeles.open_(*p.centroid.coords[0]) and not alcala.open_(streets, *p.centroid.coords[0]) and not prado.open_(streets, *p.centroid.coords[0]) and not debod.open_(*p.centroid.coords[0]) and not sabatini.ours(*p.centroid.coords[0]) and not cortes.open_(*p.centroid.coords[0]) and not francisco.open_(streets, *p.centroid.coords[0]) and not colon.open_(*p.centroid.coords[0])]
+    ponds = [[[r2(x), r2(z)] for x, z in shapely.simplify(p.exterior, 0.2).coords] for p, t in streets.areas(lambda t: t.get("amenity") == "fountain" or t.get("natural") == "water") if inside(*p.centroid.coords[0]) and not oriente.open_(*p.centroid.coords[0]) and not espana.open_(streets, *p.centroid.coords[0]) and not cibeles.open_(*p.centroid.coords[0]) and not alcala.open_(streets, *p.centroid.coords[0]) and not prado.open_(streets, *p.centroid.coords[0]) and not debod.open_(*p.centroid.coords[0]) and not sabatini.ours(*p.centroid.coords[0]) and not cortes.open_(*p.centroid.coords[0]) and not francisco.open_(streets, *p.centroid.coords[0]) and not colon.open_(*p.centroid.coords[0]) and not cruz.open_(*p.centroid.coords[0])]
     data = dict(names=names, streets=lines, trees=trees, lamps=lamps, signals=signals, benches=benches, bins=bins, stops=stops, metro=metro,
                 docks=docks, bollards=bollards, terraces=terraces, trade=trade, walks=walks, ponds=ponds, gates=gates, beds=espana.edges(espana.laid(streets)) + cibeles.edges() + alcala.edges(streets) + prado.edges(streets), tunnel=espana.tunnel(ground), arches=[[side, r2(u), wide] for side, u, wide in arches])
     say({k: len(v) for k, v in data.items()})
