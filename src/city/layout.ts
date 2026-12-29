@@ -43,7 +43,7 @@ const FRAMES = [0xefece2, 0xe6e0d2, 0x2f4a3a, 0x5a3b26, 0x3c3a37, 0xefece2, 0x6b
 const SLATS = [0x3f5b48, 0x4b6a55, 0x5e4430, 0x8a8f86, 0x74563c, 0xd9d3c4, 0x35503f]
 
 /** Houses everybody knows, in the order of KNOWN in tools/city/build.py, which writes their number above the flags. */
-export const HOUSE = { cibeles: 1, banco: 2, telefonica: 3, capitol: 4, metropolis: 5, bellas: 6, correos: 7, palacio: 8, almudena: 9, teatro: 10, espana: 11, torre: 12, prado: 13, francisco: 14, congreso: 15, miguel: 16, colon: 32, torres: 33, villa: 34, lujanes: 35, lujan: 36, cisneros: 37, isidro: 38, encarnacion: 39 }
+export const HOUSE = { cibeles: 1, banco: 2, telefonica: 3, capitol: 4, metropolis: 5, bellas: 6, correos: 7, palacio: 8, almudena: 9, teatro: 10, espana: 11, torre: 12, prado: 13, francisco: 14, congreso: 15, miguel: 16, colon: 32, torres: 33, villa: 34, lujanes: 35, lujan: 36, cisneros: 37, isidro: 38, encarnacion: 39, cruz: 40, longoria: 41 }
 const KNOWN: Record<number, Partial<Style>> = {
   [HOUSE.cibeles]: { wall: 0xe6dfd2, trim: 0xeee8dc, frame: 0x3c3a37, slats: 0xbdb5a6 }, [HOUSE.banco]: { wall: 0xdacfba, trim: 0xe6decf, frame: 0x3c3a37 }, [HOUSE.telefonica]: { wall: 0xdbcfb9, trim: 0xe4dac8, frame: 0x4a4036 },
   [HOUSE.capitol]: { wall: 0xcfc2ab, trim: 0xd9cfbc, frame: 0x3c3a37 }, [HOUSE.metropolis]: { wall: 0xebe5da, trim: 0xf0ebe1, frame: 0xe6e0d2 }, [HOUSE.bellas]: { wall: 0xddd2bd, trim: 0xe4dccc, frame: 0x3c3a37 },
@@ -56,7 +56,7 @@ const KNOWN: Record<number, Partial<Style>> = {
   [HOUSE.isidro]: { wall: 0xe0cfb2, trim: 0xd2c9ba, frame: 0x5b4a3a, wide: 1.2 }, [HOUSE.encarnacion]: { wall: 0xb0705a, trim: 0xd8cdbb, frame: 0x3a2f27, layer: 6, wide: 1.1 },
 }
 /** Those without shops on the street. */
-const CIVIC = new Set([HOUSE.cibeles, HOUSE.banco, HOUSE.correos, HOUSE.palacio, HOUSE.almudena, HOUSE.teatro, HOUSE.prado, HOUSE.francisco, HOUSE.congreso, HOUSE.colon, HOUSE.torres, HOUSE.villa, HOUSE.lujanes, HOUSE.lujan, HOUSE.cisneros, HOUSE.isidro, HOUSE.encarnacion])
+const CIVIC = new Set([HOUSE.cibeles, HOUSE.banco, HOUSE.correos, HOUSE.palacio, HOUSE.almudena, HOUSE.teatro, HOUSE.prado, HOUSE.francisco, HOUSE.congreso, HOUSE.colon, HOUSE.torres, HOUSE.villa, HOUSE.lujanes, HOUSE.lujan, HOUSE.cisneros, HOUSE.isidro, HOUSE.encarnacion, HOUSE.cruz, HOUSE.longoria])
 const ARCADE: Kit = { over: 8, bays: ['arcade'], high: 9.1, wide: 4.8 }
 /** Houses whose fronts are made of bays from Blender instead: the first kit the house is high enough for. */
 export const KITS: Record<number, Kit[]> = {
