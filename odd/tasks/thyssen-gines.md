@@ -21,7 +21,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T3 San Ginés: the front on the Calle de Bordadores with its door, the south side, nave and roofs, the book stall (S4, S6, S7) · inline · `803db15`
 - [x] T4 Thyssen: the sides on the Paseo del Prado and the Plaza de Cánovas, door, banners (S1, S2) · inline · `74f92eb`
 - [x] T5 Thyssen: the garden side, the garden, the modern wing, the roofs (S3) · inline · `74f92eb`
-- [ ] T6 Light, pace, memory, README, sights, checks (S9, S10) · inline
+- [x] T6 Light, pace, memory, README, sights, checks (S9, S10) · inline · `c1fb6a1`, `fd639b5`
 
 ## Log
 - L1 2026-12-29, the user: "yes" to "Shall I start on the Thyssen and San Ginés?", asked after two pictures of how both look now and the lists quoted above.
@@ -33,4 +33,6 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - One can ride through the open gate into the garden; the invented exhibitions on the banners are "LUZ DE OTOÑO", "EL COLOR AZUL" and "FORMAS PURAS".
 - S9 2026-12-29, not met as promised: from 45 m and more along the Calle del Arenal the houses of the city hide the tower (tried at u -45, -70, -130 and 75); it shows from before the church, from the passage corner and over the roofs.
 - T6 2026-12-29: light worked out anew and checked; 46 sights; whole suite 1515 of 1515, `tsc` clean; assessment `medium`, no review due (`under_budget`).
-
+- T6 pace and memory 2026-12-29, live version against this one in turn, all passes on the card at 1920x1080 in the evening: before San Ginés 12.3 ms, now 13.4; before the museum 10.5 ms, now 12.2 (60 pictures a second need 16.7). Phone version: buffers 425 MB (419 before), 1313 MB at the most (1294 before); an iPhone 17 allows about 2 GB.
+- Risk: none (new things of their own; in shared code only entries in lists; the one changed step in `build.py` leaves out one plot after the plots are counted).
+- Next step: the user decides about push and merge.
