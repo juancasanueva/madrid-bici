@@ -22,4 +22,4 @@ export const WALK = [2.2, 20.4, 37.6] as const
 /** Where Lope de Vega stands, on the map. */
 export const LOPE = { x: -758.2, z: -174.8 }
 /** The trees of the square: x, z, kind, height. */
-export const CEDARS: Spot[] = [[-766.4, -178.4], [-760.2, -183.6]], CYPRESS: Spot = [-737.6, -195.6]
+export const CEDARS: Spot[] = [[-765.1, -176.1], [-758.4, -181.8]], CYPRESS: Spot = [-737.9, -198.6]

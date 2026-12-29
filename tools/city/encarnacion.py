@@ -20,7 +20,7 @@ LINK, RIGHT = [(5.75, 0), (10.6, 0), (10.6, -6.6), (5.75, -6.6)], [(7.52, 14.5),
 FORECOURT, LEVEL, PLINTH, STEPS = [(-8.35, 0), (7.4, 0), (7.52, 14.5), (-8.42, 14.5)], 1.5, 15, (-2.05, 1.25, 15.9)
 WALK = (2.2, 20.4, 37.6)
 LOPE = (-758.2, -174.8)
-CEDARS, CYPRESS = [(-766.4, -178.4), (-760.2, -183.6)], (-737.6, -195.6)
+CEDARS, CYPRESS = [(-765.1, -176.1), (-758.4, -181.8)], (-737.9, -198.6)
 # Other trees round the square, as the picture from the air shows them: x, z, kind, height.
 TREES = [(-731.2, -187.2, 1, 10.5), (-727.4, -183.4, 1, 9.5), (-733.4, -171.6, 1, 10), (-774.6, -165.8, 1, 13), (-782.4, -166.4, 1, 13)]
 KERB = 0.13
@@ -79,7 +79,7 @@ def levels(at):
 
 def trees():
     """x, z, kind, height."""
-    return [[x, z, 8, 21 - 2 * k] for k, (x, z) in enumerate(CEDARS)] + [[*CYPRESS, 2, 17]] + [list(t) for t in TREES]
+    return [[x, z, 11, 21 - 2 * k] for k, (x, z) in enumerate(CEDARS)] + [[*CYPRESS, 10, 17]] + [list(t) for t in TREES]
 
 
 def ours(x, z):
