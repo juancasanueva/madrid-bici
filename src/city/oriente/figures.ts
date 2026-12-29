@@ -1,4 +1,4 @@
-/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles, the Puerta de Alcalá, the fountain of Neptune, the Prado Museum, the Plaza de la Lealtad, the cathedral of the Almudena, the Congreso, the Plaza de Colón and the Plaza de la Villa: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
+/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles, the Puerta de Alcalá, the fountain of Neptune, the Prado Museum, the Plaza de la Lealtad, the cathedral of the Almudena, the Congreso, the Plaza de Colón, the Plaza de la Villa and the Palacio de Santa Cruz: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
 import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../../core/herd'
 import { packed, type Pack } from '../../core/load'
@@ -72,9 +72,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // Of the monument to Columbus, and the admiral of the Plaza de la Villa.
   'colon', 'herald', 'isabel', 'caravel', 'bazan',
   // Of San Isidro and of the Encarnación, and the poet in the garden before it.
-  'saints', 'annuncia', 'lope'] as const
+  'saints', 'annuncia', 'lope',
+  // Of the Palacio de Santa Cruz and the fountain before it.
+  'orfeo', 'fleece'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -102,7 +104,9 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // Behind water, up to eighteen metres; the admiral over his flowers.
   colon: [30, 85, 900], herald: [22, 60, 500], isabel: [24, 65, 420], caravel: [24, 65, 420], bazan: [24, 75, 600],
   // Ten metres up and eight; the poet on a pedestal half as high.
-  saints: [28, 80, 600], annuncia: [22, 65, 500], lope: [24, 75, 600] }
+  saints: [28, 80, 600], annuncia: [22, 65, 500], lope: [24, 75, 600],
+  // Four metres over the square; thirteen up and more.
+  orfeo: [20, 60, 500], fleece: [30, 85, 600] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
