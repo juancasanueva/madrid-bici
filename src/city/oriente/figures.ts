@@ -70,9 +70,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // Of the Congreso and its square.
   'leon_a', 'leon_b', 'cervantes_b', 'cortes',
   // Of the monument to Columbus, and the admiral of the Plaza de la Villa.
-  'colon', 'herald', 'isabel', 'caravel', 'bazan'] as const
+  'colon', 'herald', 'isabel', 'caravel', 'bazan',
+  // Of San Isidro and of the Encarnación, and the poet in the garden before it.
+  'saints', 'annuncia', 'lope'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -98,7 +100,9 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // From five metres up to forty.
   virgin: [42, 110, 900], angel: [26, 75, 700], peter: [22, 70, 700], paul: [22, 70, 700], scribe: [24, 70, 600], john: [24, 70, 600], james: [24, 70, 600], isidro: [30, 85, 800], teresa: [30, 85, 800], cabeza: [30, 85, 800],
   // Behind water, up to eighteen metres; the admiral over his flowers.
-  colon: [30, 85, 900], herald: [22, 60, 500], isabel: [24, 65, 420], caravel: [24, 65, 420], bazan: [24, 75, 600] }
+  colon: [30, 85, 900], herald: [22, 60, 500], isabel: [24, 65, 420], caravel: [24, 65, 420], bazan: [24, 75, 600],
+  // Ten metres up and eight; the poet on a pedestal half as high.
+  saints: [28, 80, 600], annuncia: [22, 65, 500], lope: [24, 75, 600] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
