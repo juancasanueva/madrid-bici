@@ -11,7 +11,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 
 ## Tasks
 - [x] T1 Ground: the masses of the three houses, no shops in them, the forecourt with its hedges and gate, the garden strip (S1, S2, S4) · inline
-- [ ] T2 Salesas: the front of the church, its towers, the sides and roofs, the dome (S1) · inline
+- [x] T2 Salesas: the front of the church, its towers, the sides and roofs, the dome (S1) · inline
 - [ ] T3 Salesas: the court beside it, the railing and garden of the forecourt (S1, S4) · inline
 - [ ] T4 Hospicio: the long front, its ends and roofs, the chapel, the garden strip (S2) · inline
 - [ ] T5 Hospicio: the carved portal (S2) · inline
@@ -26,3 +26,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
   - Court: cornice 17-18, balustrade 19.3, vases 21.4; windows every 4.5, first 3.34 from the corner, rows 1.4-3.6, 5.3-7.9, 10.55-13, 14.94-16.45; north side with three doors under an iron canopy.
   - Hospicio: portal at u 4.7 (the axis of the chapel), half 4.1, to 17; windows right 11, 15.7, 20.4, 25.1 (door), 29.8, 34.4, left -3.1, -7.6, -12.2, -17 (door), -21.5, -26, -30.5, -34.8; cages 1.05-4.6, balconies 5.66-8.8, arms 9.5-11.4, eaves 12.2; tower walls 20.9.
 - 2026-12-29 T1: RED 6 of 13 before the city was built anew, 13 of 13 after it (the landing between the flights reads 3 cm high in the field, whose cells are wide beside it). `leaves` moves from the front of San Isidro to src/city/cibeles/masonry.ts, for the church needs it too: San Isidro is to be looked at once more.
+- 2026-12-29 T2: the church in src/city/salesas (plan, front, towers, body, dome, church), eight pieces of carving in tools/figures/salesas.py. Reliefs are made solid behind what stands out, and their far form is cut from a worn copy, or they do not come down to a few triangles. The heads of the pillars became a carved piece, so `leaves` stays where it was in San Isidro. The lantern had to be 0.1 wider than measured, or the plain mass in it shows. 15 tests, written with the model, not before it.
