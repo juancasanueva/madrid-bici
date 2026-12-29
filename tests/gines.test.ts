@@ -76,4 +76,5 @@ describe('San Ginés', () => {
   })
   it('hangs its lanterns before its walls', () => { expect(church.lamps.length).toBe(8); for (const l of church.lamps) { const [u, w] = axes(CHURCH, l.x, l.z); expect(Math.max(...PARTS.map((p) => within(p.ring, u, w)))).toBeLessThan(0.05) } })
   it('costs no more than the other great houses', () => { expect(s.corners).toBeLessThan(190000) })
+  it('is a sight to be found before its gate and at its stall', () => { const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }, s = sights.find((q) => q.name === 'Iglesia de San Ginés')!; for (const [u, w] of [[0, 4], [-18, -4], [26, 1]] as Spot[]) { const [x, z] = at(u, w); expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(s.near) } })
 })

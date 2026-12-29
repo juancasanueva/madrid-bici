@@ -76,4 +76,5 @@ describe('the palace of the Museo Thyssen', () => {
   })
   it('lights its door, its garden and its gate', () => { expect(palace.lamps.length).toBe(4); for (const l of palace.lamps) expect(field.wall(l.x, l.z)).toBeGreaterThan(0.3) })
   it('costs no more than the other great houses', () => { expect(s.corners).toBeLessThan(230000) })
+  it('is a sight to be found from its gate and from its door on the plaza', () => { const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }, s = sights.find((q) => q.name === 'Museo Thyssen-Bornemisza')!; for (const [u, w] of [[GATE.u, 4], [40, 4], [-3, -20.8]] as Spot[]) { const [x, z] = at(u, w); expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(s.near) } })
 })
