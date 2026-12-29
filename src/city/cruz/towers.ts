@@ -6,30 +6,33 @@ import { run } from '../espana/mould'
 import { reveal } from '../oriente/opera/plan'
 import { barred } from '../prado/museum/plan'
 import { paint, type P3, type Paint, type Shape } from '../shape'
-import { cut, octagon } from '../stand'
+import { cut, octagon, type inside } from '../stand'
 import type { Spot } from '../thing'
 import { CLAY, holed } from '../villa/brickwork'
-import { COPPER, LEAD, SLATE, ZINC } from '../villa/plan'
+import { LEAD, SLATE, ZINC } from '../villa/plan'
 import { dormer } from '../villa/spires'
 import { BACK, COURTS, HALF, HOUSE, TOWER } from './places'
 import { BALL, BRICK, carve, cornice, CROWN, DARK, EAVES, eight, LINE, light, NECK, on, own, PALE, RIDGE, SHADED, sides, SMOOTH, SPIRE, stones, strip, TIP } from './plan'
 
 /** The middle of the right tower; the windows of its storey: foot, head. */
 export const MIDDLE: Spot = [HALF - TOWER / 2, -TOWER / 2], WINDOW = [13.95, 17] as const
-/** The shutters of the lanterns, grey as lead and darker. */
-const SHUTTER = paint([0.085, 0.08, 0.078], 'plain', { rough: 0.6 })
+/** The balls, gilded long ago; the shutters of the lanterns, grey as lead and darker. */
+const GILT = paint([0.42, 0.315, 0.16], 'plain', { rough: 0.55, metal: 0.25 }), SHUTTER = paint([0.085, 0.08, 0.078], 'plain', { rough: 0.6 })
 /** How the roof swings in from the eaves to the foot of the lantern: half as wide, how much its corners are cut off, how high. */
 const SWEEP = [[4.98, 0.04, CROWN[1] + 0.06], [4.4, 0.1, 22.08], [3.86, 0.22, 22.66], [3.38, 0.4, 23.32], [2.97, 0.64, 24.05], [2.62, 0.88, 24.84], [2.32, 1.08, 25.66], [2.1, 1.2, 26.4]] as const
 /** Half as wide as the roof is at a height. */
 export const swept = (v: number) => { const i = Math.max(1, SWEEP.findIndex((q) => q[2] >= v)), [a, , p] = SWEEP[i - 1], [b, , q] = SWEEP[i]; return a + ((b - a) * (v - p)) / (q - p) }
 
+/** In whose axes a tower stands: those of the old palace, or its own. */
+export type Frame = Pick<ReturnType<typeof inside>, 'on' | 'sides' | 'eight'>
+const OLD: Frame = { on, sides, eight }
 /** Roof, lantern, needle, ball and cross over a square of walls whose cornice lies at CROWN. */
-export function spire(s: Shape, [u, w]: Spot, seed: number) {
+export function spire(s: Shape, [u, w]: Spot, seed: number, { on, eight }: Frame = OLD, half = TOWER / 2) {
   on(s, u, w)
-  const at = (i: number): P3[] => cut(SWEEP[i][0], SWEEP[i][1]).map(([x, z]): P3 => [x, SWEEP[i][2], z])
+  const wide = half / (TOWER / 2), at = (i: number): P3[] => cut(SWEEP[i][0] * wide, SWEEP[i][1]).map(([x, z]): P3 => [x, SWEEP[i][2], z])
   for (let i = 0; i + 1 < SWEEP.length; i++) { const [low, high] = [at(i), at(i + 1)]; for (let k = 0; k < 8; k++) { const n = (k + 1) % 8; s.flat([low[k], low[n], high[n], high[k]], SLATE); if (!small) s.bar(low[k], high[k], 0.07, 0.05, ZINC) } }
-  run(s, cut(4.45, 0.02), [[0.5, CROWN[1] - 0.02], [0.62, CROWN[1]], [0.63, CROWN[1] + 0.13], [0.45, CROWN[1] + 0.17]], ZINC)
-  for (let k = 0; k < 4; k++) { on(s, u, w, (k * Math.PI) / 2); dormer(s, 0, 22.95, swept(22.95) + 0.02, 0.52, 1.6, 1.7, own(seed, k), k === 2 && !small) }
+  run(s, cut(half, 0.02), [[0.5, CROWN[1] - 0.02], [0.62, CROWN[1]], [0.63, CROWN[1] + 0.13], [0.45, CROWN[1] + 0.17]], ZINC)
+  for (let k = 0; k < 4; k++) { on(s, u, w, (k * Math.PI) / 2); dormer(s, 0, 22.95, swept(22.95) * wide + 0.02, 0.52, 1.6, 1.7, own(seed, k), k === 2 && !small) }
   // The lantern stands on a ledge that swings out under it, clad with slate; over it a second one, on which the needle rises.
   on(s, u, w); const ring = octagon(1.42), n = NECK
   run(s, ring, [[0.62, 26.34], [0.5, 26.42], [0.84, 26.72], [0.86, 26.8]], LEAD); run(s, ring, [[0.86, 26.8], [0.8, n]], SLATE); run(s, ring, [[0.86, n], [0.87, n + 0.07], [0.3, n + 0.2], [0.24, n + 0.32], [0.08, n + 0.42], [0.08, n + 0.56], [0, n + 0.6]], ZINC); run(s, ring, [[0, n + 0.5], [0, 30.2]], LEAD)
@@ -43,13 +46,13 @@ export function spire(s: Shape, [u, w]: Spot, seed: number) {
   })
   on(s, u, w); run(s, ring, [[0, 29.88], [0.1, 29.94], [0.12, 30.04], [0.28, 30.14], [0.62, 30.5], [0.92, 30.86]], LEAD); run(s, ring, [[0.92, 30.86], [1, 30.92], [1.02, 31.06], [0.96, 31.2], [0.8, 31.27], [0.3, SPIRE]], ZINC)
   run(s, octagon(1), [[0.62, SPIRE - 0.04], [0.34, 31.62], [0.12, 32.05], [-0.06, 32.7], [-0.2, 33.6], [-0.74, 38.05]], SLATE); run(s, octagon(0.2), [[0.04, 38], [0.07, 38.1], [0.3, 38.24], [0.34, 38.34], [0.28, 38.46], [0.02, 38.56], [-0.06, 38.8]], LEAD)
-  const r = 0.44, m = small ? 6 : 10; s.lathe(Array.from({ length: m + 1 }, (_, k): [number, number] => { const a = -Math.PI / 2 + (k / m) * Math.PI; return [Math.max(Math.cos(a) * r, 0), BALL + Math.sin(a) * r] }), small ? 8 : 14, COPPER)
+  const r = 0.44, m = small ? 6 : 10; s.lathe(Array.from({ length: m + 1 }, (_, k): [number, number] => { const a = -Math.PI / 2 + (k / m) * Math.PI; return [Math.max(Math.cos(a) * r, 0), BALL + Math.sin(a) * r] }), small ? 8 : 14, GILT)
   cross(s, BALL + r - 0.04, TIP, 0.95)
 }
 
 /** The storey of a tower: which of its sides look to a street, each of those with a window under the arms of the king. */
-export function storey(s: Shape, middle: Spot, seen: number[], seed: number, foot: number = EAVES[1]) {
-  const h = TOWER / 2
+export function storey(s: Shape, middle: Spot, seen: number[], seed: number, { on, sides }: Frame = OLD, h = TOWER / 2) {
+  const foot = EAVES[1]
   sides(s, middle, h, (k) => {
     const great = seen.includes(k), hole = great ? [-0.95, 0.95, WINDOW[0], WINDOW[1]] : [1.2, 2.3, 18.2, 19.6]
     holed(s, -h, h, foot - 0.7, CROWN[0] + 0.1, [hole], BRICK); stones(s, -h, foot + 0.05, CROWN[0] - 0.35, -1); stones(s, h, foot + 0.05, CROWN[0] - 0.35, 1)
@@ -63,7 +66,7 @@ export function storey(s: Shape, middle: Spot, seen: number[], seed: number, foo
 const slope = (s: Shape, a: Spot, b: Spot, v: number, c: Spot, d: Spot, high: number, what: Paint) => s.flat([[a[0], v, a[1]], [b[0], v, b[1]], [c[0], high, c[1]], [d[0], high, d[1]]], what)
 const RED: Paint = { tone: CLAY.tone.map((x) => x * 0.86), feel: CLAY.feel }, PANES = paint([0.17, 0.215, 0.235], 'plain', { rough: 0.18, metal: 0.15 })
 /** A window in the slate, between its own two cheeks: it stands just behind the edge of the roof. */
-const eye = (s: Shape, c: number, seed: number) => dormer(s, c, 14.02, -0.05, 0.72, 1.85, 2.9, seed)
+export const eye = (s: Shape, c: number, seed: number) => dormer(s, c, 14.02, -0.05, 0.72, 1.85, 2.9, seed)
 /** How far in from the wall the ridge runs; how high the walls of the courts go. */
 export const INNER = 4.64, COURT = 14.7
 export function roofs(s: Shape) {

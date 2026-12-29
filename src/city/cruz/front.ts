@@ -52,7 +52,7 @@ export function body(s: Shape, ground: Ground) {
   storeys(s, { long, lower: clear, upper: clear, low: (u) => low(HALF - u, BACK - 0.6), seed: 29 }, { rail: 'flush', arch: false }); for (const [v0, v1] of [[SILL, BAND[0]], [BAND[1], EAVES[0]]]) for (const [u, k] of [[0, -1], [long, 1]] as const) stones(s, u, v0, v1, k)
   // What goes round it, from the right side of the door to the left one.
   on(s, 0, 0); const line: Spot[] = [[WIDE - 0.05, 0], HOUSE[1], HOUSE[2], HOUSE[3], HOUSE[0], [-WIDE + 0.05, 0]]; belts(s, line, false)
-  run(s, [[HALF, -TOWER], HOUSE[2], HOUSE[3], [-HALF, -TOWER]], [[0.06, DEEP], [0.06, SILL - 0.12], [0.1, SILL - 0.08], [0.1, SILL], [0, SILL + 0.03]], SMOOTH, false)
+  const foot: Spot[] = [[HALF, -TOWER], HOUSE[2], HOUSE[3], [-HALF, -TOWER]]; run(s, foot, [[0.06, DEEP], [0.06, SILL - 0.12]], GRANITE, false); run(s, foot, [[0.06, SILL - 0.12], [0.1, SILL - 0.08], [0.1, SILL], [0, SILL + 0.03]], SMOOTH, false)
   // The name of the square, white on blue, beside the door.
   s.box(-8.95, 3.2, 0, -8.35, 3.72, 0.03, SMOOTH, 'k')
   // Behind the middle of the gable the wall goes on.
