@@ -23,7 +23,7 @@ FRONT = V(0, 0, 1)
 
 def frond(c, x, y, z, a, long, wide, roll=0.32, lobes=5):
     """A leaf of acanthus that lies on the wall and rolls out of it at its tip: a, which way it grows, 0 upwards, against the clock."""
-    return fronds(c, (x, y, z), V(-np.sin(a), np.cos(a), 0), FRONT, long, wide, roll, 0.006, 0.026, lobes, 0.6)
+    return fronds(c, (x, y, z), V(-np.sin(a), np.cos(a), 0), FRONT, long, wide, roll, 0.006, max(0.026, 0.24 * wide), lobes, 0.6)
 
 
 def pearls(c, points, r, many):
@@ -278,7 +278,7 @@ def hornacina():
                 cheeks(c, r, (x, y, d + 0.02), (0, 0.05), 0.9, 0.0, i) if i == 4 else bloom(c, (x, y, d + 0.03), (0, 0, 1), 0.12, 1, i)
         for q in (-1, 1):
             pearls(c, [(x + 0.15 * q, 0.4, 0.2), (x + 0.24 * q, 2.8, 0.28)], 0.022, 44)
-            fronds(c, (x + 0.16 * q, 3.02, 0.24), (0, 1, 0), FRONT, 0.5, 0.15, 0.32, 0.006, 0.026, 5, 2.0)
+            fronds(c, (x + 0.16 * q, 3.02, 0.24), (0, 1, 0), FRONT, 0.5, 0.15, 0.2, 0.006, 0.034, 5, 2.0)
             with c.within(None, (x + 0.33 * q, 3.66, 0.3)):
                 curl(c, 0, 0, 0, 0.17, 1.5, 0.055, -q, np.pi / 2, 0.06)
         c.block((x, 3.4, 0.08), (0.32, 0.4, 0.17), 0.01).block((x, 3.92, 0.12), (0.46, 0.08, 0.26), 0.008).block((x, 4.12, 0.1), (0.4, 0.13, 0.2), 0.008)
@@ -294,7 +294,7 @@ def hornacina():
         for i in range(14):
             a = i / 14 * TURN
             o = (x + np.cos(a) * 0.45, y + np.sin(a) * 0.67)
-            bloom(c, (*o, 0.15), (np.cos(a), np.sin(a), 1.5), 0.095, i % 2, i) if i % 3 else frond(c, *o, 0.1, a - np.pi / 2, 0.28, 0.1)
+            bloom(c, (*o, 0.15), (np.cos(a), np.sin(a), 1.5), 0.095, i % 2, i) if i % 3 or abs(np.cos(a)) > 0.7 else frond(c, *o, 0.1, a - np.pi / 2, 0.28, 0.1)
         c.cut(lambda px, py, pz, x=x, y=y: oblong(px - x, py - y, 0.31, 0.53) * 0.9, (x - 0.33, y - 0.55, -0.12), (x + 0.33, y + 0.55, 0.6), 0.008)
         curl(c, x + 0.3 * s, 1.12, 0.12, 0.17, 1.4, 0.055, s, np.pi / 2, 0.06)
         curl(c, x + 0.28 * s, 2.66, 0.12, 0.16, 1.4, 0.055, -s, np.pi / 2, 0.06)
@@ -324,7 +324,7 @@ def atico():
         c.block((0.8 * s, 1.35, 0.08), (0.09, 0.62, 0.08), 0.01)
         pearls(c, [(0.8 * s, 0.82, 0.17), (0.8 * s, 1.9, 0.17)], 0.035, 12)
         curl(c, 1.12 * s, 0.72, 0.1, 0.2, 1.5, 0.06, s, np.pi / 2, 0.08)
-        for x, y, a, long in ((1.78, 0.26, -0.7, 0.66), (1.62, 0.3, -0.15, 0.62), (1.42, 0.3, 0.35, 0.5), (1.02, 1.3, -1.1, 0.34), (1.02, 1.78, -0.9, 0.34)):
+        for x, y, a, long in ((1.72, 0.26, -0.5, 0.56), (1.62, 0.3, -0.15, 0.62), (1.42, 0.3, 0.35, 0.5), (1.02, 1.3, -1.1, 0.34), (1.02, 1.78, -0.9, 0.34)):
             frond(c, x * s, y, 0.08, a * s, long, 0.17)
         # The broken gable: its two slopes over a fan.
         c.line([(0.98 * s, 2.06, 0.2), (0.24 * s, 2.58, 0.24)], 0.085, 0.01, 1).line([(0.98 * s, 1.95, 0.14), (0.24 * s, 2.46, 0.16)], 0.06, 0.01, 1)
@@ -407,7 +407,7 @@ def fernando():
 # Name: how it is shaped, how much larger than life, triangles close by, further off and far away.
 FIGURES = {
     "blazon": (blazon, 1.0, (11000, 3000, 520)), "dintel": (dintel, 1.0, (30000, 9000, 2000)), "jamba": (jamba, 1.0, (15000, 4200, 900)), "estipite": (estipite, 1.0, (16000, 4600, 900)),
-    "cortina": (cortina, 1.0, (10000, 2800, 520)), "hornacina": (hornacina, 1.0, (34000, 10000, 2400)), "atico": (atico, 1.0, (24000, 7000, 1500)), "fernando": (fernando, 1.0, (24000, 6500, 1100)),
+    "cortina": (cortina, 1.0, (10000, 2800, 520)), "hornacina": (hornacina, 1.0, (34000, 10000, 2800)), "atico": (atico, 1.0, (24000, 7000, 1500)), "fernando": (fernando, 1.0, (24000, 6500, 1100)),
 }
 
 if __name__ == "__main__":
