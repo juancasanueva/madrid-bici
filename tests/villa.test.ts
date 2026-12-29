@@ -11,6 +11,7 @@ import { ARCHWAY, CROSSING, LOGGIAS, TALLEST } from '../src/city/villa/cisneros'
 import { APEX, HORSE, SPLIT } from '../src/city/villa/lujanes'
 import { COLUMNS, NOBLE, PORTALS, WINDOWS } from '../src/city/villa/hall'
 import { Shape, STUFF } from '../src/city/shape'
+import { CONES, PLOT, POLES, STONES, TOP } from '../src/city/villa/square'
 import { pack, unpacked } from './files'
 import { field, ground, land } from './town'
 
@@ -150,4 +151,35 @@ describe('the house of Cisneros', () => {
     expect(ARCHWAY.r * 2).toBeGreaterThan(4); for (const x of [-687, -692, -697]) expect(field.wall(x, 343.8), `${x}`).toBeGreaterThan(1)
   })
   it('has a door between two columns with lanterns on both sides', () => { expect(thing.lamps.length).toBeGreaterThanOrEqual(3); for (const l of thing.lamps) expect(Math.max(...[CORNER, WING].map((r) => within(r, ...axes(CISNEROS, l.x, l.z))))).toBeGreaterThan(-2.4) })
+})
+
+describe('the middle of the square', () => {
+  const thing = villa.find((t) => t.name === 'Don Álvaro de Bazán')!, poles = villa.find((t) => t.name.startsWith('poles'))!; let s: Shape, green: Shape
+  const beyond = (q: Shape) => { for (let i = 0; i < q.corners; i++) { const d = within(BED, q.pos[i * 3], q.pos[i * 3 + 2]); if (d < -0.06) throw new Error(`${q.pos.slice(i * 3, i * 3 + 3)} lies outside the bed by ${-d}`) } }
+  beforeAll(() => { s = new Shape(); thing.build(s, pavement); green = new Shape(); thing.leafy!(green, pavement) })
+
+  it('has the admiral in bronze on his pedestal, facing the Calle Mayor', () => {
+    const [f] = thing.figures!(pavement); expect(f.name).toBe('bazan'); expect(f.y).toBeCloseTo(pavement(ADMIRAL.x, ADMIRAL.z) + TOP + 0.1, 3); expect(Math.cos(f.turn)).toBeLessThan(-0.95)
+    // The stone reaches up to his feet and down into the ground.
+    const own = Array.from({ length: s.corners }, (_, i) => i).filter((i) => Math.hypot(s.pos[i * 3] - ADMIRAL.x, s.pos[i * 3 + 2] - ADMIRAL.z) < 2.65).map((i) => s.pos[i * 3 + 1]); expect(own.reduce((m, y) => Math.max(m, y), -99)).toBeCloseTo(f.y - 0.1, 2); expect(own.reduce((m, y) => Math.min(m, y), 99)).toBeLessThan(pavement(ADMIRAL.x, ADMIRAL.z) - 0.4)
+  })
+  it('has hedges and flowers in its bed, and none beside it', () => {
+    expect(s.pos.every(Number.isFinite) && green.pos.every(Number.isFinite)).toBe(true); expect(s.corners).toBeLessThan(40_000); expect(green.corners).toBeGreaterThan(3000); expect(green.corners).toBeLessThan(40_000); beyond(s); beyond(green)
+    for (const p of CONES) expect(within(BED, ...at(PLOT, ...p))).toBeGreaterThan(0.4)
+    const red = Array.from({ length: green.corners }, (_, i) => green.tone.slice(i * 3, i * 3 + 3)).filter(([r, g]) => r > g * 4).length; expect(red).toBeGreaterThan(300)
+  })
+  it('lets nobody ride through the flowers, and everybody round them', () => {
+    const stopped = (x: number, z: number) => villa.some((t) => t.posts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.32)) || field.wall(x, z) < 0.32
+    BED.forEach((a, i) => { const b = BED[(i + 1) % 4]; for (let t = 0; t <= 1; t += 0.05) expect(stopped(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)).toBe(true) })
+    // From the Calle Mayor beside the poles into the square, round the bed, and out under the bridge.
+    const step = 0.4, seen = new Set<string>(), queue: Spot[] = [[-664, 284]], reached = (x: number, z: number) => [...seen].some((k) => { const [i, j] = k.split(' ').map(Number); return Math.hypot(i * step - x, j * step - z) < 1 })
+    while (queue.length) { const [x, z] = queue.pop()!, k = `${Math.round(x / step)} ${Math.round(z / step)}`; if (seen.has(k) || x < -712 || x > -648 || z < 280 || z > 352 || stopped(Math.round(x / step) * step, Math.round(z / step) * step)) continue; seen.add(k); for (const [a, b] of [[step, 0], [-step, 0], [0, step], [0, -step]]) queue.push([x + a, z + b]) }
+    for (const [x, z] of [[-682, 325], [-661, 325], [-671, 337], [-692, 343.8], [-700, 343.8]]) expect(reached(x, z), `${x}, ${z}`).toBe(true)
+    expect(reached(-671, 322)).toBe(false)
+  })
+  it('has poles and posts of stone beside the Calle Mayor, off the road, and visitors where they stand free', () => {
+    expect(POLES).toHaveLength(7); for (const [x, z] of [...POLES, ...STONES]) { expect(field.road(x, z), `${x}, ${z}`).toBeLessThan(-0.6); expect(field.wall(x, z), `${x}, ${z}`).toBeGreaterThan(0.5) }
+    const q = new Shape(); poles.build(q, pavement); expect(q.pos.every(Number.isFinite)).toBe(true)
+    for (const { x, z } of thing.tours!) { expect(field.wall(x, z), `${x}, ${z}`).toBeGreaterThan(2); expect(within(BED, x, z)).toBeLessThan(-1.5) }
+  })
 })

@@ -9,6 +9,7 @@ import { flames, LOW, lujanes, MIDDLE } from './lujanes'
 import { at, BODY, CISNEROS, CORNER, COURT, HALL, HOUSE, LEFT, LUJAN, RIGHT, TORRE, TOWER, WING, type Axes } from './places'
 import { ARM, BASE, carved } from './plan'
 import { spires } from './spires'
+import { admiral, baskets, poles } from './square'
 
 type Ground = (x: number, z: number) => number
 /** Nothing of the street stands in the walls of a house. */
@@ -27,4 +28,4 @@ const townHall: Thing = {
 const lamps = (list: { x: number; z: number; y: number }[], foot: number): Thing['lamps'] => list.map(({ x, z, y }) => ({ x, z, high: y - foot, power: 0.4, reach: 12, tone: [1, 0.8, 0.54] }))
 const old: Thing = { name: 'Torre de los Lujanes', holes: [], posts: [], room: [...walled(TORRE, TOWER), ...walled(TORRE, HOUSE), ...walled(LUJAN, LEFT), ...walled(LUJAN, RIGHT)], lamps: [...lamps(flames().slice(0, 2), MIDDLE), ...lamps(flames().slice(2), LOW)], ...bears(lujanes, () => 'weathered') }
 const palace: Thing = { name: 'Casa de Cisneros', holes: [], posts: [-1, 1].map((e): Pole => { const [x, z] = at(CISNEROS, WING[0][0] + 4.46 + e * 1.6, 0.6); return { x, z, r: 0.4 } }), room: [...walled(CISNEROS, CORNER), ...walled(CISNEROS, WING)], lamps: lamps(fires(), FOOT), ...bears(cisneros, () => 'weathered') }
-export const villa: Thing[] = [townHall, old, palace]
+export const villa: Thing[] = [{ ...townHall, leafy: baskets }, old, palace, admiral, poles]
