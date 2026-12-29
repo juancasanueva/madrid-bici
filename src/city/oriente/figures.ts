@@ -80,9 +80,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // What grows on the Palacio Longoria.
   'dama', 'stem', 'corona', 'friso', 'hojas', 'cresta', 'oculo', 'remate', 'dosel', 'flor', 'baranda',
   // On the church of the Salesas and in its forecourt.
-  'visitation', 'tables', 'posy', 'garland', 'capital', 'cherub', 'adoring', 'bouquet'] as const
+  'visitation', 'tables', 'posy', 'garland', 'capital', 'cherub', 'adoring', 'bouquet',
+  // About the doorway of the Hospicio, and over its windows.
+  'blazon', 'dintel', 'jamba', 'estipite', 'cortina', 'hornacina', 'atico', 'fernando'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -115,7 +117,9 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   orfeo: [20, 60, 500], fleece: [30, 85, 600],
   // On a house one passes ten metres away: nothing of it lower than four metres.
   dama: [20, 60, 320], stem: [15, 45, 220], corona: [18, 55, 300], friso: [17, 52, 260], hojas: [18, 55, 300], cresta: [24, 75, 500], oculo: [22, 65, 500], remate: [22, 65, 420], dosel: [24, 75, 450], flor: [13, 40, 160], baranda: [18, 55, 320],
-  visitation: [20, 60, 320], tables: [20, 60, 320], posy: [18, 55, 280], garland: [17, 50, 260], capital: [18, 50, 320], cherub: [15, 45, 220], adoring: [24, 75, 500], bouquet: [15, 45, 300] }
+  visitation: [20, 60, 320], tables: [20, 60, 320], posy: [18, 55, 280], garland: [17, 50, 260], capital: [18, 50, 320], cherub: [15, 45, 220], adoring: [24, 75, 500], bouquet: [15, 45, 300],
+  // On a front one passes twelve metres away: the doorway fills the view, the arms hang nine metres up.
+  blazon: [18, 52, 300], dintel: [26, 75, 500], jamba: [20, 60, 380], estipite: [20, 62, 420], cortina: [20, 60, 380], hornacina: [28, 80, 520], atico: [30, 85, 600], fernando: [26, 78, 460] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
