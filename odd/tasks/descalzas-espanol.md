@@ -21,7 +21,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T3 Descalzas: the other sides, the roofs, the bell gable, the body of the church, the cloister, the garden (S1, S3) · inline · `c6f4483`
 - [x] T4 Teatro: the front with its ground floor, windows, medallions, pilasters, names, gable, posters (S4, S5, S6, S7) · inline · `b1b2fe2`, `a67c5e4`
 - [x] T5 Teatro: the other sides and the roofs (S9) · inline · `a67c5e4`
-- [ ] T6 Light, pace, memory, README, sights, checks (S10) · inline
+- [x] T6 Light, pace, memory, README, sights, checks (S10) · inline · `5199e09`
 
 ## Log
 - L1 2026-12-29, the user: "yes" to "Shall I start on the Descalzas Reales and the Teatro Español?", asked after two pictures of how both look now and the lists quoted above.
@@ -33,3 +33,6 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - T4, T5 evidence: 10 checks on the shape. Found in pictures: granite too pale, the side of the terrace open, names too tight.
 - Roofs seen only from afar moved to `src/city/villa/far.ts`, used by both.
 - Full suite after T5: 1483 passed; `npx tsc --noEmit` clean.
+- T6 evidence: light worked out anew and checked; all passes of the card together 9.7 to 10.0 ms a picture at both places, before 9.7 to 10.0 (1920x1080, evening, in turn); phone version 419 MB of shapes, before 416, 1294 MB at the most; sights 42 to 44; full suite 1483 passed, `npx tsc --noEmit` clean; both looked at in the phone version.
+- Review: `gentle-ai review assess` from `d3491cb`: medium, not due (`under_budget`), 1338 lines.
+- Risk: none. Next: push and merge on the user's word.
