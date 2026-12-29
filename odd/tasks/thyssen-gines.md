@@ -17,10 +17,10 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 
 ## Tasks
 - [x] T1 Ground: masses of both houses, no shops in them, the garden and court of the museum, the courtyard of the church (S3, S4, S8) · inline
-- [ ] T2 San Ginés: the two front blocks, the courtyard with its gates and front, the chapel with its dome, the tower (S4, S5, S9) · inline
-- [ ] T3 San Ginés: the front on the Calle de Bordadores with its door, the south side, nave and roofs, the book stall (S4, S6, S7) · inline
-- [ ] T4 Thyssen: the sides on the Paseo del Prado and the Plaza de Cánovas, door, banners (S1, S2) · inline
-- [ ] T5 Thyssen: the garden side, the garden, the modern wing, the roofs (S3) · inline
+- [x] T2 San Ginés: the two front blocks, the courtyard with its gates and front, the chapel with its dome, the tower (S4, S5, S9) · inline · `803db15`
+- [x] T3 San Ginés: the front on the Calle de Bordadores with its door, the south side, nave and roofs, the book stall (S4, S6, S7) · inline · `803db15`
+- [x] T4 Thyssen: the sides on the Paseo del Prado and the Plaza de Cánovas, door, banners (S1, S2) · inline · `74f92eb`
+- [x] T5 Thyssen: the garden side, the garden, the modern wing, the roofs (S3) · inline · `74f92eb`
 - [ ] T6 Light, pace, memory, README, sights, checks (S9, S10) · inline
 
 ## Log
@@ -28,3 +28,9 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - Where, from the land register: the palace of the museum from 650.5, 279.6 (corner of the Plaza de Cánovas) to 667.1, 202.5 (78.9 m along the Paseo del Prado), 41.6 m on the plaza, 57.2 m on its garden; the church from the Calle del Arenal (-392.3, 81.9 to -356.1, 95.1) back to the Plazuela de San Ginés, 51 m; its tower 7 m square at about -395, 101.
 - T1 2026-12-29: `tests/thyssen.test.ts` and `tests/gines.test.ts` RED on the present city (5 of 10: shops about the garden, plots of ordinary houses, no lawn), GREEN after `marks.py` and `build.py` with `tools/city/thyssen.py` and `tools/city/gines.py`; houses 47 and 48, neither gets a shop.
 - Measured from photographs with cameras fitted to the land register: palace cornice 17.0 m, tower of San Ginés 34 m of brick, ball 51.9, cross 56.7.
+- T2, T3 2026-12-29: `src/city/gines` (blocks, tower, west, range, stall) and the figure `papal`; `tests/gines.test.ts` 15 of 15. The shape tests were written after the first pictures; they found two gaps in the hidden roofs (behind the porch, over the passage) and the ledge over the stall. The first pictures showed a house of the land register on the place of the stall (plot of its own): it is left out after the plots are counted, so no other house changes its looks. Field stones covered the great door inside its arch: fixed and pinned with a test.
+- T4, T5 2026-12-29: `src/city/thyssen` (fronts, garden, roofs); `tests/thyssen.test.ts` 16 of 16. The shape tests found a pot in the way of the gate. The white wing lay on two plots of the street behind: they are cut in `marks.py`, their rest stays.
+- One can ride through the open gate into the garden; the invented exhibitions on the banners are "LUZ DE OTOÑO", "EL COLOR AZUL" and "FORMAS PURAS".
+- S9 2026-12-29, not met as promised: from 45 m and more along the Calle del Arenal the houses of the city hide the tower (tried at u -45, -70, -130 and 75); it shows from before the church, from the passage corner and over the roofs.
+- T6 2026-12-29: light worked out anew and checked; 46 sights; whole suite 1515 of 1515, `tsc` clean; assessment `medium`, no review due (`under_budget`).
+
