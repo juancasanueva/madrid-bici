@@ -2,14 +2,16 @@
 import * as THREE from 'three/webgpu'
 import { small } from '../core/small'
 import type { Light } from '../look/lit'
-import { abs, attribute, cameraPosition, cross, deltaTime, dot, finding, float, Fn, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, saturate, sin, smoothstep, step, time, varying, vec2, vec3, type Node } from '../look/tsl'
+import { abs, attribute, cameraPosition, cross, deltaTime, dot, finding, float, Fn, max, min, mix, normalize, positionGeometry, positionPrevious, positionWorld, saturate, sin, smoothstep, step, time, varying, vec2, vec3, type Node } from '../look/tsl'
 
 /** Its upper corner at the pole, which way the wind blows it, and how long it is. */
 export interface Flag { x: number; y: number; z: number; way: [number, number]; long: number }
 /** Where it flies at u along its length and v up its height, 0 to 1, in metres from its upper corner: long waves that run outwards, short ones on them, and it sinks towards its end. */
-const flown = (u: Node, v: Node, t: Node, long: Node): Node => {
-  const run = u.mul(6.4).sub(t.mul(4.6)), side = sin(run.add(v.mul(0.9))).mul(0.135).mul(u).add(sin(run.mul(1.9).add(v.mul(2.2)).add(1)).mul(0.042).mul(u))
-  return vec3(u.mul(0.94).sub(u.mul(u).mul(0.03)), v.sub(1).mul(0.66).sub(u.mul(u).mul(0.13)).add(sin(run.mul(0.8).add(2)).mul(0.022).mul(u)), side).mul(long)
+const flown = (u: Node, v: Node, moment: Node, long: Node): Node => {
+  // The larger the cloth, the slower its waves; that of fifteen metres and more is too heavy for most winds and hangs half down in deep folds.
+  const t = moment.mul(min(float(4).div(long).sqrt(), 1)), heavy = smoothstep(5, 18, long)
+  const run = u.mul(6.4).sub(t.mul(4.6)), side = sin(run.add(v.mul(0.9))).mul(0.135).mul(u).add(sin(run.mul(1.9).add(v.mul(2.2)).add(1)).mul(0.042).mul(u)).mul(heavy.mul(0.35).add(1))
+  return vec3(u.mul(0.94).sub(u.mul(u).mul(0.03)).sub(heavy.mul(u).mul(0.1)), v.sub(1).mul(0.66).sub(u.mul(u).mul(0.13)).sub(heavy.mul(u.mul(0.2).add(u.mul(u).mul(0.12)))).add(sin(run.mul(0.8).add(2)).mul(0.022).mul(u)), side).mul(long)
 }
 
 const RED = vec3(0.5, 0.012, 0.018), GOLD = vec3(0.82, 0.46, 0.015)

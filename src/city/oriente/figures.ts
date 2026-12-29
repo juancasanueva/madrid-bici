@@ -1,4 +1,4 @@
-/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles, the Puerta de Alcalá, the fountain of Neptune, the Prado Museum, the Plaza de la Lealtad, the cathedral of the Almudena and the Congreso: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
+/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles, the Puerta de Alcalá, the fountain of Neptune, the Prado Museum, the Plaza de la Lealtad, the cathedral of the Almudena, the Congreso, the Plaza de Colón and the Plaza de la Villa: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
 import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../../core/herd'
 import { packed, type Pack } from '../../core/load'
@@ -40,6 +40,8 @@ export const OF = {
   verdigris: { tone: [0.13, 0.2, 0.155], rough: 0.66, metal: 0.3, grime: 0.9 },
   /** The granite on the front of San Francisco el Grande, and the American walnut of its doors. */
   granite: { tone: [0.37, 0.365, 0.35], rough: 0.82, metal: 0, grime: 0.4 },
+  /** The gothic column of Columbus: limestone gone grey and brown. */
+  gothic: { tone: [0.37, 0.33, 0.275], rough: 0.86, metal: 0, grime: 0.8 },
   walnut: { tone: [0.15, 0.072, 0.034], rough: 0.46, metal: 0, grime: 0.7 },
 } as const
 export type Stuff = keyof typeof OF
@@ -66,9 +68,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // At the northern steps of the Jardines de Sabatini.
   'groom_a', 'groom_b',
   // Of the Congreso and its square.
-  'leon_a', 'leon_b', 'cervantes_b', 'cortes'] as const
+  'leon_a', 'leon_b', 'cervantes_b', 'cortes',
+  // Of the monument to Columbus, and the admiral of the Plaza de la Villa.
+  'colon', 'herald', 'isabel', 'caravel', 'bazan'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -92,7 +96,9 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // Nine metres up, over a platform nobody rides on.
   patria: [26, 75, 550], virtud: [26, 75, 550], valor: [26, 75, 550], constancia: [26, 75, 550], laurels: [22, 60, 350], wreath: [20, 55, 320],
   // From five metres up to forty.
-  virgin: [42, 110, 900], angel: [26, 75, 700], peter: [22, 70, 700], paul: [22, 70, 700], scribe: [24, 70, 600], john: [24, 70, 600], james: [24, 70, 600], isidro: [30, 85, 800], teresa: [30, 85, 800], cabeza: [30, 85, 800] }
+  virgin: [42, 110, 900], angel: [26, 75, 700], peter: [22, 70, 700], paul: [22, 70, 700], scribe: [24, 70, 600], john: [24, 70, 600], james: [24, 70, 600], isidro: [30, 85, 800], teresa: [30, 85, 800], cabeza: [30, 85, 800],
+  // Behind water, up to eighteen metres; the admiral over his flowers.
+  colon: [30, 85, 900], herald: [22, 60, 500], isabel: [24, 65, 420], caravel: [24, 65, 420], bazan: [24, 75, 600] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
