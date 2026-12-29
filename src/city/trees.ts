@@ -73,6 +73,10 @@ export interface Spec {
   stems?: number
   /** Limbs that leave a trunk as tall as the tree all the way up and reach out level, their leaves in flat layers. */
   shelves?: boolean
+  /** So many leaves lie behind one another that every single twig is drawn only from near by. */
+  close?: boolean
+  /** Twigs and sprays grow smaller towards the top, that ends in a point. */
+  pointed?: boolean
   /** Leaves with undersides like rust, some turned over. */
   rusty?: boolean
 }
@@ -88,6 +92,10 @@ const PINE: Spec = { high: 12, clear: 5, wide: 6.6, lean: 1.9, trunk: 0.34, limb
 const CEDAR: Spec = { high: 16, clear: 2.2, wide: 6.4, lean: 0, trunk: 0.36, limbs: 13, branches: 2, twigs: 3, sprays: 10, card: 1.42, sheet: 3, belly: 0.2, shape: 'crown', bark: S.bark, evergreen: true, shelves: true }
 /** A great fir: a dark cone down to the ground, bough over bough. */
 const FIR: Spec = { high: 16.5, clear: 0.4, wide: 3.7, lean: 0, trunk: 0.3, limbs: 40, branches: 2, twigs: 2, sprays: 8, card: 1.3, sheet: 3, belly: 0.08, shape: 'crown', bark: S.bark, evergreen: true, shelves: true }
+/** A cedar a hundred years old: a dense dark cone on a tall bare foot, its boughs so many that hardly a gap is left. */
+const OLD: Spec = { high: 20, clear: 4, wide: 5.7, lean: 0, trunk: 0.46, limbs: 30, branches: 2, twigs: 3, sprays: 7, card: 1.4, sheet: 3, belly: 0.17, shape: 'crown', bark: S.bark, evergreen: true, shelves: true, pointed: true, close: true }
+/** A cypress a hundred years old: a dense dark column on a bare foot, drawn in at the top. */
+const COLUMN: Spec = { high: 16, clear: 2.6, wide: 1.5, lean: 0, trunk: 0.27, limbs: 22, branches: 3, twigs: 2, sprays: 7, card: 0.95, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true, close: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -96,6 +104,7 @@ export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
   { name: 'acacia', spec: ACACIA, seed: 41 }, { name: 'acacia', spec: thin(ACACIA), seed: 53 },
   { name: 'cypress', spec: CYPRESS, seed: 3 }, { name: 'oak', spec: OAK, seed: 61 },
   { name: 'magnolia', spec: MAGNOLIA, seed: 71 }, { name: 'pine', spec: PINE, seed: 83 }, { name: 'cedar', spec: CEDAR, seed: 97 }, { name: 'fir', spec: FIR, seed: 101 },
+  { name: 'column', spec: COLUMN, seed: 113 }, { name: 'old cedar', spec: OLD, seed: 127 },
 ]
 const KINDS = (name: string) => SPECIES.flatMap((s, i) => (s.name === name ? [i] : []))
 const PLANES = KINDS('plane'), ELMS = KINDS('elm'), ACACIAS = KINDS('acacia')
@@ -138,6 +147,8 @@ export function grow(seed: number, s: Spec) {
     return { stem, turn }
   })
 
+  /** How much smaller what grows at this height is. */
+  const less = (y: number) => (s.pointed ? Math.min(1, Math.max(0.3, ((s.high - y) / tall) * 1.9)) : 1)
   type Tip = { from: V; to: V; size: number }
   const twigs: Tip[] = [], boughs: Tip[] = []
   for (let b = 0; b < s.limbs; b++) {
@@ -163,7 +174,7 @@ export function grow(seed: number, s: Spec) {
         const u = 0.34 + (0.66 * (w + 0.9)) / s.twigs, foot = along(branch, u)
         const out = foot.clone().sub(middle(foot.y)).normalize()
         const go = goal.clone().sub(at).normalize().multiplyScalar(0.7).addScaledVector(out, 0.5).add(v(r.range(-0.8, 0.8), r.range(-0.35, 0.6) * (shelves ? 0.3 : 1), r.range(-0.8, 0.8))).normalize()
-        const span = s.card * r.range(0.9, 1.5), to = foot.clone().addScaledVector(go, span)
+        const span = s.card * r.range(0.9, 1.5) * less(foot.y), to = foot.clone().addScaledVector(go, span)
         const twig = curve(foot, to, v(0, -span * 0.08, 0), 3)
         forms[0].tube(twig, (q) => thick * 0.12 * (1 - 0.7 * q), 3, 0.75)
         twigs.push({ from: foot, to, size: span })
@@ -199,7 +210,7 @@ export function grow(seed: number, s: Spec) {
       const go = t.to.clone().sub(t.from).normalize(), out = at.clone().sub(middle(at.y)).normalize()
       const way = go.multiplyScalar(0.55).addScaledVector(out, 0.45).add(v(r.range(-0.85, 0.85), r.range(-0.75, 0.5) * (shelves ? 0.3 : 1), r.range(-0.85, 0.85))).normalize()
       // The larger the piece, the less it may differ from the next one.
-      spray(g, at, way, s.card * size * r.range(0.78, 1.2), column_(), 1 / size)
+      spray(g, at, way, s.card * size * r.range(0.78, 1.2) * less(at.y), column_(), 1 / size)
     }
   }
   dress(forms[0], twigs, s.sprays, 1, () => (r.next() < 0.5 ? 0 : 1))
@@ -229,15 +240,18 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   else if (sort === 7) kind = KINDS('oak')[0]
   else if (sort === 8) kind = KINDS('cedar')[0]
   else if (sort === 9) kind = KINDS('fir')[0]
+  else if (sort === 10) kind = KINDS('column')[0]
+  else if (sort === 11) kind = KINDS('old cedar')[0]
   else if (green && r.chance(0.16)) kind = KINDS('oak')[0]
   else if (room >= 4 && (sort === 0 || around.avenue ? r.chance(0.86) : green && r.chance(0.45))) kind = r.pick(PLANES)
   else kind = r.chance(0.6) ? r.pick(ELMS) : r.pick(ACACIAS)
   const { spec } = SPECIES[kind]
-  const size = Math.min(Math.max(high > 3 ? high / spec.high : r.range(0.84, 1.12), sort === 7 ? 0.3 : 0.72), 16.5 / spec.high) * (sort === 3 ? 0.62 : 1)
+  const size = Math.min(Math.max(high > 3 ? high / spec.high : r.range(0.84, 1.12), sort === 7 ? 0.3 : 0.72), (sort >= 10 ? 21 : 16.5) / spec.high) * (sort === 3 ? 0.62 : 1)
   // Away from the wall, out over the street; the model's long side is its own x.
   const e = 0.75, gx = around.wall(x + e, z) - around.wall(x - e, z), gz = around.wall(x, z + e) - around.wall(x, z - e)
   const turn = Math.hypot(gx, gz) > 0.3 && room < 9 ? Math.atan2(gz, gx) + r.range(-0.4, 0.4) : r.next() * Math.PI * 2
-  const wide = Math.min(1, Math.max((room + 0.5) / ((spec.wide - spec.lean) * size), 0.3))
+  // Nobody cuts a cedar back: its boughs lie over the roof beside it.
+  const wide = Math.min(1, Math.max((room + 0.5) / ((spec.wide - spec.lean) * size), sort === 11 ? 0.8 : 0.3))
   return { x, z, kind, turn, size, wide, chance }
 }
 
@@ -252,7 +266,7 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
   sheet.minFilter = THREE.LinearMipmapLinearFilter
 
   // A crown of several stems has three times the leaves of a plane and hides most of them: it is simplified sooner.
-  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: spec.stems ? [26, 62, 5000] : [38, 92, 5000], shadow: 1 }))
+  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: spec.stems ? [26, 62, 5000] : spec.close ? [20, 60, 5000] : [38, 92, 5000], shadow: 1 }))
 
   const avenue = new Set<string>()
   for (const s of city.town.streets) if (AVENUES.includes(city.town.names[s.n])) for (const [x, z] of s.c) avenue.add(`${Math.round(x / 40)},${Math.round(z / 40)}`)

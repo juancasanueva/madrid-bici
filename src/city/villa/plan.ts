@@ -72,11 +72,15 @@ export function noble(s: Shape, c: number, foot: number, { half = TALL.half as n
 /** A crowned shield in a wreath of leaves, on a slab of its own where it is a great one. */
 export function shield(s: Shape, u: number, v: number, w: number, size: number, great = false) {
   if (great) { s.box(u - 0.62 * size, v - 0.42, 0, u + 0.62 * size, v + 2.2 * size, w, SMOOTH, 'k'); carve(s, 'royal', u, v, w, size); return }
-  carve(s, 'escut', u, v, w, size); const o = w + 0.12 * size, n = small ? 6 : 10, y = v + 0.66 * size; s.lathe([[0.26, 0], [0.33, 0.02], [0.33, 0.13], [0.28, 0.15]].map(([r, q]) => [r * size, y + q * size] as const), n, SMOOTH, u, o, 0.75, [0.5, 1])
+  carve(s, 'escut', u, v, w, size); crowned(s, u, v, w, size)
+}
+/** The crown over such a shield, whose middle lies at v. */
+export function crowned(s: Shape, u: number, v: number, w: number, size: number, what = SMOOTH, ball = what) {
+  const o = w + 0.12 * size, n = small ? 6 : 10, y = v + 0.66 * size; s.lathe([[0.26, 0], [0.33, 0.02], [0.33, 0.13], [0.28, 0.15]].map(([r, q]) => [r * size, y + q * size] as const), n, what, u, o, 0.75, [0.5, 1])
   // Leaves stand on the rim of the crown, two bows meet under a ball.
-  for (let i = 0; i < 5; i++) { const a = Math.PI * (i / 4), c = Math.cos(a) * 0.35 * size, z = o + Math.sin(a) * 0.26 * size; s.tube([[u + c, y + 0.12 * size, z], [u + c * 1.12, y + 0.26 * size, z + 0.02], [u + c * 1.16, y + 0.4 * size, z]], [0.05 * size, 0.085 * size, 0.015], SMOOTH, 4) }
-  if (!small) { const bow = (e: number): P3[] => [[u + e * 0.34 * size, y + 0.14 * size, o + 0.04], [u + e * 0.3 * size, y + 0.4 * size, o + 0.1 * size], [u, y + 0.5 * size, o + 0.14 * size]]; s.tube([...bow(-1), ...bow(1).reverse().slice(1)], 0.035 * size, SMOOTH, 4) }
-  s.lathe([[0, 0.46], [0.07, 0.53], [0, 0.6]].map(([r, q]) => [r * size, y + q * size] as const), 6, SMOOTH, u, o + 0.1 * size)
+  for (let i = 0; i < 5; i++) { const a = Math.PI * (i / 4), c = Math.cos(a) * 0.35 * size, z = o + Math.sin(a) * 0.26 * size; s.tube([[u + c, y + 0.12 * size, z], [u + c * 1.12, y + 0.26 * size, z + 0.02], [u + c * 1.16, y + 0.4 * size, z]], [0.05 * size, 0.085 * size, 0.015], what, 4) }
+  if (!small) { const bow = (e: number): P3[] => [[u + e * 0.34 * size, y + 0.14 * size, o + 0.04], [u + e * 0.3 * size, y + 0.4 * size, o + 0.1 * size], [u, y + 0.5 * size, o + 0.14 * size]]; s.tube([...bow(-1), ...bow(1).reverse().slice(1)], 0.035 * size, what, 4) }
+  s.lathe([[0, 0.46], [0.07, 0.53], [0, 0.6]].map(([r, q]) => [r * size, y + q * size] as const), 6, ball, u, o + 0.1 * size)
 }
 
 /** A lantern on an arm of wrought iron that reaches out from the wall. */

@@ -62,16 +62,19 @@ function surface(light: Light, n: Node, other_?: Node) {
     })
     // Walls of the old churches: narrow bricks in thick mortar, and between their courses boxes of dark rubble, no two of one width, here and there one left out.
     // `rubble`: those of the great houses, where larger and paler stones fill almost all of it between single courses.
-    const field = is(STUFF.rubble), flint = max(is(STUFF.flint), field)
+    // `flints`: a field of such stones alone, as pale or grey as its paint says.
+    const bare = is(STUFF.flints), field = max(is(STUFF.rubble), bare), flint = max(is(STUFF.flint), field)
     If(flint.greaterThan(0.5), () => {
-      const near = smoothstep(0.06, 0.012, wide), at_ = flat_.add(noise(flat_.mul(2.3)).sub(0.5).mul(0.07)).toVar(), course = at_.y.div(0.92), row_ = down(course), high_ = fract(course), along = at_.x.div(mix(1.95, 2.7, field)).add(dice(vec2(row_, 3.3)).mul(0.9)), one_ = vec2(down(along), row_), odd = dice(one_.add(11.3))
-      const box = smoothstep(0.015, 0.045, float(0.5).sub(abs(fract(along).sub(0.5))).sub(mix(0.035, 0.12, dice(one_.add(4.1))).mul(mix(1, 0.3, field)))).mul(smoothstep(0.02, 0.06, high_)).mul(smoothstep(0.74, 0.7, high_.sub(field.mul(0.1)))).mul(step(odd, mix(0.88, 0.97, field))).toVar()
+      // On the ground they are pebbles, a third as large.
+      flat_.mulAssign(mix(1, 3, bare.mul(float(1).sub(upright))))
+      const near = smoothstep(mix(0.06, 0.1, bare), 0.012, wide), at_ = flat_.add(noise(flat_.mul(2.3)).sub(0.5).mul(0.07)).toVar(), course = at_.y.div(0.92), row_ = down(course), high_ = fract(course), along = at_.x.div(mix(1.95, 2.7, field)).add(dice(vec2(row_, 3.3)).mul(0.9)), one_ = vec2(down(along), row_), odd = dice(one_.add(11.3))
+      const box = smoothstep(0.015, 0.045, float(0.5).sub(abs(fract(along).sub(0.5))).sub(mix(0.035, 0.12, dice(one_.add(4.1))).mul(mix(1, 0.3, field)))).mul(smoothstep(0.02, 0.06, high_)).mul(smoothstep(0.74, 0.7, high_.sub(field.mul(0.1)))).mul(step(odd, mix(0.88, 0.97, field))).max(bare).toVar()
       const b = vec2(flat_.x.div(0.31).add(down(flat_.y.div(0.088)).mul(0.5)), flat_.y.div(0.088)), eb = abs(fract(b).sub(0.5)), bed = max(smoothstep(0.24, 0.33, eb.y), smoothstep(0.455, 0.48, eb.x)).mul(near).add(float(1).sub(near).mul(0.4))
       const bricks = mix(tone.mul(dice(down(b)).mul(near).mul(0.7).add(float(1).sub(near.mul(0.35)))), vec3(0.34, 0.27, 0.2), bed.mul(0.75))
       // Stones as they came out of the field: rounded, of all widths, bedded in mortar.
       const lies_ = flat_.add(vec2(noise(flat_.mul(4.3).add(9)), noise(flat_.mul(4.1).add(23))).sub(0.5).mul(0.11)), tall = mix(0.155, 0.215, field), layer = down(lies_.y.div(tall)), across_ = lies_.x.div(mix(0.17, 0.3, dice(vec2(layer, 5.1))).mul(mix(1, 1.3, field))).add(dice(vec2(layer, 8.7))), stone_ = vec2(down(across_), layer), hue = dice(stone_)
       const q_ = abs(vec2(fract(across_), fract(lies_.y.div(tall))).sub(0.5)), bulge = max(q_.sub(vec2(0.24, 0.12)), 0).length(), gap = smoothstep(0.2, 0.33, bulge).mul(near.mul(0.75).add(0.25))
-      const rubble = mix(mix(mix(vec3(0.12, 0.1, 0.088), vec3(0.19, 0.155, 0.115), field), mix(vec3(0.34, 0.27, 0.2), vec3(0.46, 0.375, 0.26), field), hue.mul(mix(hue, 1, field))).mul(noise(flat_.mul(19)).mul(0.45).add(0.78)).mul(mix(1.12, 0.7, smoothstep(0.05, 0.26, bulge).mul(near))), mix(vec3(0.33, 0.265, 0.195), vec3(0.41, 0.34, 0.245), field), gap)
+      const rubble = mix(mix(mix(vec3(0.12, 0.1, 0.088), vec3(0.19, 0.155, 0.115), field), mix(vec3(0.34, 0.27, 0.2), vec3(0.46, 0.375, 0.26), field), hue.mul(mix(hue, 1, field))).mul(noise(flat_.mul(19)).mul(0.45).add(0.78)).mul(mix(1.12, 0.7, smoothstep(0.05, 0.26, bulge).mul(near))), mix(vec3(0.33, 0.265, 0.195), vec3(0.41, 0.34, 0.245), field), gap).mul(mix(vec3(1), tone.mul(2.6), bare))
       tilt.assign(vec2(fract(across_), fract(lies_.y.div(tall))).sub(0.5).mul(smoothstep(0.02, 0.3, bulge)).mul(box).mul(near).mul(2.6))
       colour.assign(mix(bricks, rubble.mul(mix(vec3(1), grain.mul(noise(flat_.mul(47)).mul(0.5).add(0.78)), field)), box).mul(coarse.mul(0.3).add(0.85)).mul(mix(vec3(1), vec3(0.6, 0.55, 0.5), soot)))
     })

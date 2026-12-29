@@ -13,6 +13,7 @@ import { COLUMNS, NOBLE, PORTALS, WINDOWS } from '../src/city/villa/hall'
 import { Shape, STUFF } from '../src/city/shape'
 import { CONES, PLOT, POLES, STONES, TOP } from '../src/city/villa/square'
 import { pack, unpacked } from './files'
+import { measured, over, type Point } from './solid'
 import { field, ground, land } from './town'
 
 const floor = new Floor(ground(), land), SETT = 1, SLABS = 2, SOIL = 14
@@ -51,19 +52,6 @@ describe('the ground of the Plaza de la Villa', () => {
 })
 
 const pavement = (x: number, z: number) => land.at(x, z) + 0.13
-type Point = readonly [number, number, number]
-/** The corners of a thing in the axes of a house: across, over its base, out to the square. */
-const measured = (s: Shape, a: Axes, base: number): Point[] => Array.from({ length: s.corners }, (_, i) => { const [u, w] = axes(a, s.pos[i * 3], s.pos[i * 3 + 2]); return [u, s.pos[i * 3 + 1] - base, w] as const })
-/** The highest roof or wall over a place, or nothing. */
-function over(s: Shape, all: Point[], u: number, w: number) {
-  let top = -Infinity
-  for (let i = 0; i < s.idx.length; i += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => all[s.idx[i + k]]), d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-6) continue
-    const p = ((b[2] - c[2]) * (u - c[0]) + (c[0] - b[0]) * (w - c[2])) / d, q = ((c[2] - a[2]) * (u - c[0]) + (a[0] - c[0]) * (w - c[2])) / d; if (p < 0 || q < 0 || p + q > 1) continue
-    top = Math.max(top, p * a[1] + q * b[1] + (1 - p - q) * c[1])
-  }
-  return top
-}
 
 describe('the old town hall', () => {
   const hall = villa.find((t) => t.name === 'Casa de la Villa')!; let s: Shape, all: Point[]

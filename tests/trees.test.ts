@@ -32,7 +32,7 @@ describe('which tree stands where', () => {
   })
   it('plants cypresses where they are known, and no planes in tight streets', () => {
     expect(name(plant([5, 5, 2, 0], 1, open))).toBe('cypress')
-    for (const [kind, is] of [[5, 'magnolia'], [6, 'pine'], [7, 'oak'], [8, 'cedar'], [9, 'fir']] as const) expect(name(plant([5, 5, kind, 0], 1, open))).toBe(is)
+    for (const [kind, is] of [[5, 'magnolia'], [6, 'pine'], [7, 'oak'], [8, 'cedar'], [9, 'fir'], [10, 'column'], [11, 'old cedar']] as const) expect(name(plant([5, 5, kind, 0], 1, open))).toBe(is)
     for (let i = 0; i < 200; i++) expect(name(plant([2.2, i, 1, 0], i, beside))).not.toBe('plane')
   })
   it('gives avenues their planes and parks some evergreens', () => {
@@ -71,6 +71,27 @@ describe('a magnolia', () => {
     expect(low).toBeLessThan(1); expect(far).toBeGreaterThan(4); expect(far).toBeLessThan(6.6)
     expect(Math.max(...wood) - Math.min(...wood)).toBeGreaterThan(3)
   })
+})
+
+describe('an old cypress', () => {
+  const planted = plant([5, 5, 10, 17], 1, { ...open, tag: 4 }), { spec, seed } = SPECIES[planted.kind], forms = grow(seed, spec)
+  it('grows as high as it is known to be: a narrow column on a bare foot, dense all round', () => {
+    expect(spec.high * planted.size).toBeCloseTo(17, 0); const p = forms[0].attributes.position, own = forms[0].attributes.own, leaves = Array.from({ length: p.count }, (_, i) => i).filter((i) => own.getX(i) === 1), sides = new Set<string>(); let out = 0
+    for (const i of leaves) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]; expect(Math.hypot(x, z)).toBeLessThan(4.2); if (Math.hypot(x, z) > 3) out++; if (y > 3 && y < 13) sides.add(`${Math.floor(((Math.atan2(z, x) / Math.PI + 1) * 4) % 8)} ${Math.floor(y)}`) } expect(sides.size).toBeGreaterThan(75); expect(out / leaves.length).toBeLessThan(0.05)
+    expect(leaves.reduce((m, i) => Math.min(m, p.getY(i)), 99)).toBeGreaterThan(1.2)
+  })
+  it('costs no more than two of the others', () => { const sizes = forms.map((f) => f.index!.count / 3); expect(sizes[0]).toBeLessThan(16_000); expect(sizes[1]).toBeLessThan(sizes[0] * 0.5); expect(sizes[2]).toBeLessThan(sizes[1] * 0.4) })
+})
+
+describe('an old cedar', () => {
+  const planted = plant([5, 5, 11, 21], 1, { ...open, tag: 4 }), { spec, seed } = SPECIES[planted.kind], forms = grow(seed, spec)
+  it('is a dense cone twenty metres high on a foot one can walk under', () => {
+    expect(spec.high * planted.size).toBeCloseTo(21, 0); const p = forms[0].attributes.position, own = forms[0].attributes.own, leaves = Array.from({ length: p.count }, (_, i) => i).filter((i) => own.getX(i) === 1), far = (y0: number, y1: number) => leaves.filter((i) => p.getY(i) > y0 && p.getY(i) < y1).reduce((m, i) => Math.max(m, Math.hypot(p.getX(i), p.getZ(i))), 0), sides = new Set<string>()
+    expect(far(5, 9)).toBeGreaterThan(5); expect(far(12, 14)).toBeLessThan(far(5, 9) * 0.85); expect(far(18, 20)).toBeLessThan(3); expect(leaves.reduce((m, i) => Math.min(m, p.getY(i)), 99)).toBeGreaterThan(2.3)
+    for (const i of leaves) if (p.getY(i) > 5 && p.getY(i) < 15) sides.add(`${Math.floor(((Math.atan2(p.getZ(i), p.getX(i)) / Math.PI + 1) * 4) % 8)} ${Math.floor(p.getY(i))}`); expect(sides.size).toBeGreaterThan(75)
+  })
+  it('keeps its boughs beside a house: they lie over the roof', () => { const near = plant([0.4, 5, 11, 20], 1, beside), far = plant([0.4, 5, 1, 0], 1, beside); expect(near.wide).toBeGreaterThanOrEqual(0.8); expect(far.wide).toBeLessThan(0.8); expect(spec.high * near.size).toBeCloseTo(20, 0) })
+  it('costs no more than three of the others', () => { const sizes = forms.map((f) => f.index!.count / 3); expect(sizes[0]).toBeLessThan(24_000); expect(sizes[1]).toBeLessThan(sizes[0] * 0.5); expect(sizes[2]).toBeLessThan(sizes[1] * 0.4) })
 })
 
 describe('a cedar', () => {

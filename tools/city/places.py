@@ -47,6 +47,7 @@ SIGHTS = [
     ("Palacio Real", -902, -28, 60, "1764", "The largest royal palace in western Europe, with more than three thousand rooms."),
     ("Catedral de la Almudena", -1005, 188, 50, "1993", "Begun in 1883 and consecrated a hundred and ten years later."),
     ("Plaza de Oriente", -821, -33, 35, "1844", "Philip IV on a rearing horse, among kings carved for the roof of the palace."),
+    ("Real Monasterio de la Encarnación", -747, -196, 35, "1616", "Nuns still live behind it; they keep a phial of blood that is said to turn liquid every July."),
     ("Jardines de Sabatini", -978, -195, 45, "1933", "Clipped hedges where the royal stables used to stand."),
     ("Templo de Debod", -1262, -676, 60, "1972", "Two thousand years old: Egypt's thanks for help in saving Abu Simbel."),
     ("San Francisco el Grande", -985, 832, 50, "1784", "Its dome, thirty-three metres wide, is among the largest of any church."),
