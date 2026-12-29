@@ -73,6 +73,8 @@ export interface Spec {
   stems?: number
   /** Limbs that leave a trunk as tall as the tree all the way up and reach out level, their leaves in flat layers. */
   shelves?: boolean
+  /** So many leaves lie behind one another that every single twig is drawn only from near by. */
+  close?: boolean
   /** Twigs and sprays grow smaller towards the top, that ends in a point. */
   pointed?: boolean
   /** Leaves with undersides like rust, some turned over. */
@@ -91,9 +93,9 @@ const CEDAR: Spec = { high: 16, clear: 2.2, wide: 6.4, lean: 0, trunk: 0.36, lim
 /** A great fir: a dark cone down to the ground, bough over bough. */
 const FIR: Spec = { high: 16.5, clear: 0.4, wide: 3.7, lean: 0, trunk: 0.3, limbs: 40, branches: 2, twigs: 2, sprays: 8, card: 1.3, sheet: 3, belly: 0.08, shape: 'crown', bark: S.bark, evergreen: true, shelves: true }
 /** A cedar a hundred years old: a dense dark cone on a tall bare foot, its boughs so many that hardly a gap is left. */
-const OLD: Spec = { high: 20, clear: 4, wide: 5.7, lean: 0, trunk: 0.46, limbs: 30, branches: 2, twigs: 3, sprays: 9, card: 1.4, sheet: 3, belly: 0.17, shape: 'crown', bark: S.bark, evergreen: true, shelves: true, pointed: true }
+const OLD: Spec = { high: 20, clear: 4, wide: 5.7, lean: 0, trunk: 0.46, limbs: 30, branches: 2, twigs: 3, sprays: 7, card: 1.4, sheet: 3, belly: 0.17, shape: 'crown', bark: S.bark, evergreen: true, shelves: true, pointed: true, close: true }
 /** A cypress a hundred years old: a dense dark column on a bare foot, drawn in at the top. */
-const COLUMN: Spec = { high: 16, clear: 2.6, wide: 1.5, lean: 0, trunk: 0.27, limbs: 22, branches: 3, twigs: 2, sprays: 10, card: 0.95, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true }
+const COLUMN: Spec = { high: 16, clear: 2.6, wide: 1.5, lean: 0, trunk: 0.27, limbs: 22, branches: 3, twigs: 2, sprays: 7, card: 0.95, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true, close: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -264,7 +266,7 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
   sheet.minFilter = THREE.LinearMipmapLinearFilter
 
   // A crown of several stems has three times the leaves of a plane and hides most of them: it is simplified sooner.
-  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: spec.stems ? [26, 62, 5000] : [38, 92, 5000], shadow: 1 }))
+  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: spec.stems ? [26, 62, 5000] : spec.close ? [20, 60, 5000] : [38, 92, 5000], shadow: 1 }))
 
   const avenue = new Set<string>()
   for (const s of city.town.streets) if (AVENUES.includes(city.town.names[s.n])) for (const [x, z] of s.c) avenue.add(`${Math.round(x / 40)},${Math.round(z / 40)}`)
