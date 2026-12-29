@@ -45,6 +45,8 @@ SIGHTS = [
     ("Botín", -467, 431, 24, "1725", "In the record books as the oldest restaurant in the world."),
     ("Las Salesas Reales", 722, -634, 42, "1757", "Queen Barbara of Braganza built it with a convent to retire to; she and Ferdinand VI lie buried inside."),
     ("Museo de Historia de Madrid", 138, -844, 32, "1726", "A hospice for the poor, given the most lavish doorway in Madrid by Pedro de Ribera."),
+    ("Museo Thyssen-Bornemisza", 660, 245, 48, "1992", "One of the great private collections of painting, in a palace of brick and granite that took this shape in 1805."),
+    ("Iglesia de San Ginés", -371, 85, 34, "1645", "Quevedo was christened in this parish and Lope de Vega married in it; old books are sold along its wall."),
     ("Las Descalzas Reales", -315, -8, 34, "1559", "Joanna of Austria, a daughter of Charles V, founded this convent in the very house where she was born."),
     ("Teatro Español", 180, 366, 34, "1583", "Plays have been given on this spot since 1583, when it was an open courtyard."),
     ("Palacio Longoria", 498, -803, 35, "1904", "A banker's house of flowing stone, rare Art Nouveau in Madrid."),
