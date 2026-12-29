@@ -6,14 +6,16 @@ import type { Light } from '../look/lit'
 import { small } from '../core/small'
 import { noise } from '../look/noise'
 import { SUN } from '../light/bake'
-import { attribute, cameraPosition, cross, dot, exp, float, floor, fract, hash, length, max, min, mix, mrt, normalize, positionGeometry, positionWorld, sin, smoothstep, step, time, uv, varying, vec2, vec3, vec4 } from '../look/tsl'
+import { attribute, cameraPosition, cross, dot, exp, float, floor, fract, hash, length, max, min, mix, mrt, normalize, positionGeometry, positionWorld, sin, smoothstep, step, time, uv, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
 
 type Point = [number, number, number]
 /** From a to b, rising so many metres over the line between them; share: how much of the drops of a full jet it has; fine: in small drops, as they fall from a rim; wide: spread so many metres, square to its way. */
 export interface Jet { a: Point; b: Point; top: number; share?: number; fine?: boolean; wide?: number }
 /** Water that runs over a round lip in a thin sheet: from a radius and a height to where it comes down. */
 export interface Sheet { r: number; y: number; to: number; foot: number }
-export interface Fountain { x: number; z: number; jets: Jet[]; sheets?: Sheet[] }
+/** The same along a line on the ground: over a straight edge, or a bent one. */
+export interface Curtain { line: [number, number][]; y: number; foot: number }
+export interface Fountain { x: number; z: number; jets: Jet[]; sheets?: Sheet[]; curtains?: Curtain[] }
 
 /** How long a drop is in the air that rises so high. */
 export const flight = (top: number) => Math.sqrt((8 * top) / 9.81)
@@ -71,12 +73,18 @@ export class Jets {
     m.mrtNode = mrt({ velocity: vec4(0) })
     this.group.name = 'jets'
     // The sheets: threads that run down them, close together at the lip, torn apart where they arrive; in the evening the lamps under them shine through.
-    const film = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), flow = attribute('flow', 'vec3'), down = flow.y, run = down.mul(flow.z).sub(time)
+    const flow = attribute('flow', 'vec3'), down = flow.y, run = down.mul(flow.z).sub(time)
     const body = noise(vec2(flow.x.mul(1024), run.mul(2.1))).mul(0.5).add(noise(vec2(flow.x.mul(2816), run.mul(3.7).add(40))).mul(0.5)), torn = down.mul(0.17).add(0.36)
-    const lit = bake.skyColour.mul(0.55).add(bake.sunColour.mul(bake.sunlit(positionWorld, 0.5)).mul(SUN * 0.5)).add(vec3(0.5, 0.68, 0.92).mul(down.mul(1.1).add(0.35)).mul(evening))
-    film.colorNode = vec4(lit, smoothstep(torn, torn.add(0.34), body).mul(down.mul(-0.12).add(0.6)).add(0.06))
-    film.mrtNode = mrt({ velocity: vec4(0) })
-    for (const f of made) { const drops = this.mesh(f, m); if (f.sheets) drops.add(this.sheet(f, film)); this.group.add(drops) }
+    const lit = (tone: Node) => bake.skyColour.mul(0.55).add(bake.sunColour.mul(bake.sunlit(positionWorld, 0.5)).mul(SUN * 0.5)).add(tone.mul(down.mul(1.1).add(0.35)).mul(evening))
+    const film = (tone: Node) => {
+      const film = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
+      film.colorNode = vec4(lit(tone), smoothstep(torn, torn.add(0.34), body).mul(down.mul(-0.12).add(0.6)).add(0.06))
+      film.mrtNode = mrt({ velocity: vec4(0) })
+      return film
+    }
+    // Over a long edge the lamps are blue.
+    const white = film(vec3(0.5, 0.68, 0.92)), blue = film(vec3(0.03, 0.42, 1.15))
+    for (const f of made) { const drops = this.mesh(f, m); if (f.sheets || f.curtains) drops.add(this.sheet(f, f.curtains ? blue : white)); this.group.add(drops) }
   }
 
   private mesh({ jets }: Fountain, material: THREE.Material) {
@@ -106,12 +114,18 @@ export class Jets {
     return mesh
   }
 
-  private sheet({ x, z, sheets = [] }: Fountain, material: THREE.Material) {
+  private sheet({ x, z, sheets = [], curtains = [] }: Fountain, material: THREE.Material) {
     const at: number[] = [], flow: number[] = [], idx: number[] = [], n = small ? 64 : 128, rows = 6
     for (const { r, y, to, foot } of sheets) {
       const first = at.length / 3, lasts = Math.sqrt((2 * (y - foot)) / 9.81)
       for (let i = 0; i <= n; i++) for (let k = 0; k <= rows; k++) { const a = (i / n) * Math.PI * 2, t = k / rows, q = r + (to - r) * t; at.push(x + Math.cos(a) * q, y - (y - foot) * t * t, z + Math.sin(a) * q); flow.push(i / n, t, lasts) }
       for (let i = 0; i < n; i++) for (let k = 0; k < rows; k++) { const a = first + i * (rows + 1) + k, b = a + rows + 1; idx.push(a, b, b + 1, a, b + 1, a + 1) }
+    }
+    for (const { line, y, foot } of curtains) {
+      const first = at.length / 3, lasts = Math.sqrt((2 * (y - foot)) / 9.81); let along = 0
+      // As many threads to the metre as run over a round lip two metres wide.
+      line.forEach(([a, b], i) => { if (i) along += Math.hypot(a - line[i - 1][0], b - line[i - 1][1]); for (let k = 0; k <= rows; k++) { const t = k / rows; at.push(a, y - (y - foot) * t * t, b); flow.push(along / 12, t, lasts) } })
+      for (let i = 0; i + 1 < line.length; i++) for (let k = 0; k < rows; k++) { const a = first + i * (rows + 1) + k, b = a + rows + 1; idx.push(a, b, b + 1, a, b + 1, a + 1) }
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('flow', new THREE.Float32BufferAttribute(flow, 3)).setIndex(idx)
