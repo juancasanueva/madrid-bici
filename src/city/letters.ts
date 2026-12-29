@@ -28,6 +28,7 @@ const CAPITALS: Record<string, [number, [Spot[], number][]]> = {
   V: [0.82, [[[[0.12, 1], [0.44, 0]], B], [[[0.43, 0], [0.72, 1]], T], [[[0, 0.97], [0.28, 0.97]], T], [[[0.58, 0.97], [0.84, 0.97]], T]]],
   X: [0.84, [[[[0.12, 1], [0.7, 0]], B], [[[0.12, 0], [0.68, 1]], T], [[[0, 0.03], [0.26, 0.03]], T], [[[0, 0.97], [0.28, 0.97]], T], [[[0.54, 0.03], [0.86, 0.03]], T], [[[0.54, 0.97], [0.82, 0.97]], T]]],
   T: [0.72, [[[[0.36, 0], [0.36, 1]], B], [[[0.02, 0.76], [0.02, 0.97], [0.7, 0.97], [0.7, 0.76]], T], [[[0.2, 0.03], [0.52, 0.03]], T]]],
+  Z: [0.7, [[[[0.6, 0.97], [0.08, 0.03]], B], [[[0.03, 0.78], [0.03, 0.97], [0.66, 0.97]], T], [[[0.02, 0.03], [0.67, 0.03], [0.67, 0.24]], T]]],
 }
 /** Sets a text about c, its foot at v on a wall at w, so high; gap: between two letters, in parts of their height; what: of what they are made. Their sides are seen on small screens too: aslant they are half of what one reads. Gives back how wide it is. */
 export function lettered(s: Shape, text: string, c: number, v: number, w: number, high: number, out = 0.09, gap = 0.17, what = BLACK) {
