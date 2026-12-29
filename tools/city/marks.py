@@ -9,8 +9,10 @@ from shapely.ops import unary_union
 
 import armeria
 import bolsa
+import colon
 import cortes
 import francisco
+import villa
 from area import RAW
 from build import Map
 
@@ -113,7 +115,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13, "almudena": .13, "miguel": 10.3, "congreso": 5.1, "bolsa": 2.2, "francisco": -5.1}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13, "almudena": .13, "miguel": 10.3, "congreso": 5.1, "bolsa": 2.2, "francisco": -5.1, "colon": 15.9, "torres": 14.1, "villa": 5.6, "lujanes": 5.6, "lujan": 4.9, "cisneros": 4.3}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
@@ -202,10 +204,17 @@ MASSES["congreso"] = [("opera", 12.6, cortes.plot(cortes.BODY).buffer(-.5, join_
 # The Bolsa (src/city/bolsa) and San Francisco el Grande (src/city/francisco).
 MASSES["bolsa"] = [("opera", high, shape) for high, shape in bolsa.masses()]
 MASSES["francisco"] = [("opera", high, shape) for high, shape in francisco.masses()]
+# The small house in the gardens of Colón, over the hall below the ground that the records take for a house as wide as the gardens, and the twin towers across the square (src/city/colon). The old houses on the Plaza de la Villa (src/city/villa): what is built of them is cut out of their plots, the rest stays.
+MASSES["colon"] = [("opera", high, shape) for high, shape in colon.masses()]
+MASSES["torres"] = [("opera", high, shape) for high, shape in colon.towers()]
+for name, blocks in villa.masses().items():
+    MASSES[name] = [("opera", high, shape) for high, shape in blocks]
+    plan = villa.drawn()[name]
+    out.append(dict(name=f"plot_{name}", x=round(plan.centroid.x, 2), z=round(plan.centroid.y, 2), ring=[[round(a, 2), round(b, 2)] for a, b in plan.exterior.coords], cut=True, solid=False))
 for house, parts in MASSES.items():
     for part, high, shape in parts:
-        # Nave, towers and dome bring roofs of their own, and so do the market, the Congreso, the Bolsa and San Francisco; only the wings lie flat.
-        bare = {"bare": True} if house in ("miguel", "congreso", "bolsa", "francisco") or house == "almudena" and high != 16.6 else {}
+        # Nave, towers and dome bring roofs of their own, and so do the market, the Congreso, the Bolsa, San Francisco and the houses of Colón and the Plaza de la Villa; only the wings lie flat.
+        bare = {"bare": True} if house in ("miguel", "congreso", "bolsa", "francisco", "colon", "torres", *villa.drawn()) or house == "almudena" and high != 16.6 else {}
         out.append(dict(house=house, part=part, high=high, **bare, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))
 (RAW.parent / "landmarks.json").write_text(json.dumps(out))
 for way in (16322055, 192107181, 1353629692, 254145873, 4291319):
