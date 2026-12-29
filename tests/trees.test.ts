@@ -90,13 +90,13 @@ describe('an old cedar', () => {
     expect(far(5, 9)).toBeGreaterThan(5); expect(far(12, 14)).toBeLessThan(far(5, 9) * 0.85); expect(far(18, 20)).toBeLessThan(3); expect(leaves.reduce((m, i) => Math.min(m, p.getY(i)), 99)).toBeGreaterThan(2.3)
     for (const i of leaves) if (p.getY(i) > 5 && p.getY(i) < 15) sides.add(`${Math.floor(((Math.atan2(p.getZ(i), p.getX(i)) / Math.PI + 1) * 4) % 8)} ${Math.floor(p.getY(i))}`); expect(sides.size).toBeGreaterThan(75)
   })
+  it('keeps its boughs beside a house: they lie over the roof', () => { const near = plant([0.4, 5, 11, 20], 1, beside), far = plant([0.4, 5, 1, 0], 1, beside); expect(near.wide).toBeGreaterThanOrEqual(0.8); expect(far.wide).toBeLessThan(0.8); expect(spec.high * near.size).toBeCloseTo(20, 0) })
   it('costs no more than three of the others', () => { const sizes = forms.map((f) => f.index!.count / 3); expect(sizes[0]).toBeLessThan(24_000); expect(sizes[1]).toBeLessThan(sizes[0] * 0.5); expect(sizes[2]).toBeLessThan(sizes[1] * 0.4) })
 })
 
 describe('a cedar', () => {
   const planted = plant([5, 5, 8, 15], 1, { ...open, tag: 4 }), { spec, seed } = SPECIES[planted.kind], forms = grow(seed, spec)
   it('grows where it is known, as high as it is known to be', () => { expect(name(planted)).toBe('cedar'); expect(spec.high * planted.size).toBeCloseTo(15, 0) })
-  it('keeps its boughs beside a house: they lie over the roof', () => { const near = plant([0.4, 5, 8, 20], 1, beside), far = plant([0.4, 5, 1, 0], 1, beside); expect(near.wide).toBeGreaterThanOrEqual(0.8); expect(far.wide).toBeLessThan(0.8); expect(spec.high * near.size).toBeCloseTo(20, 0) })
   it('is widest low down and ends in a point', () => {
     const p = forms[0].attributes.position, own = forms[0].attributes.own, far = (a: number, b: number) => { let most = 0; for (let i = 0; i < p.count; i++) if (own.getX(i) === 1 && p.getY(i) > a * spec.high && p.getY(i) < b * spec.high) most = Math.max(most, Math.hypot(p.getX(i), p.getZ(i))); return most }
     expect(far(0.2, 0.4)).toBeGreaterThan(5); expect(far(0.6, 0.7)).toBeLessThan(far(0.2, 0.4) * 0.8); expect(far(0.93, 1.05)).toBeLessThan(4.2)

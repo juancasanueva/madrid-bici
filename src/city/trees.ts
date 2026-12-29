@@ -246,12 +246,12 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   else if (room >= 4 && (sort === 0 || around.avenue ? r.chance(0.86) : green && r.chance(0.45))) kind = r.pick(PLANES)
   else kind = r.chance(0.6) ? r.pick(ELMS) : r.pick(ACACIAS)
   const { spec } = SPECIES[kind]
-  const size = Math.min(Math.max(high > 3 ? high / spec.high : r.range(0.84, 1.12), sort === 7 ? 0.3 : 0.72), (sort === 8 || sort >= 10 ? 21 : 16.5) / spec.high) * (sort === 3 ? 0.62 : 1)
+  const size = Math.min(Math.max(high > 3 ? high / spec.high : r.range(0.84, 1.12), sort === 7 ? 0.3 : 0.72), (sort >= 10 ? 21 : 16.5) / spec.high) * (sort === 3 ? 0.62 : 1)
   // Away from the wall, out over the street; the model's long side is its own x.
   const e = 0.75, gx = around.wall(x + e, z) - around.wall(x - e, z), gz = around.wall(x, z + e) - around.wall(x, z - e)
   const turn = Math.hypot(gx, gz) > 0.3 && room < 9 ? Math.atan2(gz, gx) + r.range(-0.4, 0.4) : r.next() * Math.PI * 2
   // Nobody cuts a cedar back: its boughs lie over the roof beside it.
-  const wide = Math.min(1, Math.max((room + 0.5) / ((spec.wide - spec.lean) * size), sort === 8 || sort === 11 ? 0.8 : 0.3))
+  const wide = Math.min(1, Math.max((room + 0.5) / ((spec.wide - spec.lean) * size), sort === 11 ? 0.8 : 0.3))
   return { x, z, kind, turn, size, wide, chance }
 }
 
