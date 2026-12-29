@@ -10,9 +10,9 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - Assumptions: the side of San Isidro on the Calle de la Colegiata with the small octagon of its chapel is part of the church and is built too; the old school beside it on the Calle de Toledo stays a house of the city, but pale, without shops, and with its carved door; of the monastery what is seen from the square and from its two streets is built, the gardens behind stay as they are.
 
 ## Tasks
-- [ ] T1 Ground: the masses of both churches, no shops in them, the forecourt with its steps, the lawns, paths and walls of the square (S1, S2, S4) · inline
-- [ ] T2 San Isidro: the front with its columns, doors, niche and rail, the two towers (S1) · inline
-- [ ] T3 San Isidro: nave, transept, great dome, the chapel's octagon, the side on the Calle de la Colegiata, the door of the school (S1) · inline
+- [x] T1 Ground: the masses of both churches, no shops in them, the forecourt with its steps, the lawns, paths and walls of the square (S1, S2, S4) · inline · fbc3fd7, RED 5 failed before the rebuild, then 10 of 10
+- [x] T2 San Isidro: the front with its columns, doors, niche and rail, the two towers (S1) · inline
+- [x] T3 San Isidro: nave, transept, great dome, the chapel's octagon, the side on the Calle de la Colegiata, the door of the school (S1) · inline
 - [ ] T4 Encarnación: the church front over three arches, the forecourt with its railing (S2) · inline
 - [ ] T5 Encarnación: the wings of brick and flint, the octagon and the belfry over them (S2) · inline
 - [ ] T6 Encarnación: the square with Lope de Vega, trees, lamps and low railings (S2) · inline
@@ -20,3 +20,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 
 ## Log
 - L1 2026-12-29, the user's "yes" to: "**Colegiata de San Isidro**, on the Calle de Toledo. The game lists it as a sight, "the city's cathedral until La Almudena was finished". When you ride there, you find a block of flats with a lottery shop. [...] **Monasterio de la Encarnación**, a few steps from the Plaza de Oriente. It's a grey concrete house with a guitar shop, behind bare lawns. So I'd build these two next: - **San Isidro:** the great granite front with its giant columns, its two towers and the dome behind. - **La Encarnación:** the plain granite front over its three arches, the quiet forecourt behind its railing, and the little garden with the statue of Lope de Vega. As before, I'd work from photos of the real places and keep it light enough for your iPhone. [...] Shall I start on San Isidro and the Encarnación?"
+- L2 (2026-12-29) T2 and T3 built: front, towers, nave, arms, dome, chapel, side street and the school's door; compared with the photographs from the same places. The two saints of the niche, the relief of the Annunciation and Lope de Vega are new figures (`tools/figures/lope.py`). Tests for what is built were written after it was seen in pictures, no RED claimed for them; they found four flaws (joints of the columns, roofs with a gap, two bounds of the tests themselves).
