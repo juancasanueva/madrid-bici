@@ -16,13 +16,20 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - Assumptions: both places become sights; the other sides of both houses are built plainly, their courtyards after the land register.
 
 ## Tasks
-- [ ] T1 Ground: masses of both houses, no shops in them, the kitchen garden (S3, S9) · inline
-- [ ] T2 Descalzas: the long front with its two doorways, the front of the church, the right wing (S1, S2, S3) · inline
-- [ ] T3 Descalzas: the other sides, the roofs, the bell gable, the body of the church, the cloister, the garden (S1, S3) · inline
-- [ ] T4 Teatro: the front with its ground floor, windows, medallions, pilasters, names, gable, posters (S4, S5, S6, S7) · inline
-- [ ] T5 Teatro: the other sides and the roofs (S9) · inline
+- [x] T1 Ground: masses of both houses, no shops in them, the kitchen garden (S3, S9) · inline · `ae370a2`
+- [x] T2 Descalzas: the long front with its two doorways, the front of the church, the right wing (S1, S2, S3) · inline · `c6f4483`
+- [x] T3 Descalzas: the other sides, the roofs, the bell gable, the body of the church, the cloister, the garden (S1, S3) · inline · `c6f4483`
+- [x] T4 Teatro: the front with its ground floor, windows, medallions, pilasters, names, gable, posters (S4, S5, S6, S7) · inline · `b1b2fe2`, `a67c5e4`
+- [x] T5 Teatro: the other sides and the roofs (S9) · inline · `a67c5e4`
 - [ ] T6 Light, pace, memory, README, sights, checks (S10) · inline
 
 ## Log
 - L1 2026-12-29, the user: "yes" to "Shall I start on the Descalzas Reales and the Teatro Español?", asked after two pictures of how both look now and the lists quoted above.
 - Where: the convent's front from -345.23, -31.01 to -283.51, -5.1 (66.9 m, looks to the south-west), its plot x -345..-267, z -129..-5, garden to the east of it; the pavement at 8.0 to 8.3. The theatre's front from 192.74, 332.61 to 196.99, 377.83 (45.4 m, looks west over the Plaza de Santa Ana), its plot x 193..245, z 331..385; the pavement at 14.2 to 14.35.
+- Measures: the convent's in `src/city/descalzas/places.ts` and at the head of `front.ts` and `church.ts`; the theatre's in `src/city/espanol/places.ts`, `plan.ts` and `front.ts`; read from the land register, the picture from the air and photographs on Wikimedia Commons, by camera fits (front of the theatre within 3.7 px).
+- T1 evidence: RED on the old city, 4 of 10 ground checks failed (houses with shops, no garden, no cypresses); GREEN after three builds. The first build showed the island and the plaza swallowed by the rounding of the streets: `asphalt()` in `tools/city/descalzas.py`.
+- T1, later: shops looked into the kitchen garden. RED: 10 of them in the new check; GREEN with `enclosed` in `src/city/layout.ts`, the way the garden of the Palacio Longoria does it.
+- T2, T3 evidence: 15 checks; found by them: roofs that left a skewed plot, a gap in the roof on the lane. Found in pictures: the brick of the gable looked backwards, the arms too small, an eagle over the old doorway, cypresses like street trees.
+- T4, T5 evidence: 10 checks on the shape. Found in pictures: granite too pale, the side of the terrace open, names too tight.
+- Roofs seen only from afar moved to `src/city/villa/far.ts`, used by both.
+- Full suite after T5: 1483 passed; `npx tsc --noEmit` clean.

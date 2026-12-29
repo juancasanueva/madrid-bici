@@ -1,4 +1,4 @@
-/** The Monasterio de las Descalzas Reales, a palace of the emperor's treasurer turned into a convent by his daughter Juana from 1559 on: how high its parts go, what it is made of, the small pieces its walls share. Corners are those of the land register, measures were read from photographs; heights count over the sill of the church. */
+/** The Monasterio de las Descalzas Reales, the palace of a treasurer of Charles V, where the emperor's daughter Juana was born and which she turned into a convent from 1559 on: how high its parts go, what it is made of, the small pieces its walls share. Corners are those of the land register, measures were read from photographs; heights count over the sill of the church. */
 import { small } from '../../core/small'
 import { Carver } from '../cibeles/masonry'
 import { quad } from '../cortes/plan'

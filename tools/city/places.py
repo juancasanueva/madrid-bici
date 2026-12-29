@@ -45,6 +45,8 @@ SIGHTS = [
     ("Botín", -467, 431, 24, "1725", "In the record books as the oldest restaurant in the world."),
     ("Las Salesas Reales", 722, -634, 42, "1757", "Queen Barbara of Braganza built it with a convent to retire to; she and Ferdinand VI lie buried inside."),
     ("Museo de Historia de Madrid", 138, -844, 32, "1726", "A hospice for the poor, given the most lavish doorway in Madrid by Pedro de Ribera."),
+    ("Las Descalzas Reales", -315, -8, 34, "1559", "Joanna of Austria, a daughter of Charles V, founded this convent in the very house where she was born."),
+    ("Teatro Español", 180, 366, 34, "1583", "Plays have been given on this spot since 1583, when it was an open courtyard."),
     ("Palacio Longoria", 498, -803, 35, "1904", "A banker's house of flowing stone, rare Art Nouveau in Madrid."),
     ("Palacio de Santa Cruz", -309, 354, 34, "1643", "Built as the prison of the court; now ministers for foreign affairs work between its slate spires."),
     ("Palacio Real", -902, -28, 60, "1764", "The largest royal palace in western Europe, with more than three thousand rooms."),

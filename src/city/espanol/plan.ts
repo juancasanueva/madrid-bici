@@ -1,4 +1,4 @@
-/** The Teatro Español, on the spot of the Corral de la Pacheca where plays have been given since 1583; its front is of 1849, the wing beside it repeats it. How high its parts go, what it is made of, and what the two share: a bay with its tall window and a poet over it, the doors, the posts of the order. Metres over the pavement at the doors, read from photographs. */
+/** The Teatro Español, on the spot of the Corral del Príncipe where plays have been given since 1583; as it is now it was made between 1887 and 1894 by Román Guerrero, the wing beside the front repeats it. How high its parts go, what it is made of, and what the two share: a bay with its tall window and a poet over it, the doors, the posts of the order. Metres over the pavement at the doors, read from photographs. */
 import { small } from '../../core/small'
 import { Carver, dragged, low } from '../cibeles/masonry'
 import { quad } from '../cortes/plan'
