@@ -12,6 +12,7 @@ import { LIT, slope } from '../src/city/isidro/side'
 import { Shape, STUFF } from '../src/city/shape'
 import { axes } from '../src/city/villa/places'
 import { pack, unpacked } from './files'
+import { highest, measured, near, over, type Point } from './solid'
 import { field, ground, land } from './town'
 
 const floor = new Floor(ground(), land)
@@ -47,24 +48,11 @@ describe('the ground about San Isidro', () => {
 })
 
 const pavement = (x: number, z: number) => land.at(x, z) + 0.13
-type Point = readonly [number, number, number]
-/** The highest roof or wall over a place, or nothing. */
-function over(s: Shape, all: Point[], u: number, w: number) {
-  let top = -Infinity
-  for (let i = 0; i < s.idx.length; i += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => all[s.idx[i + k]]), d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-6) continue
-    const p = ((b[2] - c[2]) * (u - c[0]) + (c[0] - b[0]) * (w - c[2])) / d, q = ((c[2] - a[2]) * (u - c[0]) + (a[0] - c[0]) * (w - c[2])) / d; if (p < 0 || q < 0 || p + q > 1) continue
-    top = Math.max(top, p * a[1] + q * b[1] + (1 - p - q) * c[1])
-  }
-  return top
-}
-const near = (all: Point[], u: number, w: number, r: number) => all.filter((p) => Math.hypot(p[0] - u, p[2] - w) < r)
-const highest = (list: Point[]) => list.reduce((m, p) => Math.max(m, p[1]), -Infinity)
 
 describe('San Isidro', () => {
   const church = isidro.find((t) => t.name === 'Colegiata de San Isidro')!; let s: Shape, all: Point[], own: Point[]
   // The door of the school stands outside the plot of the church.
-  beforeAll(() => { s = new Shape(); church.build(s, pavement); all = Array.from({ length: s.corners }, (_, i) => { const [u, w] = axes(ISIDRO, s.pos[i * 3], s.pos[i * 3 + 2]); return [u, s.pos[i * 3 + 1] - BASE, w] as const }); own = all.filter(([u]) => u < 20) })
+  beforeAll(() => { s = new Shape(); church.build(s, pavement); all = measured(s, ISIDRO, BASE); own = all.filter(([u]) => u < 20) })
 
   it('stands on its plot, as high as the vane on its dome, in no more than it needs', () => {
     expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true); expect(s.corners).toBeGreaterThan(40_000); expect(s.corners).toBeLessThan(260_000)

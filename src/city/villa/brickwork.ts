@@ -40,6 +40,21 @@ export function tiled(s: Shape, a: P3, b: P3, c: P3, d: P3) {
     for (let j = 0; j + 1 < form.length; j++) { const [t0, t1] = [(i + form[j][0]) * w, (i + form[j + 1][0]) * w], [r0, r1] = [reach(t0), reach(t1)]; if (r0 + r1 < 0.01) continue; s.flat([at(t0, 0, form[j][1]), at(t1, 0, form[j + 1][1]), at(t1, r1, form[j + 1][1]), at(t0, r0, form[j][1])], what) }
   }
 }
+/** Tiles between two lines that are not alike long: every row runs from the eaves a–b up to its place on d–c. */
+export function fanned(s: Shape, a: P3, b: P3, c: P3, d: P3) {
+  const mix = (p: P3, q: P3, t: number): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t], n = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / (small ? 0.6 : 0.29)), form: Spot[] = small ? [[0, 0], [0.4, 0.09], [0.8, 0]] : [[0, 0], [0.14, 0.055], [0.38, 0.085], [0.62, 0.055], [0.76, 0]]
+  for (let i = 0; i < n; i++) {
+    const k = own(i, a[0]), aged = own(i * 3, a[2]), tone = CLAY.tone.map((x, j) => x * (0.72 + k * 0.5) * (1 - aged * aged * 0.42) + [0.14, 0.125, 0.09][j] * aged * aged * 0.42) as [number, number, number], row = [...form, [1, 0]].map(([t, h]): [P3, P3] => { const q = (i + t) / n, up = (p: P3): P3 => [p[0], p[1] + h, p[2]]; return [up(mix(a, b, q)), up(mix(d, c, q))] })
+    for (let j = 0; j + 1 < row.length; j++) s.flat([row[j][0], row[j + 1][0], row[j + 1][1], row[j][1]], { tone, feel: CLAY.feel })
+  }
+}
+/** A roof of tiles with two slopes over a long house, its ridge along u or along w; how far it stands out at the eaves and at both ends. */
+export function ridged(s: Shape, [u0, w0, u1, w1]: readonly [number, number, number, number], eaves: number, ridge: number, way: 'u' | 'w', over = 0.4, ends = [0.2, 0.2]) {
+  const across = way === 'w', mid = across ? (u0 + u1) / 2 : (w0 + w1) / 2, half = (across ? u1 - u0 : w1 - w0) / 2, from = (across ? w0 : u0) - ends[0], to = (across ? w1 : u1) + ends[1], foot = eaves - (over * (ridge - eaves)) / half
+  const p = (side: number, y: number, k: number): P3 => (across ? [mid + side, y, k] : [k, y, mid + side]), h = half + over
+  for (const e of [-1, 1]) { const flip = across ? e > 0 : e < 0, [a, b] = flip ? [to, from] : [from, to]; tiled(s, p(e * h, foot, a), p(e * h, foot, b), p(0, ridge, b), p(0, ridge, a)) }
+  s.bar(p(0, ridge + 0.06, from), p(0, ridge + 0.06, to), 0.26, 0.16, CLAY)
+}
 /** An outline whose every side is moved in by a measure of its own. */
 export function shrunk(line: Spot[], by: number[]): Spot[] {
   const n = line.length, side = (i: number) => { const a = line[(i + n) % n], b = line[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), o: Spot = [(a[1] - b[1]) / l, (b[0] - a[0]) / l], d = by[(i + n) % n]; return { p: [a[0] - o[0] * d, a[1] - o[1] * d] as Spot, w: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] as Spot } }

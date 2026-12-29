@@ -6,19 +6,14 @@ import { run } from '../espana/mould'
 import { framed, plain } from '../oriente/opera/plan'
 import type { P3, Paint, Shape } from '../shape'
 import type { Spot } from '../thing'
-import { CLAY, light, tiled } from '../villa/brickwork'
+import { light, ridged, tiled } from '../villa/brickwork'
 import { ARMED, CHOIRED, CORNICE, DARK, fine, GRANITE, LOW, NAVED, on, PALE, RIM, SMOOTH, wall, WHITE } from './plan'
 import { ARMS, CHAPELS, CHOIR, FRONT, NAVE } from './places'
 import { HALF } from './front'
 
 type Room = readonly [number, number, number, number]
-/** A roof of tiles with two slopes over a long house, its ridge along u or along w; how far it stands out at the eaves and at both ends. */
-export function gabled(s: Shape, [u0, w0, u1, w1]: Room, eaves: number, ridge: number, way: 'u' | 'w', over = 0.4, ends = [0.2, 0.2]) {
-  on(s, 0, 0); const across = way === 'w', mid = across ? (u0 + u1) / 2 : (w0 + w1) / 2, half = (across ? u1 - u0 : w1 - w0) / 2, from = (across ? w0 : u0) - ends[0], to = (across ? w1 : u1) + ends[1], foot = eaves - (over * (ridge - eaves)) / half
-  const p = (side: number, y: number, k: number): P3 => (across ? [mid + side, y, k] : [k, y, mid + side]), h = half + over
-  for (const e of [-1, 1]) { const flip = across ? e > 0 : e < 0, [a, b] = flip ? [to, from] : [from, to]; tiled(s, p(e * h, foot, a), p(e * h, foot, b), p(0, ridge, b), p(0, ridge, a)) }
-  s.bar(p(0, ridge + 0.06, from), p(0, ridge + 0.06, to), 0.26, 0.16, CLAY)
-}
+/** A roof of tiles with two slopes over a long part of the church. */
+const gabled = (s: Shape, room: Room, eaves: number, ridge: number, way: 'u' | 'w', over = 0.4, ends = [0.2, 0.2]) => { on(s, 0, 0); ridged(s, room, eaves, ridge, way, over, ends) }
 /** A wall with its cornice under the eaves. */
 function plastered(s: Shape, a: Spot, b: Spot, v0: number, v1: number, what: Paint, holes: number[][] = [], seed = 1) {
   const l = wall(s, a, b); plain(s, 0, l, v0, v1, holes, what); for (const [i, h] of holes.entries()) light(s, h, own(seed, i), { deep: 0.35, cols: 2, stone: RIM })

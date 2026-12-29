@@ -4,8 +4,8 @@ import { Carver } from '../cibeles/masonry'
 import { lit } from '../mayor/arcades'
 import type { Figure } from '../oriente/figures'
 import { paint, type Shape } from '../shape'
-import type { Spot } from '../thing'
-import { at, ISIDRO } from './places'
+import { cut, inside, octagon } from '../stand'
+import { ISIDRO } from './places'
 
 /** The pavement of the Calle de Toledo, which all heights are counted from: on the Calle de la Colegiata the ground climbs three metres over it. */
 export const BASE = 4.1
@@ -21,18 +21,9 @@ export const DOMED = { square: 25.1, drum: 32.2, attic: 35.7, foot: 43.9, sill: 
 export const HOUSED = { low: 6.3, high: 10.1, wing: 9.7 }
 export const EIGHTS = { cornice: [13.9, 14.6], second: [16.9, 17.5], cone: 21.7, ball: 23.4, cross: 24.8 } as const
 
-/** From here on is built in the axes of the church, turned by so much to its right side. */
-export const on = (s: Shape, u: number, w: number, turn = 0, y = BASE) => { const [x, z] = at(u, w); return s.stand(x, y, z, ISIDRO.turn - turn) }
-/** The wall from one corner to the next, left to right as one sees it from outside: what follows is built on it. Gives back how long it is. */
-export function wall(s: Shape, a: Spot, b: Spot, y = BASE) { const [x, z] = at(...a); s.stand(x, y, z, ISIDRO.turn + Math.atan2(b[1] - a[1], b[0] - a[0])); return Math.hypot(b[0] - a[0], b[1] - a[1]) }
-/** All four sides of a square of walls, one after the other: the front, the right side, the back, the left one. */
-export const sides = (s: Shape, [u, w]: Spot, half: number, side: (k: number) => void) => { for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2; on(s, u + Math.sin(a) * half, w + Math.cos(a) * half, a); side(k) } }
-/** Eight sides about a middle, each as wide as told and so far out; the first looks to the front. */
-export const eight = (s: Shape, [u, w]: Spot, far: number, side: (k: number) => void, from = 0) => { for (let k = 0; k < 8; k++) { const a = from + (k * Math.PI) / 4; on(s, u + Math.sin(a) * far, w + Math.cos(a) * far, a); side(k) } }
-/** The corners of eight equal sides, so far out from the middle to a side. */
-export const octagon = (far: number, from = 0): Spot[] => { const r = far / Math.cos(Math.PI / 8); return Array.from({ length: 8 }, (_, k): Spot => { const a = from + ((k - 0.5) * Math.PI) / 4; return [Math.sin(a) * r, Math.cos(a) * r] }) }
-/** A square with its corners cut off. */
-export const cut = (half: number, by: number): Spot[] => [[-half + by, half], [half - by, half], [half, half - by], [half, -half + by], [half - by, -half], [-half + by, -half], [-half, -half + by], [-half, half - by]]
+/** Walls and places in the axes of the church, see stand.ts. */
+export const { on, wall, sides, eight } = inside(ISIDRO, BASE)
+export { cut, octagon }
 
 /** Grey granite, in blocks and in one piece, and in the shade; the plaster of the towers, of the drum, and the ochre one of the house; brown wood, iron, slate and lead. */
 export const GRANITE = lit(paint([0.285, 0.276, 0.262], 'blocks', { rough: 0.85 })), SMOOTH = lit(paint([0.315, 0.306, 0.291], 'stone', { rough: 0.82 })), SHADED = lit(paint([0.23, 0.222, 0.208], 'stone', { rough: 0.88, shade: 0.35 }))

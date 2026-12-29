@@ -7,7 +7,7 @@ import { lid, run, slab } from '../espana/mould'
 import { framed, plain, reveal } from '../oriente/opera/plan'
 import type { P3, Shape } from '../shape'
 import type { Spot } from '../thing'
-import { CLAY, light, PIPE, studded } from '../villa/brickwork'
+import { fanned, light, PIPE, studded } from '../villa/brickwork'
 import { arm } from '../villa/plan'
 import { COPPER, DARK, EDGE, eight, EIGHTS, GRANITE, HOUSED, IRON, LEAD, LOW, MORTAR, OAK, OCHRE, octagon, on, PALE, RIB, SHADED, SLATE, SMOOTH, wall, WOOD, WORN, ZINC } from './plan'
 import { CHAPEL, CHAPELS, EIGHT, LOW_END, SIDE } from './places'
@@ -74,14 +74,6 @@ function high(s: Shape) {
   pipe(s, 25.35, top); pipe(s, 41.25, top); for (const { t, v } of LIT) arm(s, T(t), v, 0)
   // Its western end looks over the low house.
   const a = spot(LOW_END, -out), b: Spot = [CHAPELS[0][0], spot(LOW_END)[1]], l = wall(s, a, b); s.flat([[0, 3, 0], [l, 3, 0], [l, top + 1.5, 0], [0, top, 0]], OCHRE)
-}
-/** Tiles between two lines that are not alike long: every row runs from the eaves a–b up to its place on d–c. */
-function fanned(s: Shape, a: P3, b: P3, c: P3, d: P3) {
-  const mix = (p: P3, q: P3, t: number): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t], n = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / (small ? 0.6 : 0.29)), form: Spot[] = small ? [[0, 0], [0.4, 0.09], [0.8, 0]] : [[0, 0], [0.14, 0.055], [0.38, 0.085], [0.62, 0.055], [0.76, 0]]
-  for (let i = 0; i < n; i++) {
-    const k = own(i, a[0]), aged = own(i * 3, a[2]), tone = CLAY.tone.map((x, j) => x * (0.72 + k * 0.5) * (1 - aged * aged * 0.42) + [0.14, 0.125, 0.09][j] * aged * aged * 0.42) as [number, number, number], row = [...form, [1, 0]].map(([t, h]): [P3, P3] => { const q = (i + t) / n, up = (p: P3): P3 => [p[0], p[1] + h, p[2]]; return [up(mix(a, b, q)), up(mix(d, c, q))] })
-    for (let j = 0; j + 1 < row.length; j++) s.flat([row[j][0], row[j + 1][0], row[j + 1][1], row[j][1]], { tone, feel: CLAY.feel })
-  }
 }
 /** Old tiles over all three parts, up to the walls of the church behind them. */
 function roofs(s: Shape) {
