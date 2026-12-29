@@ -44,6 +44,7 @@ SIGHTS = [
     ("Plaza de la Villa", -671, 316, 28, "1696", "The city was governed from here for three hundred years; in the old tower, they say, a king of France was held prisoner."),
     ("Botín", -467, 431, 24, "1725", "In the record books as the oldest restaurant in the world."),
     ("Palacio Longoria", 498, -803, 35, "1904", "A banker's house of flowing stone, rare Art Nouveau in Madrid."),
+    ("Palacio de Santa Cruz", -309, 354, 34, "1643", "Built as the prison of the court; now ministers for foreign affairs work between its slate spires."),
     ("Palacio Real", -902, -28, 60, "1764", "The largest royal palace in western Europe, with more than three thousand rooms."),
     ("Catedral de la Almudena", -1005, 188, 50, "1993", "Begun in 1883 and consecrated a hundred and ten years later."),
     ("Plaza de Oriente", -821, -33, 35, "1844", "Philip IV on a rearing horse, among kings carved for the roof of the palace."),
