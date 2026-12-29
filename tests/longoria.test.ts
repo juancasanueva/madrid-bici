@@ -1,12 +1,22 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { BLOCK, WALL, wallTable } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
+import { Floor } from '../src/city/floor'
+import { longoria } from '../src/city/longoria'
+import { AXES, block, COLUMNS, MIDDLE, PAIR, SOUTH } from '../src/city/longoria/fronts'
 import { at, BACK, CORNER, DEEP, LEFT, RAILING, RIGHT, ROUND, WING } from '../src/city/longoria/places'
+import { BASE, CROWN, FLOOR } from '../src/city/longoria/plan'
+import { FIELDS, OUT, WINDOWS } from '../src/city/longoria/tower'
+import type { Figure } from '../src/city/oriente/figures'
+import { Shape } from '../src/city/shape'
+import type { Spot } from '../src/city/thing'
 import { axes } from '../src/city/villa/places'
 import { pack, unpacked } from './files'
-import { field } from './town'
-import type { Spot } from '../src/city/thing'
+import { highest, measured, near, over, type Point } from './solid'
+import { field, ground, land } from './town'
+
+const floor = new Floor(ground(), land), tag = (x: number, z: number) => { floor.at(x, z); return floor.tag }
 
 /** Its whole plot, the round tower without its bow. */
 const PLOT: Spot[] = [...RIGHT, ...BACK, ...[...LEFT].reverse()]
@@ -31,5 +41,53 @@ describe('the ground of the Palacio Longoria', () => {
       const b = walls[o + WALL.block] * BLOCK.width; many++; high = Math.max(high, blocks[b + BLOCK.high]); expect(blocks[b + BLOCK.flags] >> 3, `${u}, ${w}`).toBeGreaterThanOrEqual(64); if (r < ROUND && w > 0) { bow++; expect(r).toBeLessThan(ROUND - 0.4) }
     }
     expect(many).toBeGreaterThan(12); expect(bow).toBeGreaterThan(6); expect(high).toBeGreaterThan(13)
+  })
+})
+
+type Box = [u0: number, u1: number, v0: number, v1: number, w0: number, w1: number]
+/** The faces that have their middle in a box, by the axes of the tower. */
+const inBox = (s: Shape, all: Point[], [u0, u1, v0, v1, w0, w1]: Box) => { let n = 0; for (let i = 0; i < s.idx.length; i += 3) { const p = [0, 1, 2].map((k) => all[s.idx[i + k]]), c = [0, 1, 2].map((k) => (p[0][k] + p[1][k] + p[2][k]) / 3); if (c[0] > u0 && c[0] < u1 && c[1] > v0 && c[1] < v1 && c[2] > w0 && c[2] < w1) n++ } return n }
+/** A front from its left end to its right: a place so far along it and so far out. */
+const along = ([a, b]: [Spot, Spot]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), t: Spot = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return { long: l, to: (d: number, out: number): Spot => [a[0] + t[0] * d - t[1] * out, a[1] + t[1] * d + t[0] * out], from: ([u, w]: Spot): Spot => [(u - a[0]) * t[0] + (w - a[1]) * t[1], -(u - a[0]) * t[1] + (w - a[1]) * t[0]] } }
+const FRONTS: { name: string; line: [Spot, Spot]; middle: number; end: [Spot, Spot] }[] = [{ name: 'Calle de Fernando VI', line: [RIGHT[0], RIGHT[1]], middle: AXES[MIDDLE], end: [RIGHT[2], RIGHT[3]] }, { name: 'Calle de Pelayo', line: [LEFT[1], LEFT[0]], middle: Math.hypot(LEFT[1][0] - LEFT[0][0], LEFT[1][1] - LEFT[0][1]) - AXES[MIDDLE], end: [LEFT[3], LEFT[2]] }]
+
+/** How far before the railing a place lies: out in the street above nought. */
+const before = (u: number, w: number) => Math.max(...[[RAILING[0], RAILING[1]], [RAILING[1], RAILING[2]]].map((l) => along(l as [Spot, Spot]).from([u, w])[1]))
+
+describe('the Palacio Longoria', () => {
+  const house = longoria.find((t) => t.name === 'Palacio Longoria')!, pavement = (x: number, z: number) => floor.at(x, z); let s: Shape, all: Point[], list: Figure[]
+  const plan = (f: Figure): Spot => axes(CORNER, f.x, f.z)
+  beforeAll(() => { s = new Shape(); house.build(s, pavement); all = measured(s, CORNER, BASE); list = house.figures!(pavement) })
+
+  it('stands on its plot, as high as the crown on its tower, in no more than it needs', () => {
+    expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true); expect(s.corners).toBeGreaterThan(40_000); expect(s.corners).toBeLessThan(260_000)
+    expect(highest(near(all, 0, 0, ROUND + 1))).toBeCloseTo(CROWN[1], 0); const crest = list.filter((f) => f.name === 'cresta'); expect(crest).toHaveLength(8); for (const f of crest) { expect(Math.hypot(...plan(f))).toBeCloseTo(4.95, 2); expect(f.y - BASE).toBeCloseTo(CROWN[1], 1) }
+for (const [u, v, w] of all) if (within(PLOT, u, w) < -1.6 && Math.hypot(u, w) > ROUND + 1.6) throw new Error(`${u}, ${v}, ${w} stands off its plot`)
+  })
+  it('goes into the ground all along both streets, though one of them climbs', () => {
+    for (const { line, end } of FRONTS) for (const pair of [line, end]) { const f = along(pair); for (let d = 0.3; d < f.long; d += 0.9) { const [u, w] = f.to(d, 0), y = pavement(...at(...f.to(d, 0.5))) - BASE, foot = all.filter((p) => { const [a, b] = f.from([p[0], p[2]]); return Math.abs(b) < 0.03 && Math.abs(a - d) < 3 }).reduce((m, p) => Math.min(m, p[1]), 99); expect(foot, `${u}, ${w}`).toBeLessThan(y - 0.2) } }
+  })
+  it('has a round tower on the corner: three doors, a window over each, a pair of small ones above, a balcony all about it', () => {
+    for (const a of WINDOWS) {
+      const place = (r: number): Spot => [Math.sin(a) * r, Math.cos(a) * r], wall = (v: number) => near(all, ...place(ROUND), 0.3).some((p) => Math.abs(p[1] - v) < 0.2 && Math.abs(Math.hypot(p[0], p[2]) - ROUND) < 0.01)
+      for (const v of [1.5, 7, 12.2]) expect(wall(v), `${a}, ${v}`).toBe(false); for (const v of [1.5, 7, 12.2]) expect(near(all, ...place(ROUND - 0.5), 1.3).some((p) => Math.abs(p[1] - v) < 2.7), `${a}, ${v} behind`).toBe(true)
+      const [u, w] = place(ROUND + OUT - 0.3); expect(over(s, all, u, w)).toBeCloseTo(FLOOR[1], 1)
+    }
+    const women = list.filter((f) => f.name === 'dama' && Math.hypot(...plan(f)) < ROUND + 0.2); expect(women).toHaveLength(FIELDS.length); for (const f of women) { const [u, w] = plan(f); expect(Math.min(...FIELDS.map((a) => Math.abs(Math.atan2(u, w) - a)))).toBeLessThan(0.01); expect(Math.min(...WINDOWS.map((a) => Math.abs(Math.atan2(u, w) - a)))).toBeGreaterThan(0.4) }
+  })
+  it('has five windows and as many round ones in the roof along each street, a hood on two columns over the balcony in the middle', () => {
+    for (const { name, line, middle, end } of FRONTS) {
+      const f = along(line), here = list.filter((g) => { const [d, o] = f.from(plan(g)); return d > 0 && d < f.long && Math.abs(o) < 1.2 }), of = (n: string) => here.filter((g) => g.name === n)
+      expect(of('oculo'), name).toHaveLength(5); expect(of('corona'), name).toHaveLength(4); expect(of('dosel'), name).toHaveLength(1); expect(f.from(plan(of('dosel')[0]))[0]).toBeCloseTo(middle, 2)
+      for (const e of [-1, 1]) { const [u, w] = f.to(middle + e * COLUMNS.u, COLUMNS.w), shaft = near(all, u, w, 0.3); expect(highest(shaft)).toBeGreaterThan(COLUMNS.to - 0.1); expect(shaft.some((p) => Math.abs(p[1] - COLUMNS.from) < 0.05)).toBe(true) }
+      for (const x of [-4, 0, 4]) expect(near(all, ...f.to(middle + x, 0.35), 0.8).some((p) => Math.abs(p[1] - FLOOR[1]) < 0.03), `${name}, ${x}`).toBe(true)
+      const g = along(end); expect(list.filter((k) => { const [d, o] = g.from(plan(k)); return k.name === 'remate' && d > 0 && d < g.long && Math.abs(o) < 0.4 })).toHaveLength(4); for (const x of PAIR) expect(inBox(s, all, [g.to(g.long / 2 + x, 0)[0] - 0.3, g.to(g.long / 2 + x, 0)[0] + 0.3, 6, 8, g.to(g.long / 2 + x, 0)[1] - 0.12, g.to(g.long / 2 + x, 0)[1] + 0.3])).toBe(0)
+    }
+  })
+it('stays behind its railing as far up as one walks', () => { for (const [u, v, w] of all) { const y = pavement(...at(u, w)) - BASE; if (v < y + 2.4 && v > y + 0.1 && before(u, w) > -0.5) throw new Error(`${u}, ${v}, ${w} stands in the street`) } })
+  it('is lit from its balconies, its carvings with it', () => { expect(list.length).toBeGreaterThan(90); expect(list.length).toBeLessThan(260); expect(list.every((f) => f.of === 'honeyed' && f.lit)).toBe(true); expect(house.lamps.length).toBeGreaterThanOrEqual(5) })
+
+  it('is as rich on the side to the garage: four tall windows over a long balcony', () => {
+    const [a, , , d] = block(-1), f = along([d, a]); expect(f.long).toBeGreaterThan(14); for (const u of SOUTH) { const [x, z] = f.to(u + 0.45, 0); expect(inBox(s, all, [x - 0.2, x + 0.2, 6, 8, z - 0.1, z + 0.2])).toBe(0); expect(over(s, all, ...f.to(u, 1.0))).toBeLessThan(CROWN[1] + 1.6); expect(near(all, ...f.to(u, 0.6), 1.2).some((p) => Math.abs(p[1] - FLOOR[1]) < 0.03)).toBe(true) }
   })
 })

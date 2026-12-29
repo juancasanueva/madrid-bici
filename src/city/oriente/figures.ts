@@ -1,4 +1,4 @@
-/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles, the Puerta de Alcalá, the fountain of Neptune, the Prado Museum, the Plaza de la Lealtad, the cathedral of the Almudena, the Congreso, the Plaza de Colón, the Plaza de la Villa and the Palacio de Santa Cruz: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
+/** Statues of marble, stone and bronze, of the Plaza de Oriente, the Plaza de España, the Plaza de Cibeles, the Puerta de Alcalá, the fountain of Neptune, the Prado Museum, the Plaza de la Lealtad, the cathedral of the Almudena, the Congreso, the Plaza de Colón, the Plaza de la Villa, the Palacio de Santa Cruz and the Palacio Longoria: shaped by tools/figures from formulas, drawn finely close by and coarsely from afar. */
 import * as THREE from 'three/webgpu'
 import { Herd, reader, type Kind, type View } from '../../core/herd'
 import { packed, type Pack } from '../../core/load'
@@ -16,6 +16,8 @@ export const OF = {
   /** The limestone of Colmenar, that has stood in the rain for centuries. */
   weathered: { tone: [0.63, 0.6, 0.53], rough: 0.8, metal: 0, grime: 0.9 },
   sandy: { tone: [0.6, 0.5, 0.36], rough: 0.66, metal: 0, grime: 0.75 },
+  /** Of the Palacio Longoria. */
+  honeyed: { tone: [0.82, 0.69, 0.495], rough: 0.8, metal: 0, grime: 0.6 },
   /** Of the monument to a corporal in the garden to the north. */
   sandstone: { tone: [0.6, 0.515, 0.375], rough: 0.88, metal: 0, grime: 0.95 },
   /** The rock under the goddess of the Plaza de Cibeles, and her lions, whom the water has turned the colour of honey. */
@@ -74,9 +76,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // Of San Isidro and of the Encarnación, and the poet in the garden before it.
   'saints', 'annuncia', 'lope',
   // Of the Palacio de Santa Cruz and the fountain before it.
-  'orfeo', 'fleece'] as const
+  'orfeo', 'fleece',
+  // What grows on the Palacio Longoria.
+  'dama', 'stem', 'corona', 'friso', 'hojas', 'cresta', 'oculo', 'remate', 'dosel', 'flor', 'baranda'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -106,7 +110,9 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // Ten metres up and eight; the poet on a pedestal half as high.
   saints: [28, 80, 600], annuncia: [22, 65, 500], lope: [24, 75, 600],
   // Four metres over the square; thirteen up and more.
-  orfeo: [20, 60, 500], fleece: [30, 85, 600] }
+  orfeo: [20, 60, 500], fleece: [30, 85, 600],
+  // On a house one passes ten metres away: nothing of it lower than four metres.
+  dama: [20, 60, 320], stem: [15, 45, 220], corona: [18, 55, 300], friso: [17, 52, 260], hojas: [18, 55, 300], cresta: [24, 75, 500], oculo: [22, 65, 500], remate: [22, 65, 420], dosel: [24, 75, 450], flor: [13, 40, 160], baranda: [18, 55, 320] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
