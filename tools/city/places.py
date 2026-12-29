@@ -43,6 +43,8 @@ SIGHTS = [
     ("Chocolatería San Ginés", -364, 144, 24, "1894", "Hot chocolate and churros, day and night."),
     ("Plaza de la Villa", -671, 316, 28, "1696", "The city was governed from here for three hundred years; in the old tower, they say, a king of France was held prisoner."),
     ("Botín", -467, 431, 24, "1725", "In the record books as the oldest restaurant in the world."),
+    ("Las Salesas Reales", 722, -634, 42, "1757", "Queen Barbara of Braganza built it with a convent to retire to; she and Ferdinand VI lie buried inside."),
+    ("Museo de Historia de Madrid", 138, -844, 32, "1726", "A hospice for the poor, given the most lavish doorway in Madrid by Pedro de Ribera."),
     ("Palacio Longoria", 498, -803, 35, "1904", "A banker's house of flowing stone, rare Art Nouveau in Madrid."),
     ("Palacio de Santa Cruz", -309, 354, 34, "1643", "Built as the prison of the court; now ministers for foreign affairs work between its slate spires."),
     ("Palacio Real", -902, -28, 60, "1764", "The largest royal palace in western Europe, with more than three thousand rooms."),
