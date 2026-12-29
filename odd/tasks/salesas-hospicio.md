@@ -13,8 +13,8 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T1 Ground: the masses of the three houses, no shops in them, the forecourt with its hedges and gate, the garden strip (S1, S2, S4) · inline
 - [x] T2 Salesas: the front of the church, its towers, the sides and roofs, the dome (S1) · inline
 - [x] T3 Salesas: the court beside it, the railing and garden of the forecourt (S1, S4) · inline
-- [ ] T4 Hospicio: the long front, its ends and roofs, the chapel, the garden strip (S2) · inline
-- [ ] T5 Hospicio: the carved portal (S2) · inline
+- [x] T4 Hospicio: the long front, its ends and roofs, the chapel, the garden strip (S2) · inline
+- [x] T5 Hospicio: the carved portal (S2) · inline
 - [ ] T6 Light, pace, memory, README, sights, checks (S3) · inline
 
 ## Log
@@ -28,3 +28,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - 2026-12-29 T1: RED 6 of 13 before the city was built anew, 13 of 13 after it (the landing between the flights reads 3 cm high in the field, whose cells are wide beside it). `leaves` moves from the front of San Isidro to src/city/cibeles/masonry.ts, for the church needs it too: San Isidro is to be looked at once more.
 - 2026-12-29 T2: the church in src/city/salesas (plan, front, towers, body, dome, church), eight pieces of carving in tools/figures/salesas.py. Reliefs are made solid behind what stands out, and their far form is cut from a worn copy, or they do not come down to a few triangles. The heads of the pillars became a carved piece, so `leaves` stays where it was in San Isidro. The lantern had to be 0.1 wider than measured, or the plain mass in it shows. 15 tests, written with the model, not before it.
 - 2026-12-29 T3: the court (walls, court, portal; 7 tests) and the forecourt (rail, yard; 6 tests). The ground under the upper flights was one straight slope, for heights are asked for only at the corners of a shape: flights and beds are now cut where they bend (RED 2 of 22 on the old city, 34 of 34 with the Hospicio on the new one). The windmill palm moved from src/city/canovas/pavement.ts to src/city/palm.ts, unchanged but for how far its leaves hang.
+- 2026-12-29 T4, T5: the Hospicio in src/city/hospicio (plan, front, portal, body, strip) and eight pieces of carving in tools/figures/hospicio.py: the arms over the windows, and for the doorway the lintel, jambs, pillars, curtains, the frame of the niche, the gable and Saint Ferdinand. The roof is cut back behind the doorway, whose gable stands where the eaves would be. The roof of the chapel's gable was first drawn in the axes of its end wall and came out through the front, 49 m away; the low rooms behind it had their outline the wrong way round. Tests written with the model, not before it: 18 pass, and with either fault put back one of them fails. 124,000 corners for the house, 23,000 for the strip.
