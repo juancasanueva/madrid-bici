@@ -1,4 +1,5 @@
 /** The Palacio Longoria where the Calle de Fernando VI and the Calle de Pelayo meet: the same places as tools/city/longoria.py, from the land register and the picture from the air, in metres. */
+import { shut } from '../shut'
 import { turned, type Spot } from '../thing'
 import type { Axes } from '../villa/places'
 
@@ -17,3 +18,9 @@ export const WING: Spot[] = [[20.92, -24.98], [6.41, -12], [2.91, -16.08], [17.5
 export const DEEP = [8.9, 14.2] as const
 /** The railing along both streets, and where it breaks at the corner. */
 export const RAILING: Spot[] = [[-28.59, -15.7], [0.05, 8.76], [28.74, -16.03]]
+/** The corner of the neighbour on the Calle de Pelayo, as far as the last gate reaches. */
+export const WEST: Spot = [-34.79, -20.96]
+/** The whole plot with the garden behind the house: nobody is put there. */
+export const PLOT: Spot[] = [WEST, RAILING[1], RAILING[2], [27.97, -18.32], [20.92, -24.98], [19.26, -30.38], [21, -35.5], [13.5, -41], [7, -48.5], [-5, -47], [-17, -42], [-21, -36.5], [-25.5, -29.5], [-32, -23]]
+/** Whether a place lies behind the railing and its gates. */
+export const behind = shut([PLOT.map((p) => at(...p))])

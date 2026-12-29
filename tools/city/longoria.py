@@ -2,7 +2,7 @@
 The same places as src/city/longoria/places.ts, from the land register and the picture from the air."""
 import math
 
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 # The middle of the round tower on the corner, how far it is turned; u runs to the right as one looks at it from the crossing, w out to it.
@@ -52,3 +52,13 @@ def masses():
     arms = unary_union([whole.difference(plot(GARDEN)), tower(ROUND)])
     parts = [(6, less(whole)), (10.3, less(arms)), (13.3, less(plot(WING)))] + [(13.7, less(pavilion(front, deep).intersection(whole))) for front, deep in ((RIGHT, DEEP[0]), (LEFT, DEEP[1]))] + [(13.8, tower(ROUND - 0.6))]
     return [(high, part) for high, shape in parts for part in getattr(shape, "geoms", [shape])]
+
+
+# What grows in the garden behind it: kind (2 cypress, 5 magnolia, 7 holm oak), height.
+GROVE = [(-15.5, -38, 2, 13), (-7.5, -44, 2, 11), (-19, -35.5, 7, 5.6), (-12, -42, 7, 6.4), (-1, -44, 5, 8.5), (5, -41, 7, 5.6), (12, -36, 7, 3.8)]
+
+
+def trees(found):
+    """The trees on the pavements along the house are small round evergreens (kind 7), not the high ones of other streets: one sees the fronts over them. Behind it a few more."""
+    street = LineString([place(u, w) for u, w in RAILING]).buffer(9)
+    return [[x, z, 7, 4.4 + (x * 7 + z * 3) % 1 * 0.7] if street.contains(Point(x, z)) else [x, z, *rest] for x, z, *rest in found] + [[*(round(c, 2) for c in place(u, w)), kind, high] for u, w, kind, high in GROVE]

@@ -1045,7 +1045,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
     say("trees seen from the air", len(trees) - known)
     off_road = carriage.buffer(0.35)
     shapely.prepare(off_road)
-    trees = [t for t in trees if not off_road.contains(Point(t[0], t[1]))]
+    trees = longoria.trees([t for t in trees if not off_road.contains(Point(t[0], t[1]))])
 
     kerb = [LineString(c[i:i + 9]) for p in polygons(carriage) for r in [p.exterior, *p.interiors] for c in [list(r.coords)] for i in range(0, len(c) - 1, 8)]
     edges = shapely.STRtree(kerb)

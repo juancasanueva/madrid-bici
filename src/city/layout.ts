@@ -5,6 +5,7 @@ import { dice } from '../core/dice'
 import { BLOCK, KERB, WALL, type City } from './data'
 import { compose, EXTRA, LOOKS, orderOf, roofSigns, towerItems, towersOf, type End, type Order } from './great'
 import { GREAT, mitre, PART, type Dressed, type Kit } from './kits'
+import { behind as gated } from './longoria/places'
 import { arcades as arcadesOf, compose as composeMayor, INSIDE, shopFronts, SHOPS } from './mayor/fronts'
 import { FLOOR, inMayor } from './mayor/places'
 import { DORMER, EDGE_OF, tilesAt } from './cornices'
@@ -57,6 +58,8 @@ const KNOWN: Record<number, Partial<Style>> = {
 }
 /** Those without shops on the street. */
 const CIVIC = new Set([HOUSE.cibeles, HOUSE.banco, HOUSE.correos, HOUSE.palacio, HOUSE.almudena, HOUSE.teatro, HOUSE.prado, HOUSE.francisco, HOUSE.congreso, HOUSE.colon, HOUSE.torres, HOUSE.villa, HOUSE.lujanes, HOUSE.lujan, HOUSE.cisneros, HOUSE.isidro, HOUSE.encarnacion, HOUSE.cruz, HOUSE.longoria])
+/** A step out of the middle of a front. */
+const before = ({ x0, z0, x1, z1 }: Front): [number, number] => { const l = Math.hypot(x1 - x0, z1 - z0); return [(x0 + x1) / 2 + (z1 - z0) / l, (z0 + z1) / 2 - (x1 - x0) / l] }
 const ARCADE: Kit = { over: 8, bays: ['arcade'], high: 9.1, wide: 4.8 }
 /** Houses whose fronts are made of bays from Blender instead: the first kit the house is high enough for. */
 export const KITS: Record<number, Kit[]> = {
@@ -266,7 +269,7 @@ export function layout(city: City): Layout {
   }
   for (const [index, front] of [...all, ...behind.keys()].entries()) {
     const inside = behind.get(front), t = inside ?? blocks.subarray(front.block * BLOCK.width, (front.block + 1) * BLOCK.width)
-    const st = styles[front.block], civic = CIVIC.has(t[BLOCK.flags] >> 3)
+    const st = styles[front.block], civic = CIVIC.has(t[BLOCK.flags] >> 3) || gated(...before(front))
     const floors = t[BLOCK.floors], foot = t[BLOCK.foot], low = t[BLOCK.low], up = t[BLOCK.up]
     const long = Math.hypot(front.x1 - front.x0, front.z1 - front.z0)
     const kit = kitOf(t)
