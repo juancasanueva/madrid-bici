@@ -93,7 +93,7 @@ const FIR: Spec = { high: 16.5, clear: 0.4, wide: 3.7, lean: 0, trunk: 0.3, limb
 /** A cedar a hundred years old: a dense dark cone on a tall bare foot, its boughs so many that hardly a gap is left. */
 const OLD: Spec = { high: 20, clear: 4, wide: 5.7, lean: 0, trunk: 0.46, limbs: 30, branches: 2, twigs: 3, sprays: 9, card: 1.4, sheet: 3, belly: 0.17, shape: 'crown', bark: S.bark, evergreen: true, shelves: true, pointed: true }
 /** A cypress a hundred years old: a dense dark column on a bare foot, drawn in at the top. */
-const COLUMN: Spec = { high: 16, clear: 2.6, wide: 1.85, lean: 0, trunk: 0.27, limbs: 22, branches: 3, twigs: 2, sprays: 10, card: 0.78, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true }
+const COLUMN: Spec = { high: 16, clear: 2.6, wide: 1.5, lean: 0, trunk: 0.27, limbs: 22, branches: 3, twigs: 2, sprays: 10, card: 0.95, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
