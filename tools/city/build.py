@@ -38,6 +38,8 @@ import oriente
 import prado
 import sabatini
 import villa
+import isidro
+import encarnacion
 from crowns import crowns
 sys.path.append(str(OUT.parents[1] / "tools/assets"))
 import pack
@@ -62,14 +64,17 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
          ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486), ("hotel", -770, -505),
          ("linares", 890, -190), ("buenavista", 676, -255), ("canovas", 583, 330), ("lealtad", 829, 290), ("jeronimos", 970, 408), ("claustro", 960, 450), ("armeria", -1061.6, 13.4), ("bolsa", 885, 118),
          # The old houses on the Plaza de la Villa by a place in what stays of their plots.
-         ("colon", 1112, -777), ("torres", 964, -837), ("villa", -722, 328), ("lujanes", -628, 326), ("lujan", -648, 352), ("cisneros", -695, 370)]
+         ("colon", 1112, -777), ("torres", 964, -837), ("villa", -722, 328), ("lujanes", -628, 326), ("lujan", -648, 352), ("cisneros", -695, 370),
+         ("isidro", -351, 580), ("encarnacion", -800, -230)]
+# Houses that go by the number of another: the old school beside San Isidro.
+ALSO = [("isidro", *isidro.SCHOOL)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
-STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "villa": (5, 8, 10.2, 12, 14.6), "lujanes": (4, 6, 9, 11.6), "lujan": (4, 5.6, 8.8, 12, 15.2, 18.4, 21.6), "cisneros": (4, 7, 10, 13, 13)}
+STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "villa": (5, 8, 10.2, 12, 14.6), "lujanes": (4, 6, 9, 11.6), "lujan": (4, 5.6, 8.8, 12, 15.2, 18.4, 21.6), "cisneros": (4, 7, 10, 13, 13), "isidro": (5, 9, 12.5, 16.6), "encarnacion": (5, 7.4, 10, 13)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
 PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia", "opera"]
 FIRST_PART = 40
 # Houses that share their plot with others.
-ALONE = ("linares", "buenavista", "jeronimos", "armeria", "almudena", "congreso", "francisco", "villa", "lujanes", "lujan", "cisneros")
+ALONE = ("linares", "buenavista", "jeronimos", "armeria", "almudena", "congreso", "francisco", "villa", "lujanes", "lujan", "cisneros", "isidro", "encarnacion")
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
@@ -491,7 +496,7 @@ def main():
     say("parts", len(parts), "blocks", len(blocks), "plots", len(plots))
 
     known = {}
-    for k, (name, x, z) in enumerate(KNOWN):
+    for k, (name, x, z) in [*enumerate(KNOWN), *((next(i for i, one in enumerate(KNOWN) if one[0] == name), (name, x, z)) for name, x, z in ALSO)]:
         here = {b[0] for b in blocks if b[2].distance(Point(x, z)) < 1} or {min(blocks, key=lambda b: b[2].distance(Point(x, z)))[0]}
         # The low wings of the palace are of its own plot: that keeps the looks of the palace.
         known.update({plot: k + 1 for plot in here if name != "armeria"})
@@ -735,7 +740,11 @@ def main():
     water, lawn, bank = water.difference(taken).union(gardens.water), lawn.difference(taken).union(gardens.lawns).difference(old.square), bank.difference(taken).union(old.soil)
     plaza, shared = plaza.difference(taken).union(gardens.walks).union(gardens.oval).difference(old.setts).union(old.bed), shared.difference(taken).difference(old.square).union(old.setts)
     park = park.difference(gardens.oval).union(gardens.gardens)
-    own = debod.levels() + sabatini.levels(Ground(beyond).at) + colon.levels(ground.at)
+    # And the forecourt of the Encarnación behind its railing, its steps and the walk of pebbles down to the street.
+    nuns = encarnacion.laid()
+    plaza, shared = plaza.difference(nuns.court).difference(nuns.walk).union(nuns.steps), shared.union(nuns.court).union(nuns.walk)
+    lawn = lawn.difference(unary_union([nuns.court, nuns.walk, nuns.steps]))
+    own = debod.levels() + sabatini.levels(Ground(beyond).at) + colon.levels(ground.at) + encarnacion.levels(ground.at)
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
     layers["asphalt"], layers["dive"] = carriage.difference(espana.DIVES), espana.DIVES
@@ -999,11 +1008,11 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
         kind = (tags.get("species", "") + tags.get("genus", "") + tags.get("taxon", "")).lower()
         k = 0 if "platan" in kind else 2 if any(s in kind for s in ("cupres", "cedr", "pin", "abies")) or tags.get("leaf_type") == "needleleaved" else 3 if any(s in kind for s in ("olea", "ligustr", "prunus", "citrus", "magnol", "lagerst")) else 4 if any(s in kind for s in ("phoenix", "trachy", "washing")) else 1
         trees.append([r2(x), r2(z), k, number(tags.get("height"), 0)])
-    for t in oriente.trees() + espana.trees(streets) + cibeles.trees() + alcala.trees(streets) + prado.trees(streets) + lealtad.trees(streets) + armeria.trees() + debod.trees() + sabatini.trees() + cortes.trees() + bolsa.trees() + francisco.trees() + colon.trees():
+    for t in oriente.trees() + espana.trees(streets) + cibeles.trees() + alcala.trees(streets) + prado.trees(streets) + lealtad.trees(streets) + armeria.trees() + debod.trees() + sabatini.trees() + cortes.trees() + bolsa.trees() + francisco.trees() + colon.trees() + encarnacion.trees():
         taken.add((round(t[0] / 1.5), round(t[1] / 1.5)))
         trees.append(t)
     for _, (x, z), tags in streets.points(lambda t: t.get("natural") == "tree"):
-        if not oriente.ours(x, z) and not espana.ours(streets, x, z) and not cibeles.ours(x, z) and not alcala.ours(streets, x, z) and not prado.ours(streets, x, z) and not lealtad.ours(streets, x, z) and not armeria.ours(x, z) and not debod.ours(x, z) and not sabatini.ours(x, z) and not cortes.ours(x, z) and not bolsa.ours(x, z) and not francisco.ours(streets, x, z) and not colon.ours(x, z) and not villa.ours(x, z):
+        if not oriente.ours(x, z) and not espana.ours(streets, x, z) and not cibeles.ours(x, z) and not alcala.ours(streets, x, z) and not prado.ours(streets, x, z) and not lealtad.ours(streets, x, z) and not armeria.ours(x, z) and not debod.ours(x, z) and not sabatini.ours(x, z) and not cortes.ours(x, z) and not bolsa.ours(x, z) and not francisco.ours(streets, x, z) and not colon.ours(x, z) and not villa.ours(x, z) and not encarnacion.ours(x, z):
             plant(x, z, tags)
     for w in streets.ways.values():
         if w.get("tags", {}).get("natural") == "tree_row" and len(streets.line(w)) > 1:
@@ -1063,9 +1072,9 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             out.append([r2(x), r2(z), r2(math.atan2(d[1], d[0])), tags])
         return out
     bare = lambda rows: [row[:3] for row in rows]
-    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1]) and not debod.open_(p[0], p[1]) and not sabatini.ours(p[0], p[1]) and not cortes.open_(p[0], p[1]) and not bolsa.open_(p[0], p[1]) and not francisco.open_(streets, p[0], p[1]) and not colon.open_(p[0], p[1]) and not villa.open_(p[0], p[1])]
+    lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1]) and not debod.open_(p[0], p[1]) and not sabatini.ours(p[0], p[1]) and not cortes.open_(p[0], p[1]) and not bolsa.open_(p[0], p[1]) and not francisco.open_(streets, p[0], p[1]) and not colon.open_(p[0], p[1]) and not villa.open_(p[0], p[1]) and not encarnacion.open_(p[0], p[1])]
     signals = bare(spots(lambda t: "traffic_signals" in str(t.get("highway", "")) or t.get("crossing") == "traffic_signals"))
-    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1]) and not debod.open_(p[0], p[1]) and not sabatini.ours(p[0], p[1]) and not cortes.open_(p[0], p[1]) and not bolsa.open_(p[0], p[1]) and not francisco.open_(streets, p[0], p[1]) and not colon.open_(p[0], p[1]) and not villa.open_(p[0], p[1])]
+    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1]) and not debod.open_(p[0], p[1]) and not sabatini.ours(p[0], p[1]) and not cortes.open_(p[0], p[1]) and not bolsa.open_(p[0], p[1]) and not francisco.open_(streets, p[0], p[1]) and not colon.open_(p[0], p[1]) and not villa.open_(p[0], p[1]) and not encarnacion.open_(p[0], p[1])]
     bins = bare(spots(lambda t: t.get("amenity") == "waste_basket"))
     stops = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("highway") == "bus_stop", 1.4)]
     metro = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("railway") == "subway_entrance")]
