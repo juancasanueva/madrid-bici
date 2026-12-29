@@ -8,9 +8,10 @@ import { grown, lid, run } from '../espana/mould'
 import { ring } from '../mayor/arcades'
 import { framed, glazed, grille, moulding, plain, reveal } from '../oriente/opera/plan'
 import { barred, shaft } from '../prado/museum/plan'
-import { paint, type P3, type Paint, type Shape } from '../shape'
+import { paint, type P3, type Shape } from '../shape'
 import type { Spot } from '../thing'
 import { lettered } from '../letters'
+import { banner, type Kind } from './cloth'
 import { at, BODY, HALL, SPIRE } from './places'
 import { arm, around, BAND, BASE, BEAM, BRICK, carve, CORNICE, DARK, DEEP, drops, EAVES, FLOOR, GRANITE, INK, LEAD, LOGGIA, noble, OCHRE, on, pier, SHADED, shield, SLATE, SMOOTH, TALL, WALLS, WHITE, WOOD, ZINC } from './plan'
 import { dormer, SLIM, WIDE } from './spires'
@@ -132,18 +133,8 @@ function roof(s: Shape, court: Spot[]) {
   before(s, WALLS[1], BASE); for (const c of [COLUMNS[0], (COLUMNS[2] + COLUMNS[3]) / 2, COLUMNS[5]]) dormer(s, c, 11.55, -1.15, 0.62, 1.3, 3.2, own(c, 8))
 }
 
-/** Cloth that hangs from a pole which leans out over the balcony: red with white stars, the flag of the country, dark crimson. */
-export const BANNERS: { u: number; kind: 'red' | 'spain' | 'crimson' }[] = [{ u: -0.75, kind: 'red' }, { u: 0, kind: 'spain' }, { u: 0.75, kind: 'crimson' }]
-const RED = paint([0.42, 0.01, 0.018], 'cloth', { rough: 0.85 }), GOLD = paint([0.78, 0.43, 0.02], 'cloth', { rough: 0.85 }), CRIMSON = paint([0.2, 0.008, 0.05], 'cloth', { rough: 0.85 }), STAR = paint([0.7, 0.7, 0.68], 'cloth', { rough: 0.85 })
-function banners(s: Shape) {
-  on(s, HALL, BASE, -2.55)
-  BANNERS.forEach(({ u, kind }, i) => {
-    const foot: P3 = [u, FLOOR + 0.75, 0.9], tip: P3 = [u + (i - 1) * 0.28, FLOOR + 3.45, 2.25]; s.tube([foot, tip], 0.026, WHITE, 5)
-    const cols = small ? 8 : 18, rows = small ? 4 : 8, high = 2.35, on1 = (t: number, q: number): P3 => { const fold = Math.sin(t * 9.5 + i * 2 + q * 1.1) * 0.13 * (0.35 + q * 0.65), k = 1 - t * 0.62, p: P3 = [foot[0] + (tip[0] - foot[0]) * k, foot[1] + (tip[1] - foot[1]) * k, foot[2] + (tip[2] - foot[2]) * k]; return [p[0] + fold, p[1] - q * high * (1 - t * 0.12), p[2] + Math.cos(t * 9.5 + i) * 0.05 * q] }
-    const strip = (t0: number, t1: number, what: Paint) => { const n = Math.max(2, Math.round(cols * (t1 - t0))); s.sheet(Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, c) => on1(t0 + ((t1 - t0) * c) / n, 1 - j / rows))), what) }
-    if (kind === 'spain') { strip(0, 0.25, RED); strip(0.25, 0.75, GOLD); strip(0.75, 1, RED) } else strip(0, 1, kind === 'red' ? RED : CRIMSON)
-    if (kind !== 'spain' && !small) for (let k = 0; k < (kind === 'red' ? 7 : 1); k++) { const [x, y, z] = on1(0.3 + (k % 4) * 0.12 + (k > 3 ? 0.06 : 0), 0.42 + (k > 3 ? 0.16 : 0)), r = kind === 'red' ? 0.075 : 0.2; for (const e of [-1, 1]) s.flat(Array.from({ length: 10 }, (_, j): P3 => { const a = (j / 10) * Math.PI * 2, d = j % 2 && kind === 'red' ? r * 0.42 : r; return [x + e * 0.03, y + Math.cos(a) * d, z + e * Math.sin(a) * d] }), STAR) }
-  })
-}
+/** Three flags lean out over the balcony in the middle. */
+export const BANNERS: { u: number; kind: Kind }[] = [{ u: -0.75, kind: 'red' }, { u: 0, kind: 'spain' }, { u: 0.75, kind: 'crimson' }]
+const banners = (s: Shape) => { on(s, HALL, BASE, -2.55); BANNERS.forEach(({ u, kind }, i) => banner(s, [u, FLOOR + 0.75, 0.9], [u + (i - 1) * 0.28, FLOOR + 3.45, 2.25], kind, i)) }
 
 export function hall(s: Shape, ground: Ground, court: Spot[]) { front(s, ground); mayor(s, ground); rest(s, ground); roof(s, court); banners(s) }

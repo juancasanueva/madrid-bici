@@ -14,7 +14,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T2 Colón: the monument with its pedestal, column and statue, the pool with its jets (S1) · inline
 - [x] T3 Colón: the flag, the wall of water, the gardens with trees, benches, lamps and visitors (S1) · inline
 - [x] T4 Villa: the town hall with its doors, balconies, towers and spires (S2) · inline
-- [ ] T5 Villa: the tower house, the house beside it, the house of Cisneros with its bridge (S2) · inline
+- [x] T5 Villa: the tower house, the house beside it, the house of Cisneros with its bridge (S2) · inline
 - [ ] T6 Villa: the admiral on his pedestal, the flower beds, lamps, benches and visitors (S2) · inline
 - [ ] T7 Light, pace, memory, README, checks (S3) · inline
 
@@ -23,3 +23,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - 2026-12-29 T1: city rebuilt with both squares; the ground tests of both squares were red before it (lawn at the Villa, asphalt and a house over the gardens at Colón) and pass. Two sights added (38).
 - 2026-12-29 T2, T3: monument, pool with four fountains, wall of water with its letters, upper pool, terrace, gardens, mast with the great flag, and, beyond what was asked for, the twin towers across the square, because they close every view of it. 15 tests of its own. `Curtain` added to `jets.ts` (a film of water over an edge), `flag.ts` slows time for flags longer than 4 m; smaller ones unchanged. The whole suite: 1305 of 1307, then the sights' count (36 → 38) and the coarse forms of the caravel (2000 faces instead of 900) set right; both pass.
 - 2026-12-29 T4: the town hall as a thing of its own (`src/city/villa/plan.ts`, `spires.ts`, `hall.ts`, `index.ts`), seven tests; looked at from the square, the Calle Mayor, the air, by day and at dusk. Found by looking: `plain` draws as far as the widest hole reaches, so holes outside a stretch have to be left out; a test holds the round windows free of brick. `letters.ts` got a Z.
+- 2026-12-29 T5: the row of the Lujanes with its horseshoe door, the tower, the house of Cisneros with its carved door and the bridge (`brickwork.ts`, `lujanes.ts`, `cisneros.ts`, `cloth.ts`), nine tests. A new stuff `rubble` (field stones between single courses of brick) in the shared stone shader; `flint` draws as before, its mix factors are zero there. Found by a test: the houses share one list of carvings, so building one of them emptied the list of the others; each keeps its own now (`bears`).

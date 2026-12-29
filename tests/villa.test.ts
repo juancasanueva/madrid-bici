@@ -7,6 +7,8 @@ import { ADMIRAL, at, axes, BED, BODY, CISNEROS, CORNER, COURT, HALL, HOUSE, LEF
 import type { Spot } from '../src/city/thing'
 import { villa } from '../src/city/villa'
 import { BASE, CROWN, EAVES, FLOOR, HEADS, SPIRED, STORM } from '../src/city/villa/plan'
+import { ARCHWAY, CROSSING, LOGGIAS, TALLEST } from '../src/city/villa/cisneros'
+import { APEX, HORSE, SPLIT } from '../src/city/villa/lujanes'
 import { COLUMNS, NOBLE, PORTALS, WINDOWS } from '../src/city/villa/hall'
 import { Shape, STUFF } from '../src/city/shape'
 import { pack, unpacked } from './files'
@@ -94,11 +96,58 @@ describe('the old town hall', () => {
     for (const c of COLUMNS) { const u = a[0] + ((b[0] - a[0]) * c) / l, w = a[1] + ((b[1] - a[1]) * c) / l; expect(all.filter((p) => p[1] > 5 && p[1] < 8 && Math.hypot(p[0] - u, p[2] - w) < 0.95).length, `${c}`).toBeGreaterThan(10) }
   })
   it('bears coats of arms over its doors and on its towers, all of them on its walls', () => {
-    const arms = hall.figures!(pavement).map((f) => ({ ...f, at: axes(HALL, f.x, f.z) })); expect(arms.filter((f) => f.name === 'royal' && f.y - BASE < 9)).toHaveLength(2); expect(arms.length).toBeGreaterThanOrEqual(20)
+    for (const other of villa.slice(1)) other.build(new Shape(), pavement); const arms = hall.figures!(pavement).map((f) => ({ ...f, at: axes(HALL, f.x, f.z) })); expect(arms.filter((f) => f.name === 'royal' && f.y - BASE < 9)).toHaveLength(2); expect(arms.length).toBeGreaterThanOrEqual(20)
     for (const f of arms) { const own = Math.min(Math.abs(within(BODY, ...f.at)), ...SPIRED.map((t) => Math.abs(within(t, ...f.at)))); expect(own, `${f.name} ${f.at}`).toBeLessThan(0.5) }
   })
   it('has lanterns that throw light on its front, and is kept clear of the things of the street', () => {
     expect(hall.lamps.length).toBeGreaterThanOrEqual(4); for (const l of hall.lamps) expect(Math.abs(within(BODY, ...axes(HALL, l.x, l.z)))).toBeLessThan(2.4)
     for (const [u, w] of BODY) expect(hall.room.some((p) => { const [a, b] = axes(HALL, p.x, p.z); return Math.hypot(a - u, b - w) < p.r + 0.3 })).toBe(true)
   })
+})
+
+/** Every row of tiles, wall and lid is closed from above over a house. */
+const covered = (s: Shape, all: Point[], line: Spot[], least: number, most: number) => {
+  const n = line.length, mid: Spot = [line.reduce((a, p) => a + p[0], 0) / n, line.reduce((a, p) => a + p[1], 0) / n]
+  for (const p of line) for (const t of [0.15, 0.35, 0.55, 0.8, 0.98]) { const u = p[0] + (mid[0] - p[0]) * t, w = p[1] + (mid[1] - p[1]) * t, v = over(s, all, u, w); expect(v, `${u}, ${w}`).toBeGreaterThan(least); expect(v, `${u}, ${w}`).toBeLessThan(most) }
+}
+
+describe('the tower of the Lujanes and the houses beside it', () => {
+  const thing = villa.find((t) => t.name === 'Torre de los Lujanes')!; let s: Shape, tower: Point[], low: Point[]
+  beforeAll(() => { s = new Shape(); thing.build(s, pavement); tower = measured(s, TORRE, 0); low = measured(s, LUJAN, 0) })
+
+  it('stand on their plots, in no more than they need', () => {
+    expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true); expect(s.corners).toBeGreaterThan(10_000); expect(s.corners).toBeLessThan(70_000)
+    tower.forEach((p, i) => { const q = low[i], far = Math.max(...[TOWER, HOUSE].map((r) => within(r, p[0], p[2])), ...[LEFT, RIGHT].map((r) => within(r, q[0], q[2]))); if (far < (p[1] - pavement(...at(TORRE, p[0], p[2])) < 2.6 ? -0.3 : -1.3)) throw new Error(`${p} stands in the street`) })
+  })
+  it('are closed to the rain, the tower twice as high as the houses', () => {
+    covered(s, tower, TOWER, 21, APEX + 0.1); covered(s, tower, HOUSE, 13, 17.4); covered(s, low, LEFT, 12, 15.6); covered(s, low, RIGHT, 12, 16.4)
+    expect(tower.filter(([u, , w]) => within(TOWER, u, w) > 3).reduce((m, p) => Math.max(m, p[1]), 0)).toBeGreaterThan(APEX - 0.1)
+  })
+  it('go down into the ground along the whole street', () => { for (const [a, ls, all] of [[TORRE, [TOWER, HOUSE], tower], [LUJAN, [LEFT, RIGHT], low]] as const) for (const l of ls) for (const t of [0.1, 0.5, 0.9]) { const u = l[0][0] + (l[1][0] - l[0][0]) * t, w = l[0][1] + (l[1][1] - l[0][1]) * t; expect(all.filter((p) => Math.abs(within(l, p[0], p[2])) < 0.1).reduce((m, p) => Math.min(m, p[1]), 99)).toBeLessThan(pavement(...at(a, u, w)) - 0.1) } })
+  it('have a door like a horseshoe: narrower at its foot than over it', () => {
+    expect(HORSE.jamb).toBeLessThan(HORSE.r * 0.9); const [a, b] = [RIGHT[0], RIGHT[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = a[0] + ((b[0] - a[0]) * HORSE.c) / l, w = a[1] + ((b[1] - a[1]) * HORSE.c) / l
+    // The rim of the opening at the height of its middle and at its foot.
+    const wide = (v0: number, v1: number) => low.filter((p) => p[1] - HORSE.base > v0 && p[1] - HORSE.base < v1 && Math.abs(p[0] - u) < 1.6 && Math.abs(p[2] - w) < 0.35).map((p) => p[0] - u); expect(Math.max(...wide(HORSE.mid - 0.25, HORSE.mid + 0.25))).toBeGreaterThan(HORSE.r - 0.05)
+    expect(SPLIT).toBeGreaterThanOrEqual(6)
+  })
+  it('have lanterns on their walls', () => { expect(thing.lamps.length).toBeGreaterThanOrEqual(3); expect(thing.figures!(pavement).some((f) => f.name === 'escut')).toBe(true) })
+})
+
+describe('the house of Cisneros', () => {
+  const thing = villa.find((t) => t.name === 'Casa de Cisneros')!; let s: Shape, all: Point[]
+  beforeAll(() => { s = new Shape(); thing.build(s, pavement); all = measured(s, CISNEROS, 0) })
+
+  it('stands on its plot, its tower over its wing', () => {
+    expect(s.pos.every(Number.isFinite) && s.nor.every(Number.isFinite)).toBe(true); expect(s.corners).toBeGreaterThan(10_000); expect(s.corners).toBeLessThan(70_000)
+    covered(s, all, CORNER, 20, TALLEST); covered(s, all, WING, 16, 20.4)
+  })
+  it('has three round arches at the top of its tower', () => { expect(LOGGIAS).toHaveLength(3); const glass = all.filter((p, i) => s.feel[i * 4 + 3] === STUFF.glass && p[1] > 17 && p[1] < 20 && p[2] > -1); for (const u of LOGGIAS) expect(glass.filter((p) => Math.abs(p[0] - CORNER[0][0] - u) < 0.75).length, `${u}`).toBeGreaterThan(6) })
+  it('is joined to the town hall by an arch one can ride under', () => {
+    // From wall to wall: the town hall on one side, the house on the other.
+    const [n, h] = CROSSING.near, hall = axes(HALL, ...n), own = axes(CISNEROS, ...h); expect(Math.abs(within(BODY, ...hall))).toBeLessThan(0.6); expect(Math.abs(within(WING, ...own))).toBeLessThan(0.6)
+    const map: Point[] = Array.from({ length: s.corners }, (_, i) => [s.pos[i * 3], s.pos[i * 3 + 1], s.pos[i * 3 + 2]] as const), under = (x: number, z: number) => { const t: number[] = []; for (let i = 0; i < s.idx.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => map[s.idx[i + k]]), d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-6) continue; const p = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, q = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d; if (p >= 0 && q >= 0 && p + q <= 1) t.push(p * a[1] + q * b[1] + (1 - p - q) * c[1]) } return Math.min(...t) }
+    for (const x of [-690.6, -692, -693.6]) { const z = 343.8, v = under(x, z) - pavement(x, z); expect(v, `${x}`).toBeGreaterThan(3.6); expect(v, `${x}`).toBeLessThan(6) }
+    expect(ARCHWAY.r * 2).toBeGreaterThan(4); for (const x of [-687, -692, -697]) expect(field.wall(x, 343.8), `${x}`).toBeGreaterThan(1)
+  })
+  it('has a door between two columns with lanterns on both sides', () => { expect(thing.lamps.length).toBeGreaterThanOrEqual(3); for (const l of thing.lamps) expect(Math.max(...[CORNER, WING].map((r) => within(r, ...axes(CISNEROS, l.x, l.z))))).toBeGreaterThan(-2.4) })
 })
