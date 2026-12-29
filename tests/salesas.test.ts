@@ -5,6 +5,8 @@ import { within } from '../src/city/espana/planting'
 import { at, ARMS, BEDS, BODY, CHOIR, CHURCH, COURT, DEEP, DOME, FLIGHTS, GATE, NAVE, PLATFORM, RAILING, ROUND, SIDE, STEPS, TOWERS, WALK, WALLS, YARDS } from '../src/city/salesas/places'
 import { church } from '../src/city/salesas/church'
 import { court as justice, EAST, ENTRY, NICHE as HOLLOW, NORTH, POLE, VASES, WEST } from '../src/city/salesas/court'
+import { HEAD, IRONWORK, STRETCHES } from '../src/city/salesas/rail'
+import { LANTERNS, lights, MANY, PALMS, PLANTED, yard } from '../src/city/salesas/yard'
 import { DOORS, HALF, NICHES, OUT } from '../src/city/salesas/portal'
 import { CORNICE as LEDGE, FOOT, RAIL, UPPER } from '../src/city/salesas/walls'
 import { ARCH, CEILING, GATE as ARCHWAY, LINE, MEDAL, NICHE } from '../src/city/salesas/front'
@@ -37,14 +39,15 @@ describe('the axes of the Salesas', () => {
 describe('the ground of the Salesas', () => {
   it('rises from the street over three flights of steps to the platform before the church', () => {
     for (const w of [36, 25, 14]) { expect(floor.at(...at(0, w)), `w ${w}`).toBeCloseTo(STEPS[0][2], 2); expect(floor.tag).toBe(SLABS) }
-    // The landing is short beside the cells of the field.
-    expect(Math.abs(floor.at(...at(0, 10.5)) - STEPS[1][2])).toBeLessThan(0.05)
+    for (const w of [11, 10.5, 9.9]) expect(floor.at(...at(0, w)), `w ${w}`).toBeCloseTo(STEPS[1][2], 2)
+    for (const [out, inner, high] of STEPS.slice(1)) expect(floor.at(...at(0, (out + inner) / 2)), `${out}`).toBeLessThan(high - 0.2)
     for (const [u, w] of [[0, 5], [-8, 3], [8, 1]]) expect(floor.at(...at(u, w)), `${u}, ${w}`).toBeCloseTo(STEPS[2][2], 2)
     // Up from the street without a jump, and up from the side street as well.
     const street = floor.at(...at(0, 40)); expect(street).toBeLessThan(STEPS[0][2] - 0.3); expect(street).toBeGreaterThan(STEPS[0][2] - 1)
     expect(Math.abs(floor.at(...at(-14, 20)) - floor.at(...at(-15.6, 20)))).toBeLessThan(0.35)
   })
   it('has beds beside the walk that rise with the steps', () => {
+    for (const [w, high] of BEDS.slice(1, 3)) for (const u of [-12, 11]) expect(floor.at(...at(u, w)), `${u}, ${w}`).toBeCloseTo(high, 1)
     for (const [u, w, high] of [[-10, 34, 18.2], [10, 30, 18.2], [-10, 14, 18.3], [12, 3, 19.5]]) { expect(floor.at(...at(u, w)), `${u}, ${w}`).toBeCloseTo(high, 0); expect(floor.tag).toBe(GRASS) }
   })
   it('lets nobody through the church and the court, and everybody into the forecourt', () => {
@@ -144,4 +147,41 @@ describe('the court beside the Salesas', () => {
     for (const yard of YARDS) { const [u, w] = [0, 1].map((k) => yard.reduce((m, p) => m + p[k], 0) / yard.length); expect(over(s, all, u, w), `${u}, ${w}`).toBe(-Infinity) }
   })
   it('keeps out of the way of whoever walks past it', () => { expect(all.filter(([u, v, w]) => { const y = v + FOOT - floor.at(...court(u, w)); return y > 0.3 && y < 2.1 && within(WALLS, u, w) < -0.75 })).toHaveLength(0) })
+})
+
+describe('the forecourt of the Salesas', () => {
+  const high = (x: number, z: number) => floor.at(x, z), s = new Shape(); yard.build(s, high); const all = measured(s, CHURCH, 0), figures = yard.figures!(high)
+  const kept = (u: number, w: number) => { const [x, z] = at(u, w); return yard.posts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.3) }
+  it('stands behind its railing in no more than it needs', () => {
+    expect(all.every(([u, , w]) => within([[-15.7, -0.6], ...RAILING.slice(1), [16.2, 40.8], [16.2, -0.6]], u, w) > -0.75)).toBe(true); expect(s.corners).toBeLessThan(90000); expect(s.pos.slice(0, s.corners * 3).every(Number.isFinite)).toBe(true)
+  })
+  it('has a wall that goes into the ground along both streets, higher than a wheel, iron and pillars with roses on it', () => {
+    let pillars = 0
+    for (const { top, line } of STRETCHES) for (let i = 0; i + 1 < line.length; i++) {
+      const [a, b] = [line[i], line[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / l, y = (b[1] - a[1]) / l, out = (t: number, o: number): Spot => [a[0] + x * t - y * o, a[1] + y * t + x * o], street = high(...at(...out(l / 2, 1.2)))
+      expect(top - street, `${a}`).toBeGreaterThan(0.85); expect(top - street, `${a}`).toBeLessThan(2.1); expect(near(all, ...out(l / 2, 0.4), 3).some((p) => p[1] < street - 0.3), `${a}`).toBe(true); pillars++
+      // Leaves of a palm reach over it at the corner.
+      expect(highest(near(all, ...out(l / 2, 0), 0.5).filter((p) => p[1] < top + IRONWORK + 0.02)), `${a}`).toBeCloseTo(top + IRONWORK, 1)
+    }
+    expect(pillars).toBeGreaterThan(9); expect(figures.filter((f) => f.name === 'bouquet').length).toBe(STRETCHES.reduce((n, { line }) => n + line.length, 0) - 1)
+    for (const f of figures) expect(STRETCHES.some(({ top }) => Math.abs(top + HEAD - f.y) < 1e-6)).toBe(true)
+  })
+  it('lets nobody through the railing, and everybody through its two gates', () => {
+    for (const { line } of STRETCHES) for (let i = 0; i + 1 < line.length; i++) for (const t of [0.1, 0.37, 0.71]) expect(kept(line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t)).toBe(true)
+    for (let w = 43; w > 13.6; w -= 0.25) for (const u of [-1.2, 0.2, 1.6]) expect(kept(u, w), `${u}, ${w}`).toBe(false); for (let u = -17; u < -2; u += 0.25) expect(kept(u, 20.1), `${u}`).toBe(false)
+    // Wheels end before the upper flights.
+    for (let u = FLIGHTS[0]; u <= FLIGHTS[1]; u += 0.3) expect(kept(u, STEPS[1][0] + 0.35), `${u}`).toBe(true)
+  })
+  it('has steps that lie on the ground as it is told to all who walk on it', () => {
+    const lows = [high(...at(0.2, STEPS[0][0] + 0.1)), STEPS[0][2], STEPS[1][2]], low = all.map(([u, v, w]): Point => [u, v < STEPS[2][2] + 0.1 ? v : -9, w])
+    STEPS.forEach(([out, inner, top], k) => { for (let i = 0; i < MANY[k]; i++) { const w = out - ((i + 0.5) * (out - inner)) / MANY[k], v = over(s, low, 0.31, w), g = high(...at(0.31, w)); expect(v - g, `flight ${k}, step ${i}`).toBeGreaterThan(0); expect(v - g, `flight ${k}, step ${i}`).toBeLessThan(0.2); expect(v).toBeGreaterThan(lows[k]); expect(v).toBeLessThan(top + 0.03) } })
+  })
+  it('has lanterns on the ground and on the blocks beside the steps, palms in the beds, none of them in the way', () => {
+    LANTERNS.forEach(({ high: h, spots }, i) => { expect(lights[i].lamps).toHaveLength(2); for (const [u, w] of spots) { const g = i ? over(s, all, u, w) : high(...at(u, w)); expect(Math.abs(g - h), `${u}, ${w}`).toBeLessThan(0.16) } })
+    for (const [u, w] of [...PALMS, ...LANTERNS[0].spots]) expect(PLANTED.some((bed) => within(bed, u, w) > 0.3), `${u}, ${w}`).toBe(true)
+  })
+  it('is green on both sides of the walk, and leaves the walk free', () => {
+    const g = new Shape(); yard.leafy!(g, high); const green = measured(g, CHURCH, 0); expect(g.corners).toBeGreaterThan(2000); expect(g.corners).toBeLessThan(40000)
+    for (const [u, , w] of green) expect(PLANTED.some((bed) => within(bed, u, w) > -0.35), `${u.toFixed(1)}, ${w.toFixed(1)}`).toBe(true)
+  })
 })

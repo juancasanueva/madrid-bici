@@ -91,8 +91,10 @@ def levels(at):
         return (STEPS[0][2] - KERB) * (1 - t) + np.asarray(at(x, z), float) * t
     rise = [(STEPS[2][1], STEPS[2][2]), (STEPS[2][0], STEPS[1][2]), (STEPS[1][1], STEPS[1][2]), (STEPS[1][0], STEPS[0][2])]
     line = lambda points: lambda x, z: np.interp(deep(x, z), [p[0] for p in points], [p[1] for p in points]) - KERB
+    # Heights are asked for only at corners: what bends along its way is cut where it does.
+    bent = lambda shape, points: [(part, line(points)) for (a, _), (b, _) in zip(points, points[1:]) for part in [shape.intersection(block(-20, 20, a, b))] if part.area > 0.1]
     return [(block(*WALK, STEPS[0][0], STEPS[0][1]), first), (here.walk.difference(block(*WALK, STEPS[0][0], STEPS[0][1])), flat(STEPS[0][2])),
-            (here.flights, line(rise)), (here.platform, flat(STEPS[2][2])), (here.beds, line(BEDS))]
+            *bent(here.flights, rise), (here.platform, flat(STEPS[2][2])), *bent(here.beds, BEDS)]
 
 
 # What grows in the forecourt: u, w, kind (2 cypress, 5 magnolia, 7 round evergreen), height. The palms are built in code.
