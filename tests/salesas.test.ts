@@ -4,6 +4,9 @@ import { BLOCK, WALL, wallTable } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
 import { at, ARMS, BEDS, BODY, CHOIR, CHURCH, COURT, DEEP, DOME, FLIGHTS, GATE, NAVE, PLATFORM, RAILING, ROUND, SIDE, STEPS, TOWERS, WALK, WALLS, YARDS } from '../src/city/salesas/places'
 import { church } from '../src/city/salesas/church'
+import { court as justice, EAST, ENTRY, NICHE as HOLLOW, NORTH, POLE, VASES, WEST } from '../src/city/salesas/court'
+import { DOORS, HALF, NICHES, OUT } from '../src/city/salesas/portal'
+import { CORNICE as LEDGE, FOOT, RAIL, UPPER } from '../src/city/salesas/walls'
 import { ARCH, CEILING, GATE as ARCHWAY, LINE, MEDAL, NICHE } from '../src/city/salesas/front'
 import { ATTIC, BASE, BEAM, CORNICE, DOMED, GABLE, HEADS, HIGH, RIDGE, TOWERED } from '../src/city/salesas/plan'
 import { Floor } from '../src/city/floor'
@@ -100,4 +103,45 @@ describe('the church of the Salesas', () => {
     for (let t = 0.02; t < 1; t += 0.12) { const u = BODY[7][0] + (BODY[0][0] - BODY[7][0]) * t, w = BODY[7][1] * (1 - t), foot = near(all, u, w, 3).reduce((m, p) => Math.min(m, p[1]), 9); expect(foot + BASE, `${t}`).toBeLessThan(floor.at(...at(u - 1.5, w)) + 0.01) }
   })
   it('keeps out of the way of whoever walks past it', () => { expect(all.filter(([u, v, w]) => v > 0.3 && v < 2.1 && within(BODY, u, w) < -0.75)).toHaveLength(0) })
+})
+
+describe('the court beside the Salesas', () => {
+  const s = new Shape(); justice.build(s, () => 0); const all = measured(s, COURT, FOOT), figures = justice.figures!()
+  const placed = (name: string) => figures.filter((f) => f.name === name).map((f) => [...axes(COURT, f.x, f.z), f.y - FOOT] as const)
+  /** A place on one of its walls: so far along it from the left, so far out. */
+  const along = (i: number, t: number, out = 0): Spot => { const a = WALLS[i], b = WALLS[(i + 1) % WALLS.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), [x, y] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return [a[0] + x * t - y * out, a[1] + y * t + x * out] }
+  it('stands on its plot in no more than it needs', () => {
+    // Only the roof of glass over its door reaches out further, high over the heads.
+    const far = all.filter(([u, v, w]) => within(WALLS, u, w) <= (v > 7 && v < 9 ? -2.2 : -1.6)); expect(far.length ? far[0].join(' ') : '').toBe(''); expect(highest(all)).toBeCloseTo(POLE.top, 0); expect(s.corners).toBeLessThan(130000); expect(s.pos.slice(0, s.corners * 3).every(Number.isFinite)).toBe(true)
+  })
+  it('goes down into the ground on every street, and its rail runs round it at one height', () => {
+    WALLS.forEach((a, i) => {
+      const b = WALLS[(i + 1) % WALLS.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 6) return
+      for (const t of i === WEST ? [0.4, 0.7, 0.95] : [0.1, 0.5, 0.9]) {
+        const [u, w] = along(i, t * l), low = near(all, u, w, 6).reduce((m, p) => Math.min(m, p[1]), 99); expect(low + FOOT, `wall ${i} at ${t}`).toBeLessThan(floor.at(...court(...along(i, t * l, 1.2))) + 0.02)
+        const top = over(s, all, ...along(i, t * l, -0.2)); expect(top, `wall ${i} at ${t}`).toBeGreaterThan(RAIL - 0.1); if (i !== NORTH && i !== EAST) expect(top, `wall ${i} at ${t}`).toBeLessThan(RAIL + 0.1)
+      }
+    })
+  })
+  it('has three doors in the middle of its front on the square, on the ground before it, that stand open to nobody', () => {
+    for (const k of [-1, 0, 1]) {
+      const t = ENTRY + k * DOORS, [u, w] = along(NORTH, t, OUT - 0.47), foot = floor.at(...court(...along(NORTH, t, 1.6))) - FOOT, leaf = all.filter((p) => Math.hypot(p[0] - u, p[2] - w) < HALF + 0.1), low = leaf.reduce((m, p) => Math.min(m, Math.abs(p[1] - foot)), 9); expect(low, `door ${k}`).toBeLessThan(0.25)
+      expect(field.wall(...court(...along(NORTH, t, -2))), `door ${k}`).toBeLessThan(0)
+    }
+  })
+  it('has jurists in its niches, Justice with two others over the gable, and Our Lady on the forecourt', () => {
+    for (const [name, e] of [['james', -1], ['paul', 1]] as const) { const [[u, w]] = placed(name), [a, b] = along(NORTH, ENTRY + e * NICHES); expect(Math.hypot(u - a, w - b), name).toBeLessThan(0.6); expect(within(WALLS, u, w), name).toBeGreaterThan(0) }
+    const ways = [NORTH, EAST].map((i) => { const a = WALLS[i], b = WALLS[(i + 1) % WALLS.length]; return along(i, i === NORTH ? ENTRY : Math.hypot(b[0] - a[0], b[1] - a[1]) / 2) })
+    const over_ = placed('patria'); expect(over_).toHaveLength(2); for (const [u, w, v] of over_) { expect(Math.min(...ways.map(([a, b]) => Math.hypot(u - a, w - b)))).toBeLessThan(1.2); expect(v).toBeGreaterThan(RAIL) }
+    const [[u, w, v]] = placed('virgin'), [a, b] = along(WEST, HOLLOW.at); expect(Math.hypot(u - a, w - b)).toBeLessThan(0.6); expect(v).toBeGreaterThan(HOLLOW.foot); expect(axes(CHURCH, ...court(u, w))[1]).toBeGreaterThan(5)
+  })
+  it('carries a vase on every corner of its wings and a flag over its entrance', () => {
+    const high = placed('vase').filter(([, , v]) => v > RAIL); expect(high).toHaveLength(VASES.length); for (const [u, w] of high) expect(over(s, all, u + 0.03, w + 0.02)).toBeCloseTo(RAIL + 0.16, 1)
+    const [f] = justice.flags!(() => 0), [u, w] = axes(COURT, f.x, f.z); expect(u).toBeCloseTo(POLE.u, 3); expect(w).toBeCloseTo(POLE.w, 3); expect(f.y - FOOT).toBeLessThan(POLE.top)
+  })
+  it('is closed to the rain but for its courtyards, whose walls go down behind the roofs', () => {
+    for (const [u, w] of [[0, -5], [30, -10], [30, -50], [30, -95], [-30, -30], [13, -70], [-30, -107], [-55, -95], [0, -89]] as Spot[]) { const v = over(s, all, u, w); expect(v, `${u}, ${w}`).toBeGreaterThan(LEDGE[1]); expect(v, `${u}, ${w}`).toBeLessThan(UPPER + 3) }
+    for (const yard of YARDS) { const [u, w] = [0, 1].map((k) => yard.reduce((m, p) => m + p[k], 0) / yard.length); expect(over(s, all, u, w), `${u}, ${w}`).toBe(-Infinity) }
+  })
+  it('keeps out of the way of whoever walks past it', () => { expect(all.filter(([u, v, w]) => { const y = v + FOOT - floor.at(...court(u, w)); return y > 0.3 && y < 2.1 && within(WALLS, u, w) < -0.75 })).toHaveLength(0) })
 })
