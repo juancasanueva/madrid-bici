@@ -40,6 +40,10 @@ def plot(points):
     return Polygon([place(u, w) for u, w in points]).buffer(0)
 
 
+# The stall has a plot of its own in the land register: no house stands on it.
+STALLED = place(-15.8, -9.4)
+
+
 def masses():
     """What stands of it in a few clear blocks, metres over the pavement, all well inside what is built."""
     out = []

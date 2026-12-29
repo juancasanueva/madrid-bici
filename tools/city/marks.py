@@ -229,6 +229,8 @@ for name, place in (("isidro", isidro), ("encarnacion", encarnacion)):
 # The Palacio de Santa Cruz (src/city/cruz) and the Palacio Longoria (src/city/longoria) fill their plots.
 MASSES["cruz"] = [("opera", high, shape) for high, shape in cruz.masses()]
 MASSES["longoria"] = [("opera", high, shape) for high, shape in longoria.masses()]
+plan = thyssen.drawn()
+out.append(dict(name="plot_thyssen", x=round(plan.centroid.x, 2), z=round(plan.centroid.y, 2), ring=[[round(a, 2), round(b, 2)] for a, b in plan.exterior.coords], cut=True, solid=False))
 # So do the church of the Salesas, the court beside it (src/city/salesas), the Hospicio (src/city/hospicio), the Descalzas Reales (src/city/descalzas), the Teatro Español (src/city/espanol), the Thyssen (src/city/thyssen) and San Ginés (src/city/gines).
 for name, blocks in (("salesas", salesas.masses()), ("justicia", salesas.court()), ("hospicio", hospicio.masses()), ("descalzas", descalzas.masses()), ("espanol", espanol.masses()), ("thyssen", thyssen.masses()), ("gines", gines.masses())):
     MASSES[name] = [("opera", high, shape) for high, shape in blocks]

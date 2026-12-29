@@ -46,6 +46,7 @@ import salesas
 import hospicio
 import descalzas
 import espanol
+import gines
 import thyssen
 from crowns import crowns
 sys.path.append(str(OUT.parents[1] / "tools/assets"))
@@ -496,7 +497,7 @@ def main():
             higher = higher.union(Polygon(l["ring"], l.get("holes", [])).buffer(0.01))
     # Counted before anything is taken away: by its number a house gets its looks.
     plots = sorted({b[0] for b in blocks + [b for _, b in own]})
-    blocks, drawn = mayor.drawn(blocks)
+    blocks, drawn = mayor.drawn([b for b in blocks if b[2].distance(Point(*gines.STALLED)) > 0.1])
     drawn |= {len(blocks) + i: l for i, (l, _) in enumerate(own)}
     blocks += [b for _, b in own]
     index = {p: i for i, p in enumerate(plots)}

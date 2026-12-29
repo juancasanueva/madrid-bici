@@ -30,6 +30,11 @@ def plot(points):
     return Polygon([place(u, w) for u, w in points]).buffer(0)
 
 
+def drawn():
+    """The white wing, which is cut out of the plots of two houses on the street behind; the rest of them stays."""
+    return plot(HOUSES["low"][1]).union(plot(HOUSES["wing"][1])).buffer(0.05, join_style=2)
+
+
 def masses():
     """What stands of it in a few clear blocks, metres over the pavement, all well inside what is built."""
     out = []
