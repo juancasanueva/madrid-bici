@@ -21,7 +21,7 @@ export const LOW = [0.62, 2.45, 5.05] as const, MAIN = [0.62, 7.9, 10.35] as con
 /** The carved fields between the windows of the top floor: how high their middle lies, half as wide. */
 export const FIELD = { v: 13.98, half: 0.66 } as const
 
-export const BRICK = lit(paint([0.236, 0.089, 0.058], 'brick', { rough: 0.88 })), RED = lit(paint([0.218, 0.081, 0.052], 'plain', { rough: 0.86 }))
+export const BRICK = lit(paint([0.24, 0.099, 0.063], 'brick', { rough: 0.88 })), RED = lit(paint([0.222, 0.09, 0.057], 'plain', { rough: 0.86 }))
 export const STONE = lit(paint([0.59, 0.545, 0.45], 'stone', { rough: 0.8 })), SMOOTH = lit(paint([0.615, 0.57, 0.475], 'plain', { rough: 0.8 })), SHADED = lit(paint([0.42, 0.385, 0.315], 'stone', { rough: 0.85, shade: 0.3 })), MARBLE = lit(paint([0.66, 0.65, 0.61], 'plain', { rough: 0.45 }))
 export const GRANITE = lit(paint([0.4, 0.392, 0.37], 'blocks', { rough: 0.84 })), SLAB = lit(paint([0.43, 0.42, 0.395], 'stone', { rough: 0.82 })), OCHRE = lit(paint([0.36, 0.285, 0.125], 'plain', { rough: 0.6 })), GLAZE = paint([0.03, 0.032, 0.036], 'plain', { rough: 0.35 })
 export const SHUT = paint([0.33, 0.225, 0.1], 'plain', { rough: 0.7 }), SASH = paint([0.24, 0.16, 0.07], 'plain', { rough: 0.6 }), DOOR = lit(paint([0.085, 0.026, 0.016], 'plain', { rough: 0.42 })), CARVED = lit(paint([0.06, 0.018, 0.012], 'plain', { rough: 0.5 }))

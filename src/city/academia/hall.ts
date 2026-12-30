@@ -31,7 +31,7 @@ function bay(s: Shape, c: number, seed: number, arms: boolean) {
   for (const t of [-0.9, 0, 0.9]) { const v = (tablets + shields) / 2 + 0.02, w = -deep + 0.06; quad(s, c + t - 0.4, c + t + 0.4, v - 0.4, v + 0.4, w + 0.012, SMOOTH); boss(s, c + t, v, w, [[0.31, 0], [0.31, 0.05], [0.25, 0.07], [0.22, 0.05], [0.15, 0.08], [0, 0.1]], STONE) }
   // Names on the tablets, three rows of them to each: too small to read, lines cut into the marble.
   if (!small) for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) { const u = c - 0.93 + i * 0.93, v = 7.35 + j * 0.45, wide = 0.2 + 0.1 * Math.abs(Math.sin(seed * 7 + i * 5 + j * 3)); block(s, u - wide, u + wide, v, v + 0.07, -deep + 0.004, SHADED, 'ktblr', -deep) }
-  if (arms) { over(-half, half, -deep + 0.02, STONE, () => shields, bow); carve(s, 'royal', c, 12.55, -deep + 0.04, 1.32) }
+  if (arms) { over(-half, half, -deep + 0.02, STONE, () => shields, bow); carve(s, 'royal', c, 11.02, -deep + 0.2, 0.99) }
   else {
     // The great window: a lattice of iron before dark glass.
     over(-half, half, -deep - 0.12, GLAZE, () => shields, bow); for (let i = 1; i < 6; i++) { const u = -half + (i * half) / 3; s.box(c + u - 0.022, shields, -deep - 0.12, c + u + 0.022, bow(u), -deep - 0.06, IRON, 'ktb') } for (const v of [11.6, 12.3, 13, 13.6]) s.box(a, v, -deep - 0.12, b, v + 0.04, -deep - 0.07, IRON, 'klr'); block(s, a, b, shields, shields + 0.09, -deep - 0.02, IRON, 'klr', -deep - 0.12)

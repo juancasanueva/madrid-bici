@@ -15,8 +15,8 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 ## Tasks
 - [x] T1 Ground: masses of both houses, no shops in them, the garden of the Academia, the island of the monument, the forecourt and steps of the Casón (S1, S3, S4, S6) · inline · RED 5 of 12 failed on the old city files, GREEN 12 of 12 after the build
 - [x] T2 The Academia: walls, top floor, porch, door, the hall at its east end, roofs, garden with railing (S1) · inline · `186b8e6` · 21 tests green (4 of the 9 new ones failed first: the coping of the balcony was inside out)
-- [x] T3 The Casón: both fronts, the long sides, zinc roofs (S2, S3) · inline · 15 tests green
-- [ ] T4 The monument with its figures and railing (S4) · inline
+- [x] T3 The Casón: both fronts, the long sides, zinc roofs (S2, S3) · inline · `93f23ab` · 15 tests green
+- [x] T4 The monument with its figures and railing (S4) · inline · 3 tests green
 - [ ] T5 Light, pace, memory, README, sights, checks (S5, S7) · inline
 
 ## Log
@@ -24,3 +24,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - 2026-12-30, measured: the front of the Academia has eleven bays 3.75 m apart with the door in the middle, eaves 16.4 m over the pavement before it; the Casón stands on land that climbs 3 m from west to east. The street by the monument is one wide strip of asphalt on the map, the island is cut out of it.
 - 2026-12-30, T2: the raised block over the great hall is 21 m high, not 18.7; the masses follow at the next build of the city. Seen in the game by day and in the evening from the street, the gate, the porch and the Calle de Moreto. The modern statue in the garden is left out, its sculptor may still be protected.
 - 2026-12-30, T3: a `reveal` closes an opening on top as well, so arches had a shelf across them; `jambs` in `src/city/academia/plan.ts` makes sides and sill only.
+- 2026-12-30, T4: only the words that can be read in the photographs stand on the band of rose marble, the other sides are bare. The view up the street (S5) seen by day and in the evening: the Casón closes it, the queen before it, the Academia on the right.

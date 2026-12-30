@@ -5,6 +5,7 @@ import { Shape } from '../shape'
 import type { Spot, Thing } from '../thing'
 import { walled } from '../villa'
 import { east, from, STEPS } from './east'
+import { monument } from './monument'
 import { at, CASON, HOUSES } from './places'
 import { carved, on } from './plan'
 import { roofs } from './roofs'
@@ -22,4 +23,4 @@ export const ballroom: Thing = {
   lamps: [lamp([0, -7], 8.5, 0.7, 13), lamp([-9.5, 2.4], 2.6, 0.45), lamp([9.5, 2.4], 2.6, 0.45), ...[-3.8, 3.8].map((u) => lamp(from(u, 1.6), 3.4, 0.55)), lamp(from(0, -1.4), 10.6, 0.5, 11)],
   flags: () => [flying], build, figures: () => { if (!list.length) build(new Shape()); return list },
 }
-export const cason: Thing[] = [ballroom]
+export const cason: Thing[] = [ballroom, monument]

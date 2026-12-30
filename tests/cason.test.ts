@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ballroom, cason, PLATFORM } from '../src/city/cason'
 import { ARCH, from, LOGGIA, MID, STEPS } from '../src/city/cason/east'
 import { at, by, CASON, HOUSES, ISLE, QUEEN, type Part } from '../src/city/cason/places'
+import { BLOCK as PIER, monument, RAIL, UP, WORDS } from '../src/city/cason/monument'
 import { BASE, DEEP, FLOOR, LEDGE } from '../src/city/cason/plan'
 import { EAST, EAVES, FIVE, GALLERY, THREES } from '../src/city/cason/sides'
 import { ATTIC, COLUMNS, DOOR, HEADS, REAR, WING } from '../src/city/cason/west'
@@ -94,4 +95,18 @@ describe('the long sides and the roofs of the Casón', () => {
     for (const [u, w, high] of [[0, -57, EAVES.top + 2], [9.5, -18, EAVES.top + 1], [-9.5, -18, EAVES.top + 1], [0, -39, GALLERY.top + 1]]) expect(over(house, all, u, w), `${u}, ${w}`).toBeGreaterThan(high); expect(over(house, all, 0, -8)).toBeGreaterThan(ATTIC.top - 0.1)
   })
   it('stands in the game', () => { expect(cason).toContain(ballroom); expect(ballroom.lamps.length).toBeGreaterThan(3) })
+})
+
+describe('the monument to María Cristina', () => {
+  const s = built(monument), y = lies(...by(0, 0)), stone = measured(s, QUEEN, y), far = (p: Point) => Math.hypot(p[0], p[2]), figures = monument.figures!(lies), of = (n: string) => figures.filter((f) => f.name === n), place = (f: { x: number; z: number }) => axes(QUEEN, f.x, f.z)
+  it('stands on its island inside a railing nobody rides through', () => {
+    expect(sound(s)).toBe(true); expect(Math.max(...stone.map(far))).toBeLessThan(ISLE + 0.1); const mine = stone.filter((p) => far(p) > RAIL.far - 0.1); expect(highest(mine)).toBeGreaterThan(RAIL.high); expect(highest(mine)).toBeLessThan(2)
+    for (let k = 0; k < 64; k++) { const a = (k * Math.PI) / 32, [x, z] = by(Math.sin(a) * RAIL.far * 1.03, Math.cos(a) * RAIL.far * 1.03); expect(Math.min(...monument.posts.map((p) => Math.hypot(p.x - x, p.z - z) - p.r)), String(k)).toBeLessThan(0.2) }
+  })
+  it('has the queen on top looking down the street, a muse on the block before her, bronze round the drum', () => {
+    const [queen] = of('cristina'), [muse] = of('musica'); expect(figures).toHaveLength(6); expect(Math.hypot(...place(queen))).toBeLessThan(0.01); expect(queen.y - y).toBeCloseTo(UP.stand + 0.17, 5); expect(queen.of).toBe('umber'); expect(over(s, stone, 0.3, 0.1)).toBeCloseTo(queen.y - y, 1); expect(queen.turn).toBeCloseTo(QUEEN.turn, 6)
+    const [u, w] = place(muse); expect(u).toBeCloseTo(0, 5); expect(over(s, stone, u, w)).toBeCloseTo(PIER.top, 1); expect(muse.y - y).toBeCloseTo(PIER.top, 5); expect(w).toBeGreaterThan(1.5); expect(of('escena')).toHaveLength(3); for (const f of of('escena')) expect(f.y - y).toBeGreaterThan(UP.band)
+    const [arms] = of('royal'); expect(arms.y - y + 3.2 * arms.size!).toBeLessThan(UP.stand)
+  })
+  it('names her on the drum, and on the band below what she founded', () => { expect(WORDS).toHaveLength(7); expect(stone.filter((p) => p[2] > 0.98 && p[2] < 1.01 && p[1] > 5.3 && p[1] < 6.05 && Math.abs(p[0]) < 0.45).length).toBeGreaterThan(150); expect(cason).toEqual([ballroom, monument]) })
 })
