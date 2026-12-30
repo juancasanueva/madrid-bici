@@ -14,7 +14,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 
 ## Tasks
 - [x] T1 Ground: masses of both houses, no shops in them, the garden of the Academia, the island of the monument, the forecourt and steps of the Casón (S1, S3, S4, S6) · inline · RED 5 of 12 failed on the old city files, GREEN 12 of 12 after the build
-- [ ] T2 The Academia: walls, top floor, porch, door, the hall at its east end, roofs, garden with railing (S1) · inline
+- [x] T2 The Academia: walls, top floor, porch, door, the hall at its east end, roofs, garden with railing (S1) · inline · 21 tests green (4 of the 9 new ones failed first: the coping of the balcony was inside out)
 - [ ] T3 The Casón: both fronts, the long sides, zinc roofs (S2, S3) · inline
 - [ ] T4 The monument with its figures and railing (S4) · inline
 - [ ] T5 Light, pace, memory, README, sights, checks (S5, S7) · inline
@@ -22,3 +22,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 ## Log
 - L1 2026-12-30, the user: "yes" to "Shall I start on the Real Academia and the Casón?", asked after pictures of how both look now and the lists quoted above.
 - 2026-12-30, measured: the front of the Academia has eleven bays 3.75 m apart with the door in the middle, eaves 16.4 m over the pavement before it; the Casón stands on land that climbs 3 m from west to east. The street by the monument is one wide strip of asphalt on the map, the island is cut out of it.
+- 2026-12-30, T2: the raised block over the great hall is 21 m high, not 18.7; the masses follow at the next build of the city. Seen in the game by day and in the evening from the street, the gate, the porch and the Calle de Moreto. The modern statue in the garden is left out, its sculptor may still be protected.

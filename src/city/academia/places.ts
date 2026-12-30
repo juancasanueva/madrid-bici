@@ -12,7 +12,7 @@ export type Part = { eaves: number; ring: Spot[] }
 export const HOUSES = {
   main: { eaves: 16.4, ring: [[-22.4, 0], [22.4, 0], [22.9, -28.3], [-21.9, -29.7]] },
   hall: { eaves: 16.4, ring: [[-30, -7], [-22.3, -6.9], [-22.1, -22.9], [-29.7, -23.2]] },
-  raised: { eaves: 18.7, ring: [[-22, -7.3], [-4.1, -7.3], [-3.8, -22], [-21.5, -22.5]] },
+  raised: { eaves: 21, ring: [[-22, -7.3], [-4.1, -7.3], [-3.8, -22], [-21.5, -22.5]] },
   porch: { eaves: 10.3, ring: [[22.6, -8.2], [25.5, -8.1], [25.7, -20.2], [22.7, -20.3]] },
 } satisfies Record<string, Part>
 export type Name = keyof typeof HOUSES
