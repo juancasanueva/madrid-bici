@@ -1,0 +1,24 @@
+# The Real Academia Española and the Casón del Buen Retiro
+Objective: build the seat of the Real Academia Española, the Casón del Buen Retiro and the monument to María Cristina between them in code at their real places on the Calle de Felipe IV, as the other great houses. Branch `feat/academia-cason` from `main` `2b67cd6`.
+Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-unit commits. Tests: `npx vitest run` (three shards), `npx tsc --noEmit`. Forecast: about 1100 authored lines.
+
+## Specs
+- S1 **The Academia:** "red brick walls under a cream top floor with carved panels", "the white columned porch facing the Prado, with its garden and railing", "the door on Felipe IV with its balcony", "the tiled roof with its brick chimneys".
+- S2 **The Casón, towards the Academia:** "the grey stone front with four tall columns between two gabled wings".
+- S3 **The Casón, towards the Retiro:** "brick wings around a white centre, with three great arches, six columns above them and wide steps".
+- S4 **The monument between them:** "Queen María Cristina on her white pedestal, inside an iron railing. It's missing today. Its sculptor, Mariano Benlliure, died in 1947, so the work may still be protected in Spain. I'd shape my own figures instead of copying his."
+- S5 "The Casón closes the view up the street, so you'd ride towards its columns with the Academia on your right."
+- S6 Named as wrong: "a glass office block with a fan shop, right beside San Jerónimo"; "a block of pink flats, also with a fan shop". No shops in either.
+- S7 As in the last rounds: nothing is copied from photographs or works of art, reliefs are shaped by formulas; 60 pictures a second at 1920x1080 on this computer; the page on phones about as heavy as now.
+- Assumptions: both houses become sights; the sides nobody named are built from the same photographs, plainly.
+
+## Tasks
+- [x] T1 Ground: masses of both houses, no shops in them, the garden of the Academia, the island of the monument, the forecourt and steps of the Casón (S1, S3, S4, S6) · inline · RED 5 of 12 failed on the old city files, GREEN 12 of 12 after the build
+- [ ] T2 The Academia: walls, top floor, porch, door, the hall at its east end, roofs, garden with railing (S1) · inline
+- [ ] T3 The Casón: both fronts, the long sides, zinc roofs (S2, S3) · inline
+- [ ] T4 The monument with its figures and railing (S4) · inline
+- [ ] T5 Light, pace, memory, README, sights, checks (S5, S7) · inline
+
+## Log
+- L1 2026-12-30, the user: "yes" to "Shall I start on the Real Academia and the Casón?", asked after pictures of how both look now and the lists quoted above.
+- 2026-12-30, measured: the front of the Academia has eleven bays 3.75 m apart with the door in the middle, eaves 16.4 m over the pavement before it; the Casón stands on land that climbs 3 m from west to east. The street by the monument is one wide strip of asphalt on the map, the island is cut out of it.
