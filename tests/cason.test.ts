@@ -10,6 +10,7 @@ import { ATTIC, COLUMNS, DOOR, HEADS, REAR, WING } from '../src/city/cason/west'
 import { BLOCK, WALL, wallTable } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
 import { Floor } from '../src/city/floor'
+import { Roads } from '../src/city/roads'
 import { Shape } from '../src/city/shape'
 import { divided, type Spot } from '../src/city/thing'
 import { axes } from '../src/city/villa/places'
@@ -47,6 +48,12 @@ describe('the island of the monument', () => {
   it('lies out of the road, which goes by on both sides', () => {
     for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8; expect(field.road(...by(Math.cos(a) * (ISLE - 0.7), Math.sin(a) * (ISLE - 0.7))), String(k)).toBeLessThan(0) }
     for (const u of [-6.6, 6.6]) expect(field.road(...by(u, 0)), String(u)).toBeGreaterThan(0)
+  })
+  it('is not driven over: cars, vans and buses keep a body\'s breadth from its kerb, whichever way they turn', () => {
+    const map = JSON.parse(readFileSync('public/city/town.json', 'utf8')), roads = new Roads(map.streets, map.signals), open = roads.lanes.filter((l) => !roads.shut.has(l)); let near = 99
+    for (const l of open) for (const way of [l, ...roads.onward(l)]) for (let s = 0; s <= way.long; s += 0.5) { const p = roads.at(way, s); near = Math.min(near, Math.hypot(p.x - QUEEN.x, p.z - QUEEN.z)) }
+    // They do go by, half a bus and a bit away from its corners at the nearest.
+    expect(near).toBeGreaterThan(ISLE / Math.cos(Math.PI / 8) + 1.275); expect(near).toBeLessThan(9)
   })
 })
 
