@@ -118,7 +118,7 @@ def historia():
 
 
 def duelo():
-    """At the back: a woman wrapped in a mantle bows her head and leans on a tall shield with the arms of the country, a branch of palm in her hand. 2 high."""
+    """At the back: a woman wrapped in a mantle bows her head and leans on a tall shield with the arms of the country. 2 high."""
     c = Clay((-0.72, -0.02, -0.46), (0.82, 2.1, 0.62), 0.0105)
     f = Relief(c)
     c.block((0.02, 0.04, 0.05), (0.62, 0.045, 0.4), 0.02)
@@ -127,7 +127,6 @@ def duelo():
         dressed(q, 31, 0.05, 1.08)
         q.arm("R", 1.0, ((0.2, 0, -1), (1, 0.2, 0.2)), 0.95).arm("L", 1.0, ((0, -1, 0), (0.6, 0, 1)), 0.95)
         q.cloak(1.53, 0.08, ((0, 2.5), (0.08, 2.1), (0.3, 1.6), (1, 1.5)), 37, amp=0.055, many=13)
-        thrown(c, [(0.28, 1.24, 0.06), (0.14, 1.06, 0.2), (-0.06, 1.0, 0.24), (-0.24, 1.08, 0.18)], [(0.34, 0.6, 0.1), (0.18, 0.38, 0.28), (-0.06, 0.32, 0.3), (-0.3, 0.46, 0.22)], 33, 9, 0.055)
         q.face(0.2, 0.42, hair=None, seed=83, size=1.03, veil=True)
         c.ball(q.j["head"] + (0, 0.07, -0.02), (0.096, 0.1, 0.108), 0.02).limb((0, 1.45, 0.0), q.j["head"] + (0, -0.1, -0.012), 0.09, 0.066, 0.03)
         # Under the veil she is solid: seen from far away nothing of her may come apart.

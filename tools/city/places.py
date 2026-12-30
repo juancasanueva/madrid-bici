@@ -49,6 +49,8 @@ SIGHTS = [
     ("Iglesia de San Ginés", -371, 85, 34, "1645", "Quevedo was christened in this parish and Lope de Vega married in it; old books are sold along its wall."),
     ("Las Descalzas Reales", -315, -8, 34, "1559", "Joanna of Austria, a daughter of Charles V, founded this convent in the very house where she was born."),
     ("Teatro Español", 180, 366, 34, "1583", "Plays have been given on this spot since 1583, when it was an open courtyard."),
+    ("Iglesia de Santa Cruz", -240, 376, 34, "1902", "The tower of the old church was called the watchtower of the court; this one was finished with gifts from the people of Madrid."),
+    ("Palacio del Senado", -772, -320, 42, "1835", "The Senate moved into a college of Augustinian friars, for whose church El Greco had painted the altarpiece."),
     ("Palacio Longoria", 498, -803, 35, "1904", "A banker's house of flowing stone, rare Art Nouveau in Madrid."),
     ("Palacio de Santa Cruz", -309, 354, 34, "1643", "Built as the prison of the court; now ministers for foreign affairs work between its slate spires."),
     ("Palacio Real", -902, -28, 60, "1764", "The largest royal palace in western Europe, with more than three thousand rooms."),

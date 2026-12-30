@@ -15,7 +15,7 @@ import { CHURCH } from './places'
 export const BASE = 15.13, DEEP = -0.9, LANE = -4.4
 export const { on, wall, sides } = inside(CHURCH, BASE)
 
-export const BRICK = lit(paint([0.285, 0.078, 0.046], 'brick', { rough: 0.88 })), RED = lit(paint([0.26, 0.066, 0.038], 'plain', { rough: 0.86 })), SUNK = lit(paint([0.17, 0.045, 0.028], 'plain', { rough: 0.9, shade: 0.25 }))
+export const BRICK = lit(paint([0.265, 0.082, 0.051], 'brick', { rough: 0.88 })), RED = lit(paint([0.242, 0.07, 0.042], 'plain', { rough: 0.86 })), SUNK = lit(paint([0.158, 0.047, 0.031], 'plain', { rough: 0.9, shade: 0.25 }))
 export const STONE = lit(paint([0.58, 0.545, 0.465], 'stone', { rough: 0.8 })), BLOCKS = lit(paint([0.55, 0.515, 0.44], 'blocks', { rough: 0.82 })), WHITE = lit(paint([0.68, 0.655, 0.6], 'plain', { rough: 0.78 })), SHADED = lit(paint([0.4, 0.37, 0.31], 'stone', { rough: 0.85, shade: 0.3 }))
 export const GRANITE = lit(paint([0.4, 0.375, 0.325], 'blocks', { rough: 0.85 })), ZINC = paint([0.33, 0.35, 0.36], 'plain', { rough: 0.5, metal: 0.25 }), LEAD = paint([0.03, 0.032, 0.034], 'plain', { rough: 0.5, metal: 0.3 })
 export const OAK = paint([0.135, 0.062, 0.026], 'plain', { rough: 0.5 }), IRON = paint([0.018, 0.019, 0.02], 'plain', { rough: 0.45, metal: 0.35 }), DARK = paint([0.012, 0.012, 0.013], 'plain', { rough: 0.9, shade: 0.7 }), INK = paint([0.02, 0.02, 0.022], 'plain', { rough: 0.6 })
