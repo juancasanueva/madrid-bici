@@ -88,9 +88,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // Over the great door of San Ginés.
   'papal',
   // Of the monument to Cánovas before the Senate.
-  'canovas', 'historia', 'duelo'] as const
+  'canovas', 'historia', 'duelo',
+  // Of the Real Academia Española, the Casón del Buen Retiro and the monument between them.
+  'rosette', 'quill', 'sphinx', 'crucible', 'laurea', 'cristina', 'musica', 'escena'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -129,7 +131,9 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // Read from the plaza: the gables over the windows nine metres up, the poets over them, the lyre at fourteen.
   frontis: [18, 52, 340], retrato_a: [18, 52, 340], retrato_b: [18, 52, 340], retrato_c: [18, 52, 340], lira: [28, 80, 600], laureola: [16, 46, 260],
   // Over its rings of granite: nobody comes nearer than six metres, the statesman stands twelve up.
-  canovas: [26, 75, 700], historia: [22, 65, 600], duelo: [20, 60, 500] }
+  canovas: [26, 75, 700], historia: [22, 65, 600], duelo: [20, 60, 500],
+  // Under the eaves of a house one passes ten metres away; the queen eight metres up behind her railing.
+  rosette: [18, 50, 300], quill: [18, 50, 300], sphinx: [22, 65, 500], crucible: [24, 70, 700], laurea: [22, 60, 360], cristina: [26, 75, 800], musica: [22, 65, 600], escena: [18, 55, 360] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */
