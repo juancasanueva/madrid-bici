@@ -68,3 +68,5 @@ export function flutes(s: Shape, u: number, w: number, v0: number, v1: number, r
   const step = (Math.PI * 2) / many, p = (a: number, k: number, r: number, v: number): P3 => [u + Math.sin(a) * r * k, v, w + Math.cos(a) * r * k]
   for (let i = 0; i < many; i++) for (const [a, k, b, l] of [[0, 1, 0.28, 0.925], [0.28, 0.925, 0.72, 0.925], [0.72, 0.925, 1, 1]]) { const [f, t] = [(i + a) * step, (i + b) * step]; s.flat([p(f, k, r0, v0), p(t, l, r0, v0), p(t, l, r1, v1), p(f, k, r1, v1)], what) }
 }
+/** The two sides of an opening whose head is an arch, and its sill, `deep` into the wall. */
+export function jambs(s: Shape, [a, b, c, d]: number[], w: number, deep: number, what: Paint) { s.flat([[a, c, w], [a, c, w - deep], [a, d, w - deep], [a, d, w]], what).flat([[b, c, w - deep], [b, c, w], [b, d, w], [b, d, w - deep]], what).flat([[a, c, w], [b, c, w], [b, c, w - deep], [a, c, w - deep]], what) }

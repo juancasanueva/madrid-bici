@@ -8,7 +8,7 @@ import type { P3, Paint, Shape } from '../shape'
 import type { Spot } from '../thing'
 import { holed } from '../villa/brickwork'
 import { HOUSES } from './places'
-import { block, boss, BRICK, carve, COURSE, DEEP, field, GLAZE, GRANITE, IRON, MARBLE, OCHRE, on, PLINTH, RED, SASH, SHADED, SMOOTH, STONE, TILES, TOP, wall } from './plan'
+import { block, boss, BRICK, carve, COURSE, DEEP, field, GLAZE, GRANITE, IRON, jambs, MARBLE, OCHRE, on, PLINTH, RED, SASH, SHADED, SMOOTH, STONE, TILES, TOP, wall } from './plan'
 import { crown, studs } from './walls'
 
 const [NEAR, IN, OUT, FAR] = HOUSES.hall.ring as Spot[]
@@ -22,7 +22,7 @@ const bow = (x: number) => { const { half, spring, crown } = BAY, h = crown - sp
 function bay(s: Shape, c: number, seed: number, arms: boolean) {
   const { half, deep, sill, bars, ledge, tablets, shields, top } = BAY, n = fine(10), x = (i: number) => -half + (2 * half * i) / n, a = c - half, b = c + half
   // The bay from the ledge up: its sides, the wall at its back, the wall over the arch.
-  reveal(s, [a, b, ledge, bow(half)], 0, deep, BRICK); const over = (from: number, to: number, w: number, what: Paint, low: (x: number) => number, high: (x: number) => number) => { for (let i = 0; i < n; i++) { const [p, q] = [from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n]; s.flat([[c + p, low(p), w], [c + q, low(q), w], [c + q, high(q), w], [c + p, high(p), w]], what) } }
+  jambs(s, [a, b, ledge, bow(half)], 0, deep, BRICK); const over = (from: number, to: number, w: number, what: Paint, low: (x: number) => number, high: (x: number) => number) => { for (let i = 0; i < n; i++) { const [p, q] = [from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n]; s.flat([[c + p, low(p), w], [c + q, low(q), w], [c + q, high(q), w], [c + p, high(p), w]], what) } }
   over(-half, half, 0, BRICK, bow, () => top); for (let i = 0; i < n; i++) { const [p, q] = [x(i), x(i + 1)]; s.flat([[c + p, bow(p), -deep], [c + q, bow(q), -deep], [c + q, bow(q), 0], [c + p, bow(p), 0]], RED) }
   // A rim of brick on edge along the arch.
   for (let i = 0; i < n; i++) { const k = 1.17, [p, q] = [x(i), x(i + 1)], f = (t: number, o: number): P3 => [c + t * (o ? k : 1), bow(t) + o, 0.05]; s.flat([f(p, 0), f(q, 0), f(q, 0.3), f(p, 0.3)], RED); if (!small) s.flat([f(p, 0.3), f(q, 0.3), [c + q * k, bow(q) + 0.3, 0], [c + p * k, bow(p) + 0.3, 0]], RED) }
