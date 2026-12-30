@@ -16,8 +16,8 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T1 Ground: masses of both houses, no shops in them, the garden of the Academia, the island of the monument, the forecourt and steps of the Casón (S1, S3, S4, S6) · inline · RED 5 of 12 failed on the old city files, GREEN 12 of 12 after the build
 - [x] T2 The Academia: walls, top floor, porch, door, the hall at its east end, roofs, garden with railing (S1) · inline · `186b8e6` · 21 tests green (4 of the 9 new ones failed first: the coping of the balcony was inside out)
 - [x] T3 The Casón: both fronts, the long sides, zinc roofs (S2, S3) · inline · `93f23ab` · 15 tests green
-- [x] T4 The monument with its figures and railing (S4) · inline · 3 tests green
-- [ ] T5 Light, pace, memory, README, sights, checks (S5, S7) · inline
+- [x] T4 The monument with its figures and railing (S4) · inline · `2cfb5fd` · 3 tests green
+- [x] T5 Light, pace, memory, README, sights, checks (S5, S7) · inline · see the log
 
 ## Log
 - L1 2026-12-30, the user: "yes" to "Shall I start on the Real Academia and the Casón?", asked after pictures of how both look now and the lists quoted above.
@@ -25,3 +25,6 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - 2026-12-30, T2: the raised block over the great hall is 21 m high, not 18.7; the masses follow at the next build of the city. Seen in the game by day and in the evening from the street, the gate, the porch and the Calle de Moreto. The modern statue in the garden is left out, its sculptor may still be protected.
 - 2026-12-30, T3: a `reveal` closes an opening on top as well, so arches had a shelf across them; `jambs` in `src/city/academia/plan.ts` makes sides and sill only.
 - 2026-12-30, T4: only the words that can be read in the photographs stand on the band of rose marble, the other sides are bare. The view up the street (S5) seen by day and in the evening: the Casón closes it, the queen before it, the Academia on the right.
+- 2026-12-30, T5: the city built again with the raised block at 21 m, light baked and checked. Pace at 1920x1080 in four places of the round, live against new: 9.7/12.0/9.5/10.0 ms against 12.1/12.9/13.8/12.7 ms, the limit is 16.7. Phone version, live and new built and weighed in turn, twice: 1350 and 1452 MB at the most live, 1384 and 1421 MB new; buffers 436 MB (432 before). Two sights more, fifty now. The quill of the top floor had too few faces in its coarsest form and turned some of them inside out: 1200 now.
+- Sources for the facts: rae.es, esmadrid.com and congreso.es (opened on 1 April 1894), en.wikipedia.org and guernica.museoreinasofia.es (ballroom of 1637, Giordano's ceiling, Guernica in 1981), en.wikipedia.org and paisajedelaluz.es (the monument, what is written on it).
+- 2026-12-30, tests: 1587 in three shards; one of the monument to Cervantes ran out of its 20 seconds while another program used the computer, it passes alone and in a second run of its shard.

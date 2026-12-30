@@ -299,7 +299,7 @@ def escena():
 
 # Name: how it is shaped, how much larger than life, triangles close by, further off and far away.
 FIGURES = {
-    "rosette": (rosette, 1.0, (6500, 2000, 500)), "quill": (quill, 1.0, (7500, 2200, 600)), "sphinx": (sphinx, 1.0, (16000, 5000, 1200)), "crucible": (crucible, 1.0, (14000, 4500, 1200)), "laurea": (laurea, 1.0, (9000, 2800, 700)),
+    "rosette": (rosette, 1.0, (6500, 2000, 500)), "quill": (quill, 1.0, (7500, 2600, 1200)), "sphinx": (sphinx, 1.0, (16000, 5000, 1200)), "crucible": (crucible, 1.0, (14000, 4500, 1200)), "laurea": (laurea, 1.0, (9000, 2800, 700)),
     "cristina": (cristina, 1.48, (26000, 8000, 1800)), "musica": (musica, 1.0, (22000, 7000, 1600)), "escena": (escena, 1.0, (16000, 5000, 1200)),
 }
 
