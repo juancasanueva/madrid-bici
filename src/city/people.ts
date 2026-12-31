@@ -105,6 +105,8 @@ export class People {
     this.herd = this.draw(light, kinds, frames, sheet('look/people.avif', true), sheet('look/people-relief.avif', false))
     this.herd.group.name = 'people'
     stow(frames)
+    // The graphics card has all of it now. Functions made in here live on in the crowd and would keep it.
+    for (const k of Object.keys(pack) as (keyof typeof pack)[]) delete (pack as Partial<typeof pack>)[k]
   }
 
   /** Four groups a person: place and heading; step, rest, who, dyes and what is worn; step and rest one picture ago, size, gesture; place and heading one picture ago. */
