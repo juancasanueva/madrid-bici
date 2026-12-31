@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { apart, beneath, crossed, deck, ridden, tier, tierAt } from '../src/city/levels'
 import { Floor } from '../src/city/floor'
@@ -215,4 +216,9 @@ test('every face of it looks the way it is lit', () => {
     if (l > 1e-5 && (n[0] * nor[a] + n[1] * nor[a + 1] + n[2] * nor[a + 2]) / l < 0.1) wrong++
   }
   expect(wrong).toBe(0)
+})
+
+test('it is found as a sight by whoever rides over it and by whoever rides under it', () => {
+  const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }, s = sights.find((q) => q.name === 'Viaducto de Segovia')!
+  for (const u of [-25, 0, 25]) for (const w of [-3.2, 3.2]) { const [x, z] = at(u, w); expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(s.near) }
 })
