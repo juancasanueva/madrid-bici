@@ -101,5 +101,5 @@ def ours(x, z, more=3.0):
     return bool(abs(w) < HALF + more and -72 < u < 74)
 
 
-# The bank between the house and the northern end wall is no way to walk: it ends at the wall.
-BANK = patch(-72, HALF - 0.6, -60, 23.5)
+# No way for those of the city to walk: the bank between the house and the northern end wall, and the street on the solid ends, which has its own walkers.
+BANK = unary_union([patch(-72, HALF - 0.6, -60, 23.5), patch(-78, -HALF - 0.6, OPEN[0], HALF + 0.6), patch(OPEN[1], -HALF - 0.6, 84, HALF + 0.6)])

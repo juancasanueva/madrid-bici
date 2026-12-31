@@ -26,8 +26,8 @@ export const TOWERS = [[-19, -16.3], [17.4, 20.2]] as const, OUT = 12.5
 export const LAMPS = { from: 0.5, apart: 18, w: 7.35, high: 4.7 }
 /** The parapet: its middle, half as thick, and how high it goes. */
 export const EDGE = { w: 9.72, half: 0.28, high: 1.25 }
-/** Where one walks over it, on both sides, from the houses before it to the next corner behind it. */
-export const WAY = [-92, 86] as const
+/** Where one walks over it, on both sides: from where those of the city turn back to the next corner behind it. */
+export const WAY = [-78, 82] as const
 export const PATHS: Spot[][] = [-8, 8].map((w) => [WAY[0], OPEN[0], 0, OPEN[1], WAY[1]].map((u) => at(u, w)))
 /** How far apart the posts of the parapet are, and those that carry the street on the arches. */
 export const BAY = 33.7 / 8
