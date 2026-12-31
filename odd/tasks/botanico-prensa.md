@@ -17,14 +17,18 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - Assumptions: both become sights; the royal gate stays closed as in life; shop and film names are invented; the bonsai terrace behind the pavilion and the offices are built plainly.
 
 ## Tasks
-- [ ] T1 Ground of the garden: three terraces with their steps, sand, beds and turf from the street map, trees, no stray plots (S3, S4, S6) · inline · tests/botanico.test.ts
-- [ ] T2 Railing, royal gate, Puerta de Murillo to ride in (S1, S2) · inline · tests/botanico.test.ts
-- [ ] T3 Hedges, fountains, flowers, benches, lamps, statues, the elm, the pond with Linnaeus (S3, S4, S5) · inline · tests/botanico.test.ts
-- [ ] T4 The Villanueva pavilion and the glasshouses (S5) · inline · tests/botanico.test.ts
-- [ ] T5 Ground of the Palacio de la Prensa: masses, no flats (S7) · inline · tests/prensa.test.ts
-- [ ] T6 The Palacio de la Prensa: ground floor, canopy, brick and stone, arch, corners, crown (S7, S8, S9, S10) · inline · tests/prensa.test.ts
+- [x] T1 Ground of the garden: three terraces with their steps, sand, beds and turf from the street map, trees, no stray plots (S3, S4, S6) · inline · tests/botanico.test.ts · commits 4f393af
+- [x] T2 Railing, royal gate, Puerta de Murillo to ride in (S1, S2) · inline · tests/botanico.test.ts · commits 1f630e7
+- [x] T3 Hedges, fountains, flowers, benches, lamps, statues, the elm, the pond with Linnaeus (S3, S4, S5) · inline · tests/botanico.test.ts · commits 1f630e7, 876dcbb
+- [x] T4 The Villanueva pavilion and the glasshouses (S5) · inline · tests/botanico.test.ts · commits 1f630e7
+- [x] T5 Ground of the Palacio de la Prensa: masses, no flats (S7) · inline · tests/prensa.test.ts · commits 4f393af
+- [x] T6 The Palacio de la Prensa: ground floor, canopy, brick and stone, arch, corners, crown (S7, S8, S9, S10) · inline · tests/prensa.test.ts · commits 9b39304
 - [ ] T7 Light, pace, memory, loading, README, sights, checks (S11) · inline
 
 ## Log
 - L1 2026-12-31, the user: "yes" to "Shall I start on the botanical garden and the Palacio de la Prensa?", asked after pictures of how both look now and the lists quoted above.
 - L2 2026-12-31: no writer is delegated: the units share the ground of the city build and its one long run. Plan of the garden from the street map in its own axes (origin 950, 787, turned -0.15): u from the Prado eastwards, w southwards; paths, beds, basins and trees of the map lie exactly on the picture from the air. The land climbs 6 m over 260 m; the map of the game ends at z 900.
+- L3 2026-12-31: T1 to T6 built and looked at by day and in the evening from the street. Sights c6f69e9 (58 now), light worked out again 6fdc12e. Found on the way: the glow of lamps on lowered terraces needs the true height of the floor (`botanico(town, lies)`); a figure's far form needs enough triangles or its faces turn inside out (`sabio_b`).
+- L4 2026-12-31, T7: the first rides fell to 50 to 58 pictures a second in and beside the garden. Cause: its 550 trees, 5.8 ms of the card a picture, 4.3 of them for lighting leaves that other leaves hide. Now the depths of the leaves are drawn first and only what stays in view is lit (74ea97c, computers only, phones are left as they were), and in a wood trees grow simple sooner. The axis of the garden went from 15.5 to 11.4 ms, the Paseo beside it from 17.0 to 14.5 (live version 13.8).
+- L5 2026-12-31, T7: the processor and the card of this computer share 54 W. Another game of the user (`SteelDusk`) came and went during the rides: they count only while it is closed. A pass that is always the same (`r1 #6`, 1.12 ms) tells whether the card runs at its usual speed.
+- L6 2026-12-31, T7: phone version 1054 MB riding (live 1032, same tool). All 1830 tests in three shards, types clean.
