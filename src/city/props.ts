@@ -269,7 +269,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     const ax = (f.x1 - f.x0) / long, az = (f.z1 - f.z0) / long, nx = az, nz = -ax
     const x = (f.x0 + f.x1) / 2, z = (f.z0 + f.z1) / 2
     // None on what is built in code, whose walls may stand elsewhere and have their own.
-    if (wall(x + nx * 3.4, z + nz * 3.4) > 3.1 || lit.has(light_(x, z)) || kept.some((p) => Math.hypot(p.x - x, p.z - z) < p.r)) continue
+    if (wall(x + nx * 3.4, z + nz * 3.4) > 3.1 || lit.has(light_(x, z)) || kept.some((p) => Math.sqrt((p.x - x) ** 2 + (p.z - z) ** 2) < p.r)) continue
     run = 0
     put('lampwall', x + nx * 0.03, z + nz * 0.03, Math.atan2(-nx, nz), 0, { y: city.land.at(x + nx, z + nz) + 4.25 })
     mark(x, z)

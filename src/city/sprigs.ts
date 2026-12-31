@@ -18,12 +18,12 @@ const SIZE = 10
 export function sorted(shapes: Shape[]): Faces {
   const plots = new Map<string, number[]>(), kinds: Kind[] = [], known = new Map<string, number>()
   for (const { pos, tone, feel, idx } of shapes) for (let i = 0; i < idx.length; i += 3) {
-    const three = [idx[i], idx[i + 1], idx[i + 2]], [x, z] = [0, 2].map((k) => (pos[three[0] * 3 + k] + pos[three[1] * 3 + k] + pos[three[2] * 3 + k]) / 3), a = three[0]
+    const a = idx[i], b = idx[i + 1] * 3, c = idx[i + 2] * 3, p = a * 3, x = (pos[p] + pos[b] + pos[c]) / 3, z = (pos[p + 2] + pos[b + 2] + pos[c + 2]) / 3
     const key = `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`, kind = [tone[a * 3], tone[a * 3 + 1], tone[a * 3 + 2], feel[a * 4], feel[a * 4 + 1]], name = kind.join()
     if (!known.has(name)) { known.set(name, kinds.length); kinds.push({ tone: kind.slice(0, 3), fresh: kind[3], needles: kind[4] }) }
     let all = plots.get(key)
     if (!all) plots.set(key, all = [])
-    for (const v of three) all.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])
+    for (const v of [p, b, c]) all.push(pos[v], pos[v + 1], pos[v + 2])
     all.push(known.get(name)!)
   }
   return { plots: new Map([...plots].map(([key, all]) => [key, Float32Array.from(all)])), kinds }

@@ -21,11 +21,11 @@ const PLOT = 16, SEEN = small ? 70 : 150, SOIL = 14, LAWN = 4
 export function within(edge: readonly (readonly [number, number])[], x: number, z: number) {
   let inside = false, near = Infinity
   for (let i = 0, j = edge.length - 1; i < edge.length; j = i++) {
-    const [ax, az] = edge[i], [bx, bz] = edge[j], dx = bx - ax, dz = bz - az, t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0), 1)
-    near = Math.min(near, Math.hypot(ax + dx * t - x, az + dz * t - z))
-    if (az > z !== bz > z && x < (dx * (z - az)) / dz + ax) inside = !inside
+    const a = edge[i], b = edge[j], ax = a[0], az = a[1], dx = b[0] - ax, dz = b[1] - az, t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0), 1), px = ax + dx * t - x, pz = az + dz * t - z, far = px * px + pz * pz
+    if (far < near) near = far
+    if (az > z !== b[1] > z && x < (dx * (z - az)) / dz + ax) inside = !inside
   }
-  return inside ? near : -near
+  return inside ? Math.sqrt(near) : -Math.sqrt(near)
 }
 
 /** Bedding plants stand mixed: mostly white, with violet, yellow and red between them in loose drifts. */
