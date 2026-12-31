@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { turning } from '../src/city/driving'
-import { PART, unpack, words } from '../src/city/fleet'
+import * as THREE from 'three/webgpu'
+import { AFAR, PART, unpack, words } from '../src/city/fleet'
+import { afar } from '../src/core/coarse'
 import { alike, anyCar, paintOf } from '../src/city/parked'
 import { dice } from '../src/core/dice'
 import { pack } from './files'
@@ -91,6 +93,26 @@ describe('the coarser copies', () => {
     const open = coarse.map((c) => fine.part.reduce((n, p, i) => n + (i > beneath && p >= 0 && c.part[i] < 0 ? 1 : 0), 0) / fine.part.reduce((n, p) => n + (p >= 0 ? 1 : 0), 0))
     expect(open[0]).toBeLessThan(0.012)
     expect(open[1]).toBeLessThan(0.07)
+  })
+})
+
+describe('a vehicle a street away', () => {
+  it.each(fleet)('$name takes few triangles, but is as large and as solid', (v) => {
+    const l = v.levels[2], g = new THREE.BufferGeometry(), { from, side } = AFAR[slim.includes(v.name) ? 'slim' : 'car']
+    for (const [name, a, size] of [['position', l.pos, 3], ['normal', l.nor, 4], ['tone', l.tone, 4], ['feel', l.feel, 4], ['uv', l.uv, 2]] as const) g.setAttribute(name, new THREE.BufferAttribute(a as Float32Array<ArrayBuffer>, size, name !== 'position'))
+    g.setIndex(new THREE.BufferAttribute(l.solid as Uint32Array<ArrayBuffer>, 1))
+    const far = afar(g, side), solid = Uint32Array.from(far.index!.array), was = box(l), is = box({ pos: l.pos, solid })
+    // It shares its corners with the copy it is made from.
+    expect(far.attributes.position).toBe(g.attributes.position)
+    expect(solid.length / l.solid.length).toBeLessThan(0.5)
+    expect(side / from).toBeLessThan(0.0014)
+    for (let k = 0; k < 3; k++) { expect(Math.abs(is.lo[k] - was.lo[k])).toBeLessThan(side); expect(Math.abs(is.hi[k] - was.hi[k])).toBeLessThan(side) }
+    if (slim.includes(v.name)) return
+    for (const [along, way] of [[2, -1], [2, 1], [0, 1]] as const) {
+      const [a, b] = [seen(l, along, way), seen({ ...l, solid }, along, way)], beneath = Math.round(v.hubs[0] / 0.02) * a.W
+      let through = 0, all = 0; a.part.forEach((p, i) => { if (p < 0 || i < beneath) return; all++; if (b.part[i] < 0) through++ })
+      expect(through / all, `${along} ${way}`).toBeLessThan(0.08)
+    }
   })
 })
 

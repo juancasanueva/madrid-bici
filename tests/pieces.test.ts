@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { cut, parted, thinned } from '../src/core/pieces'
+import { coarser, looks } from '../src/core/coarse'
+import { cut, FAR, parted, thinned } from '../src/core/pieces'
 import { Shape } from '../src/city/shape'
 
 const PAINT = { tone: [1, 1, 1], feel: [0.5, 0, 0, 0] } as const
@@ -88,5 +89,52 @@ describe('a mesh in pieces', () => {
     expect(group.name).toBe('wear')
     expect(group.children.length).toBeGreaterThan(3)
     for (const m of group.children as THREE.Mesh[]) expect([m.material, m.receiveShadow, m.castShadow, m.matrixAutoUpdate]).toEqual([whole.material, true, false, false])
+  })
+})
+
+describe('the form of a shape for far away', () => {
+  const corners = (g: THREE.BufferGeometry, list: ArrayLike<number>) => Array.from(list, (i) => new THREE.Vector3().fromBufferAttribute(g.attributes.position, i))
+  const spread = (all: THREE.Vector3[]) => { let sum = 0; for (let i = 0; i < all.length; i += 3) sum += all[i + 1].clone().sub(all[i]).cross(all[i + 2].clone().sub(all[i])).length() / 2; return sum }
+  const far = (g: THREE.BufferGeometry, side: number) => coarser(g.attributes.position.array, looks(g), g.index!.array, side)
+  it('has far fewer triangles, and the wall is still whole', () => {
+    const g = front(), left = far(g, 0.45), all = corners(g, left), wall: THREE.Vector3[] = []
+    expect(left.length).toBeLessThan(g.index!.count * 0.2)
+    for (let i = 0; i < all.length; i += 3) if (all.slice(i, i + 3).every((v) => v.z === 0)) wall.push(...all.slice(i, i + 3))
+    expect(spread(wall) / (200 * 12)).toBeGreaterThan(0.99); expect(spread(wall) / (200 * 12)).toBeLessThan(1.01)
+  })
+  it('leaves no holes in a wall of courses thinner than a box', () => {
+    const s = new Shape()
+    for (let k = 0; k < 120; k++) s.flat([[0, k / 10, 0], [30, k / 10, 0], [30, (k + 1) / 10, 0], [0, (k + 1) / 10, 0]], PAINT)
+    const g = s.build(), left = far(g, 0.45)
+    expect(left.length / 3).toBeLessThan(80)
+    expect(spread(corners(g, left)) / (30 * 12)).toBeGreaterThan(0.95); expect(spread(corners(g, left)) / (30 * 12)).toBeLessThan(1.001)
+  })
+  it('keeps every corner in its box, facing the same way and in its own colour', () => {
+    const s = new Shape(), RED = { tone: [0.6, 0.1, 0.1], feel: [0.5, 0, 0, 0] } as const
+    for (let u = 0; u < 40; u++) s.box(u * 0.3, 0, 0, u * 0.3 + 0.3, 2, 1, u % 2 ? PAINT : RED)
+    const g = s.build(), left = far(g, 0.45), { normal, tone } = g.attributes
+    expect(left.length).toBeGreaterThan(0)
+    for (let i = 0; i < left.length; i += 3) {
+      const [a, b, c] = left.slice(i, i + 3), [p, q, r] = corners(g, [a, b, c]), face = q.clone().sub(p).cross(r.clone().sub(p))
+      for (const v of [b, c]) { expect(tone.getX(v)).toBe(tone.getX(a)); expect(normal.getX(v)).toBeCloseTo(normal.getX(a), 1) }
+      if (face.length() > 0.3) expect(face.dot(new THREE.Vector3().fromBufferAttribute(normal, a))).toBeGreaterThan(0)
+    }
+  })
+  it('draws each face once, from each side', () => { const g = front(), left = far(g, 0.45), all = new Set<string>(); for (let i = 0; i < left.length; i += 3) all.add(left.slice(i, i + 3).join()); expect(all.size).toBe(left.length / 3) })
+  it('stays as it is where it is too large for so small boxes', () => { const g = new Shape().box(0, 0, 0, 900, 5, 900, PAINT).build(); expect([...far(g, 0.2)]).toEqual([...g.index!.array]) })
+})
+
+describe('a piece with forms for far away', () => {
+  const [g] = cut(front(), FAR), drawn = (away: number) => { thinned(g, away); const { start, count } = g.drawRange; expect(start + count).toBeLessThanOrEqual(g.index!.count); return { start, count } }
+  it('is drawn as it is close by, in fewer triangles the farther away it is, and as it is again', () => {
+    const near = drawn(20), mid = drawn(FAR[0].from + 5), far = drawn(FAR[1].from + 5)
+    expect(near.start).toBe(0); expect(mid.start).toBeGreaterThanOrEqual(near.count); expect(mid.count).toBeLessThan(near.count * 0.6); expect(far.count).toBeLessThan(mid.count); expect(far.start).toBe(mid.start + mid.count)
+    expect(drawn(20)).toEqual(near)
+  })
+  it('starts as it is close by', () => { const [first] = cut(front(), FAR); expect(first.drawRange).toEqual({ start: 0, count: drawn(0).count }) })
+  it('moves no corner by more than half a point of the picture, seen from where a form begins', () => { for (const { side, from } of FAR) expect(side / from).toBeLessThan(1 / 1000) })
+  it('has none where nobody asks for them, nor where there is little to save', () => {
+    expect(cut(front())[0].index!.count).toBe(cut(front())[0].drawRange.count)
+    const [small] = cut(new Shape().box(0, 0, 0, 9, 5, 9, PAINT).build(), FAR); expect(small.index!.count).toBe(small.drawRange.count)
   })
 })

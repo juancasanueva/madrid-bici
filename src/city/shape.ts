@@ -10,7 +10,7 @@ export interface Paint { tone: readonly number[]; feel: Feel }
 
 const sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-export const unit = (a: P3): P3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+export const unit = (a: P3): P3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
 
 /** Lists of plain numbers would be copied again and again as they grow, at eight bytes each: a phone has no room for what that leaves behind. */
 export class Shape {
@@ -28,13 +28,16 @@ export class Shape {
   /** Which way the front looks of what is built now. */
   get turn() { return Math.atan2(this.s, this.c) }
   place([u, v, w]: P3): P3 { return [this.x + u * this.c - w * this.s, this.y + v, this.z + u * this.s + w * this.c] }
-  private way([u, v, w]: P3): P3 { return [u * this.c - w * this.s, v, u * this.s + w * this.c] }
 
+  /** Millions of them are made while the city loads: this makes no lists on its way. */
   corner(p: P3, n: P3, { tone, feel }: Paint) {
-    const k = this.many++, i = k * 3
+    const k = this.many++, i = k * 3, { c, s } = this
     if (i + 3 > this.at.length) { const more = (old: Float32Array) => { const wide = new Float32Array(old.length * 2); wide.set(old); return wide }; this.at = more(this.at); this.out = more(this.out); this.hue = more(this.hue); this.felt = more(this.felt) }
-    this.at.set(this.place(p), i); this.out.set(this.way(n), i)
-    this.hue[i] = tone[0]; this.hue[i + 1] = tone[1]; this.hue[i + 2] = tone[2]; this.felt.set(feel, k * 4)
+    const { at, out, hue, felt } = this, j = k * 4
+    at[i] = this.x + p[0] * c - p[2] * s; at[i + 1] = this.y + p[1]; at[i + 2] = this.z + p[0] * s + p[2] * c
+    out[i] = n[0] * c - n[2] * s; out[i + 1] = n[1]; out[i + 2] = n[0] * s + n[2] * c
+    hue[i] = tone[0]; hue[i + 1] = tone[1]; hue[i + 2] = tone[2]
+    felt[j] = feel[0]; felt[j + 1] = feel[1]; felt[j + 2] = feel[2]; felt[j + 3] = feel[3]
     return k
   }
   /** Corners against the clock as seen from its front; both: seen from behind, too. */
@@ -87,11 +90,11 @@ export class Shape {
   }
   /** Turned on a lathe: [metres from the axis, height] from below upwards; stretched to an oval by `deep`; `part` of the round: from 0.5 on it looks to the front. */
   lathe(line: readonly (readonly [number, number])[], round: number, paint: Paint, u = 0, w = 0, deep = 1, [from, to]: readonly [number, number] = [0, 1]) {
-    const n = sides(round)
+    const n = sides(round), turned = Array.from({ length: n + 1 }, (_, k) => { const t = (from + (k / n) * (to - from)) * Math.PI * 2; return [Math.cos(t), Math.sin(t)] as const })
     for (let i = 0; i + 1 < line.length; i++) {
       const [r0, y0] = line[i], [r1, y1] = line[i + 1], l = Math.hypot(r1 - r0, y1 - y0)
       if (l < 1e-6) continue
-      const row = [line[i], line[i + 1]].map(([r, y]) => Array.from({ length: n + 1 }, (_, k) => { const t = (from + (k / n) * (to - from)) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return this.corner([u + c * r, y, w - s * r * deep], unit([(c * (y1 - y0)) / l, (r0 - r1) / l, (-s * (y1 - y0)) / l / deep]), paint) }))
+      const row = [line[i], line[i + 1]].map(([r, y]) => turned.map(([c, s]) => this.corner([u + c * r, y, w - s * r * deep], unit([(c * (y1 - y0)) / l, (r0 - r1) / l, (-s * (y1 - y0)) / l / deep]), paint)))
       for (let k = 0; k < n; k++) {
         if (r0 > 1e-6) this.idx.push(row[0][k], row[0][k + 1], row[1][k + 1])
         if (r1 > 1e-6) this.idx.push(row[0][k], row[1][k + 1], row[1][k])

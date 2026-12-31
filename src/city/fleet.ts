@@ -1,5 +1,6 @@
 /** Cars, vans, buses and motorbikes as they are drawn: close by with a real cabin behind real panes, far off as a painted shell. */
 import * as THREE from 'three/webgpu'
+import { afar } from '../core/coarse'
 import { hung } from '../core/hung'
 import { packed, type Pack } from '../core/load'
 import { Herd, reader, type Kind, type View } from '../core/herd'
@@ -48,6 +49,8 @@ export const words = (taxi: boolean, side: number, steer: number) => (taxi ? 1 :
 /** Which vehicle a kind is; taxis are cars of the street with a sign and a sash. */
 const KINDS: Record<string, string> = { hatch: 'hatch', suv: 'suv', saloon: 'saloon', electric: 'electric', estate: 'estate', van: 'van', bus: 'bus', scooter: 'scooter', motorbike: 'motorbike', taxi: 'saloon', taxiev: 'electric', taxiwagon: 'estate' }
 const SLIM = ['scooter', 'motorbike']
+/** From so many metres on corners as close as this, in metres, become one: less than a point of the picture. */
+export const AFAR = { car: { from: 130, side: 0.16 }, slim: { from: 60, side: 0.08 } }
 
 /** Draws the clear parts of what is close by a second time, over everything solid. */
 class Glazed extends Herd {
@@ -117,7 +120,8 @@ export class Fleet {
       this.lamps.set(name, v.lamps)
       this.cars.push(v)
       this.panes.push(shapes[0].clear)
-      this.kinds.push({ name, shapes: shapes.map((s) => s.solid), until: slim ? [9, 30, 150] : name === 'bus' ? [15, 50, 480] : [11, 34, 420], shadow: 2 })
+      const { from, side } = AFAR[slim ? 'slim' : 'car'], solid = shapes.map((s) => s.solid)
+      this.kinds.push({ name, shapes: [...solid, afar(solid[solid.length - 1], side)], until: slim ? [9, 30, from, 150] : name === 'bus' ? [15, 50, from, 480] : [11, 34, from, 420], shadow: 2 })
     }
     // The shapes have them now.
     for (const v of vehicles) v.levels = []

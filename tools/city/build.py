@@ -80,7 +80,7 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
          # The old houses on the Plaza de la Villa by a place in what stays of their plots.
          ("colon", 1112, -777), ("torres", 964, -837), ("villa", -722, 328), ("lujanes", -628, 326), ("lujan", -648, 352), ("cisneros", -695, 370),
          ("isidro", -351, 580), ("encarnacion", -800, -230), ("cruz", -299, 380), ("longoria", 498, -812), ("salesas", 736, -690), ("justicia", 743.5, -651), ("hospicio", 156.6, -851.6), ("descalzas", -306, -32), ("espanol", 215, 365), ("thyssen", 660, 235), ("gines", -385, 115),
-         ("santacruz", -237.8, 402.9), ("senado", -787.0, -351.8), ("camara", -836.9, -382.4), ("academia", 985, 346), ("cason", 1080, 323), ("caixa", 758, 777), ("calatravas", 297, -20)]
+         ("santacruz", -237.8, 402.9), ("senado", -787.0, -351.8), ("camara", -836.9, -382.4), ("academia", 985, 346), ("cason", 1080, 323), ("caixa", 758, 777), ("calatravas", 297, -20), ("navy", 876, 34), ("jose", 490, -125)]
 # Houses that go by the number of another: the old school beside San Isidro.
 ALSO = [("isidro", *isidro.SCHOOL)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.

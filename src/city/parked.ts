@@ -83,7 +83,7 @@ export function buildParked(city: City, floor: Floor, fleet: Fleet, poles: Pole[
         since = 0; row++
         for (let k = 0, all = 2 + Math.floor(r.next() * 5); k < all; k++) {
           const px = x + dx * k * 0.92, pz = z + dz * k * 0.92, e = field.road(px, pz)
-          if (e > -0.9 || e < -1.6 || field.wall(px, pz) < 1.6 || taken.has(`${Math.round(px)},${Math.round(pz)}`) || kept.some((k) => Math.hypot(k.x - px, k.z - pz) < k.r)) continue
+          if (e > -0.9 || e < -1.6 || field.wall(px, pz) < 1.6 || taken.has(`${Math.round(px)},${Math.round(pz)}`) || kept.some((k) => Math.sqrt((k.x - px) ** 2 + (k.z - pz) ** 2) < k.r)) continue
           put(r.chance(0.68) ? 'scooter' : 'motorbike', px, pz, Math.atan2(-nx, nz) + r.range(-0.12, 0.12), r)
           hard.push({ x: px, z: pz, r: 0.42 })
         }

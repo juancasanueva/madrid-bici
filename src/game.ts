@@ -25,6 +25,8 @@ import { gines } from './city/gines'
 import { academia } from './city/academia'
 import { caixa } from './city/caixa'
 import { calatravas } from './city/calatravas'
+import { navy } from './city/navy'
+import { jose } from './city/jose'
 import { cason } from './city/cason'
 import { santacruz } from './city/santacruz'
 import { senado } from './city/senado'
@@ -83,7 +85,7 @@ import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
 import { Beams, buildHalos, Glows } from './look/glow'
 import { Herd } from './core/herd'
-import { bundlesFirst } from './core/order'
+import { bundlesFirst, skyLast } from './core/order'
 import { Grass } from './city/grass'
 import { Sprigs } from './city/sprigs'
 import { Jets } from './city/jets'
@@ -166,7 +168,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   ;(scene as any).backgroundNode = look.heaven(way, bake.sun, bake.sunColour).mul(smoothstep(-0.09, -0.03, way.y).mul(0.97).add(0.03))
 
   // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol, the Plaza Mayor and the Plaza de Oriente.
-  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles((x, z) => city.land.at(x, z)), ...alcala((x, z) => city.land.at(x, z)), ...prado((x, z) => city.land.at(x, z)), ...lealtad((x, z) => city.land.at(x, z)), ...canovas((x, z) => city.land.at(x, z)), ...jeronimos, ...armeria, ...debod, ...sabatini, ...almudena, ...miguel, ...cortes, ...bolsa, ...colon, ...isidro, ...encarnacion, ...cruz, ...longoria, ...salesas, ...hospicio, ...descalzas, ...espanol, ...gines, ...santacruz, ...senado, ...academia, ...cason, ...caixa, ...calatravas, ...thyssen, ...villa, ...francisco]
+  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles((x, z) => city.land.at(x, z)), ...alcala((x, z) => city.land.at(x, z)), ...prado((x, z) => city.land.at(x, z)), ...lealtad((x, z) => city.land.at(x, z)), ...canovas((x, z) => city.land.at(x, z)), ...jeronimos, ...armeria, ...debod, ...sabatini, ...almudena, ...miguel, ...cortes, ...bolsa, ...colon, ...isidro, ...encarnacion, ...cruz, ...longoria, ...salesas, ...hospicio, ...descalzas, ...espanol, ...gines, ...santacruz, ...senado, ...academia, ...cason, ...caixa, ...calatravas, ...navy, ...jose, ...thyssen, ...villa, ...francisco]
   /** What is built goes to the graphics card now. A phone waits until it has arrived before more is built: it has no room for everything at once. */
   const settled = async (...parts: THREE.Object3D[]) => { parts.forEach(unburden); if (small) await arrived(renderer) }
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
@@ -199,6 +201,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
   scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, paint, wear, landmarks.group, flags, beyond)
+  skyLast(scene)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
