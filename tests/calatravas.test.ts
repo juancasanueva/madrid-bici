@@ -34,7 +34,7 @@ describe('the ground of the church', () => {
   it('keeps of the house only what throws shade, and no shop in it', () => {
     const walls = wallTable(pack('city/walls.bin.gz')), blocks = new Float32Array(unpacked('city/blocks.bin.gz')); let seen = 0, high = 0
     for (let o = 0; o < walls.length; o += WALL.width) {
-      const spot = axes(CALATRAVAS, (walls[o + WALL.x0] + walls[o + WALL.x1]) / 2, (walls[o + WALL.z0] + walls[o + WALL.z1]) / 2); if (!PARTS.some((p) => within(p.ring, ...spot) > 0.4)) continue
+      const spot = axes(CALATRAVAS, (walls[o + WALL.x0] + walls[o + WALL.x1]) / 2, (walls[o + WALL.z0] + walls[o + WALL.z1]) / 2); if (!PARTS.some((p) => within(p.ring, ...spot) > 0.5)) continue // the shed in the yard ends inside the back wall
       seen++; high = Math.max(high, walls[o + WALL.to]); expect(blocks[walls[o + WALL.block] * BLOCK.width + BLOCK.flags] >> 3, String(spot)).toBeGreaterThanOrEqual(54)
     }
     expect(seen).toBeGreaterThan(20); expect(high).toBeGreaterThan(33)
