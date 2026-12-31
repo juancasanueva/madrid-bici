@@ -180,7 +180,7 @@ def fiera():
 
 
 # Name: how it is shaped, how much larger than life, triangles close by, further off and far away.
-FIGURES = {"armada": (armada, 1.0, (26000, 8000, 1800)), "ancla": (ancla, 1.0, (22000, 7000, 1600)), "fiera": (fiera, 1.0, (7000, 2400, 600))}
+FIGURES = {"armada": (armada, 1.0, (26000, 8400, 3800)), "ancla": (ancla, 1.0, (22000, 7000, 1600)), "fiera": (fiera, 1.0, (7000, 2400, 600))}
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["look"]:
