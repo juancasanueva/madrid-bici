@@ -44,6 +44,8 @@ export const OF = {
   granite: { tone: [0.37, 0.365, 0.35], rough: 0.82, metal: 0, grime: 0.4 },
   /** The gothic column of Columbus: limestone gone grey and brown. */
   gothic: { tone: [0.37, 0.33, 0.275], rough: 0.86, metal: 0, grime: 0.8 },
+  /** Bronze under leaf of gold. */
+  gilt: { tone: [0.86, 0.57, 0.14], rough: 0.36, metal: 0.4, grime: 0.6 },
   walnut: { tone: [0.15, 0.072, 0.034], rough: 0.46, metal: 0, grime: 0.7 },
 } as const
 export type Stuff = keyof typeof OF
@@ -94,9 +96,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // On the front of the church of the Calatravas and along the edges of its roofs.
   'alferez', 'abad', 'grifo', 'rodela',
   // On the headquarters of the Navy, and on the church of San José.
-  'armada', 'ancla', 'fiera', 'carmen', 'escudo'] as const
+  'armada', 'ancla', 'fiera', 'carmen', 'escudo',
+  // On the Palacio de la Equitativa.
+  'elefante', 'fortuna'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz', 'models/equitativa.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
