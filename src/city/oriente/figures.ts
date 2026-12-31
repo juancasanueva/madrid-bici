@@ -98,9 +98,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // On the headquarters of the Navy, and on the church of San José.
   'armada', 'ancla', 'fiera', 'carmen', 'escudo',
   // On the Palacio de la Equitativa.
-  'elefante', 'fortuna'] as const
+  'elefante', 'fortuna',
+  // In the botanical garden.
+  'sabio_a', 'sabio_b', 'linneo'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz', 'models/equitativa.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz', 'models/equitativa.bin.gz', 'models/botanico.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -143,7 +145,9 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // Under the eaves of a house one passes ten metres away; the queen eight metres up behind her railing.
   rosette: [18, 50, 300], quill: [18, 50, 300], sphinx: [22, 65, 500], crucible: [24, 70, 700], laurea: [22, 60, 360], cristina: [26, 75, 800], musica: [22, 65, 600], escena: [18, 55, 360],
   // Ten metres up and more.
-  alferez: [24, 70, 500], abad: [24, 70, 500], grifo: [22, 62, 420], rodela: [22, 62, 420] }
+  alferez: [24, 70, 500], abad: [24, 70, 500], grifo: [22, 62, 420], rodela: [22, 62, 420],
+  // Among hedges: one rides past them at four metres.
+  sabio_a: [16, 50, 260], sabio_b: [16, 50, 260], linneo: [11, 34, 200] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */

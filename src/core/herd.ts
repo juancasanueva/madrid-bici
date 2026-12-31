@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three/webgpu'
 import { stow } from './lean'
-import { Break, Fn, If, Loop, float, int, uint, vec3, storage, instanceIndex, uniform, uniformArray, atomicAdd, atomicStore, dot, select, vec2, type Node } from '../look/tsl'
+import { Break, context, Fn, If, Loop, float, int, uint, vec3, storage, instanceIndex, uniform, uniformArray, atomicAdd, atomicStore, dot, select, vec2, type Node } from '../look/tsl'
 
 export interface Kind {
   name: string
@@ -63,6 +63,24 @@ export function settled<T extends THREE.Material>(material: T): T {
   return material
 }
 
+/** Both drawings of a thing come to the very same depths, whatever else their shaders work out. */
+const same = context({ invariant: true })
+const depths = new WeakMap<THREE.Material, THREE.Material>()
+/**
+ * For what hides itself many times over, like leaves: its depths are drawn first, with its holes, and only what stays in
+ * view is lit. To be called when all else is set. place: where a corner lies, by the same sums as the material's own positionNode.
+ */
+export function depthsFirst(material: THREE.MeshStandardNodeMaterial, place: Node) {
+  const lit = material as any, first = new THREE.MeshBasicNodeMaterial({ side: material.side, colorWrite: false }) as any
+  first.positionNode = place
+  first.maskNode = lit.maskShadowNode = lit.maskNode
+  first.contextNode = lit.contextNode = same
+  lit.maskNode = null
+  material.depthFunc = THREE.EqualDepth
+  material.depthWrite = false
+  depths.set(material, first)
+}
+
 /** What a material needs to find the record of the thing it draws. */
 export interface View { record: Node; listed: Node; stride: number }
 
@@ -96,9 +114,10 @@ export class Herd {
 
   /**
    * records: `stride` groups of four numbers a thing. The first group is x, y, z and the turn;
-   * sphere() tells the middle (xyz) and radius (w) from the record; paint() makes the materials, by kind and fineness.
+   * sphere() tells the middle (xyz) and radius (w) from the record; paint() makes the materials, by kind and fineness;
+   * farther() how many times as far off as it is a thing is taken to be when its shape is chosen.
    */
-  constructor(readonly kinds: Kind[], records: Float32Array, kindOf: Uint32Array, readonly stride: number, sphere: (read: (k: number) => Node) => Node, paint: (view: View) => THREE.Material[][]) {
+  constructor(readonly kinds: Kind[], records: Float32Array, kindOf: Uint32Array, readonly stride: number, sphere: (read: (k: number) => Node) => Node, paint: (view: View) => THREE.Material[][], farther?: (read: (k: number) => Node) => Node) {
     const count = kindOf.length
     // The graphics card takes no empty list.
     this.data = new THREE.StorageBufferAttribute(count ? records : new Float32Array(stride * 4), 4)
@@ -131,7 +150,10 @@ export class Herd {
     const still = new (THREE as any).BundleGroup() as THREE.Group
     recorded.push(still as any)
     this.group.add(still)
-    for (const m of new Set(materials.flat())) if (!m.transparent) settled(m)
+    for (const m of new Set(materials.flat())) if (!m.transparent) {
+      settled(m)
+      if (depths.has(m)) settled(depths.get(m)!)
+    }
     kinds.forEach((kind, k) => {
       const add = (shape: THREE.BufferGeometry, slot: number, material: THREE.Material, shadow: boolean) => {
         const g = new THREE.BufferGeometry()
@@ -140,24 +162,33 @@ export class Herd {
         const a = calls.array as Uint32Array
         a[slot * 5] = shape.index!.count
         g.setIndirect(calls, slot * 20)
-        const mesh = new THREE.Mesh(g, material)
-        mesh.userData.start = starts[slot]
-        mesh.userData.fine = slot % levels
-        mesh.frustumCulled = false
-        mesh.matrixAutoUpdate = false
+        const ready = (mesh: THREE.Mesh, turn: number) => {
+          mesh.userData.start = starts[slot]
+          mesh.userData.turn = turn
+          mesh.frustumCulled = false
+          mesh.matrixAutoUpdate = false
+          return mesh
+        }
+        const mesh = ready(new THREE.Mesh(g, material), slot % levels)
         mesh.receiveShadow = !shadow
         mesh.castShadow = shadow
         if (shadow) mesh.layers.set(SHADOW_LAYER)
         mesh.name = `${kind.name}-${slot}`
         this.meshes.push(mesh)
         ;(material.transparent ? this.group : still).add(mesh)
+        const first = depths.get(material)
+        if (!first || shadow) return
+        const under = ready(new THREE.Mesh(g, first), (slot % levels) - levels)
+        under.name = `${mesh.name}-depths`
+        this.meshes.push(under)
+        still.add(under)
       }
       kind.shapes.forEach((shape, l) => shape && add(shape, k * levels + l, materials[k][Math.min(l, materials[k].length - 1)], false))
       const s = kind.shadow ?? -1
       if (s >= 0 && kind.shapes[s]) add(kind.shapes[s]!, k * levels + levels - 1, materials[k][Math.min(s, materials[k].length - 1)], true)
     })
     // Near ones are drawn finely: they come first, so that nothing is lit that they hide.
-    still.children.sort((a, b) => a.userData.fine - b.userData.fine)
+    still.children.sort((a, b) => a.userData.turn - b.userData.turn)
     const counts = storage(calls, 'uint', kinds.length * levels * 5).toAtomic()
     const write = storage(lists, 'uint', room)
     const kindAt = storage(of, 'uint', count).toReadOnly()
@@ -165,7 +196,7 @@ export class Herd {
     this.pick = Fn(() => {
       const me = instanceIndex
       const kind = kindAt.element(me).toVar()
-      const ball = sphere((k) => record.element(me.mul(stride).add(k))).toVar()
+      const told = (k: number) => record.element(me.mul(stride).add(k)), ball = sphere(told).toVar()
       const shown = float(1).toVar()
       for (let p = 0; p < 6; p++) {
         const plane = this.planes.element(p)
@@ -202,9 +233,9 @@ export class Herd {
         shown.mulAssign(sees.x.max(sees.y).max(sees.z).max(more.x).max(more.y).max(through).max(select(last.greaterThan(0), 0, 1)))
       })
       If(shown.greaterThan(0.5), () => {
-        const level = int(-1).toVar()
+        const level = int(-1).toVar(), taken = farther ? away.mul(farther(told)) : away
         for (let l = levels - 2; l >= 0; l--) {
-          level.assign(select(away.lessThan(ends.element(kind.mul(levels).add(l))), l, level))
+          level.assign(select(taken.lessThan(ends.element(kind.mul(levels).add(l))), l, level))
         }
         If(level.greaterThanEqual(0), () => { put(kind.mul(levels).add(uint(level))) })
       })

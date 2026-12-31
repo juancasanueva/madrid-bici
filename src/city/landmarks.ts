@@ -123,13 +123,16 @@ function masonry(city: City, gates: Layout['gates'], fronts: Dressed[], plain: D
 }
 
 /** A thing that can be left out while houses hide it: its middle, how far it reaches to the sides, its top, and what it is a piece of. */
-interface Part { what: THREE.Object3D; x: number; z: number; r: number; top: number; whole?: THREE.Box3 }
+/** until: from so many metres on it is left out. */
+interface Part { what: THREE.Object3D; x: number; z: number; r: number; top: number; whole?: THREE.Box3; until?: number }
 /** What has its place already, as a thing to be left out. */
 export function partOf(what: THREE.Mesh): Part {
   if (!what.geometry.boundingBox) what.geometry.computeBoundingBox()
   const { min, max } = what.geometry.boundingBox!.clone().applyMatrix4(what.matrixWorld)
   return { what, x: (min.x + max.x) / 2, z: (min.z + max.z) / 2, r: Math.hypot(max.x - min.x, max.z - min.z) / 2, top: max.y }
 }
+/** A low hedge a little way off is a plain bar. */
+const CLIPPED = [{ side: 0.3, from: 70 }]
 /** In so many pictures every part is looked at once. */
 const ROUND = 12
 /** Metres over the ground from which everything is drawn. */
@@ -146,9 +149,9 @@ export class Hiding {
     if (jumped) this.last.copy(eye)
     for (let k = 0; k < many; k++) {
       const p = parts[this.at]
-      p.what.visible = over > ALOFT || !this.skyline.hides(eye, p.x, p.z, p.r, p.top, this.gates, p.whole)
-      const { geometry } = p.what as THREE.Mesh
-      if (geometry) thinned(geometry, Math.hypot(p.x - eye.x, p.z - eye.z) - p.r)
+      const { geometry } = p.what as THREE.Mesh, away = Math.hypot(p.x - eye.x, p.z - eye.z) - p.r
+      p.what.visible = over > ALOFT || away < (p.until ?? Infinity) && !this.skyline.hides(eye, p.x, p.z, p.r, p.top, this.gates, p.whole)
+      if (geometry) thinned(geometry, away)
       this.at = (this.at + 1) % parts.length
       if (!this.at) this.last.copy(eye)
     }
@@ -202,18 +205,18 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   const herd = new Herd(kinds, records, of, stride, (read) => read(3), (view) => { const m = bays(light, view); return kinds.map(() => [m]) })
   group.add(herd.group)
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
-  const placed = (all: THREE.BufferGeometry, name: string, of?: THREE.Material) => {
-    const pieces = cut(all, handheld ? FAR.slice(1) : FAR), whole = pieces.reduce((box, g) => box.union(g.boundingBox!), new THREE.Box3())
-    for (const shape of pieces) for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) parts.push({ ...partOf(mesh), whole }) }
+  const placed = (all: THREE.BufferGeometry, name: string, until?: number, of?: THREE.Material) => {
+    const pieces = cut(all, until ? (of && !handheld ? CLIPPED : []) : handheld ? FAR.slice(1) : FAR), whole = pieces.reduce((box, g) => box.union(g.boundingBox!), new THREE.Box3())
+    for (const shape of pieces) for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) parts.push({ ...partOf(mesh), whole, until }) }
   }
   const glass: P3[][] = [], outer: P3[][] = [], pictures = new Shape()
   for (const thing of things) thing.painted?.(pictures)
   if (pictures.corners) { const mesh = new THREE.Mesh(pictures.build(), frescoed(light)); mesh.name = 'frescoes'; mesh.receiveShadow = true; still(mesh) }
   const s = new Shape()
-  for (const thing of things) { (thing.closed ? outer : glass).push(...thing.build(s.clear(), pavement) ?? []); if (s.corners) placed(s.build(), thing.name); poles.push(...thing.posts) }
+  for (const thing of things) { (thing.closed ? outer : glass).push(...thing.build(s.clear(), pavement) ?? []); if (s.corners) placed(s.build(), thing.name, thing.until); poles.push(...thing.posts) }
   // Only a large screen shows single sprigs on the hedges, see sprigs.ts: a small one need not keep the shapes they grow on.
   const clipped: Shape[] = [], green = things.some((thing) => thing.leafy) ? greenery(light) : undefined
-  for (const thing of things) if (thing.leafy) { const all = handheld ? s.clear() : new Shape(); thing.leafy(all, pavement); if (!handheld) clipped.push(all); if (all.corners) placed(all.build(), `${thing.name}, green`, green) }
+  for (const thing of things) if (thing.leafy) { const all = handheld ? s.clear() : new Shape(); thing.leafy(all, pavement); if (!handheld) clipped.push(all); if (all.corners) placed(all.build(), `${thing.name}, green`, thing.until, green) }
   const figures = await buildFigures(light, things.flatMap((thing) => thing.figures?.(pavement) ?? []))
   group.add(figures.group)
   if (glass.length + outer.length) { const mesh = new THREE.Mesh(panes(glass, outer), clear(light)); mesh.name = 'panes'; mesh.matrixAutoUpdate = false; group.add(mesh) }

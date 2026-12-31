@@ -43,7 +43,9 @@ export function fountains(ponds: [number, number][][], foot: (x: number, z: numb
 
 /** Of every jet: drops on the way, drops that leap up where it falls, and the mist over that. */
 const DROPS = [190, 40, 8]
-const FAR = 170
+/** How far off a fountain is seen, metres, and one whose water hardly rises over its basin. */
+const FAR = 170, LOW = { rise: 0.8, far: 80 }
+export const seen = (f: Fountain) => (f.sheets || f.curtains || f.jets.some(({ a, b, top }) => Math.max(a[1], b[1]) + top - Math.min(a[1], b[1]) > LOW.rise) ? FAR : LOW.far)
 
 export class Jets {
   readonly group = new THREE.Group()
@@ -135,5 +137,5 @@ export class Jets {
   }
 
   /** Only what is near is drawn. */
-  update(eye: { x: number; z: number }) { this.group.children.forEach((c, i) => (c.visible = Math.hypot(this.made[i].x - eye.x, this.made[i].z - eye.z) < FAR)) }
+  update(eye: { x: number; z: number }) { this.group.children.forEach((c, i) => (c.visible = Math.hypot(this.made[i].x - eye.x, this.made[i].z - eye.z) < seen(this.made[i]))) }
 }

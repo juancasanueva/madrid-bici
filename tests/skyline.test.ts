@@ -130,6 +130,12 @@ describe('Hiding', () => {
     h.look(new THREE.Vector3(0, 2, 0), 2)
     expect(shape.drawRange.count).toBe(12)
   })
+  it('leaves out what is small and stands among trees from as far off as it says, but not for an eye in the air', () => {
+    const what = new THREE.Object3D(), bench = { what, x: 300, z: 0, r: 20, top: 1, until: 200 }, none = { hides: () => false }, seen = (x: number, over: number) => { new Hiding([bench], none, []).look(new THREE.Vector3(x, over, 0), over); return what.visible }
+    expect(seen(0, 2)).toBe(false)
+    expect(seen(90, 2)).toBe(true)
+    expect(seen(0, 38)).toBe(true)
+  })
   it('shows everything from above', () => {
     new Hiding(parts, all, []).look(new THREE.Vector3(0, 40, 0), 38)
     expect(seen()).toBe(30)

@@ -1,8 +1,10 @@
 /** Street trees: grown from a few seeds, leaved with photographed twigs, planted where the city's records have them. */
 import * as THREE from 'three/webgpu'
+import { Cells } from '../core/cells'
 import { dice } from '../core/dice'
 import { hung } from '../core/hung'
-import { Herd, reader, type Kind, type View } from '../core/herd'
+import { depthsFirst, Herd, reader, type Kind, type View } from '../core/herd'
+import { small } from '../core/small'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import { attribute, cameraPosition, cos, deltaTime, dot, finding, flat, float, floor as whole, Fn, fract, If, mix, normalGeometry, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, sin, smoothstep, step, texture, time, uv, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
@@ -71,6 +73,8 @@ export interface Spec {
   evergreen?: boolean
   /** Stems that leave the ground together, one if left out. */
   stems?: number
+  /** Two trunks of one thickness that part at the foot like the legs of a pair of trousers. */
+  twin?: boolean
   /** Limbs that leave a trunk as tall as the tree all the way up and reach out level, their leaves in flat layers. */
   shelves?: boolean
   /** So many leaves lie behind one another that every single twig is drawn only from near by. */
@@ -96,6 +100,8 @@ const FIR: Spec = { high: 16.5, clear: 0.4, wide: 3.7, lean: 0, trunk: 0.3, limb
 const OLD: Spec = { high: 20, clear: 4, wide: 5.7, lean: 0, trunk: 0.46, limbs: 30, branches: 2, twigs: 3, sprays: 7, card: 1.4, sheet: 3, belly: 0.17, shape: 'crown', bark: S.bark, evergreen: true, shelves: true, pointed: true, close: true }
 /** A cypress a hundred years old: a dense dark column on a bare foot, drawn in at the top. */
 const COLUMN: Spec = { high: 16, clear: 2.6, wide: 1.5, lean: 0, trunk: 0.27, limbs: 22, branches: 3, twigs: 2, sprays: 7, card: 0.95, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true, close: true }
+/** The great elm of the botanical garden, "El Pantalones": two trunks on one foot, twice as high as the elms of the streets. */
+const TROUSERS: Spec = { high: 20, clear: 5.4, wide: 6.6, lean: 1.5, trunk: 0.52, limbs: 11, branches: 5, twigs: 4, sprays: 8, card: 1.05, sheet: 1, belly: 0.55, shape: 'crown', bark: S.bark, stems: 2, twin: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -104,7 +110,7 @@ export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
   { name: 'acacia', spec: ACACIA, seed: 41 }, { name: 'acacia', spec: thin(ACACIA), seed: 53 },
   { name: 'cypress', spec: CYPRESS, seed: 3 }, { name: 'oak', spec: OAK, seed: 61 },
   { name: 'magnolia', spec: MAGNOLIA, seed: 71 }, { name: 'pine', spec: PINE, seed: 83 }, { name: 'cedar', spec: CEDAR, seed: 97 }, { name: 'fir', spec: FIR, seed: 101 },
-  { name: 'column', spec: COLUMN, seed: 113 }, { name: 'old cedar', spec: OLD, seed: 127 },
+  { name: 'column', spec: COLUMN, seed: 113 }, { name: 'old cedar', spec: OLD, seed: 127 }, { name: 'trousers', spec: TROUSERS, seed: 131 },
 ]
 const KINDS = (name: string) => SPECIES.flatMap((s, i) => (s.name === name ? [i] : []))
 const PLANES = KINDS('plane'), ELMS = KINDS('elm'), ACACIAS = KINDS('acacia')
@@ -141,9 +147,9 @@ export function grow(seed: number, s: Spec) {
   forms.forEach((g, l) => g.tube(l > 1 ? [trunk[0], trunk[4], trunk[9]] : trunk, girth, [14, 7, 4, 3][l], 0))
   // Several stems lean away from one another, their limbs begin low.
   const stems = Array.from({ length: (s.stems ?? 1) - 1 }, (_, i) => {
-    const turn = i * 2.2 + r.range(0.3, 1.1), out = r.range(0.2, 0.3) * s.wide, high = s.clear + tall * r.range(0.24, 0.42)
+    const turn = s.twin ? Math.PI : i * 2.2 + r.range(0.3, 1.1), out = (s.twin ? 0.3 : r.range(0.2, 0.3)) * s.wide, high = s.clear + tall * (s.twin ? 0.3 : r.range(0.24, 0.42))
     const stem = curve(v(Math.cos(turn) * s.trunk * 0.7, 0, Math.sin(turn) * s.trunk * 0.7), v(Math.cos(turn) * out, high, Math.sin(turn) * out), v(Math.cos(turn) * out * 0.22, 0, Math.sin(turn) * out * 0.22), 9, 0.06, r)
-    forms.forEach((g, l) => g.tube(l === 3 ? [stem[0], stem[9]] : l === 2 ? [stem[0], stem[4], stem[9]] : stem, (t) => girth(t) * 0.78, [11, 6, 4, 3][l], 0))
+    forms.forEach((g, l) => g.tube(l === 3 ? [stem[0], stem[9]] : l === 2 ? [stem[0], stem[4], stem[9]] : stem, (t) => girth(t) * (s.twin ? 0.94 : 0.78), [11, 6, 4, 3][l], 0))
     return { stem, turn }
   })
 
@@ -245,6 +251,7 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   else if (sort === 9) kind = KINDS('fir')[0]
   else if (sort === 10) kind = KINDS('column')[0]
   else if (sort === 11) kind = KINDS('old cedar')[0]
+  else if (sort === 12) kind = KINDS('trousers')[0]
   else if (green && r.chance(0.16)) kind = KINDS('oak')[0]
   else if (room >= 4 && (sort === 0 || around.avenue ? r.chance(0.86) : green && r.chance(0.45))) kind = r.pick(PLANES)
   else kind = r.chance(0.6) ? r.pick(ELMS) : r.pick(ACACIAS)
@@ -256,6 +263,19 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   // Nobody cuts a cedar back: its boughs lie over the roof beside it.
   const wide = Math.min(1, Math.max((room + 0.5) / ((spec.wide - spec.lean) * size), sort === 11 ? 0.8 : 0.3))
   return { x, z, kind, turn, size, wide, chance }
+}
+
+/** So many trees within so many metres are a wood in part, and so many altogether. */
+const WOOD = { reach: 20, from: 8, full: 14 } as const
+/** How much farther off than it is a tree may be taken to be: in a wood each hides what the next one is made of. 1 along a street. */
+export function crowd(list: ArrayLike<number>[]): number[] {
+  const { reach, from, full } = WOOD, cells = new Cells<ArrayLike<number>>(reach)
+  for (const t of list) cells.add(t[0], t[1], t)
+  return list.map((t) => {
+    let many = -1
+    cells.each(t[0], t[1], (o) => { if (Math.hypot(o[0] - t[0], o[1] - t[1]) < reach) many++ })
+    return 1 + 0.6 * THREE.MathUtils.smoothstep(many, from, full)
+  })
 }
 
 const AVENUES = ['Paseo del Prado', 'Paseo de Recoletos', 'Paseo de la Castellana', 'Plaza de la Lealtad', 'Plaza de Cánovas del Castillo', 'Plaza de España', 'Calle de Alfonso XII', 'Plaza de la Independencia', 'Calle de Serrano', 'Plaza de Colón', 'Plaza de Oriente']
@@ -277,11 +297,11 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
 
   const list = city.town.trees
   const rows = new Float32Array(list.length * 12), of = new Uint32Array(list.length)
-  const crowns: Crown[] = []
+  const crowns: Crown[] = [], close = crowd(list)
   list.forEach((spot, i) => {
     const [x, z] = spot, y = floor.at(x, z), { tag } = floor
     const t = plant(spot, i, { wall: (a, b) => city.field.wall(a, b), avenue: onAvenue(x, z), tag }), { spec } = SPECIES[t.kind]
-    rows.set([x, y, z, t.turn, t.size, t.chance, t.wide, tag === 2 || tag === 8 || tag === 12 ? 1 : 0, spec.sheet, spec.bark === S.plane ? 1 : 0, spec.evergreen ? 1 : 0, spec.rusty ? 1 : 0], i * 12)
+    rows.set([x, y, z, t.turn, t.size, t.chance, t.wide, tag === 2 || tag === 8 || tag === 12 ? 1 : 0, close[i], spec.bark === S.plane ? 1 : 0, spec.evergreen ? 1 : 0, spec.rusty ? 1 : 0], i * 12)
     of[i] = t.kind
     const over = spec.lean * t.size * t.wide
     crowns.push({ x: x + Math.cos(t.turn) * over, z: z + Math.sin(t.turn) * over, y: y + ((spec.high + spec.clear) / 2) * t.size, r: spec.wide * t.size * t.wide, seed: i, evergreen: !!spec.evergreen, high: spec.high * t.size, clear: spec.clear * t.size, chance: t.chance })
@@ -296,7 +316,7 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
     const isPit = step(1.5, own.x), isLeaf = step(0.5, own.x).mul(float(1).sub(isPit))
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })
     const wide = vec3(mix(more.z, 1, isPit), 1, mix(more.z, 1, isPit))
-    m.positionNode = Fn(() => {
+    const stands = (before: boolean) => Fn(() => {
       const p = turned(positionGeometry.mul(mix(more.x, more.w, isPit)).mul(wide)).add(place.xyz).toVar()
       // The square of earth lies on the street, however that slopes.
       const lies = light.bake.ground(p.xz).sub(light.bake.ground(place.xz))
@@ -308,9 +328,10 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
         return p.add(sway.mul(own.z).add(flutter.mul(isLeaf)).mul(gust))
       }
       // Told where it was a picture ago, or the leaves would smear.
-      positionPrevious.assign(blown(time.sub(deltaTime)))
+      if (before) positionPrevious.assign(blown(time.sub(deltaTime)))
       return blown(time)
     })()
+    m.positionNode = stands(true)
     const face = normalize(varying(turned(normalGeometry)))
     const part = flat(own.x), shade = varying(own.y), seed = flat(more.y), chance = flat(own.w)
     const leaf = texture(sheet, uv())
@@ -363,12 +384,14 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
       return { colour, rough, slope, crease, glow }
     })
     light.dress(m, { albedo: f.colour, rough: f.rough, normal: bend(face, f.slope), face, crease: f.crease, glow: f.glow, shine: 0.03 })
+    // Lighting a leaf costs more than placing it twice. Phones, which draw fewer of them, light them as they come.
+    if (!small) depthsFirst(m, stands(false))
     return SPECIES.map(() => [m])
   }
   const herd = new Herd(kinds, rows, of, 3, (r) => {
     const a = r(0), b = r(1)
     return vec4(a.x, a.y.add(b.x.mul(7.5)), a.z, b.x.mul(9.5))
-  }, paint)
+  }, paint, (r) => r(2).x)
   herd.group.name = 'trees'
   return { herd, crowns }
 }

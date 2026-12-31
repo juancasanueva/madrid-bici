@@ -23,7 +23,7 @@ describe('everything in the Puerta del Sol', () => {
     const all = [...sol, ...mouthsOf(town, wall, road).map(asThing)]
     for (const thing of sol) {
       for (const p of thing.posts) { expect(wall(p.x, p.z), `${thing.name} ${p.x} ${p.z}`).toBeGreaterThan(p.r); expect(road(p.x, p.z), `${thing.name} ${p.x} ${p.z}`).toBeLessThan(0) }
-      for (const other of all) if (other !== thing) for (const p of thing.posts) for (const q of other.posts) expect(Math.hypot(p.x - q.x, p.z - q.z), `${thing.name} and ${other.name}`).toBeGreaterThan(p.r + q.r)
+      for (const other of all) if (other !== thing) { let room = Infinity; for (const p of thing.posts) for (const q of other.posts) room = Math.min(room, Math.hypot(p.x - q.x, p.z - q.z) - p.r - q.r); expect(room, `${thing.name} and ${other.name}`).toBeGreaterThan(0) }
     }
   })
   it('is whole: numbers everywhere, faces that show their front to their normals, and not too much of it', () => {

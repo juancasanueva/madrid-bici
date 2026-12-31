@@ -22,6 +22,8 @@ export interface Thing {
   shut?: Spot[][]
   /** A hall behind glass that nobody enters: one never looks out through its panes. */
   closed?: boolean
+  /** So many metres away nobody makes it out any more, small as it is and among trees: there it is left out. */
+  until?: number
   /** What it takes from other things of the street. */
   room: Pole[]
   lamps: Lamp[]

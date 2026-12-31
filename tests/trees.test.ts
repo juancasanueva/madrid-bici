@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { grow, plant, SPECIES } from '../src/city/trees'
+import { crowd, grow, plant, SPECIES } from '../src/city/trees'
 
 const open = { wall: () => 16, avenue: false, tag: 8 }
 /** A wall to the west: the place's x is the way to it. */
@@ -111,4 +111,12 @@ describe('a cedar', () => {
     expect(far(0.2, 0.4)).toBeGreaterThan(5); expect(far(0.6, 0.7)).toBeLessThan(far(0.2, 0.4) * 0.8); expect(far(0.93, 1.05)).toBeLessThan(4.2)
   })
   it('costs no more than the others', () => { const sizes = forms.map((f) => f.index!.count / 3); expect(sizes[0]).toBeLessThan(9000); expect(sizes[1]).toBeLessThan(sizes[0] * 0.5); expect(sizes[2]).toBeLessThan(sizes[1] * 0.4) })
+})
+
+describe('trees that stand close together', () => {
+  const wood = Array.from({ length: 49 }, (_, i) => [100 + (i % 7) * 6, 100 + Math.floor(i / 7) * 6, 0, 0]), row = Array.from({ length: 12 }, (_, i) => [500 + i * 7, 0, 0, 0])
+  const near = crowd([...wood, ...row, [900, 900, 0, 0]])
+  it('are taken for a wood in its midst', () => expect(near[24]).toBeGreaterThan(1.4))
+  it('hide less of one another at its edge', () => { expect(near[0]).toBeLessThan(near[24]); expect(near[0]).toBeGreaterThanOrEqual(1) })
+  it('are left as they are along a street and where they stand alone', () => { for (let i = 49; i < near.length; i++) expect(near[i]).toBe(1) })
 })
