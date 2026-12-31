@@ -20,8 +20,8 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T1 Ground: masses of both, no flats and no shops (S9) · inline · RED 2 of 10 before the city was built again, then GREEN
 - [x] T2 The Navy headquarters: walls of four storeys on three streets, corner pavilions (S1, S2) · inline · bays, pavilions and middle in `src/city/navy/{plan,bays,fronts}.ts`
 - [x] T3 Its gate, its tower with the flag, its roofs (S3, S4) · inline · `gates.ts`, `tower.ts`, `roofs.ts`, carvings in `tools/figures/navy.py`
-- [ ] T4 San José: the front with door, niche, shell, gable and cross, the wings (S5, S6, S7) · inline
-- [ ] T5 Its roofs, dome and lantern, the side to the Calle del Marqués de Valdeiglesias (S8) · inline
+- [x] T4 San José: the front with door, niche, shell, gable and cross, the wings (S5, S6, S7) · inline
+- [x] T5 Its roofs, dome and lantern, the side to the Calle del Marqués de Valdeiglesias (S8) · inline
 - [ ] T6 The slow stretch of the southern Paseo: find the cause, mend what can be mended without losing quality (S10) · inline
 - [ ] T7 Light, pace, memory, README, sights, checks (S9, S11) · inline
 
@@ -29,3 +29,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - L1 2026-12-31, the user: "yes" to "Shall I start on the Navy headquarters and San José?", asked after pictures of how both look now and the lists quoted above.
 - 2026-12-31, measured from the land register and from photographs with known lenses (the eye held at 1.6 m): the Navy headquarters turns by -3.0752 about (877.95, 15.75), 88.9 m along the Calle de Montalbán, 42.7 m on the Paseo, 34.6 m on the Calle de Ruiz de Alarcón; granite to 6.85 m, great arches to 13.6, windows in threes to 16.7, main windows 17.7-21.7, cornice 27.2-28.8, gallery to 33.7, pavilions to 37.9, tower cornice 49.3, flag at 63. San José turns by -0.174 about (501.4, -102.95), 28 m wide; wings to 19.2 m, gable to 26, cross to 29.7; the eaves of the great dome at 27.4, its lantern to 39, the ball at 43.8.
 - 2026-12-31, the slow stretch (S10), 1920x1080 with nothing else running: all passes 19-21 ms, of which the main one 12-14.5. Dearest: ground 2.0/3.4, trees 2.3/2.7, great houses 1.8/1.9, moving cars 1.6/1.8, façades 1.2 ms. Drawing what is near first and the sky last, with a depth test, saved 1.1-1.4 ms everywhere in a trial (shots/order.mjs, not kept).
+- T4 and T5: `tests/jose.test.ts` 21 of 21, `tests/monument.test.ts` with both new carvings, `tsc` clean. The gabled front alone was too thin to stay in the map of the ground (a rider could have stood in the porch wall); it now reaches back into the nave there, the city was built again. Lamps softened after looking at the evening.

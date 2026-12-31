@@ -47,5 +47,7 @@ def cut(half, by):
 
 def masses():
     """What stands of it in a few clear blocks, metres over the pavement before the great door, all well inside what is built."""
-    walls = [(eaves - 0.4, plot(ring) if name == "yard" else plot(ring).buffer(-0.6, join_style=2)) for name, (eaves, ring) in HOUSES.items()]
+    # The gabled front alone is too thin to stay in the map of the ground: here it reaches back into the nave.
+    rings = {name: ring if name != "front" else [(u, min(w, -4) if w < 0 else w) for u, w in ring] for name, (_, ring) in HOUSES.items()}
+    walls = [(eaves - 0.4, plot(rings[name]) if name == "yard" else plot(rings[name]).buffer(-0.6, join_style=2)) for name, (eaves, _) in HOUSES.items()]
     return walls + [(EAVES - 0.4, cut(HALF - 0.4, CUT))] + [(high, cut(half - 0.4, half * 0.32)) for half, high in SLATE]
