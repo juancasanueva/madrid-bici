@@ -11,7 +11,8 @@ export class Rows {
   push(...row: number[]) {
     const at = this.length++ % this.each
     if (!at) this.parts.push(new Float32Array(this.each * this.wide))
-    this.parts[this.parts.length - 1].set(row, at * this.wide)
+    // One by one: to hand a short list to `set` costs more.
+    const part = this.parts[this.parts.length - 1], n = row.length; for (let i = 0, k = at * this.wide; i < n; i++) part[k + i] = row[i]
     this.last = row
   }
   /** All of them, one after the other. They are let go here. */
