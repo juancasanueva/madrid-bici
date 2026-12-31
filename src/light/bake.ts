@@ -12,6 +12,8 @@ import { unsettle } from '../core/herd'
 import { forget, send } from '../core/lean'
 import { json, picture } from '../core/load'
 import { airy, buried, clear, gap, roofed, steely, under } from '../city/under'
+import { aloft, beneath, kerbs, shining, sunny } from '../city/viaduct/over'
+import { HIGH } from '../city/viaduct/places'
 import { Skyline } from '../core/skyline'
 import { APART, small } from '../core/small'
 import type { Lit } from './aside'
@@ -79,6 +81,10 @@ export class Bake {
   ground(xz: Node): Node {
     return texture(this.land, xz.add(vec2(W / 2, H / 2)).div(5).add(0.5).div(vec2(W / 5 + 1, H / 5 + 1))).level(0).r
   }
+  /** How high the street lies under a place: where one goes over another, that on which the place is. */
+  street(at: Node): Node { return select(aloft(at), HIGH, this.ground(at.xz)) }
+  /** The same as `distances` for a place that may lie on the bridge. */
+  kerb(at: Node): Node { return kerbs(at, this.distances(at.xz)) }
   /** x: metres into the carriageway from the kerb, y: metres from the nearest wall. */
   distances(xz: Node): Node {
     return texture(this.field, xz.div(vec2(W, H)).add(0.5)).rg.mul(255).sub(128).div(8)
@@ -110,12 +116,13 @@ export class Bake {
     const more = near.add(a.w.mul(a.w)).div(max(far2, 0.5)), under = mix(0.24, 1, smoothstep(2.6, 0, rise.negate()))
     return { tone: a.rgb.mul(under), more, way: vec3(b.x, rise, b.y).div(sqrt(far2.add(0.2))) }
   }
-  /** Light of the lamps on a surface. up: metres over the street. Nothing by day. */
-  lamplight(xz: Node, up: Node, normal: Node): Node {
+  /** Light of the lamps on a surface. up: metres over the street; at: where, if it may lie on the bridge. Nothing by day. */
+  lamplight(xz: Node, up: Node, normal: Node, at?: Node): Node {
     return Fn(() => {
       const sum = vec3(0).toVar()
       If(evening.greaterThan(0.5), () => {
-        sum.assign(this.fallen(this.slot, xz, up, normal))
+        if (at) If(aloft(at), () => { sum.assign(shining(at.sub(normal.mul(1.6)), normal)) }).Else(() => { sum.assign(this.fallen(this.slot, xz, up, normal)) })
+        else sum.assign(this.fallen(this.slot, xz, up, normal))
         const { torch, aim } = this, to = vec3(torch.x.sub(xz.x), torch.z.sub(up), torch.y.sub(xz.y)).toVar(), far = to.length().max(0.3).toVar()
         to.divAssign(far)
         sum.addAssign(vec3(1, 0.95, 0.86).mul(torch.w).mul(smoothstep(0.9, 0.99, dot(to, aim).negate())).mul(max(dot(to, normal), 0)).div(far.mul(far).add(0.8)).mul(smoothstep(34, 14, far)))
@@ -136,7 +143,7 @@ export class Bake {
     const side = from.sub(this.sun.mul(dot(from, this.sun))).length()
     const low = smoothstep(4.5, 0.8, at.y.sub(this.ground(at.xz)))
     const far = smoothstep(this.near.w.mul(0.72), this.near.w.mul(0.98), side).mul(low)
-    return this.sunlit(at).mul(mix(1, this.marks.sample(at.xz.div(vec2(W, H)).add(0.5)).r, far))
+    return this.sunlit(at).mul(sunny(at, this.sun)).mul(mix(1, this.marks.sample(at.xz.div(vec2(W, H)).add(0.5)).r, far))
   }
   /** Light from the sky and from around. sky: share of open sky for this normal, glow: light from sunny surfaces, open: mean openness with direction. */
   around(at: Node, normal: Node) {
@@ -148,13 +155,13 @@ export class Bake {
     // How much of the air around the place lies outside of houses. Cut off early, the edge between two cells without any air would show as a dark line.
     const share = max(b.w, 0.001)
     const open = a.div(share).toVar()
-    const sky = clamp(open.x.add(dot(open.yzw, normal).mul(2)), 0.015, 1)
+    const under_ = beneath(at).toVar(), sky = clamp(open.x.add(dot(open.yzw, normal).mul(2)), 0.015, 1).mul(under_)
     const facing = clamp(float(1).sub(dot(normal, normalize(open.yzw.add(vec3(0, 1e-4, 0)))).mul(0.45)), 0.4, 1.5)
     // Lamps and shop windows light the lowest metres of the street.
-    const warm = this.marks.sample(at.xz.div(vec2(W, H)).add(0.5)).a.mul(smoothstep(3.4, 0.3, lift)).mul(normal.y.mul(0.3).add(0.7))
+    const warm = this.marks.sample(at.xz.div(vec2(W, H)).add(0.5)).a.mul(smoothstep(3.4, 0.3, lift)).mul(normal.y.mul(0.3).add(0.7)).mul(select(aloft(at), 0, 1))
     const pools = vec3(0.62, 0.41, 0.21).mul(warm).mul(evening.oneMinus())
     // The place asked for lies before the surface, or the coarse light of the air would come out of the wall.
-    return { sky, glow: b.rgb.div(share).mul(facing).add(pools).add(this.lamplight(at.xz, up.sub(normal.y.mul(1.6)).max(0), normal)), open }
+    return { sky, glow: b.rgb.div(share).mul(facing).mul(under_.mul(0.6).add(0.4)).add(pools).add(this.lamplight(at.xz, at.y.sub(this.street(at)).sub(normal.y.mul(1.6)).max(0), normal, at)), open }
   }
 
   /** The roofs once more for the processor, which wants to know what they hide. In strips: the whole picture is 86 MB. */

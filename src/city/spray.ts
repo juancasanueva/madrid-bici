@@ -5,6 +5,7 @@ import type { Light } from '../look/lit'
 import { SUN } from '../light/bake'
 import { cameraViewMatrix, exp, instancedBufferAttribute, mrt, positionGeometry, uv, varying, vec3, vec4 } from '../look/tsl'
 import { deepAt } from './rain'
+import { HIGH } from './viaduct/places'
 
 export const DROPS = 600
 interface Wheel { x: number; y: number; z: number; fx: number; fz: number; wide: number }
@@ -36,20 +37,20 @@ export class Splashes {
     }
   }
 
-  step(dt: number, floor: (x: number, z: number) => number) {
+  step(dt: number, floor: (x: number, z: number, y: number) => number) {
     let n = 0
     for (const d of this.drops) {
       d.age += dt
       if (d.mist) { const slow = Math.exp(-3.2 * dt); d.vx *= slow; d.vy *= slow; d.vz *= slow } else d.vy -= 9.8 * dt
       d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt
-      if (d.age < d.life && (d.mist || d.vy > 0 || d.y > floor(d.x, d.z))) this.drops[n++] = d
+      if (d.age < d.life && (d.mist || d.vy > 0 || d.y > floor(d.x, d.z, d.y))) this.drops[n++] = d
     }
     this.drops.length = n
   }
 }
 
-interface Rolling { x: number; z: number; heading: number; speed: number; y?: number }
-interface Car { x: number; z: number; heading: number; v: number; long: number }
+interface Rolling { x: number; y: number; z: number; heading: number; speed: number }
+interface Car { x: number; z: number; heading: number; v: number; long: number; lane: { up: boolean } }
 
 export class Spray {
   readonly mesh: THREE.Mesh
@@ -57,7 +58,7 @@ export class Spray {
   private readonly spot = new THREE.InstancedBufferAttribute(new Float32Array(DROPS * 4), 4)
   private readonly look = new THREE.InstancedBufferAttribute(new Float32Array(DROPS), 1)
 
-  constructor(light: Light, private readonly floor: (x: number, z: number) => number, private readonly road: (x: number, z: number) => number) {
+  constructor(light: Light, /** y: about how high one is, for where one street goes over another. */ private readonly floor: (x: number, z: number, y: number) => number, private readonly road: (x: number, z: number, y: number) => number) {
     this.spot.setUsage(THREE.DynamicDrawUsage)
     this.look.setUsage(THREE.DynamicDrawUsage)
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), at = instancedBufferAttribute(this.spot), own = instancedBufferAttribute(this.look), { bake } = light
@@ -76,13 +77,13 @@ export class Spray {
 
   update(dt: number, bike: Rolling | null, cars: Car[], eye: { x: number; z: number }) {
     const { splashes } = this
-    const wheel = (x: number, z: number, heading: number, ahead: number, aside: number, speed: number, wide: number) => {
+    const wheel = (x: number, y: number, z: number, heading: number, ahead: number, aside: number, speed: number, wide: number) => {
       const fx = Math.sin(heading), fz = -Math.cos(heading), px = x + fx * ahead - fz * aside, pz = z + fz * ahead + fx * aside
-      const deep = deepAt(px, pz, this.road(px, pz))
-      if (deep > -0.09) splashes.throw({ x: px, y: this.floor(px, pz), z: pz, fx, fz, wide }, speed, deep, dt)
+      const deep = deepAt(px, pz, this.road(px, pz, y))
+      if (deep > -0.09) splashes.throw({ x: px, y: this.floor(px, pz, y), z: pz, fx, fz, wide }, speed, deep, dt)
     }
-    if (bike) for (const ahead of [0.62, -0.45]) wheel(bike.x, bike.z, bike.heading, ahead, 0, bike.speed, 0.03)
-    for (const c of cars) if (Math.abs(c.v) > 1.2 && Math.hypot(c.x - eye.x, c.z - eye.z) < 42) for (const aside of [-0.72, 0.72]) wheel(c.x, c.z, c.heading, -c.long * 0.3, aside, c.v, 0.1)
+    if (bike) for (const ahead of [0.62, -0.45]) wheel(bike.x, bike.y, bike.z, bike.heading, ahead, 0, bike.speed, 0.03)
+    for (const c of cars) if (Math.abs(c.v) > 1.2 && Math.hypot(c.x - eye.x, c.z - eye.z) < 42) for (const aside of [-0.72, 0.72]) wheel(c.x, c.lane.up ? HIGH : -Infinity, c.z, c.heading, -c.long * 0.3, aside, c.v, 0.1)
     splashes.step(dt, this.floor)
     splashes.drops.forEach((d, i) => {
       const t = d.age / d.life

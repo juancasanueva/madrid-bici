@@ -1,0 +1,142 @@
+import { expect, test } from 'vitest'
+import { apart, crossed, deck, ridden, tier, tierAt } from '../src/city/levels'
+import { Floor } from '../src/city/floor'
+import type { Pole } from '../src/city/props'
+import { Roads } from '../src/city/roads'
+import { Traffic } from '../src/city/traffic'
+import { Bike } from '../src/ride/bike'
+import { at, ENDS, HALF, HIGH, OPEN, own, ROAD } from '../src/city/viaduct/places'
+import { field, ground, land, town } from './town'
+
+const floor = new Floor(ground(), land)
+/** How high somebody is who goes along a street. */
+const stands = (x: number, z: number, up: boolean) => (tier(x, z, up) > 0 ? deck.floor(x, z) : floor.at(x, z))
+const over = town.streets.filter((s) => s.u)
+
+test('two streets go over the bridge, one each way, and nothing joins them with what drives below', () => {
+  expect(over).toHaveLength(2)
+  expect(new Set(over.map((s) => town.names[s.n]))).toEqual(new Set(['Calle de Bailén']))
+  const nodes = new Set(over.flatMap((s) => s.i)), below = town.streets.filter((s) => town.names[s.n] === 'Calle de Segovia')
+  expect(below.length).toBeGreaterThan(0)
+  for (const s of below) for (const i of s.i) expect(nodes.has(i)).toBe(false)
+})
+
+test('the street runs level across the valley', () => {
+  for (const w of [-8.5, -3.2, 3.2, 8.5]) {
+    let last = NaN
+    for (let u = -130; u <= 120; u += 0.5) {
+      const [x, z] = at(u, w), y = stands(x, z, true)
+      if (u > -112 && u < 104) expect(Math.abs(y - HIGH), `${u},${w}`).toBeLessThan(0.45)
+      // Neither a step nor a climb where the street comes onto the bridge.
+      if (!Number.isNaN(last)) expect(Math.abs(y - last), `${u},${w}`).toBeLessThan(0.16)
+      last = y
+    }
+  }
+})
+
+test('under it the valley lies as deep as it is', () => {
+  const [x, z] = at(0, 0)
+  expect(HIGH - stands(x, z, false)).toBeGreaterThan(21.5)
+  // Everywhere under the arches there is room for whoever walks there.
+  for (let u = OPEN[0] + 0.5; u < OPEN[1]; u += 2) for (let w = -9.5; w < 10; w += 1.9) expect(HIGH - stands(...at(u, w), false), `${u},${w}`).toBeGreaterThan(5)
+})
+
+test('the Calle de Segovia goes through beneath, and nothing of the other street lies in the valley', () => {
+  let road = 0
+  for (let u = -40; u < 42; u += 0.5) {
+    const [x, z] = at(u, 0)
+    if (field.road(x, z) > 0) { road += 0.5; expect(Math.abs(u), `${u}`).toBeLessThan(9) }
+  }
+  expect(road).toBeGreaterThan(5.5)
+})
+
+test('carriageway and pavement go on from the street onto the bridge without a jog', () => {
+  for (const [end, way] of [[OPEN[0], -1], [OPEN[1], 1]] as const) for (const side of [-1, 1]) for (let d = 0.75; d < 10; d += 0.5) {
+    expect(floor.at(...at(end + way * d, side * (ROAD - 0.2))), `${end},${d}`).toBeCloseTo(HIGH, 1)
+    expect(floor.at(...at(end + way * d, side * (ROAD + 0.2))), `${end},${d}`).toBeCloseTo(HIGH + 0.13, 1)
+    // The field of the city is a little coarse, but it knows the same kerb.
+    expect(field.road(...at(end + way * d, side * (ROAD - 0.8)))).toBeGreaterThan(0); expect(field.road(...at(end + way * d, side * (ROAD + 0.9)))).toBeLessThan(0)
+  }
+})
+
+test('who is on the bridge and who is under it never meet; before it and beside it there is one street', () => {
+  const [x, z] = at(-10, 3)
+  expect(tier(x, z, true)).toBe(1); expect(tier(x, z)).toBe(-1); expect(apart(1, -1)).toBe(true); expect(apart(1, 1)).toBe(false); expect(apart(0, -1)).toBe(false); expect(apart()).toBe(false)
+  expect(tierAt(x, z, HIGH)).toBe(1); expect(tierAt(x, z, -24)).toBe(-1)
+  expect(crossed(...at(OPEN[0] - 1, 0))).toBe(false); expect(crossed(...at(0, HALF + 1))).toBe(false); expect(crossed(...at(-17.6, HALF + 1))).toBe(true)
+  // At its solid ends one is on the bridge, whoever comes from below stands before its walls.
+  expect(tierAt(...at(ENDS[0] + 2, 0), HIGH)).toBe(1); expect(tierAt(...at(-95, 0), HIGH)).toBe(0)
+})
+
+test('the parapet keeps wheels on the bridge, the balconies on the towers are open to them', () => {
+  expect(deck.wall(...at(0, 0))).toBeGreaterThan(9)
+  expect(deck.wall(...at(0, 9.4))).toBeLessThan(0.1)
+  expect(deck.wall(...at(-17.65, 10.4))).toBeGreaterThan(1)
+  expect(deck.wall(...at(-17.65, 12.2))).toBeLessThan(0)
+  expect(deck.road(...at(5, 0))).toBeCloseTo(ROAD); expect(deck.road(...at(5, 8))).toBeLessThan(0)
+  const [u, w] = own(...at(12.3, -4.5))
+  expect(u).toBeCloseTo(12.3); expect(w).toBeCloseTo(-4.5)
+})
+
+test('no lamp, tree or bench of the valley stands where the bridge is', () => {
+  for (const [name, list] of [['tree', town.trees], ['lamp', town.lamps], ['bench', town.benches], ['bin', town.bins]] as const) for (const [x, z] of list) { const [u, w] = own(x, z); expect(Math.abs(w) < HALF && u > ENDS[0] && u < ENDS[1], `${name} ${u},${w}`).toBe(false) }
+})
+
+const world = (posts: Pole[] = []) => ridden({ floor: (x, z) => floor.at(x, z), wall: (x, z) => field.wall(x, z), road: (x, z) => field.road(x, z) }, () => posts)
+/** Rides from one place of the bridge towards another, wherever that leads. */
+function ride(from: [number, number], to: [number, number], high: number | undefined, seconds: number, posts: Pole[] = []) {
+  const bike = new Bike(world(posts)), [x, z] = at(...from), [a, b] = at(...to)
+  bike.place(x, z, Math.atan2(a - x, -(b - z)), high)
+  const heights: number[] = []
+  for (let t = 0; t < seconds; t += 1 / 60) { bike.step(1 / 60, { go: 1, brake: 0, steer: 0, sprint: true }); heights.push(bike.y) }
+  const [u, w] = own(bike.x, bike.z)
+  return { u, w, bike, heights }
+}
+
+test('one rides over the bridge from street to street without going down', () => {
+  const { u, heights } = ride([-110, 4], [110, 4], undefined, 24)
+  expect(u).toBeGreaterThan(80)
+  for (const y of heights) expect(Math.abs(y - HIGH)).toBeLessThan(0.5)
+})
+
+test('one rides through under the arch along the Calle de Segovia', () => {
+  const { w, heights } = ride([1, -70], [1, 70], undefined, 16)
+  expect(w).toBeGreaterThan(25)
+  expect(Math.max(...heights)).toBeLessThan(HIGH - 15)
+})
+
+test('neither the parapet nor the walls of the bridge let a bicycle through', () => {
+  const above = ride([-40, 0], [-30, 20], HIGH, 8)
+  expect(Math.abs(above.w)).toBeLessThan(9.44); expect(above.bike.y).toBeCloseTo(HIGH, 0)
+  // At its solid ends, too.
+  expect(Math.abs(ride([-66, 0], [-60, 14], HIGH, 8).w)).toBeLessThan(9.44)
+  // Down in the valley one stands before the towers and before the end of the bridge.
+  expect(ride([8, 4], [30, 4], undefined, 8).u).toBeLessThan(17.4)
+  const end = ride([30, 4], [80, 4], undefined, 10)
+  expect(end.u).toBeLessThan(54); expect(end.bike.y).toBeLessThan(HIGH - 4)
+})
+
+test('what stands in the valley stops nobody on the bridge, and the other way round', () => {
+  const [x, z] = at(0, 4), post = (of: -1 | 1): Pole[] => [{ x, z, r: 0.6, at: of }]
+  expect(ride([-30, 4], [30, 4], HIGH, 8, post(-1)).u).toBeGreaterThan(12)
+  expect(ride([-30, 4], [30, 4], HIGH, 8, post(1)).u).toBeLessThan(12)
+  expect(world(post(1)).posts(x, z, -24)).toHaveLength(0); expect(world(post(1)).posts(x, z, HIGH)).toHaveLength(1)
+})
+
+test('cars drive over the bridge, and none of them brakes for who rides beneath it', () => {
+  const roads = new Roads(town.streets, town.signals), lanes = roads.lanes.filter((l) => l.up)
+  expect(lanes.length).toBeGreaterThan(3)
+  // They keep to the carriageway all the way across.
+  for (const l of lanes) for (let i = 0; i < l.pts.length; i += 2) if (crossed(l.pts[i], l.pts[i + 1])) expect(deck.road(l.pts[i], l.pts[i + 1])).toBeGreaterThan(0.95)
+  const lane = lanes.find((l) => l.long > 90)!, [x, z] = at(0, own(lane.pts[0], lane.pts[1])[1])
+  /** How far along the bridge a car comes while somebody stands in its way, there or beneath. */
+  const comes = (of: -1 | 1) => {
+    const traffic = new Traffic(new Roads(town.streets, town.signals), ['sedan'], () => 4.4, 5), [car] = traffic.cars
+    traffic.put(car, traffic.roads.lanes[roads.lanes.indexOf(lane)], lane.long * 0.1)
+    const way = Math.sign(own(...lane.pts.slice(-2) as [number, number])[0])
+    let most = -1e3
+    for (let i = 0; i < 600; i++) { traffic.step(1 / 30, i / 30, [{ x, z, heading: 0, speed: 0, at: of }], { x, z }); most = Math.max(most, own(car.x, car.z)[0] * way) }
+    return most
+  }
+  expect(comes(1)).toBeLessThan(-2); expect(comes(-1)).toBeGreaterThan(30)
+})

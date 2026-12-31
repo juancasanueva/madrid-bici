@@ -5,6 +5,7 @@ import type { Herd } from '../core/herd'
 import type { Beams, Glows } from '../look/glow'
 import { SIZE, words, type Fleet } from './fleet'
 import type { Floor } from './floor'
+import { crossed, deck, tier, type Tier } from './levels'
 import { anyCar, paintOf } from './parked'
 import type { Pole } from './props'
 import { green, type Roads } from './roads'
@@ -56,7 +57,7 @@ export class Driving {
   }
 
   start(at: Rider) { this.traffic.settle(at, 16, 400); this.write(0); this.write(0) }
-  makeRoom(at: { x: number; z: number }) { this.traffic.makeRoom(at) }
+  makeRoom(at: { x: number; z: number; at?: Tier }) { this.traffic.makeRoom(at) }
 
   step(dt: number, clock: number, riders: Rider[], focus: { x: number; z: number }) {
     // Two short steps are steadier than a long one.
@@ -68,9 +69,10 @@ export class Driving {
 
   private write(dt: number) {
     const { rows, floor } = this
+    const under = (c: Car, x: number, z: number) => (c.lane.up && crossed(x, z) ? deck.floor(x, z) : floor.at(x, z))
     this.traffic.cars.forEach((c, i) => {
       const o = i * 16, fx = Math.sin(c.heading), fz = -Math.cos(c.heading), axle = c.long * 0.3
-      const a = floor.at(c.x + fx * axle, c.z + fz * axle), b = floor.at(c.x - fx * axle, c.z - fz * axle), y = (a + b) / 2
+      const a = under(c, c.x + fx * axle, c.z + fz * axle), b = under(c, c.x - fx * axle, c.z - fz * axle), y = (a + b) / 2
       // Front wheels point where the bend of the way asks for: the turn of the car over the way it rolled.
       const turned = Math.atan2(Math.sin(c.heading - rows[o + 3]), Math.cos(c.heading - rows[o + 3])), way = c.v * dt
       const jumped = Math.abs(rows[o] - c.x) + Math.abs(rows[o + 2] - c.z) > 6
@@ -97,7 +99,7 @@ export class Driving {
   shine(glows: Glows, beams: Beams, evening: boolean) {
     this.traffic.cars.forEach((c, i) => {
       const o = i * 16, y = this.rows[o + 1], fx = Math.sin(c.heading), fz = -Math.cos(c.heading), { front, rear } = this.fleet.lamps.get(c.kind)!, pitch = Math.sin(this.rows[o + 4])
-      if (evening) beams.add(c.x - fx * front[2], c.z - fz * front[2], fx, fz, 13, 6.5, 1)
+      if (evening) beams.add(c.x - fx * front[2], c.z - fz * front[2], fx, fz, 13, 6.5, 1, tier(c.x, c.z, c.lane.up) > 0)
       for (const side of front[0] ? [1, -1] : [1]) {
         if (this.side[i] === side && this.blinks(i)) {
           glows.add(c.x - fx * front[2] - fz * front[0] * 1.12 * side, y + front[1] - front[2] * pitch, c.z - fz * front[2] + fx * front[0] * 1.12 * side, 0.3, fx, fz, AMBER, 0.7)
@@ -114,8 +116,8 @@ export class Driving {
     for (const c of this.traffic.cars) {
       const dx = c.x - x, dz = c.z - z
       if (dx * dx + dz * dz > 100) continue
-      const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), n = c.kind === 'bus' ? 7 : 4, r = SIZE[c.kind].wide / 2 - 0.05
-      for (let i = 0; i < n; i++) { const d = ((i + 0.5) / n - 0.5) * (c.long - r * 0.6); out.push({ x: c.x + fx * d, z: c.z + fz * d, r }) }
+      const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), n = c.kind === 'bus' ? 7 : 4, r = SIZE[c.kind].wide / 2 - 0.05, at = tier(c.x, c.z, c.lane.up)
+      for (let i = 0; i < n; i++) { const d = ((i + 0.5) / n - 0.5) * (c.long - r * 0.6); out.push({ x: c.x + fx * d, z: c.z + fz * d, r, at }) }
     }
   }
 

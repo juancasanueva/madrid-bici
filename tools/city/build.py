@@ -54,6 +54,7 @@ import caixa
 import calatravas
 import cason
 import thyssen
+import viaduct
 from crowns import crowns
 sys.path.append(str(OUT.parents[1] / "tools/assets"))
 import pack
@@ -456,6 +457,7 @@ def main():
     land = terrain()
     row, col = np.indices(land.shape)
     land = mayor.levelled(land, (col * 5.0 - HALF_W, row * 5.0 - HALF_H))
+    land = viaduct.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
     land = alcala.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
     land = lealtad.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
     land = armeria.terraced(land, col * 5.0 - HALF_W, row * 5.0 - HALF_H)
@@ -704,6 +706,7 @@ def main():
     espana.turning(streets, ways)
     spain.bank = spain.bank.difference(espana.DIVES)
     carriage = francisco.asphalt(streets, prado.asphalt(streets, alcala.asphalt(streets, cason.asphalt(carriage).difference(cibeles.KERBED).difference(colon.laid().oval.buffer(0.4)).difference(colon.laid().ground.buffer(0.4)).buffer(0))))
+    carriage = viaduct.asphalt(carriage, ways, line)
     neptune, loyal = prado.laid(streets), lealtad.laid(streets)
     gate = alcala.laid(streets)
     shared = unary_union([line(w).buffer(w["width"] / 2, cap_style=2) for w in ways if w["flush"]]).difference(solid.buffer(0.9)).difference(carriage.buffer(0.3)).difference(loyal.ground)
@@ -785,12 +788,14 @@ def main():
     shared, lawn = shared.difference(garden).union(paved), lawn.difference(garden).union(grass)
     # The slabs of the square go on under CaixaForum.
     plaza = plaza.union(caixa.open_())
-    own = debod.levels() + sabatini.levels(Ground(beyond).at) + colon.levels(ground.at) + encarnacion.levels(ground.at) + salesas.levels(ground.at) + senado.levels()
+    # Under the arches of the Viaducto de Segovia lies the valley.
+    lawn, bank = lawn.union(viaduct.LAWN).difference(viaduct.EARTH), bank.union(viaduct.EARTH)
+    own = viaduct.levels() + debod.levels() + sabatini.levels(Ground(beyond).at) + colon.levels(ground.at) + encarnacion.levels(ground.at) + salesas.levels(ground.at) + senado.levels()
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
     layers["asphalt"], layers["dive"] = carriage.difference(espana.DIVES), espana.DIVES
     rest = rest.difference(carriage)
-    edge = carriage.buffer(0.28, join_style=2).difference(carriage)
+    edge = carriage.buffer(0.28, join_style=2).difference(carriage).difference(viaduct.JOINTS)
     layers["kerb"] = edge.intersection(rest)
     rest = rest.difference(edge)
     curved = bank.intersection(unary_union([gate.soil, neptune.soil, loyal.soil, church.soil]))
@@ -845,10 +850,10 @@ def main():
         p = shapely.geometry.polygon.orient(p)
         for r in [p.exterior, *p.interiors]:
             pts = np.array(shapely.segmentize(r, 9).coords)
-            y = ground.at(pts[:, 0], pts[:, 1])
+            y, seam = viaduct.level(ground)(pts[:, 0], pts[:, 1]), viaduct.cut(pts[:, 0], pts[:, 1])
             m = len(pts)
             v = np.concatenate([np.column_stack([pts[:, 0], y - 0.05, pts[:, 1]]), np.column_stack([pts[:, 0], y + KERB, pts[:, 1]])])
-            i = np.arange(m - 1)
+            i = np.flatnonzero(~(seam[:-1] & seam[1:]))
             t = np.concatenate([np.column_stack([i, i + 1, i + m]), np.column_stack([i + 1, i + m + 1, i + m])])
             floor.add(v, t, np.full((len(v), 1), 9))
     meta["ground"] = floor.save("ground")
@@ -865,7 +870,7 @@ def main():
         return np.array(im) > 0
     def signed(mask, res):
         return (ndimage.distance_transform_edt(mask) - ndimage.distance_transform_edt(~mask)) / res
-    road = signed(raster(carriage, 2), 2)
+    road = signed(raster(viaduct.seamless(carriage), 2), 2)
     house = signed(raster(solid, 2), 2)
     small = lambda a: ndimage.uniform_filter(a, 2, origin=-1)[::2, ::2]
     field = np.stack([(small(road) * 8 + 128).clip(0, 255), (128 - small(house) * 8).clip(0, 255)], -1).round().astype(np.uint8)
@@ -944,7 +949,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
         pts = [streets.at[n] for n in w["nodes"]]
         if any(inside(*p) for p in pts):
             lines.append(dict(n=names.index(w["name"]), k=w["kind"], l=w["lanes"], o=int(w["oneway"]), w=r2(w["width"]), f=int(w["flush"]), p=w["parking"], v=int(w["speed"]), b=int(w["shared"]),
-                              i=w["nodes"], c=[[r2(x), r2(z)] for x, z in pts]))
+                              i=w["nodes"], c=[[r2(x), r2(z)] for x, z in pts], **({"u": 1} if w["id"] in viaduct.WAYS else {})))
     for w in streets.ways.values():
         tags = w.get("tags", {})
         if tags.get("highway") == "pedestrian" and tags.get("name") and tags.get("area") != "yes":
@@ -979,7 +984,8 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
             crossings.add(i)
     for w in ways:
         curve = LineString([streets.at[n] for n in w["nodes"]])
-        if w["flush"] or curve.length < 6:
+        # What goes over the Viaducto de Segovia is painted there.
+        if w["flush"] or curve.length < 6 or w["id"] in viaduct.WAYS:
             continue
         lanes, wide = w["lanes"], DRIVE[w["kind"]]
         zebra = [streets.at[n] for n in w["nodes"] if n in crossings]
@@ -1083,7 +1089,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
     say("trees seen from the air", len(trees) - known)
     off_road = carriage.buffer(0.35)
     shapely.prepare(off_road)
-    trees = longoria.trees([t for t in trees if not off_road.contains(Point(t[0], t[1]))])
+    trees = longoria.trees([t for t in trees if not off_road.contains(Point(t[0], t[1])) and not viaduct.ours(t[0], t[1])])
 
     kerb = [LineString(c[i:i + 9]) for p in polygons(carriage) for r in [p.exterior, *p.interiors] for c in [list(r.coords)] for i in range(0, len(c) - 1, 8)]
     edges = shapely.STRtree(kerb)
@@ -1093,7 +1099,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
         """Things on the pavement, moved out of the road and turned towards it."""
         out = []
         for i, (x, z), tags in streets.points(test):
-            if not inside(x, z, 3) or solid.contains(Point(x, z)):
+            if not inside(x, z, 3) or solid.contains(Point(x, z)) or viaduct.ours(x, z, 0):
                 continue
             p = Point(x, z)
             k, far = edges.query_nearest(p, max_distance=40, return_distance=True, all_matches=False)

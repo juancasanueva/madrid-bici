@@ -7,7 +7,9 @@ import { attribute, Discard, finding, float, mix, normalWorldGeometry, positionW
 import type { City } from './data'
 import type { Floor } from './floor'
 import { noise } from '../look/noise'
+import { stands } from './levels'
 import { hollows, onTar, soak } from './rain'
+import { paint as marked } from './viaduct/deck'
 
 /** Corners in turn, x along the sign and y across it, both from -0.5 to 0.5. */
 type Shape = [number, number][][]
@@ -34,8 +36,8 @@ const SHAPES: Shape[] = [
 
 export function buildPaint(city: City, floor: Floor, light: Light) {
   const pos: number[] = [], own: number[] = [], idx: number[] = []
-  const p = city.paint
-  for (let i = 0; i < p.length; i += 6) {
+  // The bridge over the Calle de Segovia is painted by itself.
+  for (const [p, high] of [[city.paint, (x: number, z: number) => floor.at(x, z)], [marked(), stands((x, z) => floor.at(x, z))]] as const) for (let i = 0; i < p.length; i += 6) {
     const kind = p[i], x = p[i + 1], z = p[i + 2], long = p[i + 4], wide = p[i + 5]
     const c = Math.cos(p[i + 3]), s = Math.sin(p[i + 3])
     const wear = Math.sin(i * 12.9898) * 43758.5453 % 1
@@ -46,7 +48,7 @@ export function buildPaint(city: City, floor: Floor, light: Light) {
       for (const [u, v] of quad) {
         const along = (((u + 0.5 + k) / parts) - 0.5) * long, across = v * wide
         const px = x + c * along - s * across, pz = z + s * along + c * across
-        pos.push(px, floor.at(px, pz) + 0.012, pz)
+        pos.push(px, high(px, pz) + 0.012, pz)
         own.push(kind === 4 ? -Math.abs(wear) - 0.001 : Math.abs(wear))
       }
       // Faces look up.
@@ -71,7 +73,7 @@ export function buildPaint(city: City, floor: Floor, light: Light) {
     const thin = smoothstep(0.7, 0.98, left).mul(0.6).add(0.4), dirt = noise(at.mul(0.45).add(60)).mul(0.6).add(noise(at.mul(2.3).add(7)).mul(0.4))
     const hue = mix(vec3(0.045, 0.21, 0.085), mix(vec3(0.4, 0.375, 0.335), vec3(0.55, 0.54, 0.51), dirt), step(0, mark))
     const colour = hue.mul(thin).mul(stones.mul(0.3).add(0.7)).toVar(), rough = float(0.72).toVar()
-    const wet = soak({ colour, rough, stands: onTar(hollows(at), light.bake.distances(at).x).sub(0.006).sub(stones.sub(1).mul(0.05)), lying: 1 })
+    const wet = soak({ colour, rough, stands: onTar(hollows(at), light.bake.kerb(positionWorld).x).sub(0.006).sub(stones.sub(1).mul(0.05)), lying: 1 })
     return { colour, rough, wet }
   })
   const material = light.dress(new THREE.MeshStandardNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), { albedo: f.colour, rough: f.rough, face: normalWorldGeometry, wet: f.wet })

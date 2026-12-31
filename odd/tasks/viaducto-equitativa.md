@@ -17,8 +17,8 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - Assumptions: both become sights; no shops and no trademarks on the Equitativa; the houses about the valley stay as they are; the later storeys set back on the Equitativa are built plainly.
 
 ## Tasks
-- [ ] T1 Two levels: the ground of the valley without the Calle de Bailén, the deck in the data, who stands on which (S1, S4, S5) · inline
-- [ ] T2 Riding, cars and people over and under (S4, S5) · inline
+- [x] T1 Two levels: the ground of the valley without the Calle de Bailén, the deck in the data, who stands on which (S1, S4, S5) · inline · tests/viaduct.test.ts
+- [x] T2 Riding, cars and people over and under (S4, S5) · inline · tests/viaduct.test.ts
 - [ ] T3 The viaduct: arches, posts, towers, deck, railings, screens, lamps (S1, S2, S3, S6) · inline
 - [ ] T4 Ground of the Equitativa: masses, no flats and no shops (S10) · inline
 - [ ] T5 The Equitativa: ground floor, elephants, balcony, storeys (S7, S8, S9) · inline

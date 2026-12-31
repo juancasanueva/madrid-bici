@@ -1,9 +1,11 @@
 /** Who drives where: every car follows its lane, keeps its distance, waits at the lights and lets others over a crossing first. */
 import { dice } from '../core/dice'
 import { H, W } from './data'
+import { passes, type Tier } from './levels'
 import { green, type Crossing, type Lane, type Rolling, type Roads } from './roads'
 
-export interface Rider { x: number; z: number; heading: number; speed: number }
+/** at: on the bridge or beneath it, where one street goes over another. */
+export interface Rider { x: number; z: number; heading: number; speed: number; at?: Tier }
 export interface Car extends Rolling {
   kind: string; long: number
   lane: Lane; from: Lane | null
@@ -148,8 +150,9 @@ export class Traffic {
   }
   settle(at: Rider, near: number, far: number) { for (const c of this.cars) this.find(c, at.x, at.z, near, far) }
   /** Nobody stands where a rider lands, or comes too fast to stop before it. */
-  makeRoom(at: { x: number; z: number }) {
+  makeRoom(at: { x: number; z: number; at?: Tier }) {
     for (const c of this.cars) {
+      if (passes(at.at, c)) continue
       const dx = at.x - c.x, dz = at.z - c.z, fx = Math.sin(c.heading), fz = -Math.cos(c.heading)
       const along = dx * fx + dz * fz, room = c.long / 2 + 1.4
       if (along < -room || along > room + c.v || Math.abs(dx * fz - dz * fx) > 1.9) continue
@@ -255,7 +258,7 @@ export class Traffic {
     // Whoever rides a bicycle or walks in front of the bonnet is a car like any other.
     for (const rider of riders) {
       const dx = rider.x - c.x, dz = rider.z - c.z, near = dx * dx + dz * dz
-      if (near > 2500) continue
+      if (near > 2500 || passes(rider.at, c)) continue
       const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), along = dx * fx + dz * fz
       if (along < -0.5 || along > c.long / 2 + 5 + c.v * 2.6) continue
       const p = this.forward(c, along), side = Math.min(Math.hypot(rider.x - p.x, rider.z - p.z), along < 7 ? Math.abs(dx * fz - dz * fx) : 9)

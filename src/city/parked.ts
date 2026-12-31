@@ -68,7 +68,7 @@ export function buildParked(city: City, floor: Floor, fleet: Fleet, poles: Pole[
   // Scooters stand in rows on the pavement, square to the kerb.
   let since = 0, row = 0
   town.streets.forEach((s, n) => {
-    if (s.k === 'walk' || s.w < 3.5) return
+    if (s.u || s.k === 'walk' || s.w < 3.5) return
     const r = dice(n + 977)
     for (let i = 0; i + 1 < s.c.length; i++) {
       const [x0, z0] = s.c[i], [x1, z1] = s.c[i + 1], long = Math.hypot(x1 - x0, z1 - z0)

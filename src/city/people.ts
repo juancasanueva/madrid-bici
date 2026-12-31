@@ -10,10 +10,11 @@ import { SUN } from '../light/bake'
 import { evening } from '../light/hour'
 import type { Light } from '../look/lit'
 import { attribute, cameraPosition, cos, cross, dFdx, dFdy, dot, finding, flat, float, floor as down, Fn, fract, If, int, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, select, shared, sign, sin, smoothstep, sqrt, step, storage, texture, unpackHalf2x16, varying, vec3, vec4, type Node } from '../look/tsl'
-import { Crowd, gesture, type Place, zebras } from './crowd'
+import { Crowd, gesture, type Place, type Walker, zebras } from './crowd'
 import type { City } from './data'
 import type { Driving } from './driving'
 import type { Floor } from './floor'
+import { aboveGround, crossed, deck, tier } from './levels'
 import { lively, type Lively } from './lively'
 import type { Pole } from './props'
 import type { Roads } from './roads'
@@ -21,6 +22,7 @@ import type { Seat } from './seats'
 import { shut } from './shut'
 import type { Spot } from './thing'
 import type { Rider } from './traffic'
+import { PATHS } from './viaduct/places'
 
 export interface Head {
   people: { name: string; man: boolean; paces: number[]; periods: number[]; high: number; seat: number; first: number; corners: number; lods: [number, number][] }[]
@@ -48,6 +50,9 @@ const HOOD = new Set(['Male_Adult_18', 'Male_Adult_04'])
 export class People {
   readonly herd: Herd
   readonly crowd: Crowd
+  /** Those on the bridge, where one street goes over another. */
+  readonly over: Crowd
+  private readonly all: Walker[]
   private readonly rows: Float32Array
   private readonly of: Uint32Array
   private readonly walk: Uint8Array
@@ -62,7 +67,7 @@ export class People {
     return new People(city, floor, light, roads, poles, seats, count, about, of, shut(closed), tours)
   }
 
-  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], count: number, readonly head: Head, pack: Pack['of'], closed: (x: number, z: number) => boolean, tours: Place[]) {
+  private constructor(city: City, readonly floor: Floor, light: Light, roads: Roads, poles: Pole[], seats: Seat[], few: number, readonly head: Head, pack: Pack['of'], closed: (x: number, z: number) => boolean, tours: Place[]) {
     const given: Record<string, THREE.BufferAttribute> = {
       position: new THREE.BufferAttribute(pack.position, 3), normal: new THREE.BufferAttribute(pack.normal, 4, true), uv: new THREE.BufferAttribute(pack.uv, 2, true),
       joints: new THREE.BufferAttribute(pack.joints, 4), weights: new THREE.BufferAttribute(pack.weights, 4, true),
@@ -79,15 +84,19 @@ export class People {
     const frames = new THREE.StorageBufferAttribute(pack.frames, small ? 2 : 4)
 
     const r = dice(812), pick = (n: number) => Math.floor(r.next() * n)
-    const list = head.people.flatMap((p, i) => (LIGHT.has(p.name) ? [i] : [i, i]))
+    // A few more are kept for the bridge.
+    const count = few + (small ? 20 : 40), list = head.people.flatMap((p, i) => (LIGHT.has(p.name) ? [i] : [i, i]))
     this.of = Uint32Array.from({ length: count }, (_, i) => list[(i * 7 + Math.floor(i / list.length) * 5) % list.length])
     this.rows = new Float32Array(count * 16)
     const size = Array.from(this.of, () => r.range(0.94, 1.045)), walk = Array.from(this.of, () => pick(2))
     const much = lively(city.town)
-    this.crowd = new Crowd({ walks: city.town.walks, places: [...meeting(city, much), ...tours], crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: ground(city, floor, closed), poles, seats, lively: much }, Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)))
-    this.walk = Uint8Array.from(this.crowd.walkers, (w, i) => (w.phone ? TYPING : walk[i]))
+    const paces = Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)), streets = ground(city, floor, closed)
+    this.crowd = new Crowd({ walks: city.town.walks, places: [...meeting(city, much), ...tours], crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: streets, poles: poles.filter((p) => p.at !== 1), seats, lively: much }, paces.slice(0, few))
+    this.over = new Crowd({ walks: PATHS, places: [], crossings: [], ground: aboveGround(streets), poles: poles.filter((p) => p.at === 1 || (!p.at && Math.hypot(p.x - PATHS[0][0][0], p.z - PATHS[0][0][1]) < 260)), lively: () => 0.16 }, paces.slice(few), 6)
+    this.all = [...this.crowd.walkers, ...this.over.walkers]
+    this.walk = Uint8Array.from(this.all, (w, i) => (w.phone ? TYPING : walk[i]))
     this.of.forEach((k, i) => {
-      const w = this.crowd.walkers[i], { name, paces } = head.people[k]
+      const w = this.all[i], { name, paces } = head.people[k]
       if (w.phone) w.pace = paces[TYPING] * size[i] * 0.9
       const wears = (r.chance(0.26) ? 1 : 0) + (r.chance(0.3) && !HOOD.has(name) ? 2 : 0) + (w.phone ? 4 : 0)
       this.rows.set([1e5, 0, 1e5, 0, 0, 0, k, pick(TOPS.length) + pick(LEGS.length) * 16 + wears * 128 + pick(STUFF.length) * 1024 + pick(HAIRS.length) * 8192, 0, 0, size[i], 0, 1e5, 0, 1e5, 0], i * 16)
@@ -225,21 +234,24 @@ export class People {
   }
 
   /** Nobody stands where a rider lands. */
-  makeRoom(at: { x: number; z: number }) { this.crowd.makeRoom(at) }
-  start(focus: { x: number; z: number }) { this.crowd.settle(focus); this.write(); this.write() }
+  makeRoom(at: { x: number; z: number }) { this.crowd.makeRoom(at); this.over.makeRoom(at) }
+  start(focus: { x: number; z: number }) { this.crowd.settle(focus); this.over.settle(focus); this.write(); this.write() }
 
   step(dt: number, clock: number, rider: Rider, focus: { x: number; z: number }, driving: Driving) {
     this.time += dt
     this.passed.value = dt * this.head.rate
     const cars = driving.traffic.cars.filter((c) => Math.abs(c.x - focus.x) < 170 && Math.abs(c.z - focus.z) < 170)
-    this.crowd.step(dt, clock, rider, focus, cars)
+    // Neither a rider nor a car on the other street is in anybody's way.
+    const far = { ...rider, x: 1e6, z: 1e6 }
+    this.crowd.step(dt, clock, rider.at === 1 ? far : rider, focus, cars.filter((c) => !c.lane.up || !crossed(c.x, c.z)))
+    this.over.step(dt, clock, rider.at === -1 ? far : rider, focus, [])
     this.write()
   }
 
   private write() {
     const { rows, floor, head, time } = this
-    this.crowd.walkers.forEach((w, i) => {
-      const o = i * 16, p = head.people[this.of[i]], v = this.walk[i], y = w.seat ? w.seat.high - (w.seat.stands ? 0 : p.seat * rows[o + 10]) : floor.at(w.x, w.z), jumped = Math.abs(rows[o] - w.x) + Math.abs(rows[o + 2] - w.z) > 2
+    this.all.forEach((w, i) => {
+      const o = i * 16, p = head.people[this.of[i]], v = this.walk[i], y = w.seat ? w.seat.high - (w.seat.stands ? 0 : p.seat * rows[o + 10]) : i >= this.crowd.walkers.length && crossed(w.x, w.z) ? deck.floor(w.x, w.z) : floor.at(w.x, w.z), jumped = Math.abs(rows[o] - w.x) + Math.abs(rows[o + 2] - w.z) > 2
       for (let k = 0; k < 4; k++) rows[o + 12 + k] = rows[o + k]
       rows[o + 8] = rows[o + 4]; rows[o + 9] = rows[o + 5]
       rows[o] = w.x; rows[o + 1] = jumped ? y : rows[o + 1] + (y - rows[o + 1]) * 0.35; rows[o + 2] = w.z; rows[o + 3] = w.heading
@@ -256,9 +268,9 @@ export class People {
   }
 
   /** What a bicycle can run into near a place. */
-  posts(x: number, z: number, out: Pole[]) { for (const w of this.crowd.walkers) if (Math.abs(w.x - x) < 6 && Math.abs(w.z - z) < 6) out.push({ x: w.x, z: w.z, r: 0.2 }) }
+  posts(x: number, z: number, out: Pole[]) { for (const crowd of [this.crowd, this.over]) for (const w of crowd.walkers) if (Math.abs(w.x - x) < 6 && Math.abs(w.z - z) < 6) out.push({ x: w.x, z: w.z, r: 0.2, at: tier(w.x, w.z, crowd === this.over) }) }
   /** Whoever is out on the carriageway, for the cars. */
-  crossing(): Rider[] { return this.crowd.walkers.filter((w) => w.doing === 'cross').map((w) => ({ x: w.x, z: w.z, heading: w.heading, speed: Math.hypot(w.vx, w.vz) })) }
+  crossing(): Rider[] { return this.crowd.walkers.filter((w) => w.doing === 'cross').map((w) => ({ x: w.x, z: w.z, heading: w.heading, speed: Math.hypot(w.vx, w.vz), at: tier(w.x, w.z) })) }
 }
 
 const ground = (city: City, floor: Floor, closed = (_x: number, _z: number) => false) => ({

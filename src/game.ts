@@ -55,7 +55,9 @@ import { below } from './city/espana/tunnel'
 import { oriente } from './city/oriente'
 import { asThing, mouthsOf } from './city/mouths'
 import { People } from './city/people'
-import { buildProps, clock, passer } from './city/props'
+import { aboard, passes, ridden, tierAt } from './city/levels'
+import { HIGH } from './city/viaduct/places'
+import { buildProps, clock, passer, type Pole } from './city/props'
 import { Roads } from './city/roads'
 import { sol } from './city/sol'
 import { lights } from './city/sol/lights'
@@ -79,7 +81,7 @@ import { Ease, STEPS, listen } from './look/ease'
 import { Post } from './look/post'
 import { Look } from './look/surfaces'
 import { normalize, normalWorldGeometry, smoothstep } from './look/tsl'
-import { Bike, HOLD, type Post as Pole } from './ride/bike'
+import { Bike, HOLD } from './ride/bike'
 import { Cockpit } from './ride/cockpit'
 import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
@@ -196,39 +198,38 @@ export async function start(title: Title, diary: Diary | null = null) {
   const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)), things.flatMap((t) => [...t.holes, ...(t.shut ?? [])]), things.flatMap((t) => t.tours ?? []))
   await settled(people.herd.group)
   const wear = buildWear(city, floor, light)
-  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light, hemmed(city.town.beds)), planting = new Planting([...city.town.beds, ...LILIES], floor, light), sprigs = new Sprigs(landmarks.clipped, light, 260, 7000), spray = new Spray(light, (x, z) => floor.at(x, z), (x, z) => city.field.road(x, z)), jets = new Jets(light, landmarks.fountains)
+  // What a rider bumps into, by squares of eight metres.
+  const poles = new Map<string, Pole[]>()
+  for (const p of [...city.town.trees.map(([x, z]): Pole => ({ x, z, r: 0.24 })), ...props.poles, ...parked.poles, ...landmarks.poles]) {
+    const key = `${Math.floor(p.x / 8)},${Math.floor(p.z / 8)}`
+    if (!poles.has(key)) poles.set(key, [])
+    poles.get(key)!.push(p)
+  }
+  /** What wheels roll on, by how high they are: one street goes over another. */
+  const ways = ridden({ floor: (x, z) => floor.at(x, z), wall: (x, z) => city.field.wall(x, z), road: (x, z) => city.field.road(x, z) }, (x, z) => {
+    const out: Pole[] = []
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = poles.get(`${Math.floor(x / 8) + i},${Math.floor(z / 8) + j}`); if (list) out.push(...list) }
+    driving.posts(x, z, out)
+    people.posts(x, z, out)
+    return out
+  })
+  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light, hemmed(city.town.beds)), planting = new Planting([...city.town.beds, ...LILIES], floor, light), sprigs = new Sprigs(landmarks.clipped, light, 260, 7000), spray = new Spray(light, ways.floor, ways.road), jets = new Jets(light, landmarks.fountains)
   const flags = buildFlags(things.flatMap((t) => t.flags?.((x, z) => floor.at(x, z)) ?? []), light)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
   scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, paint, wear, landmarks.group, flags, beyond)
   skyLast(scene)
 
-  // What a rider bumps into, by squares of eight metres.
-  const poles = new Map<string, Pole[]>()
-  const stand = (x: number, z: number, r: number) => {
-    const key = `${Math.floor(x / 8)},${Math.floor(z / 8)}`
-    if (!poles.has(key)) poles.set(key, [])
-    poles.get(key)!.push({ x, z, r })
-  }
-  for (const [x, z] of city.town.trees) stand(x, z, 0.24)
-  for (const p of [...props.poles, ...parked.poles, ...landmarks.poles]) stand(p.x, p.z, p.r)
-  const bike = new Bike({
-    floor: (x, z) => floor.at(x, z), wall: (x, z) => city.field.wall(x, z), road: (x, z) => city.field.road(x, z),
-    posts: (x, z) => {
-      const out: Pole[] = []
-      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = poles.get(`${Math.floor(x / 8) + i},${Math.floor(z / 8) + j}`); if (list) out.push(...list) }
-      driving.posts(x, z, out)
-      people.posts(x, z, out)
-      return out
-    },
-  })
+  const bike = new Bike(ways)
+  /** The one who rides, and on which of two streets where one goes over the other. */
+  const riding_ = () => ({ x: bike.x, z: bike.z, heading: bike.heading, speed: bike.speed, at: tierAt(bike.x, bike.z, bike.y) })
   const rider = new Rider(camera)
   scene.add(rider.bicycle)
   const cockpit = await Cockpit.load(rider, light)
   rider.bicycle.visible = false
 
   await settled(scene)
-  bake.survey(renderer, scene, [beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, flags, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
+  bake.survey(renderer, scene, [scene.getObjectByName('bridge')!, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, flags, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun)
   title.say('lamps', 'lighting the lamps')
   diary?.note('getting the light right')
@@ -256,11 +257,11 @@ export async function start(title: Title, diary: Diary | null = null) {
   const controls = new Controls(canvas), streets = new Streets(city.town.names, city.town.streets), sound = new Sound()
   const hud = new Hud(city, streets, places, controls)
   /** Neither people nor cars where the rider comes to stand. */
-  const clear = () => { people.makeRoom(bike); driving.makeRoom(bike) }
+  const clear = () => { const at = riding_(); people.makeRoom(at); driving.makeRoom(at) }
   /** Puts the rider on the nearest carriageway or square, looking along the street. */
   const land = (x: number, z: number) => {
     const spot = streets.near(x, z, (s) => s.w > 3)
-    if (spot) bike.place(spot.x, spot.z, spot.heading)
+    if (spot) bike.place(spot.x, spot.z, spot.heading, streets.list[spot.street].u && HIGH)
     else bike.place(START.x, START.z, START.heading)
     clear()
   }
@@ -286,16 +287,16 @@ export async function start(title: Title, diary: Diary | null = null) {
     if (a === 'hour') void day.turn()
   })
 
-  // ?hour=afternoon begins before sunset. These skip the title page: ?view= holds the camera still, ?fly=0.4 the flight at that share of its way, ?on=street[,part] rides from there, ?ride from the usual place.
+  // ?hour=afternoon begins before sunset. These skip the title page: ?view= holds the camera still, ?fly=0.4 the flight at that share of its way, ?on=street[,part] rides from there, ?at=x,z,degrees[,height] from a place, ?ride from the usual place.
   let mode: 'still' | 'title' | 'fly' | 'ride' = 'title'
   bike.place(START.x, START.z, START.heading)
-  if (query.has('at')) { const [x, z, h] = query.get('at')!.split(',').map(Number); bike.place(x, z, (h * Math.PI) / 180) }
+  if (query.has('at')) { const [x, z, h, high] = query.get('at')!.split(',').map(Number); bike.place(x, z, (h * Math.PI) / 180, high) }
   if (query.has('on')) {
     const [name, part] = query.get('on')!.replaceAll('_', ' ').split(',')
     const found = city.town.streets.filter((s) => city.town.names[s.n] === name).sort((a, b) => b.c.length - a.c.length)[0]
     if (!found) throw new Error(`no street ${name}`)
     const i = Math.max(Math.min(Number(part ?? Math.floor(found.c.length / 2 - 1)), found.c.length - 2), 0), [a, b] = [found.c[i], found.c[i + 1]]
-    bike.place(a[0], a[1], Math.atan2(b[0] - a[0], -(b[1] - a[1])))
+    bike.place(a[0], a[1], Math.atan2(b[0] - a[0], -(b[1] - a[1])), found.u && HIGH)
   }
   // From where to where; heights are over the street.
   const lookFrom = (v: number[]) => {
@@ -366,7 +367,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   const ear: Ear = { x: 0, z: 0, up: 0, heading: 0, speed: 0 }
   const around: World = {
     walkers: people.crowd.walkers, cars: driving.traffic.cars, fountains: landmarks.fountains, crowns: trees.crowns, wall: (x, z) => city.field.wall(x, z),
-    waits: (c) => mode === 'ride' && blocks(bike, c) && !driving.red(c as Car, clock.value), get evening() { return day.hour === 'evening' },
+    waits: (c) => mode === 'ride' && blocks(bike, c) && !passes(tierAt(bike.x, bike.z, bike.y), c as Car) && !driving.red(c as Car, clock.value), get evening() { return day.hour === 'evening' },
   }
   const riding: Riding = { speed: 0, pedalling: false, rolled: 0, rough: 0 }, ahead = new THREE.Vector3()
   sound.load()
@@ -391,7 +392,7 @@ export async function start(title: Title, diary: Diary | null = null) {
       cockpit.show(Math.abs(bike.speed) * 3.6, bike.rolled)
       hud.update(dt, bike.x, bike.z, bike.heading, bike.speed)
       post.speed.value = Math.max(0, Math.abs(bike.speed) - 5) / 9
-      if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35 }
+      if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = aboard(bike.x, bike.z, bike.y) ? 0.15 : floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35 }
       const step = ease?.feel((now - last) / 1000) ?? null
       if (step !== null) { most = STEPS[step].ratio; size(); post.ease(STEPS[step]); leaves.ease(STEPS[step]) }
       riding.speed = bike.speed; riding.pedalling = input.go > 0; riding.rolled = bike.rolled; riding.rough = rough + bike.jolt
@@ -401,15 +402,16 @@ export async function start(title: Title, diary: Diary | null = null) {
     sprigs.follow(middle())
     clock.value += dt
     drying(dt)
-    const rider_ = mode === 'ride' || flight?.landing ? bike : nobody
+    const rider_ = mode === 'ride' || flight?.landing ? riding_() : nobody
     passer.value.set(rider_.x, 0, rider_.z)
     driving.step(dt, clock.value, [rider_, ...people.crossing()], focus)
     people.step(dt, clock.value, rider_, focus, driving)
     camera.updateMatrixWorld()
     const foot = shadow.follow(camera)
     bake.near.value.set(foot.x, foot.y, foot.z, shadow.reach)
-    const over = camera.position.y - city.land.at(camera.position.x, camera.position.z)
-    if (mode === 'ride') { ear.x = bike.x; ear.z = bike.z; ear.up = 0; ear.heading = bike.heading; ear.speed = bike.speed } else { camera.getWorldDirection(ahead); ear.x = camera.position.x; ear.z = camera.position.z; ear.up = Math.max(over - 1.7, 0); ear.heading = Math.atan2(ahead.x, -ahead.z); ear.speed = 0 }
+    // From the bridge one sees over the valley as if one flew.
+    const over = camera.position.y - city.land.at(camera.position.x, camera.position.z), low = aboard(camera.position.x, camera.position.z, camera.position.y) ? camera.position.y - HIGH : over
+    if (mode === 'ride') { ear.x = bike.x; ear.z = bike.z; ear.up = 0; ear.heading = bike.heading; ear.speed = bike.speed } else { camera.getWorldDirection(ahead); ear.x = camera.position.x; ear.z = camera.position.z; ear.up = Math.max(low - 1.7, 0); ear.heading = Math.atan2(ahead.x, -ahead.z); ear.speed = 0 }
     sound.update(dt, ear, around, mode === 'ride' ? riding : null)
     Herd.look(camera.position, over, city.town.gates)
     hiding.look(camera.position, over)

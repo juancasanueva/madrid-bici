@@ -4,7 +4,8 @@ import { Field, Land } from './map'
 export { Field, H, KERB, Land, W } from './map'
 
 export interface MeshInfo { points: number; index: number; width: number; groups: [number, number][] }
-export interface Street { n: number; k: string; l: number; o: number; w: number; f: number; p: number; v: number; b: number; i: number[]; c: [number, number][] }
+/** u: goes over another street on the Viaducto de Segovia, see levels.ts. */
+export interface Street { u?: 1; n: number; k: string; l: number; o: number; w: number; f: number; p: number; v: number; b: number; i: number[]; c: [number, number][] }
 export interface Town {
   names: string[]; streets: Street[]; trees: number[][]; lamps: number[][]; signals: number[][]; benches: number[][]; bins: number[][]
   stops: [number, number, number, string][]; metro: [number, number, number, string][]; docks: [number, number, number, string, number][]

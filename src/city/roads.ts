@@ -17,6 +17,8 @@ export interface Lane {
   pace: number
   /** From the right, 0 is next to the kerb. */
   index: number; count: number; kind: string; wide: number
+  /** Goes over another street on a bridge. */
+  up: boolean
   /** Its place in the round of the lights at its end, -1 without a light. */
   light: number
   /** Where a curve over a crossing leads. */
@@ -67,7 +69,7 @@ export class Roads {
           const line = back ? [...c].reverse() : c
           for (let k = 0; k < count; k++) {
             const right = both ? (s.l > 1 ? (count - k - 0.5) * each : 0) + (back ? -push : push) : (count / 2 - k - 0.5) * each + push
-            this.lane(line, right, { arc, from: back ? b : a, to: back ? a : b, index: k, count, kind: s.k, wide: s.w, pace: Math.max(s.v, 15) / 3.6 }, clocks)
+            this.lane(line, right, { arc, from: back ? b : a, to: back ? a : b, index: k, count, kind: s.k, wide: s.w, up: !!s.u, pace: Math.max(s.v, 15) / 3.6 }, clocks)
           }
         }
         arc++
@@ -85,7 +87,7 @@ export class Roads {
     return lit
   }
 
-  private lane(line: [number, number][], right: number, o: Pick<Lane, 'arc' | 'from' | 'to' | 'index' | 'count' | 'kind' | 'wide' | 'pace'>, clocks: Map<number, number>) {
+  private lane(line: [number, number][], right: number, o: Pick<Lane, 'arc' | 'from' | 'to' | 'index' | 'count' | 'kind' | 'wide' | 'up' | 'pace'>, clocks: Map<number, number>) {
     const pts: number[] = []
     for (let i = 0; i < line.length; i++) {
       const [ax, az] = line[Math.max(i - 1, 0)], [x, z] = line[i], [bx, bz] = line[Math.min(i + 1, line.length - 1)]
@@ -167,7 +169,7 @@ export class Roads {
       pts.push(p * x0 + q * ax + r * bx + s * x1, p * z0 + q * az + r * bz + s * z1)
     }
     const run = measure(pts)
-    const link: Lane = { arc: a.arc, from: a.to, to: a.to, pts, run, long: run.at(-1)!, pace: Math.min(a.pace, b.pace), index: a.index, count: 1, kind: a.kind, wide: a.wide, light: -1, next: b, feeders: [], cars: [] }
+    const link: Lane = { arc: a.arc, from: a.to, to: a.to, pts, run, long: run.at(-1)!, pace: Math.min(a.pace, b.pace), index: a.index, count: 1, kind: a.kind, wide: a.wide, up: a.up || b.up, light: -1, next: b, feeders: [], cars: [] }
     b.feeders.push(link)
     return link
   }

@@ -1,7 +1,8 @@
 /** What the wet ground shows: first what stands in the picture itself, and where that ends the city's heights and the sky. */
-import { Fn, If, Loop, Break, abs, clamp, cos, float, fract, interleavedGradientNoise, max, min, mix, normalize, reflect, screenCoordinate, screenUV, sin, smoothstep, sqrt, time, vec2, vec3, vec4, type Node } from './tsl'
+import { Fn, If, Loop, Break, abs, clamp, cos, float, fract, interleavedGradientNoise, max, min, mix, normalize, reflect, screenCoordinate, screenUV, select, sin, smoothstep, sqrt, time, vec2, vec3, vec4, type Node } from './tsl'
 import { noise, ripples } from './noise'
 import type { Light } from './lit'
+import { aloft } from '../city/viaduct/over'
 
 export interface Seen {
   /** The picture so far, its depth, and motion with the water in zw, see lit.ts. */
@@ -28,7 +29,7 @@ export const mirrors = (light: Light, seen: Seen): Node => {
       const h = unproject.mul(clip).toVar(), from = h.xyz.div(h.w).toVar(), spot = place.mul(vec4(from, 1)).xyz.toVar()
       const away = from.length().toVar()
       // The street rises and falls; the water lies along it.
-      const e = 1.5, flat = normalize(vec3(bake.ground(spot.xz.sub(vec2(e, 0))).sub(bake.ground(spot.xz.add(vec2(e, 0)))), 2 * e, bake.ground(spot.xz.sub(vec2(0, e))).sub(bake.ground(spot.xz.add(vec2(0, e))))))
+      const e = 1.5, flat = select(aloft(spot), vec3(0, 1, 0), normalize(vec3(bake.ground(spot.xz.sub(vec2(e, 0))).sub(bake.ground(spot.xz.add(vec2(e, 0)))), 2 * e, bake.ground(spot.xz.sub(vec2(0, e))).sub(bake.ground(spot.xz.add(vec2(0, e)))))))
       // Damp stone throws the light back in a narrow fan. One ray a picture; the blending over time gathers them.
       const turn = interleavedGradientNoise(screenCoordinate.xy.add(seen.tick.mul(5.588))).toVar()
       const other = fract(turn.mul(17.31).add(seen.tick.mul(0.7548777))).toVar()
