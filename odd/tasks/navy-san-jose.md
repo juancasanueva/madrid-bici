@@ -18,8 +18,8 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 
 ## Tasks
 - [x] T1 Ground: masses of both, no flats and no shops (S9) · inline · RED 2 of 10 before the city was built again, then GREEN
-- [ ] T2 The Navy headquarters: walls of four storeys on three streets, corner pavilions (S1, S2) · inline
-- [ ] T3 Its gate, its tower with the flag, its roofs (S3, S4) · inline
+- [x] T2 The Navy headquarters: walls of four storeys on three streets, corner pavilions (S1, S2) · inline · bays, pavilions and middle in `src/city/navy/{plan,bays,fronts}.ts`
+- [x] T3 Its gate, its tower with the flag, its roofs (S3, S4) · inline · `gates.ts`, `tower.ts`, `roofs.ts`, carvings in `tools/figures/navy.py`
 - [ ] T4 San José: the front with door, niche, shell, gable and cross, the wings (S5, S6, S7) · inline
 - [ ] T5 Its roofs, dome and lantern, the side to the Calle del Marqués de Valdeiglesias (S8) · inline
 - [ ] T6 The slow stretch of the southern Paseo: find the cause, mend what can be mended without losing quality (S10) · inline
