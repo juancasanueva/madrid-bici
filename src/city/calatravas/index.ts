@@ -19,7 +19,7 @@ const lamp = (u: number, w: number, high: number, power: number, reach = 14): La
 export const church: Thing = {
   name: 'Iglesia de las Calatravas', holes: [], posts: [], room: Object.values(HOUSES).flatMap(({ ring }) => walled(CALATRAVAS, ring as Spot[])),
   // Two at the foot of the pillars, one on the cornice for the saints, two over the wings for the drum.
-  lamps: [lamp(-4.2, 2.6, 3.2, 0.42), lamp(4.2, 2.6, 3.2, 0.42), lamp(0, 2.2, 10.8, 0.3, 11), lamp(-9.2, -1.4, 19.4, 0.3, 13), lamp(9.2, -1.4, 19.4, 0.3, 13)],
+  lamps: [lamp(-4.2, 2.6, 3.2, 0.42), lamp(4.2, 2.6, 3.2, 0.42), lamp(0, 2.2, 10.8, 0.3, 11), lamp(-10.4, -0.6, 19.8, 0.22, 14), lamp(10.4, -0.6, 19.8, 0.22, 14)],
   build, figures: () => { if (!list.length) build(new Shape()); return list },
 }
 export const calatravas: Thing[] = [church]
