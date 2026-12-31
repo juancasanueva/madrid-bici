@@ -50,6 +50,7 @@ import { canovas } from './city/canovas'
 import { jeronimos } from './city/jeronimos'
 import { lealtad } from './city/lealtad'
 import { prado } from './city/prado'
+import { prensa } from './city/prensa'
 import { espana } from './city/espana'
 import { hemmed } from './city/espana/beds'
 import { Planting } from './city/espana/planting'
@@ -174,7 +175,7 @@ export async function start(title: Title, diary: Diary | null = null) {
 
   const floor = new Floor(city.ground, city.land)
   // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol, the Plaza Mayor and the Plaza de Oriente.
-  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles((x, z) => city.land.at(x, z)), ...alcala((x, z) => city.land.at(x, z)), ...prado((x, z) => city.land.at(x, z)), ...lealtad((x, z) => city.land.at(x, z)), ...canovas((x, z) => city.land.at(x, z)), ...jeronimos, ...armeria, ...debod, ...sabatini, ...almudena, ...miguel, ...cortes, ...bolsa, ...colon, ...isidro, ...encarnacion, ...cruz, ...longoria, ...salesas, ...hospicio, ...descalzas, ...espanol, ...gines, ...santacruz, ...senado, ...academia, ...cason, ...caixa, ...calatravas, ...navy, ...jose, ...equitativa, ...viaduct, ...botanico(city.town, (x, z) => floor.at(x, z)), ...thyssen, ...villa, ...francisco]
+  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles((x, z) => city.land.at(x, z)), ...alcala((x, z) => city.land.at(x, z)), ...prado((x, z) => city.land.at(x, z)), ...lealtad((x, z) => city.land.at(x, z)), ...canovas((x, z) => city.land.at(x, z)), ...jeronimos, ...armeria, ...debod, ...sabatini, ...almudena, ...miguel, ...cortes, ...bolsa, ...colon, ...isidro, ...encarnacion, ...cruz, ...longoria, ...salesas, ...hospicio, ...descalzas, ...espanol, ...gines, ...santacruz, ...senado, ...academia, ...cason, ...caixa, ...calatravas, ...navy, ...jose, ...equitativa, ...viaduct, ...prensa, ...botanico(city.town, (x, z) => floor.at(x, z)), ...thyssen, ...villa, ...francisco]
   /** What is built goes to the graphics card now. A phone waits until it has arrived before more is built: it has no room for everything at once. */
   const settled = async (...parts: THREE.Object3D[]) => { parts.forEach(unburden); if (small) await arrived(renderer) }
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
