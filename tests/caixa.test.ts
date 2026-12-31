@@ -2,6 +2,13 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { at, CAIXA, CORES, FOOT, GARDEN, HOUSES, OUTLINE, type Part } from '../src/city/caixa/places'
 import { LAND, open, roofed } from '../src/city/caixa/under'
+import { before, garden, LONG, out, top } from '../src/city/caixa/garden'
+import { iron } from '../src/city/caixa/iron'
+import { BASE } from '../src/city/caixa/plan'
+import { BENCHES, square } from '../src/city/caixa/square'
+import { LIGHTS, points, soffit } from '../src/city/caixa/soffit'
+import { walls as brick } from '../src/city/caixa/walls'
+import { Shape } from '../src/city/shape'
 import { BLOCK, WALL, wallTable } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
 import type { Spot } from '../src/city/thing'
@@ -59,4 +66,43 @@ describe('the light under CaixaForum', () => {
     expect(seen).toBeGreaterThan(4200)
   })
   it('knows how high the pavement lies there', () => { for (const [x, z] of roofed()) expect(Math.abs(land.at(x, z) - (LAND.y + (x - LAND.x) * LAND.east + (z - LAND.z) * LAND.south)), `${x}, ${z}`).toBeLessThan(0.45) })
+})
+
+const built = (put: (s: Shape) => void) => { const s = new Shape(); put(s); s.stand(0, 0, 0); return s }
+const pavement = (x: number, z: number) => land.at(x, z) + 0.12
+/** The corners of a shape as places in the axes of the house, their height over the lower edge of the brick. */
+const corners = (s: Shape) => Array.from({ length: s.corners }, (_, i) => ({ y: s.pos[i * 3 + 1], x: s.pos[i * 3], z: s.pos[i * 3 + 2], spot: axes(CAIXA, s.pos[i * 3], s.pos[i * 3 + 2]) }))
+
+describe('the brick of CaixaForum', () => {
+  it('hangs in the air on all four sides', () => {
+    const all = corners(built(brick))
+    expect(Math.min(...all.map((c) => c.y))).toBeGreaterThan(BASE - 0.02)
+    for (const c of all) expect(within(OUTLINE, ...c.spot), `${c.spot}`).toBeLessThan(0.85)
+    // From the pavement of the square to its lower edge there is room for a grown person on a bicycle.
+    for (let u = 1; u < 44; u += 2) expect(BASE - pavement(...at(u, 0.5))).toBeGreaterThan(2.9)
+  })
+  it('carries iron that steps up and down, two storeys high', () => {
+    const all = corners(built(iron)), over = (u0: number, u1: number) => Math.max(...all.filter(({ spot: [u, w] }) => w > -0.4 && u > u0 && u < u1).map((c) => c.y)) - BASE
+    expect(over(1, 8)).toBeCloseTo(22.3, 0); expect(over(9.3, 10.8)).toBeCloseTo(16.5, 0); expect(over(15, 20)).toBeCloseTo(22.25, 0); expect(over(22, 32)).toBeCloseTo(19.3, 0); expect(over(35, 43)).toBeCloseTo(22.7, 0)
+  })
+})
+describe('the steel ceiling under it', () => {
+  it('is folded, and nowhere so low that one has to duck', () => {
+    const { rim, all } = points(pavement); expect(all.length - rim.length).toBeGreaterThan(9)
+    const inner = all.slice(rim.length), low = inner.map(([u, v, w]) => BASE + v - pavement(...at(u, w))); expect(Math.min(...low)).toBeGreaterThan(2.5); expect(Math.max(...inner.map((p) => p[1])) - Math.min(...inner.map((p) => p[1]))).toBeGreaterThan(1.2)
+    for (const c of corners(built((s) => soffit(s, pavement)))) if (open(...c.spot) && within(CORES.stair, ...c.spot) < -0.6 && c.y > pavement(c.x, c.z) + 0.4) expect(c.y - pavement(c.x, c.z), `${c.spot}`).toBeGreaterThan(2.2)
+  })
+  it('has its lamps where one can walk', () => { for (const [u, w] of LIGHTS) expect(open(u, w), `${u}, ${w}`).toBe(true) })
+})
+describe('the garden on the wall', () => {
+  it('covers it from one end to the other and hides the edge of the roof', () => {
+    expect(LONG).toBeCloseTo(19.3, 0); for (let u = 1.8; u < LONG; u += 0.5) expect(FOOT + top(u)).toBeGreaterThan(-10.4 + 25.3)
+    for (let u = 0; u <= LONG; u += 0.7) for (let v = 0; v < 26; v += 0.9) { const w = out(u, v); expect(w).toBeGreaterThan(0.02); expect(w).toBeLessThan(1) }
+  })
+  it('is green in many tones', () => { const s = built(garden), tones = new Set(Array.from({ length: s.corners }, (_, i) => [0, 1, 2].map((k) => Math.round(s.tone[i * 3 + k] * 40)).join())); expect(tones.size).toBeGreaterThan(20) })
+  it('stands behind a low wall, the square before it is free', () => {
+    for (const { x, z } of square.posts) expect(field.road(x, z)).toBeLessThan(0)
+    for (const { x, z } of BENCHES) expect(field.wall(x, z)).toBeGreaterThan(2)
+    for (const [u, w] of [[3, 3], [12, 4], [18, 6]]) { const [x, z] = before(u, w); expect(square.posts.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + 0.6)).toBe(true) }
+  })
 })
