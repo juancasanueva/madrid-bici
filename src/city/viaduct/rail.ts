@@ -4,13 +4,13 @@ import { band } from '../armeria/iron'
 import type { P3, Shape } from '../shape'
 import type { Spot } from '../thing'
 import { COPING, DEEP, EDGED, IRON, PALE, STEEL, wall } from './concrete'
-import { BAY, EDGE, ENDS, OUT, TOWERS, WALK } from './places'
+import { BAY, EDGE, OUT, RAIL, TOWERS, WALK } from './places'
 
 /** How high the beam goes, on which posts and railings stand; its lower edge; what hangs under it behind a dark groove. */
 const TOP = WALK + 0.08, LOW = TOP - 1.7, UNDER = LOW - 0.56
 const H = EDGE.half, REST = OUT - H
 /** The middle line of the parapet on one half, from the northern end to the southern one, out round both balconies. */
-export const LINE: Spot[] = [[ENDS[0], EDGE.w], ...TOWERS.flatMap(([a, b]): Spot[] => [[a + H, EDGE.w], [a + H, REST], [b - H, REST], [b - H, EDGE.w]]), [ENDS[1], EDGE.w]]
+export const LINE: Spot[] = [[RAIL[0], EDGE.w], ...TOWERS.flatMap(([a, b]): Spot[] => [[a + H, EDGE.w], [a + H, REST], [b - H, REST], [b - H, EDGE.w]]), [RAIL[1], EDGE.w]]
 
 function beam(s: Shape, long: number, [cut0, cut1]: Spot) {
   const a = -cut0, b = long + cut1

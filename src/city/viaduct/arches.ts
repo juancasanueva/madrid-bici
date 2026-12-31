@@ -2,7 +2,7 @@
 import { small } from '../../core/small'
 import type { Shape } from '../shape'
 import { back, bend, COPING, DEEP, EDGED, FEET, GRANITE, on, PALE, SHADY, swept, wall, WORN } from './concrete'
-import { ARCHES, ENDS, HALF, HIGH, OPEN, RIB, RIBS } from './places'
+import { ARCHES, EDGE, ENDS, HALF, HIGH, OPEN, RAIL, RIB, RIBS } from './places'
 
 /** The lowest of the slab under the street, of the beams along it and of those across it. */
 export const SLAB = HIGH - 1.3, BEAM = SLAB - 0.55, CROSS = SLAB - 0.62
@@ -59,7 +59,7 @@ export function arches(s: Shape, ground: Ground) {
 /** The solid ends of the bridge: walls down to the hill on both sides and before the arches, with flat pillars, stouter ones where they begin and end. */
 export function ends(s: Shape) {
   const top = SLAB + 0.3, FOOT = -17
-  for (const [from, to, stout] of [[-74, OPEN[0], [ENDS[0] + 0.4, OPEN[0] - 2.7]], [OPEN[1], 76, [OPEN[1], ENDS[1] - 4]]] as const) {
+  for (const [from, to, stout] of [[-74, OPEN[0], [ENDS[0] + 0.4, OPEN[0] - 2.7]], [OPEN[1], RAIL[1] + EDGE.half, [OPEN[1], ENDS[1] - 4]]] as const) {
     for (const side of [-1, 1]) {
       const long = side > 0 ? wall(s, [from, HALF], [to, HALF]) : wall(s, [to, -HALF], [from, -HALF]), at = (u: number) => (side > 0 ? u - from : to - u)
       s.flat([[0, FOOT, 0], [long, FOOT, 0], [long, top, 0], [0, top, 0]], PALE)

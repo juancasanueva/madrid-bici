@@ -14,6 +14,8 @@ export const own = (x: number, z: number): Spot => { const a = x - BRIDGE.x, b =
 export const HIGH = -2, WALK = HIGH + KERB
 /** The street stands on air from here to there; at both ends it lies on solid ground between walls, as far as the towers go. */
 export const OPEN = [-52.5, 54] as const, ENDS = [-67.6, 70] as const
+/** The parapet goes on beside the street as far as there is a slope to fall down. */
+export const RAIL = [-70.5, 78.5] as const
 /** So far the ground beside it is lower than the street, on which the map of the land knows nothing of it. */
 export const RAISED = [-78, 86] as const
 /** Half as wide as the bridge, and its carriageway. */
@@ -24,8 +26,9 @@ export const TOWERS = [[-19, -16.3], [17.4, 20.2]] as const, OUT = 12.5
 export const LAMPS = { from: 0.5, apart: 18, w: 7.35, high: 4.7 }
 /** The parapet: its middle, half as thick, and how high it goes. */
 export const EDGE = { w: 9.72, half: 0.28, high: 1.25 }
-/** Where one walks over it, on both sides, from the houses before it to those behind. */
-export const PATHS: Spot[][] = [-8, 8].map((w) => [-104, OPEN[0], 0, OPEN[1], 98].map((u) => at(u, w)))
+/** Where one walks over it, on both sides, from the houses before it to the next corner behind it. */
+export const WAY = [-92, 86] as const
+export const PATHS: Spot[][] = [-8, 8].map((w) => [WAY[0], OPEN[0], 0, OPEN[1], WAY[1]].map((u) => at(u, w)))
 /** How far apart the posts of the parapet are, and those that carry the street on the arches. */
 export const BAY = 33.7 / 8
 /** The three arches: the middle of each, and half the way between what stands left and right of it. */

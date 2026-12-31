@@ -57,7 +57,7 @@ import { below } from './city/espana/tunnel'
 import { oriente } from './city/oriente'
 import { asThing, mouthsOf } from './city/mouths'
 import { People } from './city/people'
-import { aboard, passes, ridden, tierAt } from './city/levels'
+import { aboard, passes, reached, ridden, rooted, tierAt } from './city/levels'
 import { HIGH } from './city/viaduct/places'
 import { buildProps, clock, passer, type Pole } from './city/props'
 import { Roads } from './city/roads'
@@ -197,12 +197,14 @@ export async function start(title: Title, diary: Diary | null = null) {
   await settled(landmarks.group, beyond)
   let lamps: Promise<Lit> | null = aside.lamplight([...props.shining, ...landmarks.shining, ...shopLamps(facades.made.shops, facades.made.signs)], city.field)
   diary?.note('bringing the people')
-  const people = await People.load(city, floor, light, roads, [...landmarks.poles, ...props.poles, ...parked.poles, ...city.town.trees.map(([x, z]) => ({ x, z, r: 0.35 }))], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)), things.flatMap((t) => [...t.holes, ...(t.shut ?? [])]), things.flatMap((t) => t.tours ?? []))
+  // What stands in the valley stands under the bridge, not on it.
+  const fixed = rooted([...props.poles, ...parked.poles, ...landmarks.poles], (x, z) => floor.at(x, z)), trunks = (r: number) => rooted(city.town.trees.map(([x, z]) => ({ x, z, r })), (x, z) => floor.at(x, z))
+  const people = await People.load(city, floor, light, roads, [...fixed, ...trunks(0.35)], [...props.seats, ...things.flatMap((t) => t.seats?.((x, z) => floor.at(x, z)) ?? [])], Number(query.get('people') ?? (small ? 500 : 1000)), things.flatMap((t) => [...t.holes, ...(t.shut ?? [])]), things.flatMap((t) => t.tours ?? []))
   await settled(people.herd.group)
   const wear = buildWear(city, floor, light)
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()
-  for (const p of [...city.town.trees.map(([x, z]): Pole => ({ x, z, r: 0.24 })), ...props.poles, ...parked.poles, ...landmarks.poles]) {
+  for (const p of [...trunks(0.24), ...fixed]) {
     const key = `${Math.floor(p.x / 8)},${Math.floor(p.z / 8)}`
     if (!poles.has(key)) poles.set(key, [])
     poles.get(key)!.push(p)
@@ -260,14 +262,14 @@ export async function start(title: Title, diary: Diary | null = null) {
   const hud = new Hud(city, streets, places, controls)
   /** Neither people nor cars where the rider comes to stand. */
   const clear = () => { const at = riding_(); people.makeRoom(at); driving.makeRoom(at) }
-  /** Puts the rider on the nearest carriageway or square, looking along the street. */
-  const land = (x: number, z: number) => {
-    const spot = streets.near(x, z, (s) => s.w > 3)
+  /** Puts the rider on the nearest carriageway or square, looking along the street. y: how high one was there, to stay on the same of two streets one over the other. */
+  const land = (x: number, z: number, y?: number) => {
+    const there = y === undefined ? () => true : reached(x, z, y), spot = streets.near(x, z, (s) => s.w > 3 && there(s))
     if (spot) bike.place(spot.x, spot.z, spot.heading, streets.list[spot.street].u && HIGH)
     else bike.place(START.x, START.z, START.heading)
     clear()
   }
-  hud.onGoTo = land
+  hud.onGoTo = (x, z) => land(x, z)
   const wake = () => sound.wake()
   addEventListener('pointerdown', wake)
   addEventListener('keydown', wake)
@@ -285,7 +287,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   controls.on((a) => {
     if (a === 'bell') sound.bell()
     if (a === 'sound') mute()
-    if (a === 'reset') land(bike.x, bike.z)
+    if (a === 'reset') land(bike.x, bike.z, bike.y)
     if (a === 'hour') void day.turn()
   })
 
@@ -366,7 +368,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   })
   let frames = 0, before = performance.now(), rough = 0
   /** Who listens: the rider, or on the way in whoever looks down on the city. */
-  const ear: Ear = { x: 0, z: 0, up: 0, heading: 0, speed: 0 }
+  const ear: Ear = { x: 0, z: 0, up: 0, heading: 0, speed: 0, aside: (c) => (mode === 'ride' && passes(tierAt(bike.x, bike.z, bike.y), c as Car) ? 22 : 0) }
   const around: World = {
     walkers: people.crowd.walkers, cars: driving.traffic.cars, fountains: landmarks.fountains, crowns: trees.crowns, wall: (x, z) => city.field.wall(x, z),
     waits: (c) => mode === 'ride' && blocks(bike, c) && !passes(tierAt(bike.x, bike.z, bike.y), c as Car) && !driving.red(c as Car, clock.value), get evening() { return day.hour === 'evening' },
@@ -392,7 +394,7 @@ export async function start(title: Title, diary: Diary | null = null) {
       if (Math.abs(bike.x) > EDGE.x || Math.abs(bike.z) > EDGE.z) { bike.x = Math.max(-EDGE.x, Math.min(EDGE.x, bike.x)); bike.z = Math.max(-EDGE.z, Math.min(EDGE.z, bike.z)); bike.speed *= 0.9 }
       rider.update(dt, bike, controls, now / 1000)
       cockpit.show(Math.abs(bike.speed) * 3.6, bike.rolled)
-      hud.update(dt, bike.x, bike.z, bike.heading, bike.speed)
+      hud.update(dt, bike, reached(bike.x, bike.z, bike.y))
       post.speed.value = Math.max(0, Math.abs(bike.speed) - 5) / 9
       if (frames % 12 === 0) { floor.at(bike.x, bike.z); rough = aboard(bike.x, bike.z, bike.y) ? 0.15 : floor.tag === 1 ? 1 : floor.tag === 0 ? 0.15 : 0.35 }
       const step = ease?.feel((now - last) / 1000) ?? null

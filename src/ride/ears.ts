@@ -1,8 +1,8 @@
 /** What can be heard where: how loud, from which side, and what happens now and then. Knows nothing of loudspeakers. */
 import { stay } from '../city/traffic'
 
-/** Whoever listens; up: metres over the street. */
-export interface Ear { x: number; z: number; up: number; heading: number; speed?: number }
+/** Whoever listens; up: metres over the street; aside: how far over or under them that car drives where one street goes over another. */
+export interface Ear { x: number; z: number; up: number; heading: number; speed?: number; aside?(car: Engine): number }
 interface Spot { x: number; z: number }
 export interface Hearable extends Spot { vx: number; vz: number; doing: string; seat: { of: string } | null }
 export interface Engine extends Spot { v: number; heading: number; kind: string; long: number; halted: number; seed: number }
@@ -28,8 +28,8 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const apart = (ear: Ear, at: Spot) => Math.hypot(at.x - ear.x, at.z - ear.z, ear.up)
 
 /** All of it up to near, half at twice as far, and nothing from far on. */
-export function reaches(ear: Ear, x: number, z: number, near: number, far: number) {
-  const d = Math.hypot(x - ear.x, z - ear.z, ear.up)
+export function reaches(ear: Ear, x: number, z: number, near: number, far: number, aside = 0) {
+  const d = Math.hypot(x - ear.x, z - ear.z, ear.up, aside)
   return d >= far ? 0 : (near / Math.max(d, near)) * Math.min(1, ((far - d) / far) * 3)
 }
 export function side(ear: Ear, x: number, z: number) {
@@ -82,7 +82,7 @@ export class Voices {
   constructor(count: number) { this.slots = Array(count).fill(null) }
 
   of(ear: Ear, cars: readonly Engine[]): Voice[] {
-    const { slots } = this, worth = (c: Engine) => reaches(ear, c.x, c.z, BESIDE, GONE) * (c.kind === 'bus' ? 1.8 : 1) * (slots.includes(c) ? 1.25 : 1)
+    const { slots } = this, worth = (c: Engine) => reaches(ear, c.x, c.z, BESIDE, GONE, ear.aside?.(c)) * (c.kind === 'bus' ? 1.8 : 1) * (slots.includes(c) ? 1.25 : 1)
     const best = cars.map((car) => ({ car, much: worth(car) })).filter((o) => o.much > 0).sort((a, b) => b.much - a.much).slice(0, slots.length).map((o) => o.car)
     slots.forEach((c, i) => { if (c && !best.includes(c)) slots[i] = null })
     for (const c of best) if (!slots.includes(c)) slots[slots.indexOf(null)] = c
@@ -91,7 +91,7 @@ export class Voices {
 
   private voice(ear: Ear, car: Engine | null): Voice {
     if (!car) return { car, loud: 0, side: 0, motor: 0, roll: 0, pitch: 1, shift: 1, dull: 1 }
-    const loud = reaches(ear, car.x, car.z, BESIDE, GONE), [idle, drives, tyres] = LOUD[car.kind] ?? CAR, d = Math.max(apart(ear, car), 1), dx = (car.x - ear.x) / d, dz = (car.z - ear.z) / d
+    const aside = ear.aside?.(car), loud = reaches(ear, car.x, car.z, BESIDE, GONE, aside), [idle, drives, tyres] = LOUD[car.kind] ?? CAR, d = Math.max(Math.hypot(apart(ear, car), aside ?? 0), 1), dx = (car.x - ear.x) / d, dz = (car.z - ear.z) / d
     const own = ear.speed ?? 0, away = (Math.sin(car.heading) * car.v - Math.sin(ear.heading) * own) * dx - (Math.cos(car.heading) * car.v - Math.cos(ear.heading) * own) * dz
     // Every few metres a second the next gear brings the engine down again.
     const gear = car.kind === 'bus' ? 4.2 : 5, high = car.v < 1.2 ? (car.v / 1.2) * 0.3 : 0.3 + ((car.v - 1.2) % gear) / gear

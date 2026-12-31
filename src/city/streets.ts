@@ -40,8 +40,8 @@ export class Streets {
   }
 
   /** The next street that crosses, first ahead, then behind. */
-  cross(x: number, z: number, heading: number): string {
-    const spot = this.near(x, z)
+  cross(x: number, z: number, heading: number, only?: (s: Street) => boolean): string {
+    const spot = this.near(x, z, only)
     if (!spot) return ''
     const s = this.list[spot.street]
     const along = Math.cos(heading - spot.heading) >= 0 ? 1 : -1
@@ -53,9 +53,10 @@ export class Streets {
     return ''
   }
 
-  /** What stands under the round map: where one is, and what it crosses next. The Plaza Mayor has no street of its own. */
-  label(x: number, z: number, heading: number): [here: string, cross: string] {
-    return inMayor(x, z) ? ['Plaza Mayor', ''] : [this.near(x, z)?.name ?? '', this.cross(x, z, heading)]
+  /** What stands under the round map: where one is, and what it crosses next. The Plaza Mayor has no street of its own. only: the streets one can be on where one goes over another. */
+  label(x: number, z: number, heading: number, only?: (s: Street) => boolean): [here: string, cross: string] {
+    const named = only && ((s: Street) => !!this.names[s.n] && only(s))
+    return inMayor(x, z) ? ['Plaza Mayor', ''] : [this.near(x, z, named)?.name ?? '', this.cross(x, z, heading, named)]
   }
 }
 

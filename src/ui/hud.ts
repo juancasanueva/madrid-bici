@@ -1,6 +1,6 @@
 /** What lies over the picture: round map with the street's name, speed, sights found, the large map, the settings and a few hints. */
 import type { Controls } from '../ride/controls'
-import type { City } from '../city/data'
+import type { City, Street } from '../city/data'
 import { inside, Streets, type Places, type Sight } from '../city/streets'
 import { H, W } from '../city/data'
 import { make } from './make'
@@ -146,7 +146,8 @@ export class Hud {
     this.until = performance.now() + 8000
   }
 
-  update(dt: number, x: number, z: number, heading: number, speed: number) {
+  /** there: the streets the rider can be on, where one goes over another. */
+  update(dt: number, { x, z, heading, speed }: { x: number; z: number; heading: number; speed: number }, there?: (s: Street) => boolean) {
     this.last = { x, z, heading }
     this.round.draw(x, z, heading, Math.abs(speed))
     this.stick?.ride(speed * dt)
@@ -155,7 +156,7 @@ export class Hud {
     this.slow -= dt
     if (this.slow > 0) return
     this.slow = 0.25
-    const [here, cross] = this.streets.label(x, z, heading)
+    const [here, cross] = this.streets.label(x, z, heading, there)
     const quarter = this.places.quarters.find((q) => inside(q.ring, x, z))?.name ?? ''
     if (here) this.street.textContent = here
     this.place.textContent = [cross && `at ${cross}`, quarter].filter(Boolean).join(', ')

@@ -1,16 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { apart, beneath, crossed, deck, ridden, tier, tierAt } from '../src/city/levels'
+import { Crowd } from '../src/city/crowd'
+import { aboveGround, apart, beneath, crossed, deck, passes, reached, ridden, rooted, tier, tierAt } from '../src/city/levels'
 import { Floor } from '../src/city/floor'
 import type { Pole } from '../src/city/props'
 import { Roads } from '../src/city/roads'
 import { Traffic } from '../src/city/traffic'
 import { Bike } from '../src/ride/bike'
 import { Shape } from '../src/city/shape'
+import { Streets } from '../src/city/streets'
 import { bridge } from '../src/city/viaduct'
 import { SLAB } from '../src/city/viaduct/arches'
 import { HALOS, PLACES } from '../src/city/viaduct/lamps'
-import { ARCHES, at, BRIDGE, ENDS, HALF, HIGH, LAMPS, OPEN, OUT, own, RIBS, ROAD, TOWERS, WALK } from '../src/city/viaduct/places'
+import { ARCHES, at, BRIDGE, EDGE, ENDS, HALF, HIGH, LAMPS, OPEN, OUT, own, PATHS, RAIL, RIBS, ROAD, TOWERS, WALK } from '../src/city/viaduct/places'
 import { measured, near, highest } from './solid'
 import { field, ground, land, town } from './town'
 
@@ -129,6 +131,103 @@ test('what stands in the valley stops nobody on the bridge, and the other way ro
   expect(ride([-30, 4], [30, 4], HIGH, 8, post(-1)).u).toBeGreaterThan(12)
   expect(ride([-30, 4], [30, 4], HIGH, 8, post(1)).u).toBeLessThan(12)
   expect(world(post(1)).posts(x, z, -24)).toHaveLength(0); expect(world(post(1)).posts(x, z, HIGH)).toHaveLength(1)
+})
+
+test('lamps, trees and all else that stands in the valley stand down there, for riders above and below', () => {
+  // As the game knows them: where they are, and nothing of the bridge.
+  const lone = [...town.lamps, ...town.trees, ...town.bins, ...[[5.2, 3.8], [3.5, -7.8], [4, 7.9], [4.1, 9.7]].map(([u, w]) => at(u, w))].map(([x, z]): Pole => ({ x, z, r: 0.35 })), poles = rooted(lone, (x, z) => floor.at(x, z))
+  const under = poles.filter((p) => crossed(p.x, p.z))
+  expect(under.length).toBeGreaterThan(1); for (const p of under) expect(p.at).toBe(-1)
+  // Right beside it, too, where wheels on the bridge reach over the edge.
+  expect(rooted([{ x: at(5, 10.4)[0], z: at(5, 10.4)[1], r: 0.6 }], (x, z) => floor.at(x, z))[0].at).toBe(-1)
+  for (const p of under) { const [u, w] = own(p.x, p.z); expect(ride([u - 9, w], [u + 9, w], HIGH, 6, poles.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1)).u, `${u},${w}`).toBeGreaterThan(u + 3) }
+  // Whoever rides below runs into it; what belongs to the bridge stays on it, and all others are met as ever.
+  const [u, w] = [5.2, 3.8], [x, z] = at(u, w)
+  expect(world(poles).posts(x, z, floor.at(x, z)).some((p) => p.x === x && p.z === z)).toBe(true)
+  expect(rooted([{ x, z, r: 0.2, at: 1 }], (a, b) => floor.at(a, b))[0].at).toBe(1)
+  for (const p of poles) if (Math.abs(own(p.x, p.z)[1]) > 16) expect(p.at).toBeUndefined()
+  for (const spot of [at(-60, 8), at(-90, 8), at(64, -8)]) expect(rooted([{ x: spot[0], z: spot[1], r: 0.2 }], (a, b) => floor.at(a, b))[0].at).toBeUndefined()
+})
+
+test('who walks over the bridge stays on it and on the pavement before it and behind it', () => {
+  const plain = { wall: (x: number, z: number) => field.wall(x, z), road: (x: number, z: number) => field.road(x, z), firm: (x: number, z: number) => { floor.at(x, z); return [2, 3, 8].includes(floor.tag) } }
+  const height = (x: number, z: number) => (crossed(x, z) ? deck.floor(x, z) : floor.at(x, z))
+  for (const [u, w] of [[0, 0], [-60, 0]] as const) {
+    const crowd = new Crowd({ walks: PATHS, places: [], crossings: [], ground: aboveGround(plain), poles: [], lively: () => 0.16 }, Array.from({ length: 40 }, (_, i) => 1.1 + (i % 7) * 0.06), 6), [x, z] = at(u, w)
+    crowd.settle({ x, z })
+    let most = 0, far = 0, longest = 0
+    const was = crowd.walkers.map(() => ({ x: 0, z: 0, i: 0 }))
+    for (let i = 0; i < 30 * 150; i++) {
+      crowd.step(1 / 30, i / 30, { x, z, heading: 0, speed: 0 }, { x, z }, [])
+      if (i % 5) continue
+      let deck_ = 0
+      for (const [k, o] of crowd.walkers.entries()) if (o.x < 9e4) {
+        const [a, b] = own(o.x, o.z), q = was[k]
+        // Nobody treads on the spot, either.
+        if (Math.hypot(o.x - q.x, o.z - q.z) > 1.2) was[k] = { x: o.x, z: o.z, i }
+        longest = Math.max(longest, i - was[k].i)
+        expect(Math.abs(height(o.x, o.z) - WALK), `${a},${b}`).toBeLessThan(0.45); expect(Math.abs(b), `${a},${b}`).toBeLessThan(OUT); expect(deck.road(o.x, o.z), `${a},${b}`).toBeLessThan(0.3)
+        far = Math.max(far, Math.abs(a)); if (crossed(o.x, o.z)) deck_++
+      }
+      most = Math.max(most, deck_)
+    }
+    expect(most, `${u}`).toBeGreaterThan(7); expect(far).toBeLessThan(100); expect(longest / 30).toBeLessThan(15)
+  }
+})
+
+test('a car in the valley neither waits for who rides above it, nor one above for who rides below', () => {
+  const below = { up: false }, up = { up: true }, car = (u: number, w: number, lane: { up: boolean }) => { const [x, z] = at(u, w); return { x, z, lane } }
+  for (const w of [-60, -30, -13, -10.5, 0, 10.5, 14, 40]) { expect(passes(1, car(0, w, below)), `${w}`).toBe(true); expect(passes(-1, car(0, w, below)), `${w}`).toBe(false) }
+  // On the street before the bridge and behind it cars are up there already, whatever their lane is called.
+  for (const u of [-100, -72, -60, 60, 90]) { expect(passes(1, car(u, 3, below)), `${u}`).toBe(false); expect(passes(-1, car(u, 3, below)), `${u}`).toBe(true) }
+  expect(passes(1, car(10, 3, up))).toBe(false); expect(passes(-1, car(10, 3, up))).toBe(true); expect(passes(0, car(10, 30, below))).toBe(false)
+
+  // Somebody stands at the parapet right over the lane of the Calle de Segovia: the car comes through all the same.
+  const roads = new Roads(town.streets, town.signals), lane = roads.lanes.find((l) => { const [a, b] = [0, l.long - 8].map((s) => roads.at(l, s)); return !l.up && !crossed(a.x, a.z) && crossed(b.x, b.z) })!
+  const comes = (of: -1 | 1) => {
+    const traffic = new Traffic(new Roads(town.streets, town.signals), ['sedan'], () => 4.4, 5), [c] = traffic.cars, on = traffic.roads.lanes[roads.lanes.indexOf(lane)], spots: [number, number][] = []
+    for (let s = 0; s < lane.long; s += 0.5) { const p = roads.at(lane, s); spots.push([p.x, p.z]) }
+    const i = spots.findIndex((p) => crossed(...p)), [x, z] = spots[i + 2]
+    traffic.put(c, on, Math.max(i * 0.5 - 26, 1)); c.v = 8
+    let least = 1e9, slowest = 1e9
+    for (let k = 0; k < 150; k++) { traffic.step(1 / 30, k / 30, [{ x, z, heading: 0, speed: 0, at: of }], { x, z }); const d = Math.hypot(c.x - x, c.z - z); least = Math.min(least, d); if (d < 25) slowest = Math.min(slowest, c.v) }
+    return { least, slowest }
+  }
+  expect(comes(1).least).toBeLessThan(1); expect(comes(1).slowest).toBeGreaterThan(3); expect(comes(-1).least).toBeGreaterThan(1.5)
+})
+
+test('a car beside the bridge or before its end wall is known to be below or above, not both', () => {
+  // The bonnet of one just coming out from under the edge, and one above right over the wall.
+  for (const w of [10.2, -10.6, 12, -15]) expect(tier(...at(3, w)), `${w}`).toBe(-1)
+  expect(tier(...at(OPEN[0] - 1.5, 3), true)).toBe(1); expect(tier(...at(OPEN[1] + 1.5, 3), true)).toBe(1)
+  // On the street over the solid ends one meets everybody who comes along it.
+  for (const u of [-60, -54, 56, 70]) expect(tier(...at(u, 3)), `${u}`).toBe(0)
+  expect(tier(...at(3, 30))).toBe(0); expect(tier(...at(-95, 3))).toBe(0)
+})
+
+test('the street one is on is known by its height, for its name and for setting out anew', () => {
+  const streets = new Streets(town.names, town.streets), low = floor.at(...at(1, 2))
+  for (const w of [-4, 0, 2, 6]) {
+    const [x, z] = at(1, w)
+    expect(streets.label(x, z, 0, reached(x, z, HIGH))[0], `${w}`).toBe('Calle de Bailén'); expect(streets.label(x, z, 0, reached(x, z, low))[0], `${w}`).toBe('Calle de Segovia')
+    // Whoever sets out anew does so on the street they were on.
+    const wide = (y: number) => streets.near(x, z, (s) => s.w > 3 && reached(x, z, y)(s))!
+    expect(streets.list[wide(HIGH).street].u, `${w}`).toBe(1); expect(streets.list[wide(low).street].u, `${w}`).toBeUndefined()
+  }
+  // From the slope beside the bridge, too, nobody is put up there.
+  const [x, z] = at(-30, 18); expect(streets.list[streets.near(x, z, (s) => s.w > 3 && reached(x, z, floor.at(x, z))(s))!.street].u).toBeUndefined()
+  // Before the bridge both the street and the bridge are there to go on.
+  const [a, b] = at(-80, 3); expect(streets.label(a, b, 0, reached(a, b, HIGH))[0]).toBe('Calle de Bailén')
+  expect(streets.label(...at(1, 2), 0)).toHaveLength(2)
+})
+
+test('the parapet goes on as far as the ground beside the street lies lower', () => {
+  for (let u = -110; u < 104; u += 0.5) for (const side of [-1, 1]) {
+    if (TOWERS.some(([a, b]) => u > a - 1 && u < b + 1)) continue
+    if (u > RAIL[0] && u < RAIL[1]) { expect(world().wall(...at(u, side * EDGE.w), HIGH), `${u},${side}`).toBeLessThan(0.05); continue }
+    const out = at(u, side * 10.6)
+    if (field.wall(...at(u, side * 10)) > 0.35) expect(HIGH - floor.at(...out), `${u},${side}`).toBeLessThan(0.62)
+  }
 })
 
 test('cars drive over the bridge, and none of them brakes for who rides beneath it', () => {
