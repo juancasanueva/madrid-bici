@@ -80,3 +80,7 @@ describe('the Navy headquarters as a whole', () => {
   it('is sound: every corner a number, every facet a face', () => { expect(whole.pos.every(Number.isFinite)).toBe(true); expect(whole.idx.length % 3).toBe(0) })
   it('stands in the game once, its lamps high enough for anybody', () => { expect(navy).toEqual([headquarters]); for (const l of headquarters.lamps) expect(l.high).toBeGreaterThan(3) })
 })
+
+describe('Cuartel General de la Armada as a sight', () => {
+  it('is found by riding up to it', () => { const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }, s = sights.find((q) => q.name === 'Cuartel General de la Armada')!; for (const [x, z] of [at(10, 4), at(44, 5), [820, 34]] as Spot[]) { expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(s.near); expect(field.wall(x, z)).toBeGreaterThan(1) } })
+})

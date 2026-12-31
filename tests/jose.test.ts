@@ -90,3 +90,7 @@ describe('San José as a whole', () => {
   it('is sound: every corner a number, every facet a face', () => { expect(whole.pos.every(Number.isFinite)).toBe(true); expect(whole.idx.reduce((m, i) => Math.max(m, i), 0)).toBeLessThan(whole.corners); expect(whole.idx.length % 3).toBe(0); expect(whole.corners).toBeLessThan(200000) })
   it('stands in the game once, its lamps over everybody\'s head', () => { expect(jose).toEqual([church]); for (const l of church.lamps) expect(l.high).toBeGreaterThan(3) })
 })
+
+describe('Iglesia de San José as a sight', () => {
+  it('is found by riding up to it', () => { const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }, s = sights.find((q) => q.name === 'Iglesia de San José')!; for (const [x, z] of [at(0, 4), at(-14, 6), at(12, 7)] as Spot[]) { expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(s.near); expect(field.wall(x, z)).toBeGreaterThan(1) } })
+})

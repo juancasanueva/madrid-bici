@@ -55,6 +55,8 @@ SIGHTS = [
     ("Casón del Buen Retiro", 1060, 324, 42, "1637", "The ballroom of a palace that is gone, under a ceiling by Luca Giordano; Picasso's Guernica hung here when it came to Spain in 1981."),
     ("CaixaForum", 779, 790, 36, "2008", "A power station of 1901, cut loose from the ground: one rides in under its brick walls."),
     ("Iglesia de las Calatravas", 301, -3, 34, "1678", "Built for the nuns of an order of knights; their convent is gone, and its front has been red since 1858."),
+    ("Cuartel General de la Armada", 850, 14, 42, "1928", "The Navy looks after its maps in here, among them the oldest one known that shows America, drawn in 1500."),
+    ("Iglesia de San José", 502, -98, 34, "1748", "In 1910 the king struck the first blow for the Gran Vía against the house beside it; the church was spared."),
     ("Palacio Longoria", 498, -803, 35, "1904", "A banker's house of flowing stone, rare Art Nouveau in Madrid."),
     ("Palacio de Santa Cruz", -309, 354, 34, "1643", "Built as the prison of the court; now ministers for foreign affairs work between its slate spires."),
     ("Palacio Real", -902, -28, 60, "1764", "The largest royal palace in western Europe, with more than three thousand rooms."),
