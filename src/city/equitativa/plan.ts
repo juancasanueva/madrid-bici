@@ -38,7 +38,7 @@ export function bend(line: P3[], n = small ? 2 : 4): P3[] {
   return [...out, line[line.length - 1]]
 }
 /** A stem of iron along such a curve, that grows thinner or thicker from place to place. */
-export function stem(s: Shape, line: P3[], thick: number[], what: Paint = IRON, round = 4) { const n = small ? 2 : 4, many = (line.length - 1) * n; s.tube(bend(line, n), Array.from({ length: many + 1 }, (_, i) => { const k = (i / many) * (thick.length - 1), j = Math.min(Math.floor(k), thick.length - 2); return thick[j] + (thick[j + 1] - thick[j]) * (k - j) }), what, round) }
+export function stem(s: Shape, line: P3[], thick: number[], what: Paint = IRON, round = 4, n = small ? 2 : 4) { const many = (line.length - 1) * n; s.tube(bend(line, n), Array.from({ length: many + 1 }, (_, i) => { const k = (i / many) * (thick.length - 1), j = Math.min(Math.floor(k), thick.length - 2); return thick[j] + (thick[j + 1] - thick[j]) * (k - j) }), what, round) }
 
 /** The round corner: its axis, which way it looks. */
 const TURNED: Round = { ...EQUITATIVA, r: ROUND }
@@ -77,9 +77,9 @@ export function belly(s: Shape, c: number, half: number, v: number, out: number,
 }
 /** Sprays of iron on the ledge under the topmost windows, where lamps once stood. */
 export function spray(s: Shape, u: number, e: number) {
-  const v = LEDGE, p = (x: number, y: number, z: number): P3 => [u + e * x, v + y, z], bud = (x: number, y: number, z: number, r: number) => { const [a, b, c] = p(x, y, z); s.lathe([[0, b - r], [r * 0.9, b], [r * 0.5, b + r * 0.7], [0, b + r * 1.6]], 5, IRON, a, c) }
-  stem(s, [p(0, 0, 0.1), p(0.03, 0.26, 0.2), p(0.22, 0.46, 0.32), p(0.42, 0.42, 0.38), p(0.4, 0.26, 0.4)], [0.035, 0.045, 0.04, 0.018]); if (small) return
-  stem(s, [p(0.05, 0.3, 0.22), p(-0.08, 0.5, 0.28), p(0, 0.74, 0.3), p(0.16, 0.78, 0.32), p(0.18, 0.64, 0.33)], [0.03, 0.04, 0.032, 0.015]); stem(s, [p(0.02, 0.12, 0.14), p(-0.2, 0.22, 0.24), p(-0.34, 0.12, 0.3), p(-0.26, 0.02, 0.32)], [0.028, 0.035, 0.014])
+  const v = LEDGE, p = (x: number, y: number, z: number): P3 => [u + e * x, v + y, z], bud = (x: number, y: number, z: number, r: number) => { const [a, b, c] = p(x, y, z); s.lathe([[0, b - r], [r * 0.9, b], [0, b + r * 1.5]], 4, IRON, a, c) }
+  stem(s, [p(0, 0, 0.1), p(0.03, 0.26, 0.2), p(0.22, 0.46, 0.32), p(0.42, 0.42, 0.38), p(0.4, 0.26, 0.4)], [0.035, 0.045, 0.04, 0.018], IRON, 3, 2); if (small) return
+  stem(s, [p(0.05, 0.3, 0.22), p(-0.08, 0.5, 0.28), p(0, 0.74, 0.3), p(0.16, 0.78, 0.32), p(0.18, 0.64, 0.33)], [0.03, 0.04, 0.032, 0.015], IRON, 3, 2); stem(s, [p(0.02, 0.12, 0.14), p(-0.2, 0.22, 0.24), p(-0.34, 0.12, 0.3), p(-0.26, 0.02, 0.32)], [0.028, 0.035, 0.014], IRON, 3, 2)
   bud(0.4, 0.24, 0.4, 0.07); bud(0.18, 0.62, 0.33, 0.06); bud(-0.26, 0.04, 0.32, 0.055); bud(0.02, 0.8, 0.31, 0.06); bud(0.24, 0.52, 0.33, 0.05)
 }
 /** A post of iron on the balustrade with a torch of green glass. */
