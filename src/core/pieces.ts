@@ -1,5 +1,6 @@
 /** Large shapes in pieces: squares of the map, each hidden or out of view by itself, and each with its finest parts last, which are left out from afar. */
 import * as THREE from 'three/webgpu'
+import { coarser, looks } from './coarse'
 
 /** The least metres along the side of a square, and how many triangles are worth a draw of their own. */
 const SIDE = 40, WORTH = 4000
@@ -7,6 +8,10 @@ const SIDE = 40, WORTH = 4000
 const FINE = [0.1, 0.2, 0.35]
 /** So many times as far away as it is thick a thing takes half a point of the picture. */
 const HALF = 1400
+/** Forms for far away: how close together corners become one, in metres, and from how far on. None moves by more than half a point, most by less than a quarter. */
+export const FAR = [{ side: 0.2, from: 230 }, { side: 0.45, from: 480 }]
+/** So many corners make a form of its own worth its room. */
+const MANY = 3000
 
 type Numbers = Float32Array | Uint32Array | Uint16Array
 /** The least box round some triangles: this runs over every corner of the city while it loads, so it asks no method for single numbers. */
@@ -32,8 +37,8 @@ function bodies(p: Numbers, idx: Numbers) {
   return (i: number) => { const t = top(i) * 6, x = box[t + 3] - box[t], y = box[t + 4] - box[t + 1], z = box[t + 5] - box[t + 2]; return x + y + z - Math.max(x, y, z) - Math.min(x, y, z) }
 }
 
-/** Cuts a shape that stands still. The pieces share its corners. */
-export function cut(whole: THREE.BufferGeometry): THREE.BufferGeometry[] {
+/** Cuts a shape that stands still. The pieces share its corners. With `far` each has coarser forms as well, behind its own triangles. */
+export function cut(whole: THREE.BufferGeometry, far: typeof FAR = []): THREE.BufferGeometry[] {
   const p = whole.attributes.position.array as Float32Array, idx = whole.index!.array as Uint32Array, many = idx.length / 3
   const { min, max } = around(p, idx), wide = max.x - min.x || 1, deep = max.z - min.z || 1
   let side = SIDE, cols = 1, rows = 1
@@ -54,27 +59,45 @@ export function cut(whole: THREE.BufferGeometry): THREE.BufferGeometry[] {
   for (let k = 1; k < ends.length; k++) ends[k] += ends[k - 1]
   const next = ends.slice(), sorted = new Uint32Array(idx.length)
   for (let t = 0; t < many; t++) { const to = next[key[t]]++ * 3; sorted[to] = idx[t * 3]; sorted[to + 1] = idx[t * 3 + 1]; sorted[to + 2] = idx[t * 3 + 2] }
-  const out: THREE.BufferGeometry[] = []
+  const out: THREE.BufferGeometry[] = [], look = far.length ? looks(whole) : undefined
   for (let k = 0; k < cols * rows; k++) {
     const from = ends[k * steps] * 3, to = ends[(k + 1) * steps] * 3
     if (to === from) continue
     const g = new THREE.BufferGeometry()
     for (const name of Object.keys(whole.attributes)) g.setAttribute(name, whole.attributes[name])
-    g.setIndex(new THREE.BufferAttribute(sorted.slice(from, to), 1))
-    g.boundingBox = around(p, sorted, from, to)
-    g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
     // How many corners are drawn close by, and at each distance from which something is left out. No piece vanishes whole.
     const drawn: number[] = g.userData.steps = []
     for (let s = 0; s < steps; s++) drawn.push(ends[(k + 1) * steps - s] * 3 - from || drawn[s - 1])
+    const own = sorted.slice(from, to), forms: Form[] = []
+    let all = own
+    if (look && own.length > MANY) {
+      const lists = [own]; let start = own.length
+      // What is left out at that distance need not be made coarser.
+      for (const { side, from } of far) { const list = coarser(p, look, forms.length ? lists[lists.length - 1] : own.subarray(0, drawn[left(from)]), side); if (!list.length) break; lists.push(list); forms.push({ from, start, many: list.length }); start += list.length }
+      all = new Uint32Array(start); start = 0
+      for (const list of lists) { all.set(list, start); start += list.length }
+    }
+    g.setIndex(new THREE.BufferAttribute(all, 1))
+    g.setDrawRange(0, own.length)
+    g.userData.forms = forms
+    g.boundingBox = around(p, sorted, from, to)
+    g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
     out.push(g)
   }
   return out
 }
 
+/** How many kinds of thin parts are left out so many metres away. */
+const left = (away: number) => FINE.filter((f) => away > f * HALF).length
+
+interface Form { from: number; start: number; many: number }
 /** Draws a piece as finely as can be seen from so many metres away. */
 export function thinned(g: THREE.BufferGeometry, away: number) {
-  const steps = g.userData.steps as number[] | undefined
-  if (steps) g.setDrawRange(0, steps[Math.min(FINE.filter((f) => away > f * HALF).length, steps.length - 1)])
+  const { steps, forms } = g.userData as { steps?: number[]; forms?: Form[] }
+  if (!steps) return
+  const many = steps[left(away)], form = forms?.filter((f) => away > f.from).pop()
+  if (form && form.many < many) g.setDrawRange(form.start, form.many)
+  else g.setDrawRange(0, many)
 }
 
 /** A mesh that stands still as a group of its pieces. */

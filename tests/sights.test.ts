@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { netting } from '../src/city/beyond'
+import { at, HOUSES } from '../src/city/jose/places'
+import { groves, netting, unseen } from '../src/city/beyond'
 import { BLOCK, Field, H, W, WALL, wallTable, type Town } from '../src/city/data'
 import { outline, SPOTS } from '../src/city/landmarks'
 import { HOUSE } from '../src/city/layout'
@@ -39,18 +40,33 @@ describe('façades', () => {
   })
 })
 
-describe('fronts beside a taller neighbour', () => {
+describe('fronts beside another house', () => {
   it('reach up to it', () => {
-    // Calle de Alcalá 2814: half a metre between two houses was open.
-    const walls = wallTable(pack('city/walls.bin.gz'))
-    let best = 9
-    for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 0) for (const [x, z] of [[walls[i + 1], walls[i + 2]], [walls[i + 3], walls[i + 4]]] as const)
-      if (z < -104.4 && z > -105) best = Math.min(best, Math.hypot(x - 512.43, z + 104.86))
-    expect(best).toBeLessThan(0.1)
+    // Calle de Alcalá, where half a metre was open once: on both sides of San José the houses begin at its corners.
+    const walls = wallTable(pack('city/walls.bin.gz')), [left] = HOUSES.left.ring, right = HOUSES.block.ring[1]
+    for (const [u, w] of [left, right]) {
+      const [x, z] = at(u, w)
+      let best = 9
+      for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 0) for (const [a, b] of [[walls[i + 1], walls[i + 2]], [walls[i + 3], walls[i + 4]]] as const) best = Math.min(best, Math.hypot(a - x, b - z))
+      expect(best, `${u}, ${w}`).toBeLessThan(0.1)
+    }
   })
 })
 
 describe('the city beyond', () => {
+  it('leaves out only walls that look away from every corner of the map', () => {
+    // East of the map: a wall that looks east, one that looks west to it, one that looks north, past which its corner sees it.
+    expect(unseen(1600, 0, 1, 0)).toBe(true); expect(unseen(1600, 0, -1, 0)).toBe(false); expect(unseen(1600, 300, 0, -1)).toBe(false); expect(unseen(1600, 1000, 0, 1)).toBe(true)
+    const seen = (x: number, z: number, nx: number, nz: number) => [-1500, 1500].some((a) => [-900, 900].some((b) => (a - x) * nx + (b - z) * nz > 0))
+    for (let i = 0; i < 400; i++) { const a = i * 2.4, x = Math.cos(i) * (1600 + i), z = Math.sin(i) * (1200 + i); expect(unseen(x, z, Math.cos(a), Math.sin(a)), String(i)).toBe(!seen(x, z, Math.cos(a), Math.sin(a))) }
+  })
+  it('has every tree once, in groves that lie close together', () => {
+    const trees = Float32Array.from({ length: 900 }, (_, i) => (i % 3 === 1 ? 20 : Math.sin(i * 7.1) * 2200)), all = groves(trees)
+    expect(all.length).toBeGreaterThan(20)
+    const spots = all.flatMap((g) => Array.from({ length: g.length / 4 }, (_, i) => [...g.slice(i * 4, i * 4 + 3)].join()))
+    expect(spots.sort()).toEqual(Array.from({ length: 300 }, (_, i) => [...trees.slice(i * 3, i * 3 + 3)].join()).sort())
+    for (const g of all) for (const c of [0, 2]) { const v = Array.from({ length: g.length / 4 }, (_, i) => g[i * 4 + c]); expect(Math.max(...v) - Math.min(...v)).toBeLessThanOrEqual(500) }
+  })
   const rim = JSON.parse(readFileSync('public/city/rim.json', 'utf8'))
   it('has ground all around but none in the area itself', () => {
     const idx = netting(rim.xs, rim.zs), n = rim.xs.length

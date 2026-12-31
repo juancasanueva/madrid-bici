@@ -85,7 +85,7 @@ import { Controls } from './ride/controls'
 import { Flight } from './ride/flight'
 import { Beams, buildHalos, Glows } from './look/glow'
 import { Herd } from './core/herd'
-import { bundlesFirst } from './core/order'
+import { bundlesFirst, skyLast } from './core/order'
 import { Grass } from './city/grass'
 import { Sprigs } from './city/sprigs'
 import { Jets } from './city/jets'
@@ -201,6 +201,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
   scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, paint, wear, landmarks.group, flags, beyond)
+  skyLast(scene)
 
   // What a rider bumps into, by squares of eight metres.
   const poles = new Map<string, Pole[]>()

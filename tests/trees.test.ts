@@ -1,3 +1,4 @@
+import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { grow, plant, SPECIES } from '../src/city/trees'
 
@@ -46,11 +47,19 @@ describe('which tree stands where', () => {
 
 describe('a grown tree', () => {
   const forms = grow(11, SPECIES[0].spec)
-  it('comes in three finenesses, each cheaper than the last', () => {
+  it('comes in four finenesses, each cheaper than the last', () => {
     const sizes = forms.map((f) => f.index!.count / 3)
     expect(sizes[0]).toBeLessThan(6500)
     expect(sizes[1]).toBeLessThan(sizes[0] * 0.5)
     expect(sizes[2]).toBeLessThan(sizes[1] * 0.4)
+    expect(sizes[3]).toBeLessThan(150)
+  })
+  it.each(SPECIES)('a $name keeps nearly all of its leaves and its height a street away, in few pieces', ({ spec, seed }) => {
+    const [, , bough, far] = grow(seed, spec), box = (g: typeof far) => { g.computeBoundingBox(); return g.boundingBox! }
+    const leaf = (g: typeof far) => { const p = g.attributes.position, own = g.attributes.own, idx = g.index!, at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, idx.getX(i)); let sum = 0; for (let i = 0; i < idx.count; i += 3) if (own.getX(idx.getX(i)) === 1) sum += at(i + 1).sub(at(i)).cross(at(i + 2).sub(at(i))).length() / 2; return sum }
+    expect(far.index!.count).toBeLessThan(bough.index!.count * 0.45)
+    expect(leaf(far) / leaf(bough)).toBeGreaterThan(0.7); expect(leaf(far) / leaf(bough)).toBeLessThan(1.05)
+    expect(Math.abs(box(far).max.y - box(bough).max.y)).toBeLessThan(spec.high * 0.18)
   })
   it('leaves room to walk and ride under the crown', () => {
     const p = forms[0].attributes.position, own = forms[0].attributes.own

@@ -119,9 +119,9 @@ const curve = (a: V, b: V, bow: V, n: number, wild = 0, r?: { range: (a: number,
 }
 const along = (path: V[], t: number) => { const u = Math.min(Math.max(t, 0), 0.9999) * (path.length - 1), i = Math.floor(u); return path[i].clone().lerp(path[i + 1], u - i) }
 
-/** One tree in three finenesses: every twig, fewer and larger sprays, a handful of whole boughs. */
+/** One tree in four finenesses: every twig, fewer and larger sprays, whole boughs, and a street away a trunk with a handful of them. */
 export function grow(seed: number, s: Spec) {
-  const r = dice(seed), forms = [new Growth(), new Growth(), new Growth()]
+  const r = dice(seed), forms = [new Growth(), new Growth(), new Growth(), new Growth()]
   const tall = s.high - s.clear, column = s.shape === 'column', shelves = !!s.shelves, straight = column || shelves
   // No crown is round: each has its bulges and gaps.
   const p1 = r.range(0, 6.28), p2 = r.range(0, 6.28), p3 = r.range(0, 6.28)
@@ -138,12 +138,12 @@ export function grow(seed: number, s: Spec) {
   const trunk = curve(v(), tip, v(r.range(-0.12, 0.12) - s.lean * 0.12, 0, r.range(-0.16, 0.16)), 9, column ? 0 : 0.05, r)
   // Wider at the foot, where the roots begin.
   const girth = (t: number) => s.trunk * (0.55 * Math.exp(-t * 16) + 1 - (straight ? 0.9 : 0.34) * t)
-  forms.forEach((g, l) => g.tube(l === 2 ? [trunk[0], trunk[4], trunk[9]] : trunk, girth, [14, 7, 4][l], 0))
+  forms.forEach((g, l) => g.tube(l > 1 ? [trunk[0], trunk[4], trunk[9]] : trunk, girth, [14, 7, 4, 3][l], 0))
   // Several stems lean away from one another, their limbs begin low.
   const stems = Array.from({ length: (s.stems ?? 1) - 1 }, (_, i) => {
     const turn = i * 2.2 + r.range(0.3, 1.1), out = r.range(0.2, 0.3) * s.wide, high = s.clear + tall * r.range(0.24, 0.42)
     const stem = curve(v(Math.cos(turn) * s.trunk * 0.7, 0, Math.sin(turn) * s.trunk * 0.7), v(Math.cos(turn) * out, high, Math.sin(turn) * out), v(Math.cos(turn) * out * 0.22, 0, Math.sin(turn) * out * 0.22), 9, 0.06, r)
-    forms.forEach((g, l) => g.tube(l === 2 ? [stem[0], stem[4], stem[9]] : stem, (t) => girth(t) * 0.78, [11, 6, 4][l], 0))
+    forms.forEach((g, l) => g.tube(l === 3 ? [stem[0], stem[9]] : l === 2 ? [stem[0], stem[4], stem[9]] : stem, (t) => girth(t) * 0.78, [11, 6, 4, 3][l], 0))
     return { stem, turn }
   })
 
@@ -160,7 +160,7 @@ export function grow(seed: number, s: Spec) {
     // Limbs climb steeply first and then bend outwards.
     const limb = curve(root, end, shelves ? v(0, far * 0.03, 0) : v(-(end.x - root.x) * 0.2, far * 0.1, -(end.z - root.z) * 0.2), 9, far * 0.03, r)
     const thick = s.trunk * (column ? 0.22 : shelves ? 0.34 * (1.15 - lift) : 0.56)
-    forms.forEach((g, l) => { if (l < 2 || !column) g.tube(l === 2 ? [limb[0], limb[4], limb[9]] : l === 1 ? limb.filter((_, i) => i % 3 === 0) : limb, (t) => thick * (1 - 0.8 * t), [8, 5, 3][l], 0.25) })
+    forms.slice(0, 3).forEach((g, l) => { if (l < 2 || !column) g.tube(l === 2 ? [limb[0], limb[4], limb[9]] : l === 1 ? limb.filter((_, i) => i % 3 === 0) : limb, (t) => thick * (1 - 0.8 * t), [8, 5, 3][l], 0.25) })
     for (let k = 0; k <= s.branches; k++) {
       const last = k === s.branches, t = last ? 0.97 : 0.3 + (0.62 * (k + r.next() * 0.6)) / s.branches
       const at = along(limb, t), side = turn + (last ? r.range(-0.2, 0.2) : (k % 2 ? 1 : -1) * r.range(0.45, 1.15))
@@ -216,6 +216,9 @@ export function grow(seed: number, s: Spec) {
   dress(forms[0], twigs, s.sprays, 1, () => (r.next() < 0.5 ? 0 : 1))
   dress(forms[1], twigs, Math.max(Math.round(s.sprays * 0.56), 1), 1.16, () => (r.next() < 0.6 ? 2 : 1))
   dress(forms[2], boughs, Math.max(Math.round(s.sprays * 0.8), 1), 1.6, () => 2)
+  // Nearly as much leaf as before in a third of the pieces.
+  const many = Math.max(Math.round(s.sprays * 0.8), 1), few = Math.max(Math.round(many / 3.4), 1)
+  dress(forms[3], boughs, few, 1.6 * Math.sqrt(many / few) * 0.92, () => 2)
 
   // The square of earth in the pavement, with its iron edge.
   const flatPart = (x0: number, z0: number, x1: number, z1: number, y: number, shade: number) => {
@@ -266,7 +269,7 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
   sheet.minFilter = THREE.LinearMipmapLinearFilter
 
   // A crown of several stems has three times the leaves of a plane and hides most of them: it is simplified sooner.
-  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: spec.stems ? [26, 62, 5000] : spec.close ? [20, 60, 5000] : [38, 92, 5000], shadow: 1 }))
+  const kinds: Kind[] = SPECIES.map(({ name, spec, seed }) => ({ name, shapes: grow(seed, spec), until: spec.stems ? [26, 62, 190, 5000] : spec.close ? [20, 60, 190, 5000] : [38, 92, 230, 5000], shadow: 1 }))
 
   const avenue = new Set<string>()
   for (const s of city.town.streets) if (AVENUES.includes(city.town.names[s.n])) for (const [x, z] of s.c) avenue.add(`${Math.round(x / 40)},${Math.round(z / 40)}`)

@@ -102,10 +102,11 @@ export class Post {
 
   /** To be told when the window has another size. */
   fit() {
-    const { x, y } = this.renderer.getDrawingBufferSize(size), scale = fine(this.step, x, y), { lit, net, wet } = this.parts
+    const { x, y } = this.renderer.getDrawingBufferSize(size), scale = fine(this.step, x, y), { lit, net, wet, hollow } = this.parts
     this.scene.setResolutionScale(scale)
     lit.setResolutionScale(scale)
     net.setResolutionScale(scale * 0.36)
+    hollow.resolutionScale = scale * 0.5
     wet.setResolutionScale(scale * (this.step.mirrors ? 0.6 : 0.3))
   }
 
@@ -113,7 +114,6 @@ export class Post {
   private build() {
     const colour = this.scene.getTextureNode('output'), depth = this.scene.getTextureNode('depth'), moved = this.scene.getTextureNode('velocity')
     const hollow = (ao as any)(depth, null, this.camera)
-    hollow.resolutionScale = 0.5
     hollow.radius.value = 1.1
     hollow.thickness.value = 1
     hollow.scale.value = 1.25

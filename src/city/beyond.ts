@@ -6,7 +6,7 @@ import { parted } from '../core/pieces'
 import { SUN } from '../light/bake'
 import type { Light } from '../look/lit'
 import { evening, horizon } from '../light/hour'
-import { attribute, dot, float, Fn, floor, fract, fwidth, instancedBufferAttribute, max, mix, normalize, positionGeometry, positionWorld, saturate, smoothstep, step, texture, varying, vec2, vec3, vec4, sin, type Node } from '../look/tsl'
+import { attribute, dot, float, Fn, floor, fract, fwidth, max, mix, normalize, positionGeometry, positionWorld, saturate, smoothstep, step, texture, varying, vec2, vec3, vec4, sin, type Node } from '../look/tsl'
 import { H, W } from './data'
 
 interface Rim { xs: number[]; zs: number[]; wide: number; deep: number; far: number }
@@ -21,6 +21,20 @@ export function netting(xs: number[], zs: number[], wide = W, deep = H) {
     idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1)
   }
   return new Uint32Array(idx)
+}
+
+/** Whether a wall looks away from every place one can ride to. */
+export const unseen = (x: number, z: number, nx: number, nz: number, wide = W, deep = H) => (Math.abs(nx) * wide + Math.abs(nz) * deep) / 2 <= nx * x + nz * z
+
+/** Trees, three numbers each, by squares of the map, so that those behind one's back are left out. */
+export function groves(trees: Float32Array, side = 500): Float32Array[] {
+  const out = new Map<string, number[]>()
+  for (let i = 0; i < trees.length; i += 3) {
+    const key = `${Math.floor(trees[i] / side)},${Math.floor(trees[i + 2] / side)}`, list = out.get(key) ?? []
+    if (!list.length) out.set(key, list)
+    list.push(trees[i], trees[i + 1], trees[i + 2], ((i / 3) * 0.7548) % 1)
+  }
+  return [...out.values()].map((l) => new Float32Array(l))
 }
 
 export async function buildBeyond(light: Light) {
@@ -94,21 +108,23 @@ export async function buildBeyond(light: Light) {
 
   // Walls, windows painted on; far away they melt into the plaster.
   {
-    const n = houses.tone.length
-    const pos = new Float32Array(n * 12), nor = new Float32Array(n * 12), at = new Float32Array(n * 16), idx = new Uint32Array(n * 6)
-    for (let k = 0; k < n; k++) {
-      const [x0, z0, x1, z1] = houses.line.subarray(k * 4, k * 4 + 4), [low, top, foot] = houses.high.subarray(k * 3, k * 3 + 3), tone = houses.tone[k]
+    let n = 0
+    const many = houses.tone.length, pos = new Float32Array(many * 12), nor = new Float32Array(many * 12), at = new Float32Array(many * 16), idx = new Uint32Array(many * 6)
+    for (let i = 0; i < many; i++) {
+      const [x0, z0, x1, z1] = houses.line.subarray(i * 4, i * 4 + 4), [low, top, foot] = houses.high.subarray(i * 3, i * 3 + 3), tone = houses.tone[i]
       const long = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / long, nz = -(x1 - x0) / long
+      if (unseen(x0, z0, nx, nz)) continue
+      const k = n++
       pos.set([x1, low, z1, x0, low, z0, x0, top, z0, x1, top, z1], k * 12)
       for (let v = 0; v < 4; v++) nor.set([nx, 0, nz], k * 12 + v * 3)
       at.set([0, low - foot, long, tone, long, low - foot, long, tone, long, top - foot, long, tone, 0, top - foot, long, tone], k * 16)
       idx.set([0, 1, 2, 0, 2, 3].map((v) => v + k * 4), k * 6)
     }
     const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
-    g.setAttribute('spot', new THREE.BufferAttribute(at, 4))
-    g.setIndex(new THREE.BufferAttribute(idx, 1))
+    g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, n * 12), 3))
+    g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(0, n * 12), 3))
+    g.setAttribute('spot', new THREE.BufferAttribute(at.slice(0, n * 16), 4))
+    g.setIndex(new THREE.BufferAttribute(idx.slice(0, n * 6), 1))
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
     m.outputNode = Fn(() => {
       const spot = varying(attribute('spot', 'vec4')).toVar()
@@ -144,18 +160,13 @@ export async function buildBeyond(light: Light) {
 
   // Crowns: lumpy balls, darker underneath.
   {
-    const ball = new THREE.IcosahedronGeometry(1, 1), g = new THREE.InstancedBufferGeometry()
+    const ball = new THREE.IcosahedronGeometry(1, 1)
     const p = ball.attributes.position as THREE.BufferAttribute
     const lump = (x: number, y: number, z: number) => 0.86 + 0.24 * Math.sin(x * 5.1 + y * 3.3) * Math.cos(z * 4.7 - y * 2.1)
     for (let i = 0; i < p.count; i++) { const k = lump(p.getX(i), p.getY(i), p.getZ(i)); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k) }
     ball.computeVertexNormals()
-    g.setAttribute('position', p)
-    g.setAttribute('normal', ball.attributes.normal)
-    const n = trees.length / 3, own = new Float32Array(n * 4)
-    for (let i = 0; i < n; i++) own.set([trees[i * 3], trees[i * 3 + 1], trees[i * 3 + 2], (i * 0.7548) % 1], i * 4)
-    g.instanceCount = n
     const m = new THREE.MeshBasicNodeMaterial()
-    const it = instancedBufferAttribute(new THREE.InstancedBufferAttribute(own, 4), 'vec4') as Node
+    const it = attribute('own', 'vec4')
     const size = it.w.mul(1.9).add(4.1)
     m.positionNode = vec3(it.x, it.y.add(size.mul(1.55)), it.z).add(positionGeometry.mul(vec3(size, size.mul(1.08), size)))
     const seed = varying(it.w), up = varying(positionGeometry.y)
@@ -164,7 +175,16 @@ export async function buildBeyond(light: Light) {
       const leaf = mix(vec3(0.03, 0.062, 0.018), vec3(0.075, 0.105, 0.03), seed)
       return finish(lit(leaf, normal, up.mul(0.35).add(0.5), up.mul(0.4).add(0.6)))
     })()
-    add(g, m).frustumCulled = false
+    for (const own of groves(trees)) {
+      const g = new THREE.InstancedBufferGeometry(), box = new THREE.Box3()
+      g.setAttribute('position', p)
+      g.setAttribute('normal', ball.attributes.normal)
+      g.setAttribute('own', new THREE.InstancedBufferAttribute(own, 4))
+      g.instanceCount = own.length / 4
+      for (let i = 0; i < own.length; i += 4) box.expandByPoint(new THREE.Vector3(own[i], own[i + 1], own[i + 2]))
+      g.boundingSphere = box.expandByScalar(16).getBoundingSphere(new THREE.Sphere())
+      add(g, m)
+    }
   }
   return group
 }
