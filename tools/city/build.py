@@ -81,7 +81,7 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
          # The old houses on the Plaza de la Villa by a place in what stays of their plots.
          ("colon", 1112, -777), ("torres", 964, -837), ("villa", -722, 328), ("lujanes", -628, 326), ("lujan", -648, 352), ("cisneros", -695, 370),
          ("isidro", -351, 580), ("encarnacion", -800, -230), ("cruz", -299, 380), ("longoria", 498, -812), ("salesas", 736, -690), ("justicia", 743.5, -651), ("hospicio", 156.6, -851.6), ("descalzas", -306, -32), ("espanol", 215, 365), ("thyssen", 660, 235), ("gines", -385, 115),
-         ("santacruz", -237.8, 402.9), ("senado", -787.0, -351.8), ("camara", -836.9, -382.4), ("academia", 985, 346), ("cason", 1080, 323), ("caixa", 758, 777), ("calatravas", 297, -20), ("navy", 876, 34), ("jose", 490, -125)]
+         ("santacruz", -237.8, 402.9), ("senado", -787.0, -351.8), ("camara", -836.9, -382.4), ("academia", 985, 346), ("cason", 1080, 323), ("caixa", 758, 777), ("calatravas", 297, -20), ("navy", 876, 34), ("jose", 490, -125), ("equitativa", 160, 112)]
 # Houses that go by the number of another: the old school beside San Isidro.
 ALSO = [("isidro", *isidro.SCHOOL)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
@@ -90,7 +90,7 @@ STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado"
 PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia", "opera"]
 FIRST_PART = 64
 # Houses that share their plot with others.
-ALONE = ("linares", "buenavista", "jeronimos", "armeria", "almudena", "congreso", "francisco", "villa", "lujanes", "lujan", "cisneros", "isidro", "encarnacion")
+ALONE = ("linares", "buenavista", "jeronimos", "armeria", "almudena", "congreso", "francisco", "villa", "lujanes", "lujan", "cisneros", "isidro", "encarnacion", "equitativa")
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
@@ -516,8 +516,8 @@ def main():
     assert len(KNOWN) < FIRST_PART
     for k, (name, x, z) in [*enumerate(KNOWN), *((next(i for i, one in enumerate(KNOWN) if one[0] == name), (name, x, z)) for name, x, z in ALSO)]:
         here = {b[0] for b in blocks if b[2].distance(Point(x, z)) < 1} or {min(blocks, key=lambda b: b[2].distance(Point(x, z)))[0]}
-        # The low wings of the palace are of its own plot: that keeps the looks of the palace.
-        known.update({plot: k + 1 for plot in here if name != "armeria"})
+        # The low wings of the palace are of its own plot: that keeps the looks of the palace. What is left of the block about the Equitativa keeps those of an ordinary house.
+        known.update({plot: k + 1 for plot in here if name not in ("armeria", "equitativa")})
         say("known", name, [(p, round(sum(b[2].area for b in blocks if b[0] == p)), max(b[1] for b in blocks if b[0] == p)) for p in here])
 
     def tall(plot, floors, n):
