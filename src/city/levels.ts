@@ -1,7 +1,7 @@
 /** Two streets, one over the other: on the Viaducto de Segovia one rides, drives and walks over those who do so in the valley. The map knows only the valley there; who is on the bridge has to be asked for. */
 import type { World } from '../ride/bike'
 import type { Pole } from './props'
-import { BLOCKS, EDGE, ENDS, HALF, HIGH, OPEN, OUT, own, ROAD, TOWERS, WALK } from './viaduct/places'
+import { BLOCKS, EDGE, ENDS, HALF, HIGH, OPEN, OUT, own, RAISED, ROAD, TOWERS, WALK } from './viaduct/places'
 
 /** 1 for who is on the bridge, -1 for who is beneath it, 0 where there is but one street. */
 export type Tier = -1 | 0 | 1
@@ -11,6 +11,8 @@ const DEEP = 4
 /** True where one street lies over the other. */
 export const crossed = (x: number, z: number) => { const [u, w] = own(x, z); return Math.abs(w) <= (balcony(u) ? OUT : HALF) && u > OPEN[0] && u < OPEN[1] }
 const balcony = (u: number) => TOWERS.some(([a, b]) => u > a && u < b)
+/** True on the street over the bridge and before it, as far as the land on the map lies lower. */
+export const raised = (x: number, z: number) => { const [u, w] = own(x, z); return Math.abs(w) < HALF && u > RAISED[0] && u < RAISED[1] }
 /** Where whoever goes along this street is: over the other or under it. */
 export const tier = (x: number, z: number, up = false): Tier => (crossed(x, z) ? (up ? 1 : -1) : 0)
 /** The same for who is that high; about the ends of the bridge, too, whose walls stop only those below. */
@@ -33,6 +35,10 @@ export const deck = {
     return Math.max(inner - side, ...more)
   },
 }
+/** The ground of the city for those who walk through under the bridge. */
+export const underGround = <G extends { wall(x: number, z: number): number; road(x: number, z: number): number; firm(x: number, z: number): boolean }>(ground: G) => ({
+  wall: (x: number, z: number) => Math.min(ground.wall(x, z), Math.max(beneath(x, z), 0)), road: ground.road, firm: (x: number, z: number) => beneath(x, z) > 0.4 && ground.firm(x, z),
+})
 /** The same ground for those who walk over the bridge: up there its own, before and behind it the street. */
 export const aboveGround = <G extends { wall(x: number, z: number): number; road(x: number, z: number): number; firm(x: number, z: number): boolean }>(ground: G) => ({
   wall: (x: number, z: number) => (crossed(x, z) ? deck.wall(x, z) : ground.wall(x, z)), road: (x: number, z: number) => (crossed(x, z) ? deck.road(x, z) : ground.road(x, z)), firm: (x: number, z: number) => crossed(x, z) || ground.firm(x, z),
@@ -46,7 +52,7 @@ const away = (u: number, w: number, from: number, to: number, inner: number, out
   return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b)
 }
 /** Metres to what stands under the bridge, for those who are there. */
-export const beneath = (x: number, z: number) => { const [u, w] = own(x, z); return Math.min(...BLOCKS.map(([a, b, half]) => away(u, w, a, b, -1, half))) }
+export const beneath = (x: number, z: number) => { const [u, w] = own(x, z); return Math.min(...BLOCKS.map(([a, b, inner, outer]) => away(u, w, a, b, inner, outer))) }
 /** Metres to the parapets on its solid ends, for those who ride onto it. */
 const parapet = (x: number, z: number) => { const [u, w] = own(x, z); return Math.min(away(u, w, ENDS[0], OPEN[0], EDGE.w - EDGE.half, EDGE.w + EDGE.half), away(u, w, OPEN[1], ENDS[1], EDGE.w - EDGE.half, EDGE.w + EDGE.half)) }
 

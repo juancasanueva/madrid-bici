@@ -14,7 +14,7 @@ import { Crowd, gesture, type Place, type Walker, zebras } from './crowd'
 import type { City } from './data'
 import type { Driving } from './driving'
 import type { Floor } from './floor'
-import { aboveGround, crossed, deck, tier } from './levels'
+import { aboveGround, crossed, deck, tier, underGround } from './levels'
 import { lively, type Lively } from './lively'
 import type { Pole } from './props'
 import type { Roads } from './roads'
@@ -91,7 +91,7 @@ export class People {
     const size = Array.from(this.of, () => r.range(0.94, 1.045)), walk = Array.from(this.of, () => pick(2))
     const much = lively(city.town)
     const paces = Array.from(this.of, (k, i) => head.people[k].paces[walk[i]] * size[i] * r.range(0.95, 1.08)), streets = ground(city, floor, closed)
-    this.crowd = new Crowd({ walks: city.town.walks, places: [...meeting(city, much), ...tours], crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: streets, poles: poles.filter((p) => p.at !== 1), seats, lively: much }, paces.slice(0, few))
+    this.crowd = new Crowd({ walks: city.town.walks, places: [...meeting(city, much), ...tours], crossings: zebras(city.paint, ground(city, floor), (x, z) => roads.lightAt(x, z, -1)), ground: underGround(streets), poles: poles.filter((p) => p.at !== 1), seats, lively: much }, paces.slice(0, few))
     this.over = new Crowd({ walks: PATHS, places: [], crossings: [], ground: aboveGround(streets), poles: poles.filter((p) => p.at === 1 || (!p.at && Math.hypot(p.x - PATHS[0][0][0], p.z - PATHS[0][0][1]) < 260)), lively: () => 0.16 }, paces.slice(few), 6)
     this.all = [...this.crowd.walkers, ...this.over.walkers]
     this.walk = Uint8Array.from(this.all, (w, i) => (w.phone ? TYPING : walk[i]))

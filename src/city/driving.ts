@@ -5,7 +5,7 @@ import type { Herd } from '../core/herd'
 import type { Beams, Glows } from '../look/glow'
 import { SIZE, words, type Fleet } from './fleet'
 import type { Floor } from './floor'
-import { crossed, deck, tier, type Tier } from './levels'
+import { crossed, deck, raised, tier, type Tier } from './levels'
 import { anyCar, paintOf } from './parked'
 import type { Pole } from './props'
 import { green, type Roads } from './roads'
@@ -99,7 +99,7 @@ export class Driving {
   shine(glows: Glows, beams: Beams, evening: boolean) {
     this.traffic.cars.forEach((c, i) => {
       const o = i * 16, y = this.rows[o + 1], fx = Math.sin(c.heading), fz = -Math.cos(c.heading), { front, rear } = this.fleet.lamps.get(c.kind)!, pitch = Math.sin(this.rows[o + 4])
-      if (evening) beams.add(c.x - fx * front[2], c.z - fz * front[2], fx, fz, 13, 6.5, 1, tier(c.x, c.z, c.lane.up) > 0)
+      if (evening) beams.add(c.x - fx * front[2], c.z - fz * front[2], fx, fz, 13, 6.5, 1, raised(c.x, c.z) && tier(c.x, c.z, c.lane.up) >= 0)
       for (const side of front[0] ? [1, -1] : [1]) {
         if (this.side[i] === side && this.blinks(i)) {
           glows.add(c.x - fx * front[2] - fz * front[0] * 1.12 * side, y + front[1] - front[2] * pitch, c.z - fz * front[2] + fx * front[0] * 1.12 * side, 0.3, fx, fz, AMBER, 0.7)

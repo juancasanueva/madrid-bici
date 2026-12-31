@@ -1,13 +1,16 @@
 /** The bridge as the light knows it: what lies on it takes neither the lamps nor the leaves of the valley, and what lies beneath sees less of the sky. */
 import { Fn, If, float, floor, max, min, select, smoothstep, sqrt, vec2, vec3, type Node } from '../../look/tsl'
-import { BRIDGE, EDGE, ENDS, HALF, HIGH, LAMPS, OPEN, OUT, ROAD, WALK } from './places'
+import { BRIDGE, EDGE, ENDS, HALF, HIGH, LAMPS, OPEN, OUT, RAISED, ROAD, WALK } from './places'
 
 const C = Math.cos(BRIDGE.turn), S = Math.sin(BRIDGE.turn)
 /** The lowest of what lies all along under the street. */
 const SOFFIT = HIGH - 1.7
 const own = (xz: Node): Node => { const d = xz.sub(vec2(BRIDGE.x, BRIDGE.z)); return vec2(d.x.mul(C).add(d.y.mul(S)), d.y.mul(C).sub(d.x.mul(S))) }
 /** True on the street that goes over the other one, and for all that stands on it. */
-export const aloft = (at: Node): Node => { const p = own(at.xz); return at.y.greaterThan(HIGH - 0.4).and(p.y.abs().lessThan(OUT + 0.4)).and(p.x.greaterThan(OPEN[0])).and(p.x.lessThan(OPEN[1])) }
+const over = (at: Node, [from, to]: readonly [number, number]): Node => { const p = own(at.xz); return at.y.greaterThan(HIGH - 0.4).and(p.y.abs().lessThan(OUT + 0.4)).and(p.x.greaterThan(from)).and(p.x.lessThan(to)) }
+export const aloft = (at: Node): Node => over(at, OPEN)
+/** The same with its solid ends, where the land on the map lies lower than the street, too. */
+export const raised = (at: Node): Node => over(at, RAISED)
 /** Metres into the carriageway and to the parapet, as the field tells them of all other streets. */
 export const kerbs = (at: Node, field: Node): Node => { const side = own(at.xz).y.abs(); return select(aloft(at), vec2(float(ROAD).sub(side), max(float(EDGE.w - EDGE.half).sub(side), 0)), field) }
 /** How much of the open sky the bridge leaves to a place below it, 1 anywhere else. */

@@ -1,11 +1,16 @@
 import { expect, test } from 'vitest'
-import { apart, crossed, deck, ridden, tier, tierAt } from '../src/city/levels'
+import { apart, beneath, crossed, deck, ridden, tier, tierAt } from '../src/city/levels'
 import { Floor } from '../src/city/floor'
 import type { Pole } from '../src/city/props'
 import { Roads } from '../src/city/roads'
 import { Traffic } from '../src/city/traffic'
 import { Bike } from '../src/ride/bike'
-import { at, ENDS, HALF, HIGH, OPEN, own, ROAD } from '../src/city/viaduct/places'
+import { Shape } from '../src/city/shape'
+import { bridge } from '../src/city/viaduct'
+import { SLAB } from '../src/city/viaduct/arches'
+import { HALOS, PLACES } from '../src/city/viaduct/lamps'
+import { ARCHES, at, BRIDGE, ENDS, HALF, HIGH, LAMPS, OPEN, OUT, own, RIBS, ROAD, TOWERS, WALK } from '../src/city/viaduct/places'
+import { measured, near, highest } from './solid'
 import { field, ground, land, town } from './town'
 
 const floor = new Floor(ground(), land)
@@ -111,7 +116,9 @@ test('neither the parapet nor the walls of the bridge let a bicycle through', ()
   // At its solid ends, too.
   expect(Math.abs(ride([-66, 0], [-60, 14], HIGH, 8).w)).toBeLessThan(9.44)
   // Down in the valley one stands before the towers and before the end of the bridge.
-  expect(ride([8, 4], [30, 4], undefined, 8).u).toBeLessThan(17.4)
+  expect(ride([8, 2.9], [30, 2.9], undefined, 8).u).toBeLessThan(15.2)
+  // Between two feet there is a way.
+  expect(ride([8, 5.8], [30, 5.8], undefined, 8).u).toBeGreaterThan(21)
   const end = ride([30, 4], [80, 4], undefined, 10)
   expect(end.u).toBeLessThan(54); expect(end.bike.y).toBeLessThan(HIGH - 4)
 })
@@ -139,4 +146,73 @@ test('cars drive over the bridge, and none of them brakes for who rides beneath 
     return most
   }
   expect(comes(1)).toBeLessThan(-2); expect(comes(-1)).toBeGreaterThan(30)
+})
+
+const shape = new Shape(), panes = bridge.build(shape, (x, z) => floor.at(x, z))!, corners = measured(shape, BRIDGE, 0), lies = (u: number, w: number) => land.at(...at(u, w))
+/** Heights at which something is met straight over a place. */
+function above(u: number, w: number) {
+  const out: number[] = []
+  for (let i = 0; i < shape.idx.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => corners[shape.idx[i + k]]), d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
+    if (Math.abs(d) < 1e-6 || Math.max(a[0], b[0], c[0]) < u || Math.min(a[0], b[0], c[0]) > u) continue
+    const p = ((b[2] - c[2]) * (u - c[0]) + (c[0] - b[0]) * (w - c[2])) / d, q = ((c[2] - a[2]) * (u - c[0]) + (a[0] - c[0]) * (w - c[2])) / d
+    if (p >= 0 && q >= 0 && p + q <= 1) out.push(p * a[1] + q * b[1] + (1 - p - q) * c[1])
+  }
+  return out.sort((a, b) => a - b)
+}
+
+test('three arches span the valley, four ribs side by side in each, highest in the middle', () => {
+  for (const [middle, half] of ARCHES) for (const w of [...RIBS, ...RIBS.map((r) => -r)]) {
+    // The underside of the rib, from the top down to both sides.
+    const low = [0, 0.3, 0.6, 0.85].map((t) => Math.min(...[-1, 1].map((e) => above(middle + e * t * half, w + 0.45).filter((y) => y > -23).at(0)!)))
+    expect(low[0]).toBeGreaterThan(-5.3); expect(low[0]).toBeLessThan(-4.8)
+    for (let i = 1; i < low.length; i++) expect(low[i], `${middle},${w},${i}`).toBeLessThan(low[i - 1] - 0.5)
+  }
+  // Between the ribs one looks up to the slab under the street.
+  for (const u of [-37.7, 2.6, 39]) for (const w of [-5.8, 0.4, 5.8]) expect(above(u, w)[0]).toBeCloseTo(SLAB, 1)
+})
+
+test('there is a slab under every place of the street on the bridge, and nothing of the valley shows through', () => {
+  for (let u = OPEN[0] + 0.4; u < OPEN[1]; u += 1.3) for (let w = -9.3; w < 9.5; w += 1.55) expect(above(u, w).some((y) => y > SLAB - 0.01 && y < SLAB + 0.01), `${u},${w}`).toBe(true)
+})
+
+test('it stands on the ground: feet, towers and walls go down into it', () => {
+  for (const [a, b] of TOWERS) for (const w of [...RIBS, OUT - 0.4]) for (const e of [-1, 1]) expect(Math.min(...near(corners, (a + b) / 2, e * w, 2.2).map((p) => p[1]))).toBeLessThan(lies((a + b) / 2, e * w))
+  for (const u of [-66, -60, -54, 56, 62, 68]) for (const w of [-HALF, HALF]) expect(Math.min(...near(corners, u, w, 9).map((p) => p[1]))).toBeLessThan(lies(u, w * 1.05))
+})
+
+test('what wheels and feet can reach of it in the valley they are kept from', () => {
+  for (const [u, y, w] of corners) {
+    const [x, z] = at(u, w), high = y - floor.at(x, z)
+    if (u > OPEN[0] + 0.1 && u < OPEN[1] - 0.1 && high > 0.05 && high < 1.9 && y < HIGH - 4) expect(beneath(x, z), `${u},${y},${w}`).toBeLessThan(0.35)
+  }
+  // And the Calle de Segovia is free of it, higher than a bus.
+  for (let u = -13; u < 14; u += 1.5) for (let w = -14; w <= 14; w += 1.4) { const [x, z] = at(u, w), y = above(u, w)[0]; expect(beneath(x, z)).toBeGreaterThan(0.9); if (field.road(x, z) > 0 && y !== undefined) expect(y - floor.at(x, z)).toBeGreaterThan(4.6) }
+})
+
+test('nothing but its lamps stands where one rides and walks on it, a railing and glass go along both edges', () => {
+  for (const [u, y, w] of corners) if (y > WALK + 0.06 && y < WALK + 2.6 && u > ENDS[0] && u < ENDS[1] && Math.abs(w) < HALF - 0.8) expect(PLACES.some(([a, b]) => Math.hypot(a - u, b - w) < 0.45), `${u},${y},${w}`).toBe(true)
+  for (const side of [-1, 1]) for (let u = ENDS[0] + 1; u < ENDS[1]; u += 2.7) {
+    const edge = corners.filter((p) => Math.abs(p[0] - u) < 2.4 && p[2] * side > HALF - 0.8)
+    expect(edge.filter((p) => p[1] > WALK + 0.9).length, `${u}`).toBeGreaterThan(8)
+  }
+  const long = panes.reduce((sum, p) => sum + Math.hypot(p[1][0] - p[0][0], p[1][2] - p[0][2]), 0)
+  expect(long).toBeGreaterThan((ENDS[1] - ENDS[0]) * 2); for (const p of panes) { const [u, w] = own(p[0][0], p[0][2]); expect(deck.wall(...at(u, w))).toBeLessThan(0.45); expect(p[2][1] - p[0][1]).toBeCloseTo(1.88, 1) }
+})
+
+test('its lamps stand in two rows, three lanterns on each, and stop only those on the bridge', () => {
+  expect(PLACES).toHaveLength(18); expect(HALOS).toHaveLength(54)
+  for (const [u, w] of PLACES) { expect(Math.abs(w)).toBeGreaterThan(ROAD + 0.4); expect(highest(near(corners, u, w, 0.4))).toBeGreaterThan(WALK + LAMPS.high + 0.8) }
+  for (const p of bridge.posts) expect(p.at === 1).toBe(crossed(p.x, p.z))
+})
+
+test('every face of it looks the way it is lit', () => {
+  let wrong = 0
+  const { pos, nor, idx } = shape
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => idx[i + k] * 3), u = [0, 1, 2].map((k) => pos[b + k] - pos[a + k]), v = [0, 1, 2].map((k) => pos[c + k] - pos[a + k])
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n)
+    if (l > 1e-5 && (n[0] * nor[a] + n[1] * nor[a + 1] + n[2] * nor[a + 2]) / l < 0.1) wrong++
+  }
+  expect(wrong).toBe(0)
 })

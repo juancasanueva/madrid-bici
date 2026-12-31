@@ -12,7 +12,7 @@ import { unsettle } from '../core/herd'
 import { forget, send } from '../core/lean'
 import { json, picture } from '../core/load'
 import { airy, buried, clear, gap, roofed, steely, under } from '../city/under'
-import { aloft, beneath, kerbs, shining, sunny } from '../city/viaduct/over'
+import { aloft, beneath, kerbs, raised, shining, sunny } from '../city/viaduct/over'
 import { HIGH } from '../city/viaduct/places'
 import { Skyline } from '../core/skyline'
 import { APART, small } from '../core/small'
@@ -82,7 +82,7 @@ export class Bake {
     return texture(this.land, xz.add(vec2(W / 2, H / 2)).div(5).add(0.5).div(vec2(W / 5 + 1, H / 5 + 1))).level(0).r
   }
   /** How high the street lies under a place: where one goes over another, that on which the place is. */
-  street(at: Node): Node { return select(aloft(at), HIGH, this.ground(at.xz)) }
+  street(at: Node): Node { return select(raised(at), HIGH, this.ground(at.xz)) }
   /** The same as `distances` for a place that may lie on the bridge. */
   kerb(at: Node): Node { return kerbs(at, this.distances(at.xz)) }
   /** x: metres into the carriageway from the kerb, y: metres from the nearest wall. */
@@ -121,7 +121,7 @@ export class Bake {
     return Fn(() => {
       const sum = vec3(0).toVar()
       If(evening.greaterThan(0.5), () => {
-        if (at) If(aloft(at), () => { sum.assign(shining(at.sub(normal.mul(1.6)), normal)) }).Else(() => { sum.assign(this.fallen(this.slot, xz, up, normal)) })
+        if (at) If(raised(at), () => { sum.assign(shining(at.sub(normal.mul(1.6)), normal)) }).Else(() => { sum.assign(this.fallen(this.slot, xz, up, normal)) })
         else sum.assign(this.fallen(this.slot, xz, up, normal))
         const { torch, aim } = this, to = vec3(torch.x.sub(xz.x), torch.z.sub(up), torch.y.sub(xz.y)).toVar(), far = to.length().max(0.3).toVar()
         to.divAssign(far)

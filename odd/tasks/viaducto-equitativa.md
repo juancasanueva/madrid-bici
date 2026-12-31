@@ -19,7 +19,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 ## Tasks
 - [x] T1 Two levels: the ground of the valley without the Calle de Bailén, the deck in the data, who stands on which (S1, S4, S5) · inline · tests/viaduct.test.ts
 - [x] T2 Riding, cars and people over and under (S4, S5) · inline · tests/viaduct.test.ts
-- [ ] T3 The viaduct: arches, posts, towers, deck, railings, screens, lamps (S1, S2, S3, S6) · inline
+- [x] T3 The viaduct: arches, posts, towers, deck, railings, screens, lamps (S1, S2, S3, S6) · inline · tests/viaduct.test.ts
 - [ ] T4 Ground of the Equitativa: masses, no flats and no shops (S10) · inline
 - [ ] T5 The Equitativa: ground floor, elephants, balcony, storeys (S7, S8, S9) · inline
 - [ ] T6 Its corner, clock, lantern tower, roofs (S10) · inline
