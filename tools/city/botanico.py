@@ -216,7 +216,9 @@ def laid(streets):
     before = plot([(141.4, -52), (156, -52), (156, 52), (147, 52), (141.4, 50)])
     yard = unary_union([area(streets, way).buffer(4, join_style=2) for way in (GLASS, SCHOOL, YARD_HOUSE, OFFICES)]).intersection(whole)
     between = unary_union([shape.buffer(2.2, join_style=2) for shape in (area(streets, PALMS), area(streets, PAVILION))])
-    sand = unary_union([walks(streets), rounds, porch, front, before, between]).intersection(whole)
+    # Under the steps as far as they reach, or grass would grow out of them where the walk behind is narrower.
+    steps = unary_union([leaning(wall - run - 0.3, w - half - 0.1, wall + 1.2, w + half + 0.1) for k, w, half in crossings() for wall, _, _, run in (WALLS[k],)])
+    sand = unary_union([walks(streets), rounds, porch, front, before, between, steps]).intersection(whole)
     narrow = []
     for (u0, u1), rows in NARROW:
         for w in rows:
