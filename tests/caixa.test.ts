@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { at, CAIXA, CORES, FOOT, GARDEN, HOUSES, OUTLINE, type Part } from '../src/city/caixa/places'
+import { LAND, open, roofed } from '../src/city/caixa/under'
 import { BLOCK, WALL, wallTable } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
 import type { Spot } from '../src/city/thing'
@@ -46,4 +47,16 @@ describe('the ground of CaixaForum', () => {
     expect(covered).toBeGreaterThan(long - 0.6); expect(high).toBeGreaterThan(22)
   })
   it('has no benches of the ordinary kind on its square', () => expect(town.benches.filter(([x, z]) => x > 773 && x < 801 && z > 786 && z < 808)).toHaveLength(0))
+})
+
+describe('the light under CaixaForum', () => {
+  it('falls in wherever the ground is open, and nowhere else', () => {
+    let seen = 0
+    for (let u = -1; u < 46; u += 0.5) for (let w = 1; w > -38; w -= 0.5) {
+      const near = [-0.7, 0, 0.7].flatMap((a) => [-0.7, 0, 0.7].map((b) => [a, b])).map(([a, b]) => open(u + a, w + b)); if (near.some((n) => n !== open(u, w)) || within(OUTLINE, u, w) < 0.8 || within(CORES.stair, u, w) > -0.8) continue
+      seen++; expect(field.wall(...at(u, w)) > 0, `${u}, ${w}`).toBe(open(u, w))
+    }
+    expect(seen).toBeGreaterThan(4200)
+  })
+  it('knows how high the pavement lies there', () => { for (const [x, z] of roofed()) expect(Math.abs(land.at(x, z) - (LAND.y + (x - LAND.x) * LAND.east + (z - LAND.z) * LAND.south)), `${x}, ${z}`).toBeLessThan(0.45) })
 })
