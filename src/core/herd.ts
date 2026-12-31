@@ -114,9 +114,10 @@ export class Herd {
 
   /**
    * records: `stride` groups of four numbers a thing. The first group is x, y, z and the turn;
-   * sphere() tells the middle (xyz) and radius (w) from the record; paint() makes the materials, by kind and fineness.
+   * sphere() tells the middle (xyz) and radius (w) from the record; paint() makes the materials, by kind and fineness;
+   * farther() how many times as far off as it is a thing is taken to be when its shape is chosen.
    */
-  constructor(readonly kinds: Kind[], records: Float32Array, kindOf: Uint32Array, readonly stride: number, sphere: (read: (k: number) => Node) => Node, paint: (view: View) => THREE.Material[][]) {
+  constructor(readonly kinds: Kind[], records: Float32Array, kindOf: Uint32Array, readonly stride: number, sphere: (read: (k: number) => Node) => Node, paint: (view: View) => THREE.Material[][], farther?: (read: (k: number) => Node) => Node) {
     const count = kindOf.length
     // The graphics card takes no empty list.
     this.data = new THREE.StorageBufferAttribute(count ? records : new Float32Array(stride * 4), 4)
@@ -195,7 +196,7 @@ export class Herd {
     this.pick = Fn(() => {
       const me = instanceIndex
       const kind = kindAt.element(me).toVar()
-      const ball = sphere((k) => record.element(me.mul(stride).add(k))).toVar()
+      const told = (k: number) => record.element(me.mul(stride).add(k)), ball = sphere(told).toVar()
       const shown = float(1).toVar()
       for (let p = 0; p < 6; p++) {
         const plane = this.planes.element(p)
@@ -232,9 +233,9 @@ export class Herd {
         shown.mulAssign(sees.x.max(sees.y).max(sees.z).max(more.x).max(more.y).max(through).max(select(last.greaterThan(0), 0, 1)))
       })
       If(shown.greaterThan(0.5), () => {
-        const level = int(-1).toVar()
+        const level = int(-1).toVar(), taken = farther ? away.mul(farther(told)) : away
         for (let l = levels - 2; l >= 0; l--) {
-          level.assign(select(away.lessThan(ends.element(kind.mul(levels).add(l))), l, level))
+          level.assign(select(taken.lessThan(ends.element(kind.mul(levels).add(l))), l, level))
         }
         If(level.greaterThanEqual(0), () => { put(kind.mul(levels).add(uint(level))) })
       })

@@ -1,5 +1,6 @@
 /** Street trees: grown from a few seeds, leaved with photographed twigs, planted where the city's records have them. */
 import * as THREE from 'three/webgpu'
+import { Cells } from '../core/cells'
 import { dice } from '../core/dice'
 import { hung } from '../core/hung'
 import { depthsFirst, Herd, reader, type Kind, type View } from '../core/herd'
@@ -264,6 +265,19 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   return { x, z, kind, turn, size, wide, chance }
 }
 
+/** So many trees within so many metres are a wood in part, and so many altogether. */
+const WOOD = { reach: 20, from: 8, full: 14 } as const
+/** How much farther off than it is a tree may be taken to be: in a wood each hides what the next one is made of. 1 along a street. */
+export function crowd(list: ArrayLike<number>[]): number[] {
+  const { reach, from, full } = WOOD, cells = new Cells<ArrayLike<number>>(reach)
+  for (const t of list) cells.add(t[0], t[1], t)
+  return list.map((t) => {
+    let many = -1
+    cells.each(t[0], t[1], (o) => { if (Math.hypot(o[0] - t[0], o[1] - t[1]) < reach) many++ })
+    return 1 + 0.6 * THREE.MathUtils.smoothstep(many, from, full)
+  })
+}
+
 const AVENUES = ['Paseo del Prado', 'Paseo de Recoletos', 'Paseo de la Castellana', 'Plaza de la Lealtad', 'Plaza de Cánovas del Castillo', 'Plaza de España', 'Calle de Alfonso XII', 'Plaza de la Independencia', 'Calle de Serrano', 'Plaza de Colón', 'Plaza de Oriente']
 
 export function buildTrees(city: City, floor: Floor, light: Light) {
@@ -283,11 +297,11 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
 
   const list = city.town.trees
   const rows = new Float32Array(list.length * 12), of = new Uint32Array(list.length)
-  const crowns: Crown[] = []
+  const crowns: Crown[] = [], close = crowd(list)
   list.forEach((spot, i) => {
     const [x, z] = spot, y = floor.at(x, z), { tag } = floor
     const t = plant(spot, i, { wall: (a, b) => city.field.wall(a, b), avenue: onAvenue(x, z), tag }), { spec } = SPECIES[t.kind]
-    rows.set([x, y, z, t.turn, t.size, t.chance, t.wide, tag === 2 || tag === 8 || tag === 12 ? 1 : 0, spec.sheet, spec.bark === S.plane ? 1 : 0, spec.evergreen ? 1 : 0, spec.rusty ? 1 : 0], i * 12)
+    rows.set([x, y, z, t.turn, t.size, t.chance, t.wide, tag === 2 || tag === 8 || tag === 12 ? 1 : 0, close[i], spec.bark === S.plane ? 1 : 0, spec.evergreen ? 1 : 0, spec.rusty ? 1 : 0], i * 12)
     of[i] = t.kind
     const over = spec.lean * t.size * t.wide
     crowns.push({ x: x + Math.cos(t.turn) * over, z: z + Math.sin(t.turn) * over, y: y + ((spec.high + spec.clear) / 2) * t.size, r: spec.wide * t.size * t.wide, seed: i, evergreen: !!spec.evergreen, high: spec.high * t.size, clear: spec.clear * t.size, chance: t.chance })
@@ -377,7 +391,7 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
   const herd = new Herd(kinds, rows, of, 3, (r) => {
     const a = r(0), b = r(1)
     return vec4(a.x, a.y.add(b.x.mul(7.5)), a.z, b.x.mul(9.5))
-  }, paint)
+  }, paint, (r) => r(2).x)
   herd.group.name = 'trees'
   return { herd, crowns }
 }
