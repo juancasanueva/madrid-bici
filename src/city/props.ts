@@ -12,6 +12,7 @@ import { abs, attribute, clamp, cos, finding, flat, float, floor as down, Fn, fr
 import type { City } from './data'
 import type { Floor } from './floor'
 import { noise } from './ground'
+import type { Tier } from './levels'
 import { fronts, type Layout } from './layout'
 import { Faces, models } from './models'
 import { GREEN, ROUND, type Roads } from './roads'
@@ -42,7 +43,8 @@ export function bulbs(shape: THREE.BufferGeometry, part = PART.milk) {
   return found
 }
 
-export interface Pole { x: number; z: number; r: number }
+/** at: on the bridge or beneath it, where one street goes over another. */
+export interface Pole { x: number; z: number; r: number; at?: Tier }
 /** What else gives light: metres before the thing, height over the street, light below it, colour, reach. */
 const GLEAMS: Record<string, [number, number, number, [number, number, number], number]> = {
   cross: [0.7, 3.6, 0.2, [0.12, 1, 0.38], 9], mupi: [0, 1.6, 0.3, [0.92, 0.97, 1], 7], shelter: [0.4, 2.2, 0.42, [0.92, 0.97, 1], 8], kiosk: [1.4, 2.1, 0.5, [1, 0.88, 0.7], 8], booth: [1.1, 2, 0.4, [1, 0.88, 0.7], 6],
@@ -142,7 +144,8 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
     if (lampAt(x, z, a, s?.w ?? 6, !!s && avenue.has(s.n))) mark(x, z)
   }
   for (const s of town.streets) {
-    if (s.w < 4.5 && !avenue.has(s.n)) continue
+    // The bridge over the Calle de Segovia has its own.
+    if (s.u || (s.w < 4.5 && !avenue.has(s.n))) continue
     let left = 9, side = 1
     for (let i = 0; i + 1 < s.c.length; i++) {
       const [x0, z0] = s.c[i], [x1, z1] = s.c[i + 1], long = Math.hypot(x1 - x0, z1 - z0)
@@ -179,7 +182,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   // Containers and letterboxes along the kerbs of the side streets.
   let since = 0
   for (const s of town.streets) {
-    if (s.w < 5 || avenue.has(s.n)) continue
+    if (s.u || s.w < 5 || avenue.has(s.n)) continue
     for (let i = 0; i + 1 < s.c.length; i++) {
       const [x0, z0] = s.c[i], [x1, z1] = s.c[i + 1], long = Math.hypot(x1 - x0, z1 - z0)
       since += long
@@ -202,7 +205,7 @@ export async function buildProps(city: City, floor: Floor, light: Light, made: L
   const block = (x: number, z: number, turn: number, half: number, r: number) => { for (const u of [-1, 0, 1]) poles.push({ x: x + Math.cos(turn) * u * half, z: z + Math.sin(turn) * u * half, r }) }
   town.streets.forEach((s, n) => {
     const grand = avenue.has(s.n), dice_ = dice(n + 1951)
-    if (s.k === 'walk' || s.w < 4) return
+    if (s.u || s.k === 'walk' || s.w < 4) return
     for (let i = 0; i + 1 < s.c.length; i++) {
       const [x0, z0] = s.c[i], [x1, z1] = s.c[i + 1], long = Math.hypot(x1 - x0, z1 - z0)
       for (const kind of Object.keys(every)) {

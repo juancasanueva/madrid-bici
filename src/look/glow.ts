@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { evening } from '../light/hour'
 import { cameraPosition, cameraViewMatrix, exp, float, instancedBufferAttribute, max, mix, mrt, normalize, positionGeometry, smoothstep, uv, varying, vec2, vec3, vec4, type Node } from './tsl'
+import { WALK } from '../city/viaduct/places'
 import type { Light } from './lit'
 
 /** How bright a halo is at a point of its picture: a small hot middle and a wide faint skirt. */
@@ -82,7 +83,7 @@ export class Beams {
 
   constructor({ bake }: Pick<Light, 'bake'>, readonly room = 48) {
     this.from = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4)
-    this.size = new THREE.InstancedBufferAttribute(new Float32Array(room * 3), 3)
+    this.size = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4)
     this.from.setUsage(THREE.DynamicDrawUsage)
     this.size.setUsage(THREE.DynamicDrawUsage)
     // Enough corners to follow the rise and fall of a street.
@@ -96,7 +97,7 @@ export class Beams {
     const from = instancedBufferAttribute(this.from), size = instancedBufferAttribute(this.size), side = positionGeometry.x, on = positionGeometry.y.add(0.5)
     const at = from.xy.add(from.zw.mul(on.mul(size.x))).add(vec2(from.w.negate(), from.z).mul(side.mul(size.y).mul(on.mul(0.7).add(0.3))))
     // Nearer to the eye than the street by a hair, or its bumps would show through.
-    const flat = vec3(at.x, bake.ground(at).add(0.035), at.y)
+    const flat = vec3(at.x, mix(bake.ground(at), WALK - 0.1, size.w).add(0.035), at.y)
     m.positionNode = flat.add(normalize(cameraPosition.sub(flat)).mul(0.06))
     const p = varying(vec3(side.mul(2), on, size.z))
     // Two lamps side by side whose cones melt into one, bright close by and thinning out.
@@ -112,15 +113,15 @@ export class Beams {
     this.mesh.name = 'beams'
   }
   begin(eye: THREE.Vector3) { this.eye.copy(eye); this.n = 0 }
-  /** wx, wz: where the lamp points; long, wide: metres. */
-  add(x: number, z: number, wx: number, wz: number, long: number, wide: number, power: number) {
+  /** wx, wz: where the lamp points; long, wide: metres; up: on the bridge over the valley. */
+  add(x: number, z: number, wx: number, wz: number, long: number, wide: number, power: number, up = false) {
     const d = Math.hypot(this.eye.x - x, this.eye.z - z), k = power * Math.min(1, (90 - d) / 25)
     if (k <= 0.01 || this.n >= this.room) return
     this.from.setXYZW(this.n, x, z, wx, wz)
-    this.size.setXYZ(this.n++, long, wide, k)
+    this.size.setXYZW(this.n++, long, wide, k, up ? 1 : 0)
   }
   end() {
-    if (!this.n) this.size.setXYZ(0, 0, 0, 0)
+    if (!this.n) this.size.setXYZW(0, 0, 0, 0, 0)
     this.mesh.count = Math.max(this.n, 1)
     this.from.needsUpdate = this.size.needsUpdate = true
   }

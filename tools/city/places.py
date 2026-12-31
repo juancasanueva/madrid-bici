@@ -57,6 +57,8 @@ SIGHTS = [
     ("Iglesia de las Calatravas", 301, -3, 34, "1678", "Built for the nuns of an order of knights; their convent is gone, and its front has been red since 1858."),
     ("Cuartel General de la Armada", 850, 14, 42, "1928", "The Navy looks after its maps in here, among them the oldest one known that shows America, drawn in 1500."),
     ("Iglesia de San José", 502, -98, 34, "1748", "In 1910 the king struck the first blow for the Gran Vía against the house beside it; the church was spared."),
+    ("Viaducto de Segovia", -947, 457, 46, "1934", "The first bridge over this valley was of iron, in 1874. This one of concrete took its place."),
+    ("Palacio de la Equitativa", 214, 64, 36, "1891", "An insurance company from New York built it. Heads of elephants hold up its long balcony."),
     ("Palacio Longoria", 498, -803, 35, "1904", "A banker's house of flowing stone, rare Art Nouveau in Madrid."),
     ("Palacio de Santa Cruz", -309, 354, 34, "1643", "Built as the prison of the court; now ministers for foreign affairs work between its slate spires."),
     ("Palacio Real", -902, -28, 60, "1764", "The largest royal palace in western Europe, with more than three thousand rooms."),

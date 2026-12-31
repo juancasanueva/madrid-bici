@@ -18,8 +18,8 @@ export function looks(g: BufferGeometry): Int32Array {
   return out
 }
 
-/** Room to look corners up by their box and look, and for what is found, used again and again. */
-let slots = new Int32Array(0), codes = new Int32Array(0), boxes = new Int32Array(0), own = new Int32Array(0)
+/** Room to look corners up by their box and look, used again and again; and for every corner of the shape in which round it was last asked for, its box and where it was found: most are shared by several triangles. */
+let slots = new Int32Array(0), codes = new Int32Array(0), asked = new Int32Array(0), boxes = new Int32Array(0), own = new Int32Array(0), round = 0
 
 /**
  * Triangles between corners of the shape itself, one of each look for each box of `side` metres, the nearest to its middle.
@@ -35,23 +35,25 @@ export function coarser(p: Numbers, look: Int32Array, idx: Numbers, side: number
   let size = 1024
   while (size < many) size *= 2
   if (slots.length < size) { slots = new Int32Array(size); codes = new Int32Array(size) }
-  if (boxes.length < many) { boxes = new Int32Array(many); own = new Int32Array(many) }
-  const mask = size - 1
+  if (asked.length < look.length) { asked = new Int32Array(look.length); boxes = new Int32Array(look.length); own = new Int32Array(look.length) }
+  const mask = size - 1; round++
   slots.fill(-1, 0, size)
   for (let i = 0; i < many; i++) {
-    const v = idx[i], k = v * 3, l = look[v], x = p[k] * per - cx, y = p[k + 1] * per - cy, z = p[k + 2] * per - cz, code = (x << 21) | (y << 11) | z
+    const v = idx[i]; if (asked[v] === round) continue
+    asked[v] = round
+    const k = v * 3, l = look[v], x = p[k] * per - cx, y = p[k + 1] * per - cy, z = p[k + 2] * per - cz, code = (x << 21) | (y << 11) | z
     let h = Math.imul(code ^ l, 0x9e3779b1); h = (h ^ (h >>> 15)) & mask
     while (slots[h] >= 0 && (codes[h] !== code || look[slots[h]] !== l)) h = (h + 1) & mask
     const was = slots[h]
     if (was < 0) { slots[h] = v; codes[h] = code }
-    else if (was !== v) { const q = was * 3, mx = (x | 0) + 0.5, my = (y | 0) + 0.5, mz = (z | 0) + 0.5; if (Math.abs(x - mx) + Math.abs(y - my) + Math.abs(z - mz) < Math.abs(p[q] * per - cx - mx) + Math.abs(p[q + 1] * per - cy - my) + Math.abs(p[q + 2] * per - cz - mz)) slots[h] = v }
-    boxes[i] = code; own[i] = h
+    else { const q = was * 3, mx = (x | 0) + 0.5, my = (y | 0) + 0.5, mz = (z | 0) + 0.5; if (Math.abs(x - mx) + Math.abs(y - my) + Math.abs(z - mz) < Math.abs(p[q] * per - cx - mx) + Math.abs(p[q + 1] * per - cy - my) + Math.abs(p[q + 2] * per - cz - mz)) slots[h] = v }
+    boxes[v] = code; own[v] = h
   }
   const out = new Uint32Array(many); let n = 0
   for (let i = 0; i < many; i += 3) {
-    const a = boxes[i], b = boxes[i + 1], c = boxes[i + 2]
+    const u = idx[i], v = idx[i + 1], w = idx[i + 2], a = boxes[u], b = boxes[v], c = boxes[w]
     if (a === b || b === c || c === a) continue
-    out[n] = slots[own[i]]; out[n + 1] = slots[own[i + 1]]; out[n + 2] = slots[own[i + 2]]; n += 3
+    out[n] = slots[own[u]]; out[n + 1] = slots[own[v]]; out[n + 2] = slots[own[w]]; n += 3
   }
   return out.slice(0, n)
 }

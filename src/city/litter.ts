@@ -29,7 +29,7 @@ export function wearOf(streets: Street[], { road, wall, tag }: Around): Wear[] {
     return true
   }
   streets.forEach((s, n) => {
-    if (s.k === 'walk') return
+    if (s.u || s.k === 'walk') return
     const r = dice(n + 77)
     const marks: { at: number; next: () => number; put: (x: number, z: number, ax: number, az: number) => void }[] = []
     const every = (from: number, to: number, put: (x: number, z: number, ax: number, az: number) => void) => marks.push({ at: r.range(1, to), next: () => r.range(from, to), put })

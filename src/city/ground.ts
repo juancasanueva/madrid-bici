@@ -10,12 +10,14 @@ import { GROWTH, patches, ROSEMARY, SILVER } from './espana/patches'
 import { laid } from './oriente/paving'
 import { hollows, onTar, soak } from './rain'
 import { layOf } from './rooftops'
+import { aloft } from './viaduct/over'
+import { surface } from './viaduct/deck'
 import type { Light } from '../look/lit'
 import { noise, ripples } from '../look/noise'
 import { bend, S } from '../look/surfaces'
 import { mossy, roundTiles } from '../look/tiles'
 import {
-  Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, saturate, length, type Node, normalLocal, flat, finding, cameraPosition, clamp, cos, dFdx, dFdy, mod, varying,
+  Fn, If, attribute, float, vec2, vec3, positionWorld, floor, fract, abs, min, max, mix, smoothstep, step, hash, fwidth, dot, sin, normalize, texture, normalWorldGeometry, uv, saturate, select, length, type Node, normalLocal, flat, finding, cameraPosition, clamp, cos, dFdx, dFdy, mod, varying,
 } from '../look/tsl'
 
 /** Splits a mesh into its squares, so that only those in view are drawn. */
@@ -76,10 +78,11 @@ const spots = (at: Node, cell: number, small: number, large: number, share: Node
 export const strewn = (light: Light, at: Node) => {
   const { look, bake } = light
   const colour = vec3(0).toVar(), slope = vec2(0).toVar(), cover = float(0).toVar()
-  const fall = bake.marks.sample(bake.spread(at)).gb.toVar()
+  // What falls in the valley does not lie on the bridge over it.
+  const fall = bake.marks.sample(bake.spread(at)).gb.mul(select(aloft(positionWorld), 0, 1)).toVar()
   const amount = float(0).toVar()
   If(fall.g.greaterThan(0.01), () => {
-    const d = bake.distances(at).toVar()
+    const d = bake.kerb(positionWorld).toVar()
     const drift = noise(at.mul(0.8)).mul(0.75).add(noise(at.mul(2.9)).mul(0.5)).toVar()
     const kerb = smoothstep(0.75, 0.1, abs(d.x.sub(0.12))), wall = smoothstep(1.1, 0.1, d.y)
     amount.assign(saturate(fall.r.mul(0.4).mul(drift).add(fall.g.mul(kerb.mul(1.7).add(wall.mul(0.55)).mul(drift.mul(1.3).add(0.1)).add(0.075)))))
@@ -123,7 +126,7 @@ export function buildGround(city: City, light: Light) {
   const tag = flat(attribute('tag', 'float'))
   const is = (n: number) => abs(tag.sub(n)).lessThan(0.5)
   const at = positionWorld.xz
-  const d = bake.distances(at).toVar()
+  const d = bake.kerb(positionWorld).toVar()
   const near = positionWorld.sub(cameraPosition).length()
   // Streets of the old town lie a little askew.
   const c = Math.cos(0.21), s = Math.sin(0.21)
@@ -386,8 +389,10 @@ export function buildGround(city: City, light: Light) {
   const face = normalize(normalWorldGeometry)
   const normal = normalize(vec3(face.x.add(made.slope.x), face.y, face.z.add(made.slope.y)))
   const material = light.dress(settled(new THREE.MeshStandardNodeMaterial()), { albedo: made.colour, rough: made.rough, normal, crease: made.crease, wet: made.wet })
-  const group = squares(city.ground, true, material)
-  group.name = 'ground'
+  const group = squares(city.ground, true, material), over = squares(surface(), true, material)
+  group.name = 'ground'; over.name = 'bridge'
+  // The street on the bridge is of the same stuff, but no part of the ground.
+  group.add(over)
   return group
 }
 

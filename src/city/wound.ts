@@ -11,16 +11,16 @@ export const about = ({ x, z, r, turn }: Round, u: number, w = 0): [x: number, z
 
 /** Lays what was built in `flat` (u along the wall, up, w before it) about the axis; what is wider than `step` is cut into pieces of that width. */
 export function wound(s: Shape, flat: Shape, m: Round, step: number) {
-  const { pos, nor, tone, feel, idx } = flat, known = new Map<number, number>()
+  const { pos, nor, tone, feel, idx } = flat, known = new Int32Array(flat.corners).fill(-1)
   s.stand(0, 0, 0)
   /** Place, way out, colour and feel of a corner in one row. */
   type Row = number[]
-  const row = (i: number): Row => [...pos.subarray(i * 3, i * 3 + 3), ...nor.subarray(i * 3, i * 3 + 3), ...tone.subarray(i * 3, i * 3 + 3), ...feel.subarray(i * 4, i * 4 + 4)]
+  const row = (i: number): Row => { const k = i * 3, f = i * 4; return [pos[k], pos[k + 1], pos[k + 2], nor[k], nor[k + 1], nor[k + 2], tone[k], tone[k + 1], tone[k + 2], feel[f], feel[f + 1], feel[f + 2], feel[f + 3]] }
   const put = (q: Row) => {
     const [x, z, t] = about(m, q[0], q[2]), c = Math.cos(t), n = Math.sin(t), l = Math.hypot(q[3], q[4], q[5]) || 1
     return s.corner([x, q[1], z], [(q[3] * c - q[5] * n) / l, q[4] / l, (q[3] * n + q[5] * c) / l] as P3, { tone: [q[6], q[7], q[8]], feel: [q[9], q[10], q[11], q[12]] })
   }
-  const own = (i: number) => { let k = known.get(i); if (k === undefined) known.set(i, (k = put(row(i)))); return k }
+  const own = (i: number) => { let k = known[i]; if (k < 0) known[i] = k = put(row(i)); return k }
   /** What of a piece lies to one side of u. */
   const cut = (piece: Row[], u: number, side: 1 | -1): Row[] => piece.flatMap((a, i) => {
     const b = piece[(i + 1) % piece.length], p = (a[0] - u) * side, q = (b[0] - u) * side, out: Row[] = p >= 0 ? [a] : []
@@ -28,7 +28,7 @@ export function wound(s: Shape, flat: Shape, m: Round, step: number) {
     return out
   })
   for (let i = 0; i < idx.length; i += 3) {
-    const us = [0, 1, 2].map((k) => pos[idx[i + k] * 3]), from = Math.floor(Math.min(...us) / step + 1e-4), to = Math.ceil(Math.max(...us) / step - 1e-4)
+    const a = pos[idx[i] * 3], b = pos[idx[i + 1] * 3], c = pos[idx[i + 2] * 3], from = Math.floor(Math.min(a, b, c) / step + 1e-4), to = Math.ceil(Math.max(a, b, c) / step - 1e-4)
     if (to - from < 2) { s.idx.push(own(idx[i]), own(idx[i + 1]), own(idx[i + 2])); continue }
     let rest = [0, 1, 2].map((k) => row(idx[i + k]))
     for (let k = from + 1; k <= to; k++) {

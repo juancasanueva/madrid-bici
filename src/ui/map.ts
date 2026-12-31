@@ -1,6 +1,7 @@
 /** The city as a map: once on a hidden sheet, from which the round map by the street name and the large map are cut. */
 import { H, W, type City } from '../city/data'
 import type { Sight } from '../city/streets'
+import { surface } from '../city/viaduct/deck'
 
 const SCALE = 1.5
 const INK = { land: '#33383c', house: '#24282b', street: '#7d858b', walk: '#5b6267', green: '#4b6047', water: '#4a7488' }
@@ -14,9 +15,9 @@ export function sheet(city: City, sights: Sight[]) {
   pen.fillRect(0, 0, canvas.width, canvas.height)
   pen.setTransform(SCALE, 0, 0, SCALE, canvas.width / 2, canvas.height / 2)
   // What lies open comes straight from the ground.
-  const { pos, idx, tag } = city.ground
   const colours: Record<number, string> = { 0: INK.street, 1: INK.street, 2: INK.walk, 8: INK.walk, 3: INK.walk, 4: INK.green, 5: '#6b6552', 6: INK.water }
-  for (const want of [2, 8, 3, 5, 4, 6, 1, 0]) {
+  // The street on the bridge comes last, over that in the valley.
+  for (const { pos, idx, tag } of [city.ground, surface()]) for (const want of [2, 8, 3, 5, 4, 6, 1, 0]) {
     pen.beginPath()
     for (let i = 0; i < idx.length; i += 3) {
       if (tag[idx[i]] !== want) continue

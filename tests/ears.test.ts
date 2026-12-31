@@ -81,6 +81,13 @@ describe('hear', () => {
 })
 
 describe('Voices', () => {
+  it('hears a car on the street far below or above as far away as it is, not beside the wheels', () => {
+    const [beside] = new Voices(1).of(ear({ aside: () => 0 }), [car(4, 0)]), [below] = new Voices(1).of(ear({ aside: () => 22 }), [car(4, 0)]), [plain] = new Voices(1).of(ear(), [car(4, 0)])
+    expect(beside).toEqual(plain); expect(below.loud).toBeLessThan(plain.loud * 0.5); expect(below.loud).toBeGreaterThan(0); expect(below.dull).toBeGreaterThan(plain.dull)
+    // The nearer one is heard first where there is a voice for only one.
+    const [low, near] = [car(1, 0, { seed: 0.1 }), car(12, 0, { seed: 0.9 })]
+    expect(new Voices(1).of(ear({ aside: (c) => (c === low ? 22 : 0) }), [low, near])[0].car).toBe(near); expect(new Voices(1).of(ear(), [low, near])[0].car).toBe(low)
+  })
   it('gives the nearest vehicles a voice each and lets them keep it', () => {
     const cars = [car(5, 0), car(10, 0), car(15, 0), car(200, 0)], voices = new Voices(3), first = voices.of(ear(), cars).map((v) => v.car)
     expect(new Set(first)).toEqual(new Set(cars.slice(0, 3)))
