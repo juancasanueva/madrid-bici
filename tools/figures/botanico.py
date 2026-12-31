@@ -170,7 +170,7 @@ def linneo():
 
 
 # Name: how it is shaped, how much larger than life, triangles close by, further off and far away.
-FIGURES = {"sabio_a": (sabio_a, 1.12, (24000, 6000, 1200)), "sabio_b": (sabio_b, 1.12, (22000, 5600, 1100)), "linneo": (linneo, 1.1, (12000, 3000, 700))}
+FIGURES = {"sabio_a": (sabio_a, 1.12, (24000, 6000, 1200)), "sabio_b": (sabio_b, 1.12, (22000, 7200, 3000)), "linneo": (linneo, 1.1, (12000, 3000, 700))}
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["look"]:

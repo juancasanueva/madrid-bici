@@ -95,7 +95,10 @@ describe('what grows and stands in it', () => {
 })
 
 const lies = (x: number, z: number) => floor.at(x, z), things = botanico(town, lies), named = (name: string) => things.find((t) => t.name.startsWith(name))!
-const posts = things.flatMap((t) => t.posts), free = (x: number, z: number) => posts.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z) - p.r), Infinity)
+/** All that stands in the way of wheels, in squares of four metres; how far a place is from the nearest of it, if that is no more than a square away. */
+const CELL = 4, squares = new Map<string, { x: number; z: number; r: number }[]>(), square = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`
+for (const p of things.flatMap((t) => t.posts)) { const k = square(p.x, p.z); (squares.get(k) ?? squares.set(k, []).get(k)!).push(p) }
+const free = (x: number, z: number) => { let m = Infinity; for (const i of [-CELL, 0, CELL]) for (const j of [-CELL, 0, CELL]) for (const p of squares.get(square(x + i, z + j)) ?? []) m = Math.min(m, Math.hypot(p.x - x, p.z - z) - p.r); return m }
 const made = things.map((t) => { const s = new Shape(), leafy = new Shape(), panes = t.build(s, lies) ?? []; t.leafy?.(leafy, lies); return { name: t.name, s, leafy, panes } }), of = (name: string) => made.find((m) => m.name.startsWith(name))!
 const solid = (name: string) => { const { s } = of(name); return { s, all: measured(s, ORIGIN, 0) } }
 
