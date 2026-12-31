@@ -16,6 +16,8 @@ interface Ground { tag: number; at: (x: number, z: number) => number }
 const APART = small ? 0.84 : 0.52, IN: Record<Bed[0], number> = { lawn: 0, shrub: 0.72, meadow: 0.75, bank: 0.3, row: 0.25, flower: 0.13, rosemary: 0.2, silver: 0.16, lily: 0.24, rose: 0.24 }
 /** Side of the squares they are drawn in, and how far off the last ones are seen. */
 const PLOT = 16, SEEN = small ? 70 : 150, SOIL = 14, LAWN = 4
+/** Flowers behind hedges and among trees are seen from no farther than this. */
+export const AMONG = small ? 60 : 90
 
 /** How far a place lies inside an outline; less than nothing where it lies outside. */
 export function within(edge: readonly (readonly [number, number])[], x: number, z: number) {
@@ -133,14 +135,15 @@ export class Planting {
   readonly count: number
   private readonly plots: { levels: THREE.Mesh[]; x: number; z: number; many: number }[] = []
 
-  constructor(beds: Bed[], floor: Ground, light: Light) {
+  /** seen: how far off they are drawn, metres. */
+  constructor(beds: Bed[], floor: Ground, light: Light, private readonly seen = SEEN) {
     this.group.name = 'planting'
     const far = small ? [tuft(12), bush(26, 0.36, 0.42, 0.13, GROWTH.shrub, 0), bush(16, 0.3, 0.3, 0.13, GROWTH.bloom, 7), bush(9, 0.27, 0.2, 0.15, LEAVES, 12, 1.7), shoots(15, 0, 0.036), tuft(13, 0.013, SILVER, 0.62), tuft(11, 0.02, LILY, 0.86, 0.12), bush(16, 0.3, 0.62, 0.17, GROWTH.shrub, 7, 2.2)] : [tuft(24), bush(56, 0.36, 0.44, 0.15, GROWTH.shrub, 0), bush(36, 0.3, 0.3, 0.13, GROWTH.bloom, 11), bush(16, 0.27, 0.2, 0.12, LEAVES, 20, 1.45), shoots(44, 0, 0.018), tuft(30, 0.0095, SILVER, 0.62), tuft(19, 0.017, LILY, 0.86, 0.12), bush(34, 0.3, 0.62, 0.14, GROWTH.shrub, 9, 1.95)]
     // Close by every leaf is seen.
     const near = [tuft(46), bush(420, 0.36, 0.44, 0.058, GROWTH.shrub, 0), bush(260, 0.3, 0.3, 0.052, GROWTH.bloom, 46), bush(110, 0.27, 0.19, 0.055, LEAVES, 26, 1.75), shoots(36, 15, 0.062), tuft(64, 0.0065, SILVER, 0.62), tuft(34, 0.0135, LILY, 0.86, 0.12), bush(180, 0.3, 0.62, 0.062, GROWTH.shrub, 13, 1.7, 3)]
     // Far off a leaf is three points wide: fewer of them, each as large as three, look the same.
     const last = [tuft(9, 0.017), bush(20, 0.37, 0.44, 0.24, GROWTH.shrub, 0), bush(13, 0.31, 0.3, 0.21, GROWTH.bloom, 5), bush(6, 0.28, 0.2, 0.2, LEAVES, 9, 1.9), shoots(12, 0, 0.044), tuft(10, 0.017, SILVER, 0.62), tuft(8, 0.027, LILY, 0.86, 0.12), bush(13, 0.31, 0.62, 0.23, GROWTH.shrub, 6, 2.4)], shapes = small ? [far] : [near, far, last]
-    const plots = new Map<string, Plant[]>(), material = growth(light)
+    const plots = new Map<string, Plant[]>(), material = growth(light, seen)
     for (const bed of beds) sown(bed, floor).forEach((list, own) => { const kind = bed[0] === 'flower' ? 3 : bed[0] === 'rosemary' ? 4 : bed[0] === 'silver' ? 5 : bed[0] === 'lily' ? 6 : bed[0] === 'rose' ? 7 : own; for (const p of list) { const key = `${kind},${Math.floor(p.x / PLOT)},${Math.floor(p.z / PLOT)}`, had = plots.get(key); had ? had.push(p) : plots.set(key, [p]) } })
     this.count = [...plots.values()].reduce((n, l) => n + l.length, 0)
     for (const [key, list] of plots) {
@@ -172,8 +175,8 @@ export class Planting {
     for (const p of this.plots) {
       const away = Math.max(Math.hypot(p.x - x, p.z - z) - PLOT * 0.72, 0)
       const level = p.levels.length < 2 ? 0 : away < CLOSE ? 0 : away < MIDDLE ? 1 : 2
-      p.levels.forEach((mesh, k) => (mesh.visible = k === level && away < SEEN))
-      if (away < SEEN) (p.levels[level].geometry as THREE.InstancedBufferGeometry).instanceCount = Math.ceil(p.many * share(away))
+      p.levels.forEach((mesh, k) => (mesh.visible = k === level && away < this.seen))
+      if (away < this.seen) (p.levels[level].geometry as THREE.InstancedBufferGeometry).instanceCount = Math.ceil(p.many * share(away))
     }
   }
 }
@@ -185,13 +188,13 @@ const CLOSE = 5, MIDDLE = 36
 const FROM = small ? 14 : 26, TO = small ? 48 : 95, LEAST = 0.3
 export const share = (away: number) => { const t = Math.min(Math.max((away - FROM) / (TO - FROM), 0), 1); return 1 - (1 - LEAST) * t * t * (3 - 2 * t) }
 
-function growth(light: Light) {
+function growth(light: Light, seen: number) {
   const place = attribute('place', 'vec4'), more = attribute('more', 'vec4'), m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })
   const c = cos(place.w), s = sin(place.w), turned = (d: Node) => vec3(d.x.mul(c).sub(d.z.mul(s)), d.y, d.x.mul(s).add(d.z.mul(c)))
   m.positionNode = Fn(() => {
     const far = place.xz.sub(cameraPosition.xz).length(), part = mix(float(1), float(LEAST), smoothstep(FROM, TO, far))
     // Those that stay grow a little to fill the place of those that go.
-    const size = more.x.mul(smoothstep(part, part.mul(0.86), more.w)).mul(float(1).add(float(1).sub(part).mul(0.55))).mul(smoothstep(SEEN, SEEN * 0.8, far))
+    const size = more.x.mul(smoothstep(part, part.mul(0.86), more.w)).mul(float(1).add(float(1).sub(part).mul(0.55))).mul(smoothstep(seen, seen * 0.8, far))
     const p = turned(positionGeometry).mul(size).toVar(), up = positionGeometry.y.mul(2)
     const blown = (at: Node) => p.add(place.xyz).add(vec3(sin(at.mul(1.7).add(place.x.mul(0.6)).add(place.w)), 0, cos(at.mul(1.4).add(place.z.mul(0.5)))).mul(up.mul(up).mul(0.022)))
     positionPrevious.assign(blown(time.sub(deltaTime)))

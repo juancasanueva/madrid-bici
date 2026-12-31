@@ -21,7 +21,7 @@ function basin(s: Shape) {
 export const basins = ({ basins: all }: Garden): Thing => {
   const here = all.filter(([, z]) => z < END)
   return {
-    name: 'basins of the botanical garden', holes: [], lamps: [], posts: here.map(([x, z]) => ({ x, z, r: BOWL.r - 0.05 })), room: here.map(([x, z]) => ({ x, z, r: 2.4 })),
+    name: 'basins of the botanical garden', until: 130, holes: [], lamps: [], posts: here.map(([x, z]) => ({ x, z, r: BOWL.r - 0.05 })), room: here.map(([x, z]) => ({ x, z, r: 2.4 })),
     build(s, ground) { for (const [x, z] of here) { s.stand(x, ground(x, z), z); basin(s) } s.stand(0, 0, 0) },
     jets: (ground) => here.map(([x, z], i) => { const y = ground(x, z), a = i * 2.4; return { x, z, jets: [{ a: [x, y + 0.8, z], b: [x + Math.cos(a) * 0.16, y + BOWL.water, z + Math.sin(a) * 0.16], top: 0.34, share: 0.55, fine: true }] as Jet[] } }),
   }

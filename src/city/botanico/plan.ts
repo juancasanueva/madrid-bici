@@ -26,4 +26,6 @@ export const block = (s: Shape, u0: number, u1: number, v0: number, v1: number, 
 
 /** The map of the game ends at the southern railing. */
 export const END = 899
+/** From so far off nobody makes out what is low, between the trees of the garden. */
+export const AFAR = 230
 export { within } from '../espana/planting'

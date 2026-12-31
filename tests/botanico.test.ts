@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { at, AXIS, axes, CROSSINGS, FLIGHTS, LEAN, leaning, MAIN, ORIGIN, WALLS } from '../src/city/botanico/places'
-import { within } from '../src/city/espana/planting'
+import { AMONG, Planting, within } from '../src/city/espana/planting'
 import { Floor } from '../src/city/floor'
 import { botanico } from '../src/city/botanico'
 import { BOWL, LINNAEUS, SAGES } from '../src/city/botanico/basins'
@@ -54,6 +54,9 @@ describe('its ground', () => {
   it('has walks of sand between the squares, round the basins and from gate to gate', () => {
     for (const [u, w] of [[-60, -0.6], [-10, -0.6], [30, -0.6], [70, -0.6], [-36.4, -90], [4, 40], [12.6, -60], [47, 20], [-38, -142], [-58, -75], [94, -0.6], [143.4, 0]] as const) expect(tag(u, w), `${u}, ${w}`).toBe(SAND)
     for (const [x, z] of basins) if (z < 890) for (const [a, b] of [[1.7, 0], [0, 1.7], [-1.7, 0]]) { floor.at(x + a, z + b); expect(floor.tag, `${x}, ${z}`).toBe(SAND) }
+  })
+  it('has no grass under its steps, which would grow out of them', () => {
+    for (const { v, run, w, half } of FLIGHTS) for (const e of [-0.9, -0.5, 0, 0.5, 0.9]) for (const t of [0.05, 0.5, 0.95, 1.2]) { const [u, q] = [v - run + t * run, w + e * half]; if (inside(...leaning(u, q)) > 3 && leaning(u, q)[1] < 890) expect(floor.at(...leaning(u, q)) && floor.tag, `${v}, ${w}: ${t}, ${e}`).toBe(SAND) }
   })
   it('has turf under the trees, soil in the beds of the patterns, water in the ponds', () => {
     for (const [u, w] of [[-65, -135], [20, 28], [63, 64], [100, -4], [-60, 145]] as const) if (at(u, w)[1] < 895) expect(tag(u, w), `${u}, ${w}`).toBe(LAWN)
@@ -148,3 +151,20 @@ describe('what is built in the garden', () => {
 
 const sightOf = (name: string) => (JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }).sights.find((s) => s.name === name)!
 it('the Real Jardín Botánico is found by riding in through the Puerta de Murillo or past its royal gate', () => { const s = sightOf('Real Jardín Botánico'); for (const [u, w] of [[MURILLO.u, MURILLO.w + 4], [-60, -40], [ROYAL.u - 4, -30]] as const) { const [x, z] = at(u, w); expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(s.near) } expect(inside(s.x, s.z)).toBeGreaterThan(0) })
+
+describe('what is low in the garden', () => {
+  it('is left out from far off, and the rest is not: walls, railing and houses are seen over the promenade', () => {
+    const all = botanico(town, () => 0), named = (n: string) => all.find((t) => t.name.startsWith(n))!
+    for (const n of ['hedges', 'basins', 'lamps and benches', 'vines', 'scrolls on the railing']) expect(named(n).until, n).toBeGreaterThan(100)
+    for (const n of ['railing', 'royal gate', 'Villanueva pavilion', 'terraces']) expect(named(n).until, n).toBeUndefined()
+  })
+})
+
+describe('its flowers', () => {
+  it('stand behind hedges and are drawn only from close by, where others are seen across a whole square', () => {
+    const light = { dress: (m: unknown) => m } as never, bed = town.garden.beds.find(([kind]) => kind === 'flower')!, [x, z] = bed[1][0] as [number, number]
+    const seen = (beds: Planting, away: number) => { beds.follow({ x: x + away, z }); return beds.group.children.some((c) => c.visible) }
+    const here = new Planting([bed], floor, light, AMONG), square = new Planting([bed], floor, light)
+    expect(seen(here, 40)).toBe(true); expect(seen(here, 125)).toBe(false); expect(seen(square, 125)).toBe(true)
+  })
+})

@@ -7,7 +7,7 @@ import { paint, type Shape } from '../shape'
 import type { Seat } from '../seats'
 import { divided, type Spot, type Thing } from '../thing'
 import { at, AXIS, CROSSINGS, leaning, ORIGIN } from './places'
-import { END, GREEN, SMOOTH, within, WORN, type Garden } from './plan'
+import { AFAR, END, GREEN, SMOOTH, within, WORN, type Garden } from './plan'
 
 const GLASS = paint([1, 0.78, 0.5], 'lamp', { glow: 1.9 }), HIGH = 3.12
 /** Lengthwise walks: where their middles are, half as wide as they are. */
@@ -48,7 +48,7 @@ const TONE: [number, number, number] = [0.62, 0.42, 0.19]
 export const furniture = ({ rim }: Garden, lies: (x: number, z: number) => number): Thing => {
   const lamps = lights(rim), seats = benches(rim), look = (turn: number): Spot => { const t = ORIGIN.turn + turn; return [-Math.sin(t), Math.cos(t)] }
   return {
-    name: 'lamps and benches of the botanical garden', holes: [],
+    name: 'lamps and benches of the botanical garden', until: AFAR, holes: [],
     lamps: lamps.map(([x, z]): Lamp => ({ x, z, high: HIGH + 0.2, power: 0.5, tone: [1, 0.76, 0.47], reach: 16 })), halos: lamps.map(([x, z]) => ({ x, y: lies(x, z) + HIGH + 0.2, z, r: 0.6, tone: TONE })),
     posts: [...lamps.map(([x, z]) => ({ x, z, r: 0.2 })), ...seats.flatMap(({ at: [x, z], turn }) => [-0.6, 0, 0.6].map((d) => ({ x: x + Math.cos(ORIGIN.turn + turn) * d, z: z + Math.sin(ORIGIN.turn + turn) * d, r: 0.3 })))],
     room: [...lamps.map(([x, z]) => ({ x, z, r: 0.7 })), ...seats.map(({ at: [x, z] }) => ({ x, z, r: 1.3 }))],
@@ -65,9 +65,9 @@ export const furniture = ({ rim }: Garden, lies: (x: number, z: number) => numbe
 const TALL = { from: -72, to: -40, off: 4.5, high: 1.75, wide: 0.95 } as const
 export const tall = (): Spot[][] => [-1, 1].flatMap((e) => [[TALL.from, -59.8], [-56.2, TALL.to]].map(([a, b]): Spot[] => [leaning(a, AXIS.w + e * TALL.off), leaning(b, AXIS.w + e * TALL.off)]))
 export const hedges = ({ box }: Garden): Thing => {
-  const rows = box.map(([closed, high, line]) => ({ closed: !!closed, high, line: line.filter(([, z]) => z < END) })).filter(({ line }) => line.length > 1), step = small ? 2.6 : 1.3
+  const rows = box.map(([closed, high, line]) => ({ closed: !!closed, high, line: line.filter(([, z]) => z < END) })).filter(({ line }) => line.length > 1), step = small ? 2.6 : 1.7
   return {
-    name: 'hedges of the botanical garden', holes: [], lamps: [], room: [],
+    name: 'hedges of the botanical garden', until: AFAR, holes: [], lamps: [], room: [],
     posts: [...rows.flatMap(({ closed, line }) => divided(closed ? [...line, line[0]] : line, 1.15)), ...tall().flatMap((line) => divided(line, 0.9))].map(([x, z]) => ({ x, z, r: 0.4 })),
     build() {},
     leafy(s, ground) {

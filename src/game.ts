@@ -53,7 +53,7 @@ import { prado } from './city/prado'
 import { prensa } from './city/prensa'
 import { espana } from './city/espana'
 import { hemmed } from './city/espana/beds'
-import { Planting } from './city/espana/planting'
+import { AMONG, Planting } from './city/espana/planting'
 import { buildFlags } from './city/flag'
 import { below } from './city/espana/tunnel'
 import { oriente } from './city/oriente'
@@ -219,11 +219,11 @@ export async function start(title: Title, diary: Diary | null = null) {
     people.posts(x, z, out)
     return out
   })
-  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light, hemmed(city.town.beds)), planting = new Planting([...city.town.beds, ...city.town.garden.beds, ...LILIES], floor, light), sprigs = new Sprigs(landmarks.clipped, light, 260, 7000), spray = new Spray(light, ways.floor, ways.road), jets = new Jets(light, landmarks.fountains)
+  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light, hemmed(city.town.beds)), planting = new Planting([...city.town.beds, ...LILIES], floor, light), bedded = new Planting(city.town.garden.beds, floor, light, AMONG), sprigs = new Sprigs(landmarks.clipped, light, 260, 7000), spray = new Spray(light, ways.floor, ways.road), jets = new Jets(light, landmarks.fountains)
   const flags = buildFlags(things.flatMap((t) => t.flags?.((x, z) => floor.at(x, z)) ?? []), light)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.
-  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, paint, wear, landmarks.group, flags, beyond)
+  scene.add(parked.herd.group, driving.herd.group, people.herd.group, props.herd.group, trees.herd.group, facades.group, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, bedded.group, sprigs.group, paint, wear, landmarks.group, flags, beyond)
   skyLast(scene)
 
   const bike = new Bike(ways)
@@ -235,7 +235,7 @@ export async function start(title: Title, diary: Diary | null = null) {
   rider.bicycle.visible = false
 
   await settled(scene)
-  bake.survey(renderer, scene, [scene.getObjectByName('bridge')!, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, sprigs.group, flags, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
+  bake.survey(renderer, scene, [scene.getObjectByName('bridge')!, beams.mesh, halos, glows.mesh, spray.mesh, jets.group, leaves.group, grass.group, planting.group, bedded.group, sprigs.group, flags, facades.group, paint, wear, trees.herd.group, props.herd.group, parked.herd.group, driving.herd.group, people.herd.group, landmarks.group, beyond])
   const day = new Day(hour, renderer, bake, look, sun)
   title.say('lamps', 'lighting the lamps')
   diary?.note('getting the light right')
@@ -404,7 +404,7 @@ export async function start(title: Title, diary: Diary | null = null) {
       riding.speed = bike.speed; riding.pedalling = input.go > 0; riding.rolled = bike.rolled; riding.rough = rough + bike.jolt
     }
     if (focus.follow(middle())) fill()
-    grass.follow(middle()); planting.follow(middle())
+    grass.follow(middle()); planting.follow(middle()); bedded.follow(middle())
     sprigs.follow(middle())
     clock.value += dt
     drying(dt)

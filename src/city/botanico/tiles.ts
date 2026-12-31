@@ -18,7 +18,7 @@ export function slope(s: Shape, a: P3, b: P3, c: P3, d: P3, seed = 0) {
     const u = ((i + 0.5) * long) / n, t = u < from ? u / from : u > to ? (long - u) / (long - to) : 1; if (t * rise < 0.15) continue
     const p = (e: number, k: number, lift: number): P3 => [foot[0] + side[0] * (u + e) + up[0] * k + out[0] * lift, foot[1] + up[1] * k + out[1] * lift, foot[2] + side[2] * (u + e) + up[2] * k + out[2] * lift]
     // A few lengths of tiles after one another, each with its foot over the head of the one below it.
-    const l = [-w, -w * 0.5, w * 0.5, w], h = [0, 1, 1, 0], end = -0.04 / rise, many = small ? 1 : Math.max(1, Math.round((t * rise) / 1.3 + ((i * 7) % 3) * 0.3))
+    const l = [-w, -w * 0.5, w * 0.5, w], h = [0, 1, 1, 0], end = -0.04 / rise, many = small ? 1 : Math.max(1, Math.round((t * rise) / 2.4 + ((i * 7) % 3) * 0.3))
     for (let m = 0; m < many; m++) {
       const k0 = m ? (t * m) / many : end, k1 = (t * (m + 1)) / many, what = ROWS[(i * 5 + m * 4 + seed * 3 + ((i * i) % 7) + 21) % ROWS.length], low = 1.12, top = many > 1 ? 0.72 : 1
       for (let j = 0; j < 3; j++) s.flat([p(l[j], k0, h[j] * low), p(l[j + 1], k0, h[j + 1] * low), p(l[j + 1], k1, h[j + 1] * top), p(l[j], k1, h[j] * top)], what)

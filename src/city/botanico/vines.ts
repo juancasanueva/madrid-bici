@@ -3,7 +3,7 @@ import { small } from '../../core/small'
 import { paint, type P3, type Shape } from '../shape'
 import type { Spot, Thing } from '../thing'
 import { at, ORIGIN } from './places'
-import { fine, IRON } from './plan'
+import { AFAR, fine, IRON } from './plan'
 
 /** Rows of them: along the yard from w to w, the middle and half the width of the walk under them. */
 const ROWS = [{ from: -74, to: -9.5, u: 158.3 }, { from: 6, to: 45, u: 158.6 }] as const, HALF = 1.55, SPRING = 1.55, STEP = 2.6
@@ -24,7 +24,7 @@ function one(s: Shape, [x, y, z]: P3, way: P3, i: number) {
 }
 
 export const vines: Thing = {
-  name: 'vines of the botanical garden', holes: [], lamps: [], room: hoops.map(([u, w]) => { const [x, z] = at(u, w); return { x, z, r: 1.4 } }),
+  name: 'vines of the botanical garden', until: AFAR, holes: [], lamps: [], room: hoops.map(([u, w]) => { const [x, z] = at(u, w); return { x, z, r: 1.4 } }),
   posts: hoops.flatMap(([u, w]) => [-1, 1].map((e) => { const [x, z] = at(u + e * HALF, w); return { x, z, r: 0.16 } })),
   build(s, ground) {
     const n = fine(10), form = (t: number): Spot => [Math.cos(t) * HALF, SPRING + Math.sin(t) * (HALF * 0.72)]

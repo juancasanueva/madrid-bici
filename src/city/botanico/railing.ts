@@ -40,12 +40,17 @@ function pillar(s: Shape, u: number, half = HALF) {
   run(s, line, [[0, HIGH - 0.46], [0.025, HIGH - 0.44], [0.025, HIGH - 0.4], [0, HIGH - 0.39], [0, HIGH - 0.27], [0.04, HIGH - 0.25], [0.085, HIGH - 0.18], [0.1, HIGH - 0.16], [0.1, HIGH - 0.1], [0.02, HIGH - 0.09], [0.02, HIGH]], SMOOTH)
   lid(s, grown(line, 0.1), HIGH - 0.1, SMOOTH); lid(s, grown(line, 0.02), HIGH, SMOOTH)
 }
-/** Iron from pillar to pillar: bars between two bands of scrolls, curls over the topmost rail. */
+/** How the bars stand between two pillars, and where the lowest rail runs. */
+const barred = (a: number, b: number) => { const n = Math.max(2, Math.round((b - a) / BAR)); return { n, step: (b - a) / n, foot: WALL + 0.07 } }
+/** Iron from pillar to pillar. */
 function iron(s: Shape, a: number, b: number, rich: boolean) {
-  const n = Math.max(2, Math.round((b - a) / BAR)), step = (b - a) / n, foot = WALL + 0.07
+  const { n, step, foot } = barred(a, b)
   for (const v of rich ? [foot, foot + 0.34, TOP - 0.24, TOP] : [foot, TOP - 0.1]) s.box(a, v - 0.021, -0.026, b, v + 0.021, 0.026, IRON, 'lr')
   for (let i = 0; i < n; i++) { const u = a + (i + 0.5) * step; s.box(u - 0.0125, WALL, -0.0125, u + 0.0125, TOP + (rich ? 0 : 0.12), 0.0125, IRON, 'tb') }
-  if (!rich) return
+}
+/** Between its rails: a band of scrolls, and curls over the topmost. */
+function curls(s: Shape, a: number, b: number) {
+  const { n, step, foot } = barred(a, b)
   for (let i = 0; i + 2 <= n; i += 2) {
     const c = a + (i + 1) * step
     scrolls(s, c, foot + 0.02, step, 0.3, 0.014, IRON, i % 4 === 2, 0.017)
@@ -63,8 +68,18 @@ const long = ({ a, b }: Side) => Math.hypot(b[0] - a[0], b[1] - a[1]), many = (o
 /** Bays with a bench: every second one along the promenade. */
 const benched = (one: Side, i: number) => one.kind === 'fine' && axes(...one.a)[0] < -80 && axes(...one.b)[0] < -80 && i % 2 === 1 && i + 1 < many(one)
 
+/** How long a side is, its way, and how high the pavement lies before it. */
+function lying({ a, b }: Side, ground: Ground) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l
+  return { l, dx, dz, turn: Math.atan2(dz, dx), street: (d: number) => ground(a[0] + dx * d - dz * 0.7, a[1] + dz * d + dx * 0.7) }
+}
+/** From pillar to pillar: where each bay begins, how high it stands and how long it is. */
+function bays(one: Side, ground: Ground, put: (x: number, y: number, z: number, turn: number, long: number, i: number) => void) {
+  const { l, dx, dz, turn, street } = lying(one, ground), n = many(one), q = l / n
+  for (let i = 0; i < n; i++) { const p = q * i; put(one.a[0] + dx * p, Math.max(street(p + 0.1), street(p + q - 0.1)), one.a[1] + dz * p, turn, q, i) }
+}
 function side(s: Shape, one: Side, ground: Ground) {
-  const { a, b, kind } = one, l = long(one), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, turn = Math.atan2(dz, dx), street = (d: number) => ground(a[0] + dx * d - dz * 0.7, a[1] + dz * d + dx * 0.7)
+  const { a, kind } = one, { l, dx, dz, turn, street } = lying(one, ground)
   if (kind === 'wall') {
     // Rendered, with a slab on top; it steps down with the slope.
     const n = Math.max(1, Math.round(l / 9))
@@ -77,14 +92,23 @@ function side(s: Shape, one: Side, ground: Ground) {
   const n = many(one), rich = kind === 'fine'
   for (let i = 0; i <= n; i++) {
     const p = (l * i) / n; s.stand(a[0] + dx * p, street(Math.min(Math.max(p, 0.2), l - 0.2)), a[1] + dz * p, turn); pillar(s, 0)
-    if (i === n) break
-    const q = l / n; s.stand(a[0] + dx * p, Math.max(street(p + 0.1), street(p + q - 0.1)), a[1] + dz * p, turn)
+  }
+  bays(one, ground, (x, y, z, turn, q, i) => {
+    s.stand(x, y, z, turn)
     s.box(HALF, -0.9, -0.2, q - HALF, WALL - 0.1, 0.2, GRANITE, 'lrtb'); s.box(HALF, WALL - 0.1, -0.24, q - HALF, WALL, 0.24, SMOOTH, 'lr')
     iron(s, HALF, q - HALF, rich)
     if (benched(one, i)) bench(s, q / 2)
-  }
+  })
 }
 
+/** What is bent on the railing, by itself: too fine to be seen from far off. */
+export const scrollwork = ({ rim }: Garden): Thing => ({
+  name: 'scrolls on the railing of the botanical garden', holes: [], lamps: [], posts: [], room: [], until: 110,
+  build(s, ground) {
+    for (const one of around(rim)) if (one.kind === 'fine') bays(one, ground, (x, y, z, turn, q) => { s.stand(x, y, z, turn); curls(s, HALF, q - HALF) })
+    s.stand(0, 0, 0)
+  },
+})
 export const railing = ({ rim }: Garden): Thing => {
   const all = around(rim), seats = all.flatMap((one) => Array.from({ length: many(one) }, (_, i) => i).filter((i) => benched(one, i)).map((i) => { const l = long(one), n = many(one), dx = (one.b[0] - one.a[0]) / l, dz = (one.b[1] - one.a[1]) / l, at = (d: number, out: number): Spot => [one.a[0] + dx * d - dz * out, one.a[1] + dz * d + dx * out], c = (l * (i + 0.5)) / n; return { at, c, look: [-dz, dx] as Spot } }))
   return {
