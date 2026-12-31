@@ -50,6 +50,8 @@ import gines
 import santacruz
 import senado
 import academia
+import caixa
+import calatravas
 import cason
 import thyssen
 from crowns import crowns
@@ -78,7 +80,7 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
          # The old houses on the Plaza de la Villa by a place in what stays of their plots.
          ("colon", 1112, -777), ("torres", 964, -837), ("villa", -722, 328), ("lujanes", -628, 326), ("lujan", -648, 352), ("cisneros", -695, 370),
          ("isidro", -351, 580), ("encarnacion", -800, -230), ("cruz", -299, 380), ("longoria", 498, -812), ("salesas", 736, -690), ("justicia", 743.5, -651), ("hospicio", 156.6, -851.6), ("descalzas", -306, -32), ("espanol", 215, 365), ("thyssen", 660, 235), ("gines", -385, 115),
-         ("santacruz", -237.8, 402.9), ("senado", -787.0, -351.8), ("camara", -836.9, -382.4), ("academia", 985, 346), ("cason", 1080, 323)]
+         ("santacruz", -237.8, 402.9), ("senado", -787.0, -351.8), ("camara", -836.9, -382.4), ("academia", 985, 346), ("cason", 1080, 323), ("caixa", 758, 777), ("calatravas", 297, -20)]
 # Houses that go by the number of another: the old school beside San Isidro.
 ALSO = [("isidro", *isidro.SCHOOL)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
@@ -667,7 +669,7 @@ def main():
             p, t = triangulate(q)
             roof.add(np.column_stack([p[:, 0], np.full(len(p), top + 1.05), p[:, 1]]), t, np.full((len(p), 1), n))
     write("blocks", table)
-    save_walls(walls)
+    save_walls(caixa.blind(walls))
     meta = dict(blocks=len(blocks), walls=len(walls), roof=roof.save("roof"))
     say("roof", meta["roof"]["index"] // 3)
 
@@ -679,6 +681,8 @@ def main():
     # Round the Plaza Mayor one walks under the houses.
     gates, arches = mayor.ways(gates)
     solid = solid.difference(unary_union([mayor.WALK] + [mayor.opening(*a) for a in arches])).buffer(0)
+    # CaixaForum stands on three rooms and a stair, one goes in between them.
+    solid = solid.difference(caixa.open_()).buffer(0)
     say("passages", len(gates), "into the Plaza Mayor", len(arches))
     line = lambda w: LineString([streets.at[n] for n in w["nodes"]])
     cibeles.shifting(streets, ways)
@@ -779,6 +783,8 @@ def main():
     garden, paved, grass = academia.laid()
     bank, park, plaza = (shape.difference(garden) for shape in (bank, park, plaza))
     shared, lawn = shared.difference(garden).union(paved), lawn.difference(garden).union(grass)
+    # The slabs of the square go on under CaixaForum.
+    plaza = plaza.union(caixa.open_())
     own = debod.levels() + sabatini.levels(Ground(beyond).at) + colon.levels(ground.at) + encarnacion.levels(ground.at) + salesas.levels(ground.at) + senado.levels()
     rest = AREA.difference(shapely.simplify(solid.buffer(-0.5, join_style=2), 0.2))
     layers = {}
@@ -1109,7 +1115,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
     bare = lambda rows: [row[:3] for row in rows]
     lamps = [p for p in bare(spots(lambda t: t.get("highway") == "street_lamp")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1]) and not debod.open_(p[0], p[1]) and not sabatini.ours(p[0], p[1]) and not cortes.open_(p[0], p[1]) and not bolsa.open_(p[0], p[1]) and not francisco.open_(streets, p[0], p[1]) and not colon.open_(p[0], p[1]) and not villa.open_(p[0], p[1]) and not encarnacion.open_(p[0], p[1]) and not salesas.ours(p[0], p[1]) and not hospicio.ours(p[0], p[1]) and not descalzas.ours(p[0], p[1]) and not thyssen.ours(p[0], p[1]) and not senado.ours(p[0], p[1]) and not academia.ours(p[0], p[1])]
     signals = bare(spots(lambda t: "traffic_signals" in str(t.get("highway", "")) or t.get("crossing") == "traffic_signals"))
-    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1]) and not debod.open_(p[0], p[1]) and not sabatini.ours(p[0], p[1]) and not cortes.open_(p[0], p[1]) and not bolsa.open_(p[0], p[1]) and not francisco.open_(streets, p[0], p[1]) and not colon.open_(p[0], p[1]) and not villa.open_(p[0], p[1]) and not encarnacion.open_(p[0], p[1]) and not salesas.ours(p[0], p[1]) and not hospicio.ours(p[0], p[1]) and not descalzas.ours(p[0], p[1]) and not thyssen.ours(p[0], p[1]) and not senado.ours(p[0], p[1]) and not academia.ours(p[0], p[1])]
+    benches = [p for p in bare(spots(lambda t: t.get("amenity") == "bench")) if not oriente.open_(p[0], p[1]) and not espana.open_(streets, p[0], p[1]) and not cibeles.open_(p[0], p[1]) and not alcala.open_(streets, p[0], p[1]) and not prado.open_(streets, p[0], p[1]) and not lealtad.open_(streets, p[0], p[1]) and not armeria.ours(p[0], p[1]) and not debod.open_(p[0], p[1]) and not sabatini.ours(p[0], p[1]) and not cortes.open_(p[0], p[1]) and not bolsa.open_(p[0], p[1]) and not francisco.open_(streets, p[0], p[1]) and not colon.open_(p[0], p[1]) and not villa.open_(p[0], p[1]) and not encarnacion.open_(p[0], p[1]) and not salesas.ours(p[0], p[1]) and not hospicio.ours(p[0], p[1]) and not descalzas.ours(p[0], p[1]) and not thyssen.ours(p[0], p[1]) and not senado.ours(p[0], p[1]) and not academia.ours(p[0], p[1]) and not caixa.ours(p[0], p[1])]
     bins = bare(spots(lambda t: t.get("amenity") == "waste_basket"))
     stops = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("highway") == "bus_stop", 1.4)]
     metro = [[*s[:3], s[3].get("name", "")] for s in spots(lambda t: t.get("railway") == "subway_entrance")]

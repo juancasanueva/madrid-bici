@@ -88,6 +88,16 @@ function surface(light: Light, n: Node, other_?: Node) {
       colour.assign(mix(mix(vec3(0.3, 0.115, 0.06), vec3(0.42, 0.2, 0.115), dice(one_)).mul(mix(1, dice(one_.add(5)).mul(0.5).add(0.72), near)), vec3(0.3, 0.27, 0.23), bed.mul(0.8)).add(vec3(0.3).mul(salt)).mul(coarse.mul(0.3).add(0.8)))
       tilt.assign(vec2(dice(one_), dice(one_.add(3))).sub(0.5).mul(near).mul(0.8))
     })
+    // Plates of iron left to the rain: dark where it stays dry, orange in runs where it runs down. `lace`: cut through all over in small crooked holes, behind which it is dark by day; in the evening somebody is still up there.
+    const lace = is(STUFF.lace), inside_ = float(0).toVar()
+    If(max(is(STUFF.rust), lace).greaterThan(0.5), () => {
+      const drip = noise(vec2(flat_.x.mul(1.35), flat_.y.mul(0.1)).add(11)).mul(0.62).add(noise(vec2(flat_.x.mul(8.5), flat_.y.mul(0.55))).mul(0.38)), cloud = noise(flat_.mul(1.15).add(4)), spots = noise(flat_.mul(12))
+      colour.assign(mix(tone.mul(cloud.mul(0.42).add(spots.mul(0.2)).add(0.7)), vec3(0.33, 0.083, 0.024), smoothstep(0.52, 0.8, drip).mul(0.62)))
+      const near = smoothstep(0.2, 0.05, wide), ragged = noise(vec2(flat_.x.add(flat_.y.mul(0.6)).mul(8.5), flat_.y.sub(flat_.x.mul(0.45)).mul(11.5))).mul(0.74).add(noise(flat_.mul(27).add(3)).mul(0.26)), open = mix(0.26, smoothstep(0.575, 0.6, ragged), near).mul(lace).toVar()
+      colour.mulAssign(float(1).sub(open.mul(0.93))); inside_.assign(open); seam.assign(open)
+    })
+    // Sheets of steel and floors of poured concrete: clouds in them, wiped this way and that.
+    If(is(STUFF.steel).greaterThan(0.5), () => { colour.assign(tone.mul(noise(vec2(flat_.x.add(flat_.y.mul(0.5)).mul(0.55), flat_.y.sub(flat_.x.mul(0.35)).mul(0.9)).add(2)).mul(0.26).add(noise(vec2(flat_.x.mul(1.7), flat_.y.mul(4.6))).mul(0.2)).add(noise(flat_.mul(17)).mul(0.08)).add(0.74))) })
     // Rain leaves the bronze green where it runs.
     const metal = step(0.3, feel.y).mul(step(feel.y, 0.9))
     colour.assign(mix(colour, vec3(0.11, 0.17, 0.13), metal.mul(smoothstep(0.45, 0.85, fine)).mul(smoothstep(-0.2, 0.7, n.y)).mul(0.6)))
@@ -111,7 +121,7 @@ function surface(light: Light, n: Node, other_?: Node) {
     const turning = is(STUFF.turning)
     // Cloth lets a third of the sun through that falls on its other side.
     const { sun, sunColour, skyColour } = light.bake, through = colour.mul(sunColour.mul(saturate(dot(n.negate(), sun))).mul(light.bake.shaded(at.add(vec3(0, 0.5, 0)))).mul(1.1).add(skyColour.mul(0.16))).mul(is(STUFF.cloth))
-    return { colour, rough: mix(mix(feel.x, 0.8, aloft).add(grout.mul(tile).mul(0.5)).add(seam.mul(0.4)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)).add(tilt.mul(0.16)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning)).add(colour.mul(lit)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
+    return { colour, rough: mix(mix(feel.x, 0.8, aloft).add(grout.mul(tile).mul(0.5)).add(seam.mul(0.4)), 0.07, pane), slope: wave.add(relief).add(worn).add(vec2(noise(down(t).mul(1.7)), noise(down(t).mul(1.3).add(5))).sub(0.5).mul(tile).mul(0.05)).add(tilt.mul(0.16)), crease: mix(1, 0.62, smoothstep(0.1, -0.7, n.y)).mul(float(1).sub(joint.mul(0.35))).mul(float(1).sub(shut.mul(0.55).mul(float(1).sub(pane)))), metal: feel.y, glow: mix(vec3(1, 0.6, 0.27).mul(inside_).mul(evening).mul(smoothstep(0.3, 0.8, noise(at.xz.mul(0.21).add(at.y.mul(0.33)))).mul(0.26).add(0.05)).add(tone.mul(max(feel.z, 0)).mul(mix(1, mix(0.3, 1, evening), max(is(STUFF.lamp), turning))).mul(mix(1, step(fract(feel.x.sub(time.mul(0.8))), 0.36).mul(0.94).add(0.06), turning))).add(colour.mul(lit)).add(through), vec3(1, 0.62, 0.3).mul(lamp).mul(0.55), pane) }
   })
   return { f, shine: mix(0.04, 0.09, is(GLASS)) }
 }

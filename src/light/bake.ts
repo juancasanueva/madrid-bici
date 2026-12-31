@@ -8,11 +8,10 @@
  */
 import * as THREE from 'three/webgpu'
 import { H, W, type City } from '../city/data'
-import { FLOOR } from '../city/mayor/places'
 import { unsettle } from '../core/herd'
 import { forget, send } from '../core/lean'
 import { json, picture } from '../core/load'
-import { CEILING, clear, roofed, under } from '../city/mayor/under'
+import { airy, buried, clear, gap, roofed, steely, under } from '../city/under'
 import { Skyline } from '../core/skyline'
 import { APART, small } from '../core/small'
 import type { Lit } from './aside'
@@ -256,14 +255,16 @@ export class Bake {
     shadow.fragmentNode = Fn(() => {
       const here = screenCoordinate.xy.toVar()
       const best = float(-100).toVar()
-      const map = (p: Node) => p.div(RES).sub(vec2(W / 2, H / 2)), low = under(map(here)).toVar()
+      const map = (p: Node) => p.div(RES).sub(vec2(W / 2, H / 2)), free = gap(map(here)).toVar()
       Loop({ start: int(1), end: int(270), type: 'int', condition: '<' }, ({ i }: any) => {
         // Finer near by; far enough for a tower under a low sun.
         const t = float(i).mul(0.5).add(float(i).mul(float(i)).mul(0.0021)).add(0.3)
         const q = ivec2(here.add(way.mul(t).mul(RES)))
         If(q.x.lessThan(0).or(q.y.lessThan(0)).or(q.x.greaterThanEqual(W * RES)).or(q.y.greaterThanEqual(H * RES)), () => { Break() })
         // Under an arcade the pavement sees the sun out between the pillars, if at all.
-        If(low.and(t.mul(rise).lessThan(CEILING - FLOOR - 0.5)).and(under(map(here.add(way.mul(t).mul(RES))))).not(), () => { best.assign(max(best, textureLoad(top, q).r.sub(t.mul(rise)))) })
+        const past = float(0).toVar()
+        If(t.mul(rise).lessThan(free), () => { If(under(map(here.add(way.mul(t).mul(RES)))), () => { past.assign(1) }) })
+        If(past.lessThan(0.5), () => { best.assign(max(best, textureLoad(top, q).r.sub(t.mul(rise)))) })
       })
       return vec4(best, 0, 0, 1)
     })()
@@ -294,10 +295,8 @@ export class Bake {
     const y = this.ground(xz).add(0.4).add(share.mul(share).mul(REACH)).toVar()
     const cell = (p: Node) => ivec2(clamp(p.add(vec2(W / 2, H / 2)).mul(RES), vec2(0), vec2(W * RES - 1, H * RES - 1)))
     const tall = (p: Node) => textureLoad(top, cell(p)).r
-    /** Under an arcade, between its pavement and its ceiling. */
-    const airy = (p: Node, h: Node) => h.lessThan(CEILING).and(h.greaterThan(FLOOR)).and(under(p))
     const w = select(airy(xz, y), 1, float(1).sub(step(y, tall(xz)))).add(0.0005).toVar()
-    return { xz, y, tall, airy, w }
+    return { xz, y, tall, w }
   }
 
   /** Reads the light of an hour out of its picture, see air.ts. */
@@ -328,7 +327,7 @@ export class Bake {
     const RAYS = 56
     const fill = Fn(() => {
       const me = instanceIndex.add(from), ix = me.mod(NX), iz = me.div(NX)
-      const { xz, y, tall, airy, w } = this.spot(ix, iz, level)
+      const { xz, y, tall, w } = this.spot(ix, iz, level)
       const open = vec4(0).toVar()
       const glow = vec3(0).toVar(), late = vec3(0).toVar()
       const turn = fract(sin(dot(xz, vec2(12.9898, 78.233)).add(float(level).mul(3.7))).mul(43758.5453)).add(round * 0.61803399).toVar()
@@ -351,11 +350,11 @@ export class Bake {
           const p = vec3(xz.x, y, xz.y).add(d.mul(last)).toVar()
           const slope = vec2(tall(p.xz.sub(vec2(2, 0))).sub(tall(p.xz.add(vec2(2, 0)))), tall(p.xz.sub(vec2(0, 2))).sub(tall(p.xz.add(vec2(0, 2))))).toVar()
           // The pavement under an arcade is no wall, whatever stands over it.
-          const upright = step(p.y.add(0.7), tall(q.xz)).mul(select(q.y.lessThan(FLOOR).and(under(q.xz)), 0, 1)).toVar()
+          const upright = step(p.y.add(0.7), tall(q.xz)).mul(select(buried(q.xz, q.y), 0, 1)).toVar()
           const wall = normalize(vec3(slope.x, 0.001, slope.y))
           const n = mix(vec3(0, 1, 0), wall, upright)
           const lit = this.unshaded(shade, p.add(n.mul(0.6)), 0.8).mul(max(dot(n, sun), 0))
-          const skin = mix(vec3(0.26, 0.25, 0.24), vec3(0.72, 0.53, 0.36), upright)
+          const skin = select(steely(q.xz, q.y), vec3(0.3, 0.31, 0.32), mix(vec3(0.26, 0.25, 0.24), vec3(0.72, 0.53, 0.36), upright))
           glow.addAssign(skin.mul(vec3(...afternoon.sun).mul(lit.mul(SUN)).add(vec3(...afternoon.sky).mul(0.36))))
           late.addAssign(skin.mul(vec3(...dusk.sky).mul(0.36).add(this.fallen(lamps, p.xz.add(n.xz.mul(0.8)), p.y.sub(this.ground(p.xz)).max(0), n))))
         })

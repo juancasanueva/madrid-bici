@@ -1,5 +1,6 @@
 /** Clipped green: hedges of box along lines, drums and cones of yew, crowns cut flat like tables. What they are made of is worked out in the shader, leaf by leaf close by. */
 import * as THREE from 'three/webgpu'
+import { flood } from '../light/flood'
 import type { Light } from '../look/lit'
 import { noise, noiseAt } from '../look/noise'
 import { bend } from '../look/surfaces'
@@ -98,8 +99,12 @@ export function greenery(light: Light) {
       })
       colour.assign(mix(colour, close.mul(tuft.mul(0.5).add(0.78)), near)); slope.assign(mix(slope, lean, near)); hole.assign(mix(hole, open, near))
     })
+    // What grows up a wall gets its sun from the side: leaves as rough as those of a hedge would light up the holes between them.
+    slope.mulAssign(float(1).sub(feel.w.mul(0.72)))
     // Sun that shines through the young leaves at the rim.
-    const { sun, sunColour } = light.bake, through = colour.mul(sunColour.mul(saturate(dot(n.negate(), sun).mul(0.5).add(0.35))).mul(light.bake.shaded(at.add(vec3(0, 0.4, 0)))).mul(0.22))
+    const { sun, sunColour } = light.bake, through = colour.mul(sunColour.mul(saturate(dot(n.negate(), sun).mul(0.5).add(0.35))).mul(light.bake.shaded(at.add(vec3(0, 0.4, 0)))).mul(0.22)).toVar()
+    // Lamps at the foot of a wall look up into what grows there.
+    If(feel.w.greaterThan(0.5), () => { through.addAssign(colour.mul(flood(max(at.y.sub(light.bake.ground(at.xz)), 0), at.x, 1, 0.45)).mul(0.55)) })
     return { colour, rough: mix(float(0.62), 0.85, max(hole, feel.y)), slope, crease: feel.z.mul(float(1).sub(hole.mul(0.55))), glow: through }
   })
   return light.dress(new THREE.MeshStandardNodeMaterial(), { albedo: f.colour, rough: f.rough, normal: bend(n, f.slope), face: n, crease: f.crease, glow: f.glow, shine: 0.03 })
