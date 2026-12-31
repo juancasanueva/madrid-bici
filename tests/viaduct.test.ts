@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { Crowd } from '../src/city/crowd'
-import { aboveGround, apart, beneath, crossed, deck, passes, reached, ridden, rooted, tier, tierAt } from '../src/city/levels'
+import { aboveGround, apart, beneath, crossed, deck, lifted, passes, reached, ridden, rooted, tier, tierAt } from '../src/city/levels'
 import { Floor } from '../src/city/floor'
 import type { Pole } from '../src/city/props'
 import { Roads } from '../src/city/roads'
@@ -184,6 +184,8 @@ test('no way of those who walk leads through the walls of the bridge, up or down
       const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n, [u, w] = own(x, z)
       if (Math.abs(w) > 30 || u < -100 || u > 100) { last = NaN; continue }
       close++
+      // Nor onto its solid ends, where only those walk who go over it.
+      if (u < OPEN[0] || u > OPEN[1]) expect(beneath(x, z), `${u.toFixed(1)},${w.toFixed(1)}`).toBeGreaterThan(0.4)
       const y = floor.at(x, z)
       if (!Number.isNaN(last)) expect(Math.abs(y - last), `${u.toFixed(1)},${w.toFixed(1)}`).toBeLessThan(0.9)
       last = y
@@ -341,4 +343,11 @@ test('every face of it looks the way it is lit', () => {
 test('it is found as a sight by whoever rides over it and by whoever rides under it', () => {
   const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }, s = sights.find((q) => q.name === 'Viaducto de Segovia')!
   for (const u of [-25, 0, 25]) for (const w of [-3.2, 3.2]) { const [x, z] = at(u, w); expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(s.near) }
+})
+
+test('an eye on the bridge is as low as in any street, not aloft over the valley', () => {
+  const eye = (u: number, w: number, y: number) => { const [x, z] = at(u, w); return lifted({ x, y, z }, (a, b) => land.at(a, b)) }
+  // From one end to the other, on its solid ends, too, where the land on the map lies lower.
+  for (let u = -110; u < 104; u += 2) for (const w of [-8, -3, 3, 8]) expect(Math.abs(eye(u, w, HIGH + 1.7) - 1.7), `${u},${w}`).toBeLessThan(0.7)
+  expect(eye(0, 0, land.at(...at(0, 0)) + 1.7)).toBeCloseTo(1.7); expect(eye(0, 40, land.at(...at(0, 40)) + 25)).toBeCloseTo(25); expect(eye(0, 0, HIGH + 30)).toBeCloseTo(30)
 })

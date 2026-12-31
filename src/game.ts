@@ -57,7 +57,7 @@ import { below } from './city/espana/tunnel'
 import { oriente } from './city/oriente'
 import { asThing, mouthsOf } from './city/mouths'
 import { People } from './city/people'
-import { aboard, passes, reached, ridden, rooted, tierAt } from './city/levels'
+import { aboard, lifted, passes, reached, ridden, rooted, tierAt } from './city/levels'
 import { HIGH } from './city/viaduct/places'
 import { buildProps, clock, passer, type Pole } from './city/props'
 import { Roads } from './city/roads'
@@ -413,9 +413,8 @@ export async function start(title: Title, diary: Diary | null = null) {
     camera.updateMatrixWorld()
     const foot = shadow.follow(camera)
     bake.near.value.set(foot.x, foot.y, foot.z, shadow.reach)
-    // From the bridge one sees over the valley as if one flew.
-    const over = camera.position.y - city.land.at(camera.position.x, camera.position.z), low = aboard(camera.position.x, camera.position.z, camera.position.y) ? camera.position.y - HIGH : over
-    if (mode === 'ride') { ear.x = bike.x; ear.z = bike.z; ear.up = 0; ear.heading = bike.heading; ear.speed = bike.speed } else { camera.getWorldDirection(ahead); ear.x = camera.position.x; ear.z = camera.position.z; ear.up = Math.max(low - 1.7, 0); ear.heading = Math.atan2(ahead.x, -ahead.z); ear.speed = 0 }
+    const over = lifted(camera.position, (x, z) => city.land.at(x, z))
+    if (mode === 'ride') { ear.x = bike.x; ear.z = bike.z; ear.up = 0; ear.heading = bike.heading; ear.speed = bike.speed } else { camera.getWorldDirection(ahead); ear.x = camera.position.x; ear.z = camera.position.z; ear.up = Math.max(over - 1.7, 0); ear.heading = Math.atan2(ahead.x, -ahead.z); ear.speed = 0 }
     sound.update(dt, ear, around, mode === 'ride' ? riding : null)
     Herd.look(camera.position, over, city.town.gates)
     hiding.look(camera.position, over)

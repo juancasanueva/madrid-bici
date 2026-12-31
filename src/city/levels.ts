@@ -21,6 +21,8 @@ const ashore = (u: number, w: number) => Math.abs(w) < HALF && ((u > OPEN[0] - 7
 export const tier = (x: number, z: number, up = false): Tier => { const [u, w] = own(x, z); return !near(u, w) ? 0 : up ? 1 : ashore(u, w) ? 0 : -1 }
 /** The same for who is that high; about the ends of the bridge, too, whose walls stop only those below. High up beside it one is still on the ground. */
 export const tierAt = (x: number, z: number, y: number): Tier => { const [u, w] = own(x, z); return !near(u, w) ? 0 : y <= HIGH - DEEP ? -1 : Math.abs(w) < HALF || crossed(x, z) ? 1 : 0 }
+/** How high the eye is over what one stands on. On the bridge that is its slabs: up there one flies no more than in any street, and houses hide what is behind them. */
+export const lifted = (eye: { x: number; y: number; z: number }, land: (x: number, z: number) => number) => eye.y - (tierAt(eye.x, eye.z, eye.y) > 0 ? HIGH : land(eye.x, eye.z))
 /** Whoever is that high there stands on the bridge. */
 export const aboard = (x: number, z: number, y: number) => y > HIGH - DEEP && crossed(x, z)
 /** True if one is over the other, so that they never meet. */
