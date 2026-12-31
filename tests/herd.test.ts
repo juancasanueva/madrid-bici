@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { Herd, SEEN_THROUGH, throughs } from '../src/core/herd'
+import { depthsFirst, Herd, SEEN_THROUGH, throughs } from '../src/core/herd'
 
 describe('ways through houses', () => {
   const gates = Array.from({ length: 12 }, (_, i): [number, number, number, number, number] => [i * 50, 0, i * 50, 10, 4])
@@ -33,4 +33,25 @@ describe('what a herd hands to the renderer', () => {
     expect(watch.hasNode).toBe(false)
     expect(watch.needsVelocity({ getMRT: () => ({ has: () => true }) })).toBe(false)
   })
+})
+
+describe('what hides itself many times over, like leaves', () => {
+  const box = new THREE.BoxGeometry(), mask = { isNode: true }, place = { isNode: true }
+  const leaves = new THREE.MeshStandardNodeMaterial(), m = leaves as any
+  m.maskNode = mask
+  depthsFirst(leaves, place)
+  const herd = new Herd([{ name: 'tree', shapes: [box, box], until: [10, 50], shadow: 1 }], new Float32Array(4), new Uint32Array(1), 1, (read) => read(0), () => [[leaves]])
+  const drawn = (herd.group.children.find((c) => (c as any).isBundleGroup) as THREE.Group).children as THREE.Mesh[]
+  const first = drawn[0].material as any
+  it('has its depths drawn before any of it is lit, near and far, once', () => expect(drawn.map((c) => c.name)).toEqual(['tree-0-depths', 'tree-1-depths', 'tree-0', 'tree-1', 'tree-2']))
+  it('writes no colour there, and leaves the holes out', () => { expect(first.colorWrite).toBe(false); expect(first.depthWrite).toBe(true); expect(first.maskNode).toBe(mask); expect(first.positionNode).toBe(place) })
+  it('is lit only where it stayed in view, at the very same depth', () => {
+    expect(leaves.depthFunc).toBe(THREE.EqualDepth)
+    expect(leaves.depthWrite).toBe(false)
+    expect(m.maskNode).toBeNull()
+    expect(m.contextNode.getFlowContextData().invariant).toBe(true)
+    expect(first.contextNode).toBe(m.contextNode)
+  })
+  it('throws its shadow with its holes', () => expect(m.maskShadowNode).toBe(mask))
+  it('reads the same list for its depths as for its light', () => expect(drawn.slice(0, 2).map((c) => [c.userData.start, c.geometry])).toEqual(drawn.slice(2, 4).map((c) => [c.userData.start, c.geometry])))
 })

@@ -2,7 +2,8 @@
 import * as THREE from 'three/webgpu'
 import { dice } from '../core/dice'
 import { hung } from '../core/hung'
-import { Herd, reader, type Kind, type View } from '../core/herd'
+import { depthsFirst, Herd, reader, type Kind, type View } from '../core/herd'
+import { small } from '../core/small'
 import type { Light } from '../look/lit'
 import { bend, S } from '../look/surfaces'
 import { attribute, cameraPosition, cos, deltaTime, dot, finding, flat, float, floor as whole, Fn, fract, If, mix, normalGeometry, normalize, positionGeometry, positionPrevious, positionWorld, pow, saturate, sin, smoothstep, step, texture, time, uv, varying, vec2, vec3, vec4, type Node } from '../look/tsl'
@@ -301,7 +302,7 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
     const isPit = step(1.5, own.x), isLeaf = step(0.5, own.x).mul(float(1).sub(isPit))
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })
     const wide = vec3(mix(more.z, 1, isPit), 1, mix(more.z, 1, isPit))
-    m.positionNode = Fn(() => {
+    const stands = (before: boolean) => Fn(() => {
       const p = turned(positionGeometry.mul(mix(more.x, more.w, isPit)).mul(wide)).add(place.xyz).toVar()
       // The square of earth lies on the street, however that slopes.
       const lies = light.bake.ground(p.xz).sub(light.bake.ground(place.xz))
@@ -313,9 +314,10 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
         return p.add(sway.mul(own.z).add(flutter.mul(isLeaf)).mul(gust))
       }
       // Told where it was a picture ago, or the leaves would smear.
-      positionPrevious.assign(blown(time.sub(deltaTime)))
+      if (before) positionPrevious.assign(blown(time.sub(deltaTime)))
       return blown(time)
     })()
+    m.positionNode = stands(true)
     const face = normalize(varying(turned(normalGeometry)))
     const part = flat(own.x), shade = varying(own.y), seed = flat(more.y), chance = flat(own.w)
     const leaf = texture(sheet, uv())
@@ -368,6 +370,8 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
       return { colour, rough, slope, crease, glow }
     })
     light.dress(m, { albedo: f.colour, rough: f.rough, normal: bend(face, f.slope), face, crease: f.crease, glow: f.glow, shine: 0.03 })
+    // Lighting a leaf costs more than placing it twice. Phones, which draw fewer of them, light them as they come.
+    if (!small) depthsFirst(m, stands(false))
     return SPECIES.map(() => [m])
   }
   const herd = new Herd(kinds, rows, of, 3, (r) => {

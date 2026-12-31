@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three/webgpu'
 import { stow } from './lean'
-import { Break, Fn, If, Loop, float, int, uint, vec3, storage, instanceIndex, uniform, uniformArray, atomicAdd, atomicStore, dot, select, vec2, type Node } from '../look/tsl'
+import { Break, context, Fn, If, Loop, float, int, uint, vec3, storage, instanceIndex, uniform, uniformArray, atomicAdd, atomicStore, dot, select, vec2, type Node } from '../look/tsl'
 
 export interface Kind {
   name: string
@@ -61,6 +61,24 @@ export function settled<T extends THREE.Material>(material: T): T {
     return watch
   }
   return material
+}
+
+/** Both drawings of a thing come to the very same depths, whatever else their shaders work out. */
+const same = context({ invariant: true })
+const depths = new WeakMap<THREE.Material, THREE.Material>()
+/**
+ * For what hides itself many times over, like leaves: its depths are drawn first, with its holes, and only what stays in
+ * view is lit. To be called when all else is set. place: where a corner lies, by the same sums as the material's own positionNode.
+ */
+export function depthsFirst(material: THREE.MeshStandardNodeMaterial, place: Node) {
+  const lit = material as any, first = new THREE.MeshBasicNodeMaterial({ side: material.side, colorWrite: false }) as any
+  first.positionNode = place
+  first.maskNode = lit.maskShadowNode = lit.maskNode
+  first.contextNode = lit.contextNode = same
+  lit.maskNode = null
+  material.depthFunc = THREE.EqualDepth
+  material.depthWrite = false
+  depths.set(material, first)
 }
 
 /** What a material needs to find the record of the thing it draws. */
@@ -131,7 +149,10 @@ export class Herd {
     const still = new (THREE as any).BundleGroup() as THREE.Group
     recorded.push(still as any)
     this.group.add(still)
-    for (const m of new Set(materials.flat())) if (!m.transparent) settled(m)
+    for (const m of new Set(materials.flat())) if (!m.transparent) {
+      settled(m)
+      if (depths.has(m)) settled(depths.get(m)!)
+    }
     kinds.forEach((kind, k) => {
       const add = (shape: THREE.BufferGeometry, slot: number, material: THREE.Material, shadow: boolean) => {
         const g = new THREE.BufferGeometry()
@@ -140,24 +161,33 @@ export class Herd {
         const a = calls.array as Uint32Array
         a[slot * 5] = shape.index!.count
         g.setIndirect(calls, slot * 20)
-        const mesh = new THREE.Mesh(g, material)
-        mesh.userData.start = starts[slot]
-        mesh.userData.fine = slot % levels
-        mesh.frustumCulled = false
-        mesh.matrixAutoUpdate = false
+        const ready = (mesh: THREE.Mesh, turn: number) => {
+          mesh.userData.start = starts[slot]
+          mesh.userData.turn = turn
+          mesh.frustumCulled = false
+          mesh.matrixAutoUpdate = false
+          return mesh
+        }
+        const mesh = ready(new THREE.Mesh(g, material), slot % levels)
         mesh.receiveShadow = !shadow
         mesh.castShadow = shadow
         if (shadow) mesh.layers.set(SHADOW_LAYER)
         mesh.name = `${kind.name}-${slot}`
         this.meshes.push(mesh)
         ;(material.transparent ? this.group : still).add(mesh)
+        const first = depths.get(material)
+        if (!first || shadow) return
+        const under = ready(new THREE.Mesh(g, first), (slot % levels) - levels)
+        under.name = `${mesh.name}-depths`
+        this.meshes.push(under)
+        still.add(under)
       }
       kind.shapes.forEach((shape, l) => shape && add(shape, k * levels + l, materials[k][Math.min(l, materials[k].length - 1)], false))
       const s = kind.shadow ?? -1
       if (s >= 0 && kind.shapes[s]) add(kind.shapes[s]!, k * levels + levels - 1, materials[k][Math.min(s, materials[k].length - 1)], true)
     })
     // Near ones are drawn finely: they come first, so that nothing is lit that they hide.
-    still.children.sort((a, b) => a.userData.fine - b.userData.fine)
+    still.children.sort((a, b) => a.userData.turn - b.userData.turn)
     const counts = storage(calls, 'uint', kinds.length * levels * 5).toAtomic()
     const write = storage(lists, 'uint', room)
     const kindAt = storage(of, 'uint', count).toReadOnly()
