@@ -17,7 +17,7 @@ const APART = small ? 0.84 : 0.52, IN: Record<Bed[0], number> = { lawn: 0, shrub
 /** Side of the squares they are drawn in, and how far off the last ones are seen. */
 const PLOT = 16, SEEN = small ? 70 : 150, SOIL = 14, LAWN = 4
 /** Flowers behind hedges and among trees are seen from no farther than this. */
-export const AMONG = small ? 60 : 90
+export const AMONG = small ? 60 : 64
 
 /** How far a place lies inside an outline; less than nothing where it lies outside. */
 export function within(edge: readonly (readonly [number, number])[], x: number, z: number) {

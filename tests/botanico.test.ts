@@ -165,6 +165,6 @@ describe('its flowers', () => {
     const light = { dress: (m: unknown) => m } as never, bed = town.garden.beds.find(([kind]) => kind === 'flower')!, [x, z] = bed[1][0] as [number, number]
     const seen = (beds: Planting, away: number) => { beds.follow({ x: x + away, z }); return beds.group.children.some((c) => c.visible) }
     const here = new Planting([bed], floor, light, AMONG), square = new Planting([bed], floor, light)
-    expect(seen(here, 40)).toBe(true); expect(seen(here, 125)).toBe(false); expect(seen(square, 125)).toBe(true)
+    expect(seen(here, 40)).toBe(true); expect(seen(here, 80)).toBe(false); expect(seen(square, 125)).toBe(true)
   })
 })
