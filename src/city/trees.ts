@@ -71,6 +71,8 @@ export interface Spec {
   evergreen?: boolean
   /** Stems that leave the ground together, one if left out. */
   stems?: number
+  /** Two trunks of one thickness that part at the foot like the legs of a pair of trousers. */
+  twin?: boolean
   /** Limbs that leave a trunk as tall as the tree all the way up and reach out level, their leaves in flat layers. */
   shelves?: boolean
   /** So many leaves lie behind one another that every single twig is drawn only from near by. */
@@ -96,6 +98,8 @@ const FIR: Spec = { high: 16.5, clear: 0.4, wide: 3.7, lean: 0, trunk: 0.3, limb
 const OLD: Spec = { high: 20, clear: 4, wide: 5.7, lean: 0, trunk: 0.46, limbs: 30, branches: 2, twigs: 3, sprays: 7, card: 1.4, sheet: 3, belly: 0.17, shape: 'crown', bark: S.bark, evergreen: true, shelves: true, pointed: true, close: true }
 /** A cypress a hundred years old: a dense dark column on a bare foot, drawn in at the top. */
 const COLUMN: Spec = { high: 16, clear: 2.6, wide: 1.5, lean: 0, trunk: 0.27, limbs: 22, branches: 3, twigs: 2, sprays: 7, card: 0.95, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true, close: true }
+/** The great elm of the botanical garden, "El Pantalones": two trunks on one foot, twice as high as the elms of the streets. */
+const TROUSERS: Spec = { high: 20, clear: 5.4, wide: 6.6, lean: 1.5, trunk: 0.52, limbs: 11, branches: 5, twigs: 4, sprays: 8, card: 1.05, sheet: 1, belly: 0.55, shape: 'crown', bark: S.bark, stems: 2, twin: true }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -104,7 +108,7 @@ export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
   { name: 'acacia', spec: ACACIA, seed: 41 }, { name: 'acacia', spec: thin(ACACIA), seed: 53 },
   { name: 'cypress', spec: CYPRESS, seed: 3 }, { name: 'oak', spec: OAK, seed: 61 },
   { name: 'magnolia', spec: MAGNOLIA, seed: 71 }, { name: 'pine', spec: PINE, seed: 83 }, { name: 'cedar', spec: CEDAR, seed: 97 }, { name: 'fir', spec: FIR, seed: 101 },
-  { name: 'column', spec: COLUMN, seed: 113 }, { name: 'old cedar', spec: OLD, seed: 127 },
+  { name: 'column', spec: COLUMN, seed: 113 }, { name: 'old cedar', spec: OLD, seed: 127 }, { name: 'trousers', spec: TROUSERS, seed: 131 },
 ]
 const KINDS = (name: string) => SPECIES.flatMap((s, i) => (s.name === name ? [i] : []))
 const PLANES = KINDS('plane'), ELMS = KINDS('elm'), ACACIAS = KINDS('acacia')
@@ -141,9 +145,9 @@ export function grow(seed: number, s: Spec) {
   forms.forEach((g, l) => g.tube(l > 1 ? [trunk[0], trunk[4], trunk[9]] : trunk, girth, [14, 7, 4, 3][l], 0))
   // Several stems lean away from one another, their limbs begin low.
   const stems = Array.from({ length: (s.stems ?? 1) - 1 }, (_, i) => {
-    const turn = i * 2.2 + r.range(0.3, 1.1), out = r.range(0.2, 0.3) * s.wide, high = s.clear + tall * r.range(0.24, 0.42)
+    const turn = s.twin ? Math.PI : i * 2.2 + r.range(0.3, 1.1), out = (s.twin ? 0.3 : r.range(0.2, 0.3)) * s.wide, high = s.clear + tall * (s.twin ? 0.3 : r.range(0.24, 0.42))
     const stem = curve(v(Math.cos(turn) * s.trunk * 0.7, 0, Math.sin(turn) * s.trunk * 0.7), v(Math.cos(turn) * out, high, Math.sin(turn) * out), v(Math.cos(turn) * out * 0.22, 0, Math.sin(turn) * out * 0.22), 9, 0.06, r)
-    forms.forEach((g, l) => g.tube(l === 3 ? [stem[0], stem[9]] : l === 2 ? [stem[0], stem[4], stem[9]] : stem, (t) => girth(t) * 0.78, [11, 6, 4, 3][l], 0))
+    forms.forEach((g, l) => g.tube(l === 3 ? [stem[0], stem[9]] : l === 2 ? [stem[0], stem[4], stem[9]] : stem, (t) => girth(t) * (s.twin ? 0.94 : 0.78), [11, 6, 4, 3][l], 0))
     return { stem, turn }
   })
 
@@ -245,6 +249,7 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   else if (sort === 9) kind = KINDS('fir')[0]
   else if (sort === 10) kind = KINDS('column')[0]
   else if (sort === 11) kind = KINDS('old cedar')[0]
+  else if (sort === 12) kind = KINDS('trousers')[0]
   else if (green && r.chance(0.16)) kind = KINDS('oak')[0]
   else if (room >= 4 && (sort === 0 || around.avenue ? r.chance(0.86) : green && r.chance(0.45))) kind = r.pick(PLANES)
   else kind = r.chance(0.6) ? r.pick(ELMS) : r.pick(ACACIAS)

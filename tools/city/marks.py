@@ -9,6 +9,7 @@ from shapely.ops import unary_union
 
 import armeria
 import bolsa
+import botanico
 import colon
 import cortes
 import francisco
@@ -31,6 +32,7 @@ import calatravas
 import cason
 import jose
 import navy
+import prensa
 import thyssen
 from area import RAW
 from build import Map
@@ -58,12 +60,14 @@ def turned(x, z, dx, dz, shape):
 PLANS = [
     ("debod", -1280, -672.9, .978, -.2086, unary_union([box(-6.2, -19.8, 6.2, 0), box(-12.08, -5.6, -6.2, -1.15)]), False), ("cervantes", -849.75, -572.7, -.82, .572, unary_union([box(-8.6, -6.5, 8.6, 12), box(-1.3, 11, 1.3, 15.4), Point(0, -6.5).buffer(7.2)]), False),
     ("oriente", -820.2, -33, .99, -.1, box(-5.1, -3.8, 5.1, 3.8), False),
-    # The gate of the botanical garden towards the museum, which the records take for a house of four storeys.
-    ("murillo", 889.5, 640.3, -.152, -.988, box(-9.4, -2, 9.4, 2), True),
 ]
 for name, x, z, dx, dz, plan, cut in PLANS:
     shape = turned(x, z, dx, dz, plan)
     out.append(dict(name=name, x=x, z=z, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], cut=cut))
+# The gate of the botanical garden towards the museum, which the records take for a house of four storeys: one rides through its porch. The pavilion, the school and the glasshouses of the garden (src/city/botanico).
+for name, way in (("murillo", botanico.MURILLO), ("pavilion", botanico.PAVILION), ("palms", botanico.PALMS), ("glass", botanico.GLASS), ("school", botanico.SCHOOL)):
+    shape = botanico.area(streets, way)
+    out.append(dict(name=name, x=round(shape.centroid.x, 2), z=round(shape.centroid.y, 2), ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], cut=True, solid=name != "murillo"))
 # Small works of the records that stand where a model does: the platform in the pool of Debod, a sentry box before the Congress.
 out += [dict(name="pool", x=-1247, z=-681, r=34, solid=False, cut=True), dict(name="box", x=508.5, z=239, r=4, solid=False),
         # The lift of the car park under the Plaza de Oriente, built by the game.
@@ -134,7 +138,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13, "almudena": .13, "miguel": 10.3, "congreso": 5.1, "bolsa": 2.2, "francisco": -5.1, "colon": 15.9, "torres": 14.1, "villa": 5.6, "lujanes": 5.6, "lujan": 4.9, "cisneros": 4.3, "isidro": 4.1, "encarnacion": 1.5, "cruz": 13.6, "longoria": 16.3, "salesas": 19.9, "justicia": 17, "hospicio": 25.2, "descalzas": 8.1, "espanol": 14.3, "thyssen": -3.2, "gines": 2.9, "santacruz": 15.1, "senado": senado.FOOT, "camara": senado.FOOT, "academia": academia.FOOT, "cason": cason.FOOT, "caixa": caixa.FOOT, "calatravas": calatravas.FOOT, "navy": navy.FOOT, "jose": jose.FOOT, "equitativa": equitativa.FOOT}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13, "almudena": .13, "miguel": 10.3, "congreso": 5.1, "bolsa": 2.2, "francisco": -5.1, "colon": 15.9, "torres": 14.1, "villa": 5.6, "lujanes": 5.6, "lujan": 4.9, "cisneros": 4.3, "isidro": 4.1, "encarnacion": 1.5, "cruz": 13.6, "longoria": 16.3, "salesas": 19.9, "justicia": 17, "hospicio": 25.2, "descalzas": 8.1, "espanol": 14.3, "thyssen": -3.2, "gines": 2.9, "santacruz": 15.1, "senado": senado.FOOT, "camara": senado.FOOT, "academia": academia.FOOT, "cason": cason.FOOT, "caixa": caixa.FOOT, "calatravas": calatravas.FOOT, "navy": navy.FOOT, "jose": jose.FOOT, "equitativa": equitativa.FOOT, "prensa": prensa.FOOT}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
@@ -241,13 +245,13 @@ MASSES["longoria"] = [("opera", high, shape) for high, shape in longoria.masses(
 # The wing of the Thyssen (src/city/thyssen), the narrow bay of the Senate (src/city/senado) and the Palacio de la Equitativa (src/city/equitativa) are cut out of the plots they lie in.
 for name, plan in (("thyssen", thyssen.drawn()), ("senado", senado.drawn()), ("equitativa", equitativa.drawn())):
     out.append(dict(name=f"plot_{name}", x=round(plan.centroid.x, 2), z=round(plan.centroid.y, 2), ring=[[round(a, 2), round(b, 2)] for a, b in plan.exterior.coords], cut=True, solid=False))
-# So do the church of the Salesas, the court beside it (src/city/salesas), the Hospicio (src/city/hospicio), the Descalzas Reales (src/city/descalzas), the Teatro Español (src/city/espanol), the Thyssen (src/city/thyssen), San Ginés (src/city/gines), Santa Cruz (src/city/santacruz), the Senate with its round hall (src/city/senado), the Academia (src/city/academia), the Casón (src/city/cason), CaixaForum (src/city/caixa), the church of the Calatravas (src/city/calatravas), the headquarters of the Navy (src/city/navy), San José (src/city/jose) and the Equitativa.
-for name, blocks in (("salesas", salesas.masses()), ("justicia", salesas.court()), ("hospicio", hospicio.masses()), ("descalzas", descalzas.masses()), ("espanol", espanol.masses()), ("thyssen", thyssen.masses()), ("gines", gines.masses()), ("santacruz", santacruz.masses()), ("senado", senado.masses()), ("camara", senado.modern()), ("academia", academia.masses()), ("cason", cason.masses()), ("caixa", caixa.masses()), ("calatravas", calatravas.masses()), ("navy", navy.masses()), ("jose", jose.masses()), ("equitativa", equitativa.masses())):
+# So do the church of the Salesas, the court beside it (src/city/salesas), the Hospicio (src/city/hospicio), the Descalzas Reales (src/city/descalzas), the Teatro Español (src/city/espanol), the Thyssen (src/city/thyssen), San Ginés (src/city/gines), Santa Cruz (src/city/santacruz), the Senate with its round hall (src/city/senado), the Academia (src/city/academia), the Casón (src/city/cason), CaixaForum (src/city/caixa), the church of the Calatravas (src/city/calatravas), the headquarters of the Navy (src/city/navy), San José (src/city/jose), the Equitativa and the Palacio de la Prensa (src/city/prensa).
+for name, blocks in (("salesas", salesas.masses()), ("justicia", salesas.court()), ("hospicio", hospicio.masses()), ("descalzas", descalzas.masses()), ("espanol", espanol.masses()), ("thyssen", thyssen.masses()), ("gines", gines.masses()), ("santacruz", santacruz.masses()), ("senado", senado.masses()), ("camara", senado.modern()), ("academia", academia.masses()), ("cason", cason.masses()), ("caixa", caixa.masses()), ("calatravas", calatravas.masses()), ("navy", navy.masses()), ("jose", jose.masses()), ("equitativa", equitativa.masses()), ("prensa", prensa.masses())):
     MASSES[name] = [("opera", high, shape) for high, shape in blocks]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
         # Nave, towers and dome bring roofs of their own, and so do the market, the Congreso, the Bolsa, San Francisco and the houses of Colón and the Plaza de la Villa; only the wings lie flat.
-        bare = {"bare": True} if house in ("miguel", "congreso", "bolsa", "francisco", "colon", "torres", "isidro", "encarnacion", "cruz", "longoria", "salesas", "justicia", "hospicio", "descalzas", "espanol", "thyssen", "gines", "santacruz", "senado", "camara", "academia", "cason", "caixa", "calatravas", "navy", "jose", "equitativa", *villa.drawn()) or house == "almudena" and high != 16.6 else {}
+        bare = {"bare": True} if house in ("miguel", "congreso", "bolsa", "francisco", "colon", "torres", "isidro", "encarnacion", "cruz", "longoria", "salesas", "justicia", "hospicio", "descalzas", "espanol", "thyssen", "gines", "santacruz", "senado", "camara", "academia", "cason", "caixa", "calatravas", "navy", "jose", "equitativa", "prensa", *villa.drawn()) or house == "almudena" and high != 16.6 else {}
         out.append(dict(house=house, part=part, high=high, **bare, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))
 (RAW.parent / "landmarks.json").write_text(json.dumps(out))
 for way in (16322055, 192107181, 1353629692, 254145873, 4291319):

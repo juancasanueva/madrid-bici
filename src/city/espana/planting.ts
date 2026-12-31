@@ -13,7 +13,7 @@ export interface Plant { x: number; y: number; z: number; turn: number; size: nu
 interface Ground { tag: number; at: (x: number, z: number) => number }
 
 /** Metres from plant to plant, and from the outline to the first of them: the edge of stone lies between. */
-const APART = small ? 0.84 : 0.52, IN: Record<Bed[0], number> = { lawn: 0, shrub: 0.72, meadow: 0.75, bank: 0.3, row: 0.25, flower: 0.13, rosemary: 0.2, silver: 0.16, lily: 0.24 }
+const APART = small ? 0.84 : 0.52, IN: Record<Bed[0], number> = { lawn: 0, shrub: 0.72, meadow: 0.75, bank: 0.3, row: 0.25, flower: 0.13, rosemary: 0.2, silver: 0.16, lily: 0.24, rose: 0.24 }
 /** Side of the squares they are drawn in, and how far off the last ones are seen. */
 const PLOT = 16, SEEN = small ? 70 : 150, SOIL = 14, LAWN = 4
 
@@ -31,20 +31,23 @@ export function within(edge: readonly (readonly [number, number])[], x: number, 
 /** Bedding plants stand mixed: mostly white, with violet, yellow and red between them in loose drifts. */
 const pansy = (x: number, z: number, chance: number) => (chance < 0.5 ? 0.2 : noiseAt(x * 0.5 + 3, z * 0.5 + 9) < 0.5 ? (chance < 0.86 ? 0.58 : 0.46) : chance < 0.8 ? 0.8 : 0.46)
 
+/** Roses stand in drifts of one colour: red, pink, yellow, white. */
+const rosy = (x: number, z: number, chance: number) => { const n = noiseAt(x * 0.21 + 41, z * 0.21 + 17) + (chance - 0.5) * 0.24; return n < 0.4 ? 0.9 : n < 0.53 ? 1.5 : n < 0.62 ? 0.46 : 0.2 }
+
 /** All plants of a bed by their kind: grasses, shrubs, flowers. The same for everybody. */
 export function sown([kind, edge]: Bed, floor: Ground, apart = APART): [Plant[], Plant[], Plant[]] {
   const out: [Plant[], Plant[], Plant[]] = [[], [], []]
   if (kind === 'lawn') return out
-  const xs = edge.map((p) => p[0]), zs = edge.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), r = dice(Math.abs(Math.round(x0 * 31 + z0 * 17))), step = kind === 'meadow' ? apart * 1.35 : kind === 'flower' ? apart * 0.6 : kind === 'silver' || kind === 'lily' ? apart * 0.8 : apart
+  const xs = edge.map((p) => p[0]), zs = edge.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), r = dice(Math.abs(Math.round(x0 * 31 + z0 * 17))), step = kind === 'meadow' ? apart * 1.35 : kind === 'flower' ? apart * 0.6 : kind === 'silver' || kind === 'lily' ? apart * 0.8 : kind === 'rose' ? apart * 1.2 : apart
   for (let a = 0; x0 + a * step < Math.max(...xs); a++) for (let b = 0; z0 + b * step < Math.max(...zs); b++) {
     const x = x0 + (a + (b % 2) / 2 + r.range(-0.3, 0.3)) * step, z = z0 + (b + r.range(-0.3, 0.3)) * step, chance = r.next(), turn = r.next() * 6.283, bare = r.next(), hue = noiseAt(x * 0.13 + 7, z * 0.13 + 33)
     if (within(edge, x, z) < IN[kind]) continue
     const y = floor.at(x, z)
     if (floor.tag !== SOIL && floor.tag !== LAWN) continue
-    const what = kind === 'row' || kind === 'rosemary' ? 1 : kind === 'silver' || kind === 'lily' ? 0 : kind === 'flower' ? 2 : kind === 'meadow' ? (chance < 0.12 ? 2 : 0) : growing(noiseAt, x, z)
+    const what = kind === 'row' || kind === 'rosemary' || kind === 'rose' ? 1 : kind === 'silver' || kind === 'lily' ? 0 : kind === 'flower' ? 2 : kind === 'meadow' ? (chance < 0.12 ? 2 : 0) : growing(noiseAt, x, z)
     // Here and there one has not taken.
-    if (kind !== 'row' && kind !== 'flower' && bare < (kind === 'rosemary' || kind === 'silver' || kind === 'lily' ? 0.04 : 0.12)) continue
-    out[what].push({ x, y, z, turn, size: (kind === 'row' ? 1.5 : 1) * (0.72 + chance * 0.62), chance, hue: kind === 'flower' ? pansy(x, z, bare) : hue })
+    if (kind !== 'row' && kind !== 'flower' && bare < (kind === 'rosemary' || kind === 'silver' || kind === 'lily' || kind === 'rose' ? 0.04 : 0.12)) continue
+    out[what].push({ x, y, z, turn, size: (kind === 'row' ? 1.5 : 1) * (0.72 + chance * 0.62), chance, hue: kind === 'flower' ? pansy(x, z, bare) : kind === 'rose' ? rosy(x, z, bare) : hue })
   }
   return out
 }
@@ -97,8 +100,8 @@ function shoots(many: number, needles: number, wide: number) {
   return l.build()
 }
 
-/** A dome of single leaves about a dark core; with flowers above it, if any. */
-function bush(leaves: number, wide: number, high: number, long: number, tone: readonly number[], flowers: number, petal = 1) {
+/** A dome of single leaves about a dark core; with flowers above it, if any; rounds: how many rings of petals lie one in the other. */
+function bush(leaves: number, wide: number, high: number, long: number, tone: readonly number[], flowers: number, petal = 1, rounds = 1) {
   const l = new Leaves(), r = dice(23 + flowers), at = (a: number, b: number, k: number) => [Math.cos(a) * Math.cos(b) * wide * k, high * (0.12 + 0.88 * Math.sin(b)) * k, Math.sin(a) * Math.cos(b) * wide * k]
   const dark = tone.map((v) => v * 0.3), n = 6, core = leaves > 90 ? 0.6 : 0.76
   const low = Array.from({ length: n }, (_, i) => l.corner(at((i / n) * 6.283, -0.1, core), [Math.cos((i / n) * 6.283), 0.2, Math.sin((i / n) * 6.283)], dark, -1)), mid = Array.from({ length: n }, (_, i) => l.corner(at(((i + 0.5) / n) * 6.283, 0.75, core), [Math.cos(((i + 0.5) / n) * 6.283) * 0.6, 0.8, Math.sin(((i + 0.5) / n) * 6.283) * 0.6], dark, -1)), top = l.corner([0, high * core, 0], [0, 1, 0], dark, -1)
@@ -115,8 +118,11 @@ function bush(leaves: number, wide: number, high: number, long: number, tone: re
   for (let i = 0; i < flowers; i++) {
     const a = i * 2.39996 + 0.7, b = Math.asin(0.25 + 0.72 * ((i + 0.5) / flowers)), p = at(a, b, r.range(1.02, 1.3)), size = r.range(0.013, 0.024) * (flowers > 20 ? 1 : 1.6) * petal, lean = [Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45], c = [1, 1, 1].map(() => r.range(0.75, 1))
     // Five petals make a flat star with its middle a little lower.
-    const middle = l.corner(p, lean, c.map((v) => v * 0.6), 1), rim = Array.from({ length: 5 }, (_, k) => { const t = (k / 5) * 6.283 + a; return l.corner([p[0] + Math.cos(t) * size, p[1] + size * 0.3 - (Math.cos(t) * Math.cos(a) + Math.sin(t) * Math.sin(a)) * size * 0.4, p[2] + Math.sin(t) * size], lean, c, 1) })
-    for (let k = 0; k < 5; k++) l.idx.push(middle, rim[(k + 1) % 5], rim[k])
+    for (let o = 0; o < rounds; o++) {
+      const wide_ = size * (1 - o * 0.3), up = size * o * 0.32, turn = a + o * 0.63, dim = c.map((v) => v * (1 - o * 0.17))
+      const middle = l.corner([p[0], p[1] + up, p[2]], lean, dim.map((v) => v * 0.6), 1), rim = Array.from({ length: 5 }, (_, k) => { const t = (k / 5) * 6.283 + turn; return l.corner([p[0] + Math.cos(t) * wide_, p[1] + up + wide_ * 0.3 - (Math.cos(t) * Math.cos(a) + Math.sin(t) * Math.sin(a)) * wide_ * 0.4, p[2] + Math.sin(t) * wide_], lean, dim, 1) })
+      for (let k = 0; k < 5; k++) l.idx.push(middle, rim[(k + 1) % 5], rim[k])
+    }
   }
   return l.build()
 }
@@ -129,13 +135,13 @@ export class Planting {
 
   constructor(beds: Bed[], floor: Ground, light: Light) {
     this.group.name = 'planting'
-    const far = small ? [tuft(12), bush(26, 0.36, 0.42, 0.13, GROWTH.shrub, 0), bush(16, 0.3, 0.3, 0.13, GROWTH.bloom, 7), bush(9, 0.27, 0.2, 0.15, LEAVES, 12, 1.7), shoots(15, 0, 0.036), tuft(13, 0.013, SILVER, 0.62), tuft(11, 0.02, LILY, 0.86, 0.12)] : [tuft(24), bush(56, 0.36, 0.44, 0.15, GROWTH.shrub, 0), bush(36, 0.3, 0.3, 0.13, GROWTH.bloom, 11), bush(16, 0.27, 0.2, 0.12, LEAVES, 20, 1.45), shoots(44, 0, 0.018), tuft(30, 0.0095, SILVER, 0.62), tuft(19, 0.017, LILY, 0.86, 0.12)]
+    const far = small ? [tuft(12), bush(26, 0.36, 0.42, 0.13, GROWTH.shrub, 0), bush(16, 0.3, 0.3, 0.13, GROWTH.bloom, 7), bush(9, 0.27, 0.2, 0.15, LEAVES, 12, 1.7), shoots(15, 0, 0.036), tuft(13, 0.013, SILVER, 0.62), tuft(11, 0.02, LILY, 0.86, 0.12), bush(16, 0.3, 0.62, 0.17, GROWTH.shrub, 7, 2.2)] : [tuft(24), bush(56, 0.36, 0.44, 0.15, GROWTH.shrub, 0), bush(36, 0.3, 0.3, 0.13, GROWTH.bloom, 11), bush(16, 0.27, 0.2, 0.12, LEAVES, 20, 1.45), shoots(44, 0, 0.018), tuft(30, 0.0095, SILVER, 0.62), tuft(19, 0.017, LILY, 0.86, 0.12), bush(34, 0.3, 0.62, 0.14, GROWTH.shrub, 9, 1.95)]
     // Close by every leaf is seen.
-    const near = [tuft(46), bush(420, 0.36, 0.44, 0.058, GROWTH.shrub, 0), bush(260, 0.3, 0.3, 0.052, GROWTH.bloom, 46), bush(110, 0.27, 0.19, 0.055, LEAVES, 26, 1.75), shoots(36, 15, 0.062), tuft(64, 0.0065, SILVER, 0.62), tuft(34, 0.0135, LILY, 0.86, 0.12)]
+    const near = [tuft(46), bush(420, 0.36, 0.44, 0.058, GROWTH.shrub, 0), bush(260, 0.3, 0.3, 0.052, GROWTH.bloom, 46), bush(110, 0.27, 0.19, 0.055, LEAVES, 26, 1.75), shoots(36, 15, 0.062), tuft(64, 0.0065, SILVER, 0.62), tuft(34, 0.0135, LILY, 0.86, 0.12), bush(180, 0.3, 0.62, 0.062, GROWTH.shrub, 13, 1.7, 3)]
     // Far off a leaf is three points wide: fewer of them, each as large as three, look the same.
-    const last = [tuft(9, 0.017), bush(20, 0.37, 0.44, 0.24, GROWTH.shrub, 0), bush(13, 0.31, 0.3, 0.21, GROWTH.bloom, 5), bush(6, 0.28, 0.2, 0.2, LEAVES, 9, 1.9), shoots(12, 0, 0.044), tuft(10, 0.017, SILVER, 0.62), tuft(8, 0.027, LILY, 0.86, 0.12)], shapes = small ? [far] : [near, far, last]
+    const last = [tuft(9, 0.017), bush(20, 0.37, 0.44, 0.24, GROWTH.shrub, 0), bush(13, 0.31, 0.3, 0.21, GROWTH.bloom, 5), bush(6, 0.28, 0.2, 0.2, LEAVES, 9, 1.9), shoots(12, 0, 0.044), tuft(10, 0.017, SILVER, 0.62), tuft(8, 0.027, LILY, 0.86, 0.12), bush(13, 0.31, 0.62, 0.23, GROWTH.shrub, 6, 2.4)], shapes = small ? [far] : [near, far, last]
     const plots = new Map<string, Plant[]>(), material = growth(light)
-    for (const bed of beds) sown(bed, floor).forEach((list, own) => { const kind = bed[0] === 'flower' ? 3 : bed[0] === 'rosemary' ? 4 : bed[0] === 'silver' ? 5 : bed[0] === 'lily' ? 6 : own; for (const p of list) { const key = `${kind},${Math.floor(p.x / PLOT)},${Math.floor(p.z / PLOT)}`, had = plots.get(key); had ? had.push(p) : plots.set(key, [p]) } })
+    for (const bed of beds) sown(bed, floor).forEach((list, own) => { const kind = bed[0] === 'flower' ? 3 : bed[0] === 'rosemary' ? 4 : bed[0] === 'silver' ? 5 : bed[0] === 'lily' ? 6 : bed[0] === 'rose' ? 7 : own; for (const p of list) { const key = `${kind},${Math.floor(p.x / PLOT)},${Math.floor(p.z / PLOT)}`, had = plots.get(key); had ? had.push(p) : plots.set(key, [p]) } })
     this.count = [...plots.values()].reduce((n, l) => n + l.length, 0)
     for (const [key, list] of plots) {
       const [kind, i, j] = key.split(',').map(Number), r = dice(list.length + i * 7 + j)
@@ -193,8 +199,8 @@ function growth(light: Light) {
   })()
   const face = normalize(varying(turned(attribute('normal', 'vec3')))), tone = varying(attribute('tone', 'vec4')), up = varying(positionGeometry.y.div(0.4)).clamp(0, 1), chance = varying(more.y), hue = varying(more.z)
   const f = finding(() => {
-    // Patches of white, yellow, violet and red.
-    const petal = select(hue.lessThan(0.4), vec3(0.72, 0.7, 0.64), select(hue.lessThan(0.52), vec3(0.72, 0.42, 0.03), select(hue.lessThan(0.64), vec3(0.23, 0.12, 0.46), vec3(0.5, 0.045, 0.05))))
+    // Patches of white, yellow, violet, red and, among roses, pink.
+    const petal = select(hue.lessThan(0.4), vec3(0.72, 0.7, 0.64), select(hue.lessThan(0.52), vec3(0.72, 0.42, 0.03), select(hue.lessThan(0.64), vec3(0.23, 0.12, 0.46), select(hue.lessThan(1.2), vec3(0.5, 0.045, 0.05), vec3(0.66, 0.24, 0.3)))))
     const core = tone.w.negate().clamp(0, 1), own = mix(vec3(0.86, 0.95, 0.9), vec3(1.2, 1.06, 0.9), chance)
     return { colour: mix(tone.rgb.mul(own), petal.mul(tone.rgb), tone.w.max(0)), rough: mix(float(0.68), 1, core), crease: mix(up.mul(0.6).add(0.4), 0.12, core) }
   })
