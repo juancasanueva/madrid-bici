@@ -99,3 +99,7 @@ def ours(x, z, more=3.0):
     """On the bridge or right beside it: what the street map knows of there stands on the bridge, which has its own."""
     u, w = local(x, z)
     return bool(abs(w) < HALF + more and -72 < u < 74)
+
+
+# The bank between the house and the northern end wall is no way to walk: it ends at the wall.
+BANK = patch(-72, HALF - 0.6, -60, 23.5)

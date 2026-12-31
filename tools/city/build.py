@@ -1158,7 +1158,7 @@ def town(streets, ways, ground, carriage, solid, shared, plaza, meta, gates, arc
                 if r.length < 60 or k and Polygon(r).area < 400:
                     continue
                 ring_ = shapely.simplify(r, 0.25)
-                clean = ring_.difference(carriage.buffer(0.45)).difference(sabatini.laid().closed)
+                clean = ring_.difference(carriage.buffer(0.45)).difference(sabatini.laid().closed).difference(viaduct.BANK)
                 for piece in getattr(clean, "geoms", [clean]):
                     if piece.length > 25:
                         c = [[r2(x), r2(z)] for x, z in piece.coords]

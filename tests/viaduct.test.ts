@@ -175,6 +175,23 @@ test('who walks over the bridge stays on it and on the pavement before it and be
   }
 })
 
+test('no way of those who walk leads through the walls of the bridge, up or down', () => {
+  let close = 0
+  for (const line of town.walks) for (let i = 0; i + 1 < line.length; i++) {
+    const [a, b] = [line[i], line[i + 1]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5))
+    let last = NaN
+    for (let k = 0; k <= n; k++) {
+      const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n, [u, w] = own(x, z)
+      if (Math.abs(w) > 30 || u < -100 || u > 100) { last = NaN; continue }
+      close++
+      const y = floor.at(x, z)
+      if (!Number.isNaN(last)) expect(Math.abs(y - last), `${u.toFixed(1)},${w.toFixed(1)}`).toBeLessThan(0.9)
+      last = y
+    }
+  }
+  expect(close).toBeGreaterThan(100)
+})
+
 test('a car in the valley neither waits for who rides above it, nor one above for who rides below', () => {
   const below = { up: false }, up = { up: true }, car = (u: number, w: number, lane: { up: boolean }) => { const [x, z] = at(u, w); return { x, z, lane } }
   for (const w of [-60, -30, -13, -10.5, 0, 10.5, 14, 40]) { expect(passes(1, car(0, w, below)), `${w}`).toBe(true); expect(passes(-1, car(0, w, below)), `${w}`).toBe(false) }
@@ -216,6 +233,10 @@ test('the street one is on is known by its height, for its name and for setting 
   }
   // From the slope beside the bridge, too, nobody is put up there.
   const [x, z] = at(-30, 18); expect(streets.list[streets.near(x, z, (s) => s.w > 3 && reached(x, z, floor.at(x, z))(s))!.street].u).toBeUndefined()
+  // Where the bridge ends the street goes on, and one stays where one is.
+  for (const [u, w] of [[78, 3.3], [79, -3.2], [-72, 3.3], [-69, -3.2], [69, 3.2], [-50, 3.2], [100, 3.2]]) { const [a, b] = at(u, w), s = streets.near(a, b, (s) => s.w > 3 && reached(a, b, HIGH)(s))!; expect(Math.hypot(s.x - a, s.z - b), `${u},${w}`).toBeLessThan(1.5); expect(streets.label(a, b, 0, reached(a, b, HIGH))[0]).toBe('Calle de Bailén') }
+  // High on the slope behind its end wall one is not on the bridge either.
+  { const [a, b] = at(-66, 12), y = floor.at(a, b); expect(y).toBeGreaterThan(-6); expect(tierAt(a, b, y)).toBe(0); expect(streets.label(a, b, 0, reached(a, b, y))[0]).toBe('Cuesta de Ramón'); expect(streets.list[streets.near(a, b, (s) => s.w > 3 && reached(a, b, y)(s))!.street].u).toBeUndefined(); expect(world().wall(a, b, y)).toBeGreaterThan(0); expect(world().wall(...at(-66, 9.8), y)).toBeLessThan(0) }
   // Before the bridge both the street and the bridge are there to go on.
   const [a, b] = at(-80, 3); expect(streets.label(a, b, 0, reached(a, b, HIGH))[0]).toBe('Calle de Bailén')
   expect(streets.label(...at(1, 2), 0)).toHaveLength(2)

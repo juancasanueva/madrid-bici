@@ -19,8 +19,8 @@ const near = (u: number, w: number) => Math.abs(w) < 16 && u > RAIL[0] - 2 && u 
 const ashore = (u: number, w: number) => Math.abs(w) < HALF && ((u > OPEN[0] - 70 && u <= OPEN[0]) || (u >= OPEN[1] && u < OPEN[1] + 70))
 /** Where whoever goes along this street is: over the other or under it. up: the street is the one over the bridge. */
 export const tier = (x: number, z: number, up = false): Tier => { const [u, w] = own(x, z); return !near(u, w) ? 0 : up ? 1 : ashore(u, w) ? 0 : -1 }
-/** The same for who is that high; about the ends of the bridge, too, whose walls stop only those below. */
-export const tierAt = (x: number, z: number, y: number): Tier => (near(...own(x, z)) ? (y > HIGH - DEEP ? 1 : -1) : 0)
+/** The same for who is that high; about the ends of the bridge, too, whose walls stop only those below. High up beside it one is still on the ground. */
+export const tierAt = (x: number, z: number, y: number): Tier => { const [u, w] = own(x, z); return !near(u, w) ? 0 : y <= HIGH - DEEP ? -1 : Math.abs(w) < HALF || crossed(x, z) ? 1 : 0 }
 /** Whoever is that high there stands on the bridge. */
 export const aboard = (x: number, z: number, y: number) => y > HIGH - DEEP && crossed(x, z)
 /** True if one is over the other, so that they never meet. */
@@ -28,9 +28,12 @@ export const apart = (a: Tier = 0, b: Tier = 0) => a * b < 0
 /** True if a car goes over or under somebody, also while it still comes to the bridge. up: its lane leads over it. */
 export const passes = (at: Tier = 0, car: { x: number; z: number; lane: { up: boolean } }) => at !== 0 && (car.lane.up || ashore(...own(car.x, car.z))) !== at > 0
 /** Gives all that stands on the low ground there its place below, unless it knows its own. ground: how high that is. */
-export const rooted = (poles: Pole[], ground: (x: number, z: number) => number): Pole[] => poles.map((p) => (p.at === undefined && tierAt(p.x, p.z, HIGH) && tierAt(p.x, p.z, ground(p.x, p.z)) < 0 ? { ...p, at: -1 } : p))
-/** Which streets somebody of that height can be on: on the bridge no other, below it or beside it all but that. */
-export const reached = (x: number, z: number, y: number) => { const at = tierAt(x, z, y), low = y < HIGH - DEEP; return (street: { u?: 1 }) => (at > 0 ? !!street.u : !(low && street.u)) }
+export const rooted = (poles: Pole[], ground: (x: number, z: number) => number): Pole[] => poles.map((p) => (p.at === undefined && tierAt(p.x, p.z, ground(p.x, p.z)) < 0 ? { ...p, at: -1 } : p))
+/** Which streets somebody of that height can be on: up there the one that leads over the bridge, with what of it lies before and behind; below it or beside it all but the bridge. */
+export const reached = (x: number, z: number, y: number) => {
+  const on = tierAt(x, z, y) > 0, off = near(...own(x, z)) || y < HIGH - DEEP
+  return (street: { u?: 1; c: [number, number][] }) => (on ? !!street.u || street.c.some((p) => { const [u, w] = own(...p); return Math.abs(w) < ROAD && ashore(u, w) }) : !(off && street.u))
+}
 
 /** The street on the bridge as the field knows all others: how high it lies, metres into the carriageway, metres to the parapet. */
 export const deck = {
@@ -77,8 +80,8 @@ export const ridden = (ground: { floor(x: number, z: number): number; wall(x: nu
   road: (x, z, y) => (aboard(x, z, y) ? deck.road(x, z) : ground.road(x, z)),
   wall(x, z, y) {
     if (aboard(x, z, y)) return deck.wall(x, z)
-    const here = tierAt(x, z, y), house = ground.wall(x, z)
-    return here ? Math.min(house, here < 0 ? beneath(x, z) : parapet(x, z)) : house
+    const house = ground.wall(x, z)
+    return near(...own(x, z)) ? Math.min(house, y > HIGH - DEEP ? parapet(x, z) : beneath(x, z)) : house
   },
   posts(x, z, y) { const here = tierAt(x, z, y); return posts(x, z).filter((p) => !apart(p.at, here)) },
 })
