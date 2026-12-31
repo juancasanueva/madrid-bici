@@ -106,3 +106,6 @@ describe('the garden on the wall', () => {
     for (const [u, w] of [[3, 3], [12, 4], [18, 6]]) { const [x, z] = before(u, w); expect(square.posts.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + 0.6)).toBe(true) }
   })
 })
+describe('CaixaForum as a sight', () => {
+  it('is found by riding up to it', () => { const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }, s = sights.find((q) => q.name === 'CaixaForum')!; for (const [x, z] of [[779, 790], [790, 797]] as Spot[]) { expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(s.near); expect(field.wall(x, z)).toBeGreaterThan(1) } })
+})

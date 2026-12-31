@@ -90,3 +90,6 @@ describe('the church as a whole', () => {
   it('is sound: every corner a number, every facet a face', () => { expect(whole.pos.every(Number.isFinite)).toBe(true); expect(Math.max(...[...whole.idx].slice(0, 5000))).toBeLessThan(whole.corners); expect(whole.idx.length % 3).toBe(0) })
   it('stands in the game once, with lamps that do not stand in anybody\'s way', () => { expect(calatravas).toEqual([church]); for (const l of church.lamps) expect(l.high).toBeGreaterThan(3); expect(HALF).toBeLessThan(6.2) })
 })
+describe('Iglesia de las Calatravas as a sight', () => {
+  it('is found by riding up to it', () => { const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }, s = sights.find((q) => q.name === 'Iglesia de las Calatravas')!; for (const [x, z] of [at(0, 3), at(15, 4)] as Spot[]) { expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(s.near); expect(field.wall(x, z)).toBeGreaterThan(1) } })
+})
