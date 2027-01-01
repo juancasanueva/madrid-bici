@@ -91,6 +91,9 @@ describe('the lantern of the Palacio de la Equitativa', () => {
 describe('the Palacio de la Equitativa as a whole', () => {
   it('leaves no hole over its rooms', () => { for (let u = -20; u < 21; u += 2.7) for (let w = -52; w < 1; w += 2.3) if (within(HOUSES.house.ring as Spot[], u, w) > 0.6) expect(over(whole, all, u, w), `${u}, ${w}`).toBeGreaterThan(CORNICE[1]) })
   it('has its later storeys drawn back behind the parapet', () => { for (const [u, w] of HOUSES.step.ring.slice(0, 6) as Spot[]) expect(within(HOUSES.house.ring as Spot[], u, w)).toBeGreaterThan(-0.03); expect(highest(all.filter((p) => p[2] < -12))).toBeLessThan(HOUSES.top.eaves + 0.4) })
+  it('shows courses of stone, not bare plaster, where it steps out before its neighbours', () => {
+    const ring = HOUSES.house.ring as Spot[]; for (const [a, b] of [[ring[10], ring[11]], [ring[18], ring[0]]] as [Spot, Spot][]) { const m = facing([a, b]), look = sight(whole, measured(whole, m, BASE)), long = Math.hypot(a[0] - b[0], a[1] - b[1]); for (const u of [1, 3, long - 1]) { const outs = Array.from({ length: 120 }, (_, i) => look(u, 1 + i * 0.17, 0.6)); expect(Math.min(...outs), `${u}`).toBeGreaterThan(-0.05); expect(outs.filter((w) => w > 0.06).length, `${u}`).toBeGreaterThan(85); expect(outs.filter((w) => w < 0.05).length, `${u}`).toBeGreaterThan(5) } }
+  })
   it('is sound: every corner a number, every facet a face', () => { expect(whole.pos.every(Number.isFinite)).toBe(true); expect(whole.idx.length % 3).toBe(0) })
   it('stands in the game once, its lamps high enough for anybody', () => { expect(equitativa).toEqual([palace]); for (const l of palace.lamps) expect(l.high).toBeGreaterThan(3); expect(palace.halos!.length).toBeGreaterThan(15) })
 })
