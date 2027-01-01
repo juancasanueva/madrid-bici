@@ -1,0 +1,31 @@
+# The church of San Manuel y San Benito and the Palacio del Marqués de Salamanca
+Objective: build the church of San Manuel y San Benito across from the Retiro and the Palacio del Marqués de Salamanca on the Paseo de Recoletos, in code at their real places, as the other great houses. Branch `feat/san-manuel-salamanca` from `main` `f9af490`, on top of the mended ahuehuete (`ae49260`).
+Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-unit commits. Tests: `npx vitest run` (three shards), `npx tsc --noEmit`. Forecast: about 1300 authored lines.
+
+## Specs
+- S1 **The church of San Manuel y San Benito**, across the Calle de Alcalá from the Retiro: "the pale stone church with its big red dome and small corner turrets".
+- S2 "the slim bell tower, which you'd see from far along Alcalá".
+- S3 "its little garden and railing".
+- S4 **The Palacio del Marqués de Salamanca**, on the Paseo de Recoletos: "the cream palace with its porch of three arches, balcony and balustrade".
+- S5 "the two side wings".
+- S6 "the front garden with its big trees, and the railing along Recoletos".
+- S7 Named as wrong: "there's only a one-storey house with a flat roof"; "today it's red flats around a bare lawn".
+- S8 Limits told: "you'd see both only from outside, and the palace would be partly hidden behind its trees, as it is in real life."
+- S9 The fix of the ahuehuete "would go live with the next round".
+- S10 As in the last rounds: nothing is copied from photographs or works of art, reliefs are shaped by formulas; 60 pictures a second at 1920x1080 on this computer; the page on phones about as heavy as now.
+- Assumptions: both become sights; no shops in either; the convent west of the church and the houses behind the palace stay as they are; the sides nobody named are built from the same photographs, plainly.
+
+## Tasks
+- [x] T1 Ground: masses of both, garden and forecourt, no flats and no shops (S3, S6, S7) · inline
+- [ ] T2 The church: walls, arms with their gables, windows, portal, turrets (S1) · inline
+- [ ] T3 Its dome and lantern, its bell tower (S1, S2) · inline
+- [ ] T4 Its garden and railing (S3) · inline
+- [ ] T5 The palace: front with porch, balcony and balustrade, its other sides and roofs (S4) · inline
+- [ ] T6 Its wings, the garden with its trees, the railing (S5, S6) · inline
+- [ ] T7 Light, pace, memory, README, sights, checks (S8, S9, S10) · inline
+
+## Log
+- L1 2027-01-01, the user: "yes" to "Shall I start on San Manuel y San Benito and the Salamanca palace?", asked after a picture of how both look now and the lists quoted above.
+- L2 2027-01-01: no writer is delegated: both places share the ground of the city build and its one long run.
+- L3 2027-01-01: both buildings measured from photographs with solved cameras (church: 6 pictures, eye heights right to 0.05 m; palace: 3 pictures, most points within 10 px). Church over 23.8: cornices 9.35 and 14.5, belfry to 35.4, spire 41.5, cross 45; dome drum of 16 sides from 21.7, cap 30, lantern cross 41.9; eight turrets to 26.1. Palace over 8: string 7.5-8.2, cornice 15-15.7, balustrade 16.65; wings to the same height.
+- L4 2027-01-01, T1: RED 6 of 12 ground tests, GREEN 12 of 12 after the city build; three test points corrected (heights in the wall table count from the foot of the house; two points lay outside the railing; the neighbour's party wall reaches into the north wing). Full suite 1,893 green, `tsc` clean. The shade masses of dome and tower show until their walls stand around them (T2, T3).
