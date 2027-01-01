@@ -1,6 +1,7 @@
 /** What is built in code, seen as a solid: its corners in the axes of a house, how high it stands over a place. */
 import type { Shape } from '../src/city/shape'
 import { axes, type Axes } from '../src/city/villa/places'
+import type { Round, Straight } from '../src/city/wound'
 
 export type Point = readonly [number, number, number]
 /** The corners of a thing in the axes of a house: across, over its base, out to the square. */
@@ -30,4 +31,15 @@ export function sight(s: { idx: number[] }, all: Point[]) {
     }
     return best
   }
+}
+
+/** A house seen from one of its fronts: its corners laid out flat along that wall, straight or bent, over its foot; and a look straight at it. Of what stands on the far side of a round tower nothing is seen. */
+export function facing(s: Shape, front: Round | Straight, base: number) {
+  const far = 'r' in front ? Math.abs(front.r) * 1.2 : Infinity, all = Array.from({ length: s.corners }, (_, i): Point => {
+    const [x, y, z] = [s.pos[i * 3], s.pos[i * 3 + 1] - base, s.pos[i * 3 + 2]]
+    if (!('r' in front)) { const [a, b, c, n] = [x - front.from[0], z - front.from[1], Math.cos(front.turn), Math.sin(front.turn)]; return [a * c + b * n, y, -a * n + b * c] }
+    const e = Math.sign(front.r), a = (x - front.x) * e, b = (z - front.z) * e, t = front.turn - Math.atan2(-a, b); return [Math.atan2(Math.sin(t), Math.cos(t)) * front.r, y, e * Math.hypot(a, b) - front.r]
+  }), idx: number[] = []
+  for (let i = 0; i < s.idx.length; i += 3) { const k = s.idx.slice(i, i + 3), us = k.map((j) => all[j][0]); if (Math.max(...us) - Math.min(...us) < far && k.every((j) => Math.abs(all[j][2]) < 12)) idx.push(...k) }
+  return { all, idx, see: sight({ idx }, all) }
 }
