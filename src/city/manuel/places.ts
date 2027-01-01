@@ -23,7 +23,7 @@ export const HOUSES = {
 export const DOME: Spot = [0, -25], RINGS: Spot[] = [[9.1, 21.7], [8.25, 24], [7.4, 27.5], [5.9, 30], [2.1, 32]]
 export const CHAPEL: Spot = [0.5, -37.2], ROUND = 5.9, EAVES = 14.5
 /** The bell stage over the shaft of the tower, its spire: half as wide, how high. */
-export const BELLS: Spot[] = [[2.1, 35.6], [1.2, 39.5]]
+export const BELLS: Spot[] = [[2.1, 35.6], [0.9, 38.4]]
 /** The garden behind its railing, what of it is paved: the places before the two porches. */
 export const GARDEN: Spot[] = [[2.68, 0.11], [10.14, -4.98], [22.28, -13.25], [23.48, -17.73], [0.91, -49.18], [-16.03, -41.52], [-29.32, -18.99], [-27.95, -18], [-10.05, -5.05], [-2.57, 0.35]]
 export const PAVED: Spot[][] = [[[-2.57, 0.35], [-9.75, -4.85], [-6.16, -7.14], [-6.45, -6.3], [-2.7, -3.75]], [[2.68, 0.11], [9.8, -4.75], [6.21, -6.54], [6.45, -6.3], [2.7, -3.75]]]

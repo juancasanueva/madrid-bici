@@ -17,9 +17,9 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 
 ## Tasks
 - [x] T1 Ground: masses of both, garden and forecourt, no flats and no shops (S3, S6, S7) · inline
-- [ ] T2 The church: walls, arms with their gables, windows, portal, turrets (S1) · inline
-- [ ] T3 Its dome and lantern, its bell tower (S1, S2) · inline
-- [ ] T4 Its garden and railing (S3) · inline
+- [x] T2 The church: walls, arms with their gables, windows, portal, turrets (S1) · inline
+- [x] T3 Its dome and lantern, its bell tower (S1, S2) · inline
+- [x] T4 Its garden and railing (S3) · inline
 - [ ] T5 The palace: front with porch, balcony and balustrade, its other sides and roofs (S4) · inline
 - [ ] T6 Its wings, the garden with its trees, the railing (S5, S6) · inline
 - [ ] T7 Light, pace, memory, README, sights, checks (S8, S9, S10) · inline
@@ -29,3 +29,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - L2 2027-01-01: no writer is delegated: both places share the ground of the city build and its one long run.
 - L3 2027-01-01: both buildings measured from photographs with solved cameras (church: 6 pictures, eye heights right to 0.05 m; palace: 3 pictures, most points within 10 px). Church over 23.8: cornices 9.35 and 14.5, belfry to 35.4, spire 41.5, cross 45; dome drum of 16 sides from 21.7, cap 30, lantern cross 41.9; eight turrets to 26.1. Palace over 8: string 7.5-8.2, cornice 15-15.7, balustrade 16.65; wings to the same height.
 - L4 2027-01-01, T1: RED 6 of 12 ground tests, GREEN 12 of 12 after the city build; three test points corrected (heights in the wall table count from the foot of the house; two points lay outside the railing; the neighbour's party wall reaches into the north wing). Full suite 1,893 green, `tsc` clean. The shade masses of dome and tower show until their walls stand around them (T2, T3).
+- L5 2027-01-01, T2-T4: RED first (no module), GREEN 29 of 29 in tests/manuel.test.ts after the second city build. Corrected on the way from pictures: the red shell stood before the window heads of the drum; the drum's cornice crossed them; the flat roofs ran out through the window recesses; ledges crossed the doors; the shade mass of the belfry stuck out of the spire; the tall cypresses are slim ones. Full suite 1,911 green, `tsc` clean; the church counts under 260,000 corners. Risk: none (a new module; what it shares is only read).
