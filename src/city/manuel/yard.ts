@@ -27,8 +27,8 @@ function post(s: Shape, [u, w]: Spot, foot: number, v: number, turn: number) {
   s.lathe([[0.19, top], [0, top + 0.02]], small ? 5 : 8, LIGHT).lathe([[0.05, top], [0.02, top + 0.1], [0.08, top + 0.26], [0.02, top + 0.4]], 5, IRON); if (small) s.box(-0.015, top, -0.015, 0.015, top + 0.95, 0.015, IRON, 'b').box(-0.15, top + 0.66, -0.012, 0.15, top + 0.69, 0.012, IRON); else cross(s, top + 0.3, top + 0.98, 0.55, false)
 }
 /** Spears between two places: rails, every bar with its point, rings half way up, a tall flower in the middle. */
-function spears(s: Shape, a: Spot, b: Spot, v: number, high: number, rise: (t: number) => number = () => 0) {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(2, Math.round(l / GAP)); on(s, a[0], a[1], -Math.atan2(b[1] - a[1], b[0] - a[0]))
+export function spears(s: Shape, a: Spot, b: Spot, v: number, high: number, rise: (t: number) => number = () => 0, stand = on) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(2, Math.round(l / GAP)); stand(s, a[0], a[1], -Math.atan2(b[1] - a[1], b[0] - a[0]))
   for (const y of [0.1, high * 0.5, high * 0.56, high - 0.3]) s.box(0, v + y, -0.014, l, v + y + 0.03, 0.014, IRON, small ? 'lrb' : 'lr')
   for (let k = 1; k < n; k++) {
     const u = (l * k) / n, top = v + high + rise(k / n), tall = k === Math.round(n / 2) && l > 3; s.box(u - 0.011, v + 0.04, -0.011, u + 0.011, top, 0.011, IRON, 'tb'); if (small) continue
