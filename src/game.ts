@@ -50,6 +50,7 @@ import { canovas } from './city/canovas'
 import { jeronimos } from './city/jeronimos'
 import { lealtad } from './city/lealtad'
 import { prado } from './city/prado'
+import { retiro } from './city/retiro'
 import { prensa } from './city/prensa'
 import { espana } from './city/espana'
 import { hemmed } from './city/espana/beds'
@@ -175,7 +176,7 @@ export async function start(title: Title, diary: Diary | null = null) {
 
   const floor = new Floor(city.ground, city.land)
   // What is built in code: the ways down to the Metro, and all that stands in the Puerta del Sol, the Plaza Mayor and the Plaza de Oriente.
-  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles((x, z) => city.land.at(x, z)), ...alcala((x, z) => city.land.at(x, z)), ...prado((x, z) => city.land.at(x, z)), ...lealtad((x, z) => city.land.at(x, z)), ...canovas((x, z) => city.land.at(x, z)), ...jeronimos, ...armeria, ...debod, ...sabatini, ...almudena, ...miguel, ...cortes, ...bolsa, ...colon, ...isidro, ...encarnacion, ...cruz, ...longoria, ...salesas, ...hospicio, ...descalzas, ...espanol, ...gines, ...santacruz, ...senado, ...academia, ...cason, ...caixa, ...calatravas, ...navy, ...jose, ...equitativa, ...viaduct, ...prensa, ...botanico(city.town, (x, z) => floor.at(x, z)), ...thyssen, ...villa, ...francisco]
+  const things = [...mouthsOf(city.town, (x, z) => city.field.wall(x, z), (x, z) => city.field.road(x, z)).map(asThing), ...sol, lights(city.walls), ...mayor(city.town, city.walls), ...oriente, ...espana(city.town, (x, z) => city.land.at(x, z)), ...cibeles((x, z) => city.land.at(x, z)), ...alcala((x, z) => city.land.at(x, z)), ...prado((x, z) => city.land.at(x, z)), ...lealtad((x, z) => city.land.at(x, z)), ...canovas((x, z) => city.land.at(x, z)), ...jeronimos, ...armeria, ...debod, ...sabatini, ...almudena, ...miguel, ...cortes, ...bolsa, ...colon, ...isidro, ...encarnacion, ...cruz, ...longoria, ...salesas, ...hospicio, ...descalzas, ...espanol, ...gines, ...santacruz, ...senado, ...academia, ...cason, ...caixa, ...calatravas, ...navy, ...jose, ...equitativa, ...viaduct, ...prensa, ...botanico(city.town, (x, z) => floor.at(x, z)), ...thyssen, ...villa, ...francisco, ...retiro(city.town, (x, z) => floor.at(x, z))]
   /** What is built goes to the graphics card now. A phone waits until it has arrived before more is built: it has no room for everything at once. */
   const settled = async (...parts: THREE.Object3D[]) => { parts.forEach(unburden); if (small) await arrived(renderer) }
   scene.add(buildGround({ ...city, ground: pierced(city.ground, things.flatMap((t) => t.holes)) }, light), buildRoofs(city, light, air))
@@ -219,7 +220,7 @@ export async function start(title: Title, diary: Diary | null = null) {
     people.posts(x, z, out)
     return out
   })
-  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light, hemmed(city.town.beds)), planting = new Planting([...city.town.beds, ...LILIES], floor, light), bedded = new Planting(city.town.garden.beds, floor, light, AMONG), sprigs = new Sprigs(landmarks.clipped, light, 260, 7000), spray = new Spray(light, ways.floor, ways.road), jets = new Jets(light, landmarks.fountains)
+  const leaves = new Leaves(trees.crowns, light), grass = new Grass(floor, light, hemmed(city.town.beds)), planting = new Planting([...city.town.beds, ...LILIES], floor, light), bedded = new Planting([...city.town.garden.beds, ...city.town.park.beds], floor, light, AMONG), sprigs = new Sprigs(landmarks.clipped, light, 260, 7000), spray = new Spray(light, ways.floor, ways.road), jets = new Jets(light, landmarks.fountains)
   const flags = buildFlags(things.flatMap((t) => t.flags?.((x, z) => floor.at(x, z)) ?? []), light)
   const halos = buildHalos([...props.lamps, ...landmarks.lanterns], light), glows = new Glows(light), beams = new Beams(light)
   // The herds are drawn in this order: what stands near and hides much comes first, then nothing is painted behind it.

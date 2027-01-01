@@ -13,7 +13,8 @@ export const PAIRS: [number, number][] = [[-62.5, -55], [-39.5, -33], [-12.4, -7
 /** The two rows: how far from the middle way, which way they look, who stands there. No two alike side by side. */
 export const ROWS = [{ w: -63.6, turn: 0, who: 'beadcfaebd' }, { w: 62.1, turn: Math.PI, who: 'dacebadcfe' }]
 /** Half the block they stand on, half its foot, and how high it is. */
-const HALF = 0.68, FOOT = 0.82, HIGH = 1.74
+const HALF = 0.68
+export const FOOT = 0.82, HIGH = 1.74
 
 interface King { x: number; z: number; turn: number; who: string }
 const garden: King[] = ROWS.flatMap(({ w, turn, who }) => PAIRS.flat().map((u, i) => { const [x, z] = turned(ORIGIN, u, w); return { x, z, turn: ORIGIN.turn + turn, who: who[i] } }))
@@ -22,7 +23,7 @@ const sabatini: King[] = ([[13.7, -25.7, 'c'], [13.7, -9.9, 'a'], [13.7, 9.8, 'e
 export const KINGS = [...garden, ...sabatini]
 
 /** The block of granite, all in one piece, a wreath of bronze on its front. */
-function block(s: Shape) {
+export function block(s: Shape) {
   const steps: [number, number][] = [[FOOT, -0.3], [FOOT, 0.14], [FOOT - 0.03, 0.18], [HALF + 0.03, 0.2], [HALF, 0.26], [HALF, HIGH - 0.17], [HALF + 0.02, HIGH - 0.15], [HALF + 0.06, HIGH - 0.09], [HALF + 0.06, HIGH - 0.01], [HALF + 0.05, HIGH], [0, HIGH]]
   for (let i = 0; i + 1 < steps.length; i++) for (const [a, b, c, d] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) {
     const [[r, y], [q, z]] = [steps[i], steps[i + 1]]

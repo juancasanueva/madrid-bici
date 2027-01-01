@@ -9,7 +9,7 @@ import { divided, type Spot, type Thing } from '../thing'
 import { at, AXIS, CROSSINGS, leaning, ORIGIN } from './places'
 import { AFAR, END, GREEN, SMOOTH, within, WORN, type Garden } from './plan'
 
-const GLASS = paint([1, 0.78, 0.5], 'lamp', { glow: 1.9 }), HIGH = 3.12
+export const GLASS = paint([1, 0.78, 0.5], 'lamp', { glow: 1.9 }), HIGH = 3.12
 /** Lengthwise walks: where their middles are, half as wide as they are. */
 const LONG = [-79.2, -36.4, 4, 46.9, 84] as const, HALF = 1.8
 /** Along the widest walk lamps stand on both sides, benches between them; none before the mouth of a smaller walk. */
@@ -30,18 +30,18 @@ export function benches(rim: Spot[]): { at: Spot; turn: number }[] {
   return [...axis, ...long].filter((b) => near(rim)(b.at))
 }
 
-function lantern(s: Shape) {
-  s.lathe([[0.19, -0.3], [0.19, 0.05], [0.165, 0.09], [0.13, 0.12], [0.115, 0.46], [0.14, 0.5], [0.14, 0.55], [0.09, 0.62], [0.075, 0.85], [0.062, 1.1], [0.052, HIGH - 0.42], [0.072, HIGH - 0.39], [0.072, HIGH - 0.33], [0.045, HIGH - 0.3], [0.04, HIGH - 0.12], [0.075, HIGH - 0.06], [0.1, HIGH]], 10, GREEN)
+export function lantern(s: Shape, what = GREEN) {
+  s.lathe([[0.19, -0.3], [0.19, 0.05], [0.165, 0.09], [0.13, 0.12], [0.115, 0.46], [0.14, 0.5], [0.14, 0.55], [0.09, 0.62], [0.075, 0.85], [0.062, 1.1], [0.052, HIGH - 0.42], [0.072, HIGH - 0.39], [0.072, HIGH - 0.33], [0.045, HIGH - 0.3], [0.04, HIGH - 0.12], [0.075, HIGH - 0.06], [0.1, HIGH]], 10, what)
   // Four panes that lean outwards, a roof with a knob.
   const pane = (r0: number, v0: number, r1: number, v1: number, what: typeof GLASS) => { for (let i = 0; i < 4; i++) { const c = [1, 0, -1, 0][i], n = [0, 1, 0, -1][i], p = (r: number, e: number, v: number): [number, number, number] => [c * r - n * e * r, v, n * r + c * e * r]; s.flat([p(r0, 1, v0), p(r0, -1, v0), p(r1, -1, v1), p(r1, 1, v1)], what) } }
-  pane(0.1, HIGH, 0.175, HIGH + 0.4, GLASS); pane(0.2, HIGH + 0.4, 0.2, HIGH + 0.43, GREEN); pane(0.2, HIGH + 0.43, 0.075, HIGH + 0.56, GREEN); pane(0.075, HIGH + 0.56, 0.075, HIGH + 0.6, GREEN)
-  s.box(-0.075, HIGH + 0.6, -0.075, 0.075, HIGH + 0.61, 0.075, GREEN, 'b').lathe([[0.05, HIGH + 0.61], [0.03, HIGH + 0.66], [0.045, HIGH + 0.7], [0, HIGH + 0.76]], 6, GREEN)
-  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) s.bar([a * 0.1, HIGH, b * 0.1], [a * 0.18, HIGH + 0.42, b * 0.18], 0.018, 0.018, GREEN)
+  pane(0.1, HIGH, 0.175, HIGH + 0.4, GLASS); pane(0.2, HIGH + 0.4, 0.2, HIGH + 0.43, what); pane(0.2, HIGH + 0.43, 0.075, HIGH + 0.56, what); pane(0.075, HIGH + 0.56, 0.075, HIGH + 0.6, what)
+  s.box(-0.075, HIGH + 0.6, -0.075, 0.075, HIGH + 0.61, 0.075, what, 'b').lathe([[0.05, HIGH + 0.61], [0.03, HIGH + 0.66], [0.045, HIGH + 0.7], [0, HIGH + 0.76]], 6, what)
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) s.bar([a * 0.1, HIGH, b * 0.1], [a * 0.18, HIGH + 0.42, b * 0.18], 0.018, 0.018, what)
 }
 /** A slab with worn edges on two feet that swing out at the top. */
-function bench(s: Shape) {
-  for (const e of [-1, 1]) { const line = oblong(e * 0.62 - 0.13, e * 0.62 + 0.13, -0.17, 0.17); run(s, line, [[0.05, -0.3], [0.05, 0.07], [0, 0.1], [-0.01, 0.2], [0.03, 0.3], [0.05, 0.35]], WORN) }
-  const line = oblong(-0.92, 0.92, -0.24, 0.24); run(s, line, [[-0.04, 0.345], [0, 0.355], [0.012, 0.39], [0, 0.43], [-0.04, 0.45]], SMOOTH); lid(s, grown(line, -0.04), 0.45, SMOOTH); lid(s, grown(line, -0.04), 0.345, WORN, true)
+export function bench(s: Shape, what = SMOOTH, foot = WORN) {
+  for (const e of [-1, 1]) { const line = oblong(e * 0.62 - 0.13, e * 0.62 + 0.13, -0.17, 0.17); run(s, line, [[0.05, -0.3], [0.05, 0.07], [0, 0.1], [-0.01, 0.2], [0.03, 0.3], [0.05, 0.35]], foot) }
+  const line = oblong(-0.92, 0.92, -0.24, 0.24); run(s, line, [[-0.04, 0.345], [0, 0.355], [0.012, 0.39], [0, 0.43], [-0.04, 0.45]], what); lid(s, grown(line, -0.04), 0.45, what); lid(s, grown(line, -0.04), 0.345, foot, true)
 }
 
 const TONE: [number, number, number] = [0.62, 0.42, 0.19]
