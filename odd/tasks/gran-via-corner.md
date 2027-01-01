@@ -19,7 +19,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T2 Edificio Metrópolis: the round corner with its columns, arches and groups, the dome (S2, S6) · inline
 - [x] T3 Edificio Metrópolis: the long fronts with their bays, roof and shops (S2, S7) · inline
 - [x] T4 La Gran Peña (S3) · inline
-- [ ] T5 The priest's house (S4, S7) · inline
+- [x] T5 The priest's house (S4, S7) · inline
 - [ ] T6 Sights, light, title painting, pace, memory, README, checks (S1, S5, S8) · inline
 
 ## Log
@@ -43,3 +43,8 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - Heights and axes come from a photograph unrolled onto the front on the Gran Vía and onto the round corner. What lies forward of the wall in it is displaced, which tells how far: the glazed storey 0.9 m, the pavilions 0.72 m.
 - RED: a slit as high as the house stood open beside the pavilion where the round corner begins (seen from the Gran Vía only), and the roof between the towers was open. Both closed; the test for the slit fails again if the corner ends where the land register ends it.
 - 116,839 faces. GREEN: `npx vitest run tests/pena.test.ts` 12 of 12; `tsc` clean.
+
+### L7 2027-01-01 T5, the priest's house
+- Heights and axes come from two photographs unrolled onto its two fronts, the plan of the turret from how wide its flat front and its round side look in a third one: 2.9 m wide before, a round wall 2.05 m from its axis behind.
+- RED: the leak check and the tests found the roof lying over the open floor of the bay, gaps between the leaves of door and shutters, open ends of ledges beside the bay; all closed.
+- GREEN: `npx vitest run tests/parroco.test.ts` 14 of 14; `tsc` clean.
