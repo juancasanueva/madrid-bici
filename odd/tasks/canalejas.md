@@ -19,7 +19,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T3 Casa de Allende: the round tower and its spire (S2, S6) · inline
 - [x] T4 Edificio Meneses: columns, corner window, shops, the round temple (S3, S5, S6) · inline
 - [x] T5 Banco Hispano Americano: the hollow front, balconies, door, lanterns, crest (S4) · inline
-- [ ] T6 Sights, light, pace, memory, README, checks (S1, S8) · inline
+- [x] T6 Sights, light, pace, memory, README, checks (S1, S8) · inline · a0ee8cd, cd1ddf2, 2f59e0c and the commit of this line
 
 ## Log
 - L1 2027-01-01, the user: "yes, start on these three", to "Shall I start on these three?", asked after pictures of the game beside photographs and the list quoted above.
@@ -29,3 +29,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - L5 2027-01-01: the Casa de Allende stands (T2, T3): 13 tests, written first, 8 of them red on the first run: two slits beside shop doors were real, the railings of the three shell balconies lay at the beginning of the wall. Pictures from the street rendered with what one sees from behind in red found every open underside (beams, pedestals, half round columns, the roof deck through a low arch). About 118,000 faces.
 - L6 2027-01-01: the Edificio Meneses stands (T4): 13 tests, 11 green on the first run; a name that another house had already, and slits under the bowed ledge, beside the panels and where the round corner leaves the fronts were mended. 62,000 faces.
 - L7 2027-01-01: the Banco Hispano Americano stands (T5): 15 tests, 13 green on the first run (the other two asked for iron where the side door is, and counted four pillars too few). A crest with an eagle was borrowed first and looked wrong beside the photographs: an oval under a lily with garlands and a console with a leaf of acanthus were carved for it. Two lanterns of three lights before the door, from those of the Plaza de Oriente. 134,000 faces over 61 m of front.
+- L8 2027-01-01: three sights to find (70 in all), the light worked out anew and checked, pictures and rows in the README. Pace: a steady 60 pictures a second riding both ways over the square, like the published game; at full resolution with the square in view the card needs 13.1 ms a picture (11.6 before), the Gran Vía 13.65 then and now. Phone version: 875 MB on the card and 226 MB in the page (863 and 228 before). Coming down the Calle de Sevilla the round temple shows first; the tower of the Casa de Allende stays behind the corner house until the square opens. A flat capital and a lighter eagle replaced borrowed ones; the eagle's coarsest form at 360 faces had lost a piece. 2,054 tests and the type check green.
