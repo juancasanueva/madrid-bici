@@ -46,6 +46,8 @@ export const OF = {
   gothic: { tone: [0.37, 0.33, 0.275], rough: 0.86, metal: 0, grime: 0.8 },
   /** Bronze under leaf of gold. */
   gilt: { tone: [0.86, 0.57, 0.14], rough: 0.36, metal: 0.4, grime: 0.6 },
+  /** The same when it has hung in the street for a hundred years: the heads of the columns of the Banco de Bilbao. */
+  tarnished: { tone: [0.46, 0.3, 0.115], rough: 0.5, metal: 0.3, grime: 0.3 },
   walnut: { tone: [0.15, 0.072, 0.034], rough: 0.46, metal: 0, grime: 0.7 },
 } as const
 export type Stuff = keyof typeof OF
@@ -100,9 +102,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // On the Palacio de la Equitativa.
   'elefante', 'fortuna',
   // In the botanical garden.
-  'sabio_a', 'sabio_b', 'linneo'] as const
+  'sabio_a', 'sabio_b', 'linneo',
+  // On the towers of the Banco de Bilbao, and under its long balcony.
+  'corcel_a', 'corcel_b', 'carro', 'auriga', 'oficio_a', 'oficio_b', 'cartela'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz', 'models/equitativa.bin.gz', 'models/botanico.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz', 'models/equitativa.bin.gz', 'models/botanico.bin.gz', 'models/bilbao.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -147,7 +151,9 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // Ten metres up and more.
   alferez: [24, 70, 500], abad: [24, 70, 500], grifo: [22, 62, 420], rodela: [22, 62, 420],
   // Among hedges: one rides past them at four metres.
-  sabio_a: [16, 50, 260], sabio_b: [16, 50, 260], linneo: [11, 34, 200] }
+  sabio_a: [16, 50, 260], sabio_b: [16, 50, 260], linneo: [11, 34, 200],
+  // Thirty-five metres up, read against the sky from far down the street; the shields hang at eight.
+  corcel_a: [48, 130, 1100], corcel_b: [48, 130, 1100], carro: [48, 130, 1100], auriga: [48, 130, 1100], oficio_a: [34, 95, 700], oficio_b: [34, 95, 700], cartela: [18, 52, 320] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */

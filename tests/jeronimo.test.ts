@@ -153,7 +153,7 @@ describe('the new places of the Paseo del Prado', () => {
   it('draw people: before the stairs of the church, about the memorial', () => { const much = lively(town); for (const [x, z] of [[928, 407], [934, 396], [MONUMENT.x + 14, MONUMENT.z], [MONUMENT.x, MONUMENT.z - 18]] as const) expect(much(x, z), `${x}, ${z}`).toBeGreaterThan(0.4) })
   it('are sights to be found from where one can ride', () => {
     const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }
-    expect(sights.length).toBe(66); expect(new Set(sights.map((s) => s.name)).size).toBe(66)
+    expect(sights.length).toBe(67); expect(new Set(sights.map((s) => s.name)).size).toBe(67)
     for (const [name, x, z] of [['San Jerónimo el Real', 928, 407], ['San Jerónimo el Real', 928, 386], ['Monumento a los Caídos por España', MONUMENT.x - 24, MONUMENT.z]] as const) { const s = sights.find((q) => q.name === name); expect(s, name).toBeDefined(); expect(Math.hypot(x - s!.x, z - s!.z), name).toBeLessThan(s!.near) }
   })
 })

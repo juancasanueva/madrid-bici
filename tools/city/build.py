@@ -88,16 +88,18 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
          ("isidro", -351, 580), ("encarnacion", -800, -230), ("cruz", -299, 380), ("longoria", 498, -812), ("salesas", 736, -690), ("justicia", 743.5, -651), ("hospicio", 156.6, -851.6), ("descalzas", -306, -32), ("espanol", 215, 365), ("thyssen", 660, 235), ("gines", -385, 115),
          ("santacruz", -237.8, 402.9), ("senado", -787.0, -351.8), ("camara", -836.9, -382.4), ("academia", 985, 346), ("cason", 1080, 323), ("caixa", 758, 777), ("calatravas", 297, -20), ("navy", 876, 34), ("jose", 490, -125), ("equitativa", 160, 112), ("prensa", -289, -285), ("manuel", 1386, -301), ("salamanca", 985, -355),
          # Three side by side on the Calle de Alcalá, by a place in what stays of their plots.
-         ("aduana", 136, 35), ("fernando", 150, 15), ("casino", 192, 10)]
+         ("aduana", 136, 35), ("fernando", 150, 15), ("casino", 192, 10),
+         # So does the one on the corner of the Calle de Sevilla.
+         ("bilbao", 285, 108)]
 # Houses that go by the number of another: the old school beside San Isidro.
 ALSO = [("isidro", *isidro.SCHOOL)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
-STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "villa": (5, 8, 10.2, 12, 14.6), "lujanes": (4, 6, 9, 11.6), "lujan": (4, 5.6, 8.8, 12, 15.2, 18.4, 21.6), "cisneros": (4, 7, 10, 13, 13), "isidro": (5, 9, 12.5, 16.6), "encarnacion": (5, 7.4, 10, 13), "aduana": (4.6, 5, 13, 17.5, 21.4, 22.4, 22.4, 25.5), "fernando": (5, 9, 13, 18.2, 18.2, 21.5), "casino": (5, 10, 16, 21.9, 24, 27)}
+STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "villa": (5, 8, 10.2, 12, 14.6), "lujanes": (4, 6, 9, 11.6), "lujan": (4, 5.6, 8.8, 12, 15.2, 18.4, 21.6), "cisneros": (4, 7, 10, 13, 13), "isidro": (5, 9, 12.5, 16.6), "encarnacion": (5, 7.4, 10, 13), "aduana": (4.6, 5, 13, 17.5, 21.4, 22.4, 22.4, 25.5), "fernando": (5, 9, 13, 18.2, 18.2, 21.5), "casino": (5, 10, 16, 21.9, 24, 27), "bilbao": (5, 9.5, 13.5, 17, 20.5, 24.5, 28, 30.5, 30.5)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
 PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia", "opera"]
 FIRST_PART = 96
 # Houses that share their plot with others.
-ALONE = ("linares", "buenavista", "jeronimos", "armeria", "almudena", "congreso", "francisco", "villa", "lujanes", "lujan", "cisneros", "isidro", "encarnacion", "equitativa", "aduana", "fernando", "casino")
+ALONE = ("linares", "buenavista", "jeronimos", "armeria", "almudena", "congreso", "francisco", "villa", "lujanes", "lujan", "cisneros", "isidro", "encarnacion", "equitativa", "aduana", "fernando", "casino", "bilbao")
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
