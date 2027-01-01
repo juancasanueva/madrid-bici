@@ -78,7 +78,7 @@ export function upper(s: Shape, row: Row, middle = 0) {
 /** A flat pillar on a foot, under a head of leaves. */
 export function pillar(s: Shape, u: number, half: number, w = 0.13) {
   block(s, u - half - 0.07, u + half + 0.07, LEDGE[1], RAIL + 0.14, w + 0.08, STONE, 'kb'); block(s, u - half - 0.03, u + half + 0.03, RAIL + 0.14, RAIL + 0.26, w + 0.04, STONE, 'kb'); block(s, u - half, u + half, RAIL + 0.26, CAPS[0] + 0.1, w, STONE, 'ktb'); for (const v of [CAPS[0] - 0.24, CAPS[0] - 0.04]) block(s, u - half - 0.02, u + half + 0.02, v, v + 0.05, w + 0.03, STONE)
-  block(s, u - half + 0.03, u + half - 0.03, CAPS[0] + 0.1, CAPS[1], w - 0.02, SHADED, 'ktb'); carve(s, 'corinth', u, CAPS[0] + 0.02, w - 0.3, half > 0.3 ? 0.74 : 0.62); block(s, u - half - 0.13, u + half + 0.13, CAPS[1] - 0.1, CAPS[1], w + 0.16, STONE)
+  block(s, u - half + 0.03, u + half - 0.03, CAPS[0] + 0.1, CAPS[1], w - 0.02, SHADED, 'ktb'); const k = half > 0.3 ? 0.98 : 0.78; carve(s, 'capitel', u, CAPS[1] - 0.1 - 0.82 * k, w - 0.04, k); block(s, u - half - 0.13, u + half + 0.13, CAPS[1] - 0.1, CAPS[1], w + 0.16, STONE)
 }
 /** The beam, scrolls of leaves between heads and doubled brackets, the cornice. */
 function frieze(s: Shape, row: Row, all: readonly number[]) {

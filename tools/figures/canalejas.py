@@ -1,4 +1,4 @@
-"""What is carved on three houses about the Plaza de Canalejas, shaped by formulas: a bear that holds a shield, two people in the dress of the sixteenth century, an eagle with two heads; a head in a winged cap with garlands; a face among flowers before a shell, two draped people with the tools of a counting house; an oval in a rolled frame under a lily with leaves and garlands, a console with a leaf of acanthus.
+"""What is carved on three houses about the Plaza de Canalejas, shaped by formulas: a bear that holds a shield, two people in the dress of the sixteenth century, an eagle with two heads; a head in a winged cap with garlands; a face among flowers before a shell, two draped people with the tools of a counting house; an oval in a rolled frame under a lily with leaves and garlands, a console with a leaf of acanthus, the head of a flat pillar.
 None of them is copied from the sculptures on the houses; everybody is clothed.
 
   uv run --with numpy,scipy,scikit-image,fast-simplification,pillow,zopfli python tools/figures/canalejas.py        all, into public/models/canalejas.bin.gz
@@ -295,9 +295,40 @@ def mensula():
     return c
 
 
+def capitel():
+    """The head of a flat pillar: two rows of leaves that bend over, a scroll at either corner, a flower under the lid. 0.92 wide, 0.82 high, its foot at 0, the wall behind it at z 0."""
+    c = Clay((-0.5, -0.03, -0.04), (0.5, 0.84, 0.42), 0.0088)
+    c.block((0, 0.38, 0.05), (0.33, 0.38, 0.1), 0.006).block((0, 0.79, 0.1), (0.46, 0.03, 0.2), 0.005).block((0, 0.745, 0.09), (0.42, 0.02, 0.17), 0.005)
+    c.limb((-0.36, 0.02, 0.13), (0.36, 0.02, 0.13), 0.035, 0.035, 0.006)
+    for x in np.linspace(-0.32, 0.32, 9):
+        c.ball((x, 0.095, 0.155), 0.034, 0.005)
+
+    def leaf(x, foot, high, wide, out):
+        """A leaf that bends over at its tip, a rib on it, lobes at its edges."""
+        rib = along([(x, foot, 0.15), (x, foot + high * 0.5, 0.17 + out * 0.3), (x, foot + high * 0.92, 0.18 + out * 0.8), (x, foot + high * 0.86, 0.2 + out * 1.15)], 5)
+        c.line(rib, np.linspace(wide * 0.5, wide * 0.2, len(rib)), 0.014, 1).line([p + V(0, 0.005, wide * 0.42) for p in rib[:-2]], 0.012, 0.006, 1)
+        for i in range(4):
+            o, l = rib[2 + 3 * i], wide * (0.95 - 0.1 * i)
+            for s in (-1, 1):
+                c.line([o, o + V(l * 0.55 * s, 0.035, 0.018), o + V(l * s, 0.03, 0.005)], [wide * 0.32, wide * 0.28, 0.01], 0.01, 4)
+    for x in (-0.235, 0, 0.235):
+        leaf(x, 0.13, 0.27, 0.115, 0.09)
+    for x in (-0.12, 0.12):
+        leaf(x, 0.3, 0.27, 0.095, 0.1)
+    for s in (-1, 1):
+        c.line([(0.05 * s, 0.42, 0.17), (0.12 * s, 0.62, 0.2), (0.22 * s, 0.71, 0.23), (0.33 * s, 0.72, 0.25)], [0.03, 0.035, 0.035, 0.03], 0.01, 5)
+        c.put(lambda x, y, z, s=s: np.maximum(np.hypot(x - 0.345 * s, y - 0.58) - 0.13, np.abs(z - 0.15) - 0.1), (0.345 * s - 0.15, 0.44, 0.04), (0.345 * s + 0.15, 0.72, 0.27), 0.012)
+        c.line([(u, v, 0.255 + 0.04 * k / 21) for k, (u, v) in enumerate(curled(0.345 * s, 0.58, 0.135, np.pi / 2, -1.7 * s))], np.linspace(0.036, 0.024, 22), 0.006, 1)
+    for i in range(5):
+        a = i / 5 * TURN
+        c.ball((np.sin(a) * 0.055, 0.73 + np.cos(a) * 0.055, 0.27), (0.04, 0.04, 0.03), 0.006)
+    c.ball((0, 0.73, 0.295), 0.028, 0.004)
+    return c
+
+
 # Name: how it is shaped, how much larger than life, triangles close by, further off and far away. Nobody comes nearer than the height they stand at, five metres and more.
-FIGURES = {"osa": (osa, 1.0, (7000, 2400, 620)), "paje_a": (paje_a, 1.06, (9000, 3000, 700)), "paje_b": (paje_b, 1.06, (9000, 3000, 700)), "aguila": (aguila, 1.0, (8000, 2400, 700)),
-           "mercurio": (mercurio, 1.0, (8000, 2600, 700)), "flora": (flora, 1.0, (12000, 3800, 1100)), "calculo": (calculo, 1.0, (9000, 3000, 700)), "economia": (economia, 1.0, (9000, 3000, 700)), "blason": (blason, 1.0, (11000, 3600, 1000)), "mensula": (mensula, 1.0, (4200, 1300, 360))}
+FIGURES = {"osa": (osa, 1.0, (7000, 2400, 620)), "paje_a": (paje_a, 1.06, (9000, 3000, 700)), "paje_b": (paje_b, 1.06, (9000, 3000, 700)), "aguila": (aguila, 1.0, (5600, 2000, 700)),
+           "mercurio": (mercurio, 1.0, (8000, 2600, 700)), "flora": (flora, 1.0, (12000, 3800, 1100)), "calculo": (calculo, 1.0, (9000, 3000, 700)), "economia": (economia, 1.0, (9000, 3000, 700)), "blason": (blason, 1.0, (11000, 3600, 1000)), "mensula": (mensula, 1.0, (4200, 1300, 360)), "capitel": (capitel, 1.0, (5200, 1700, 440))}
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["look"]:

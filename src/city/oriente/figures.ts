@@ -106,7 +106,7 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // On the towers of the Banco de Bilbao, and under its long balcony.
   'corcel_a', 'corcel_b', 'carro', 'auriga', 'oficio_a', 'oficio_b', 'cartela',
   // About the Plaza de Canalejas.
-  'osa', 'paje_a', 'paje_b', 'aguila', 'mercurio', 'flora', 'calculo', 'economia', 'blason', 'mensula'] as const
+  'osa', 'paje_a', 'paje_b', 'aguila', 'mercurio', 'flora', 'calculo', 'economia', 'blason', 'mensula', 'capitel'] as const
 /** Where they are kept. */
 export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz', 'models/equitativa.bin.gz', 'models/botanico.bin.gz', 'models/bilbao.bin.gz', 'models/canalejas.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
@@ -157,7 +157,7 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   // Thirty-five metres up, read against the sky from far down the street; the shields hang at eight.
   corcel_a: [48, 130, 1100], corcel_b: [48, 130, 1100], carro: [48, 130, 1100], auriga: [48, 130, 1100], oficio_a: [34, 95, 700], oficio_b: [34, 95, 700], cartela: [18, 52, 320],
   // From five metres up to twenty.
-  osa: [18, 54, 420], paje_a: [26, 75, 550], paje_b: [26, 75, 550], aguila: [18, 50, 320], mercurio: [26, 72, 450], flora: [20, 58, 420], calculo: [20, 60, 480], economia: [20, 60, 480] }
+  osa: [18, 54, 420], paje_a: [26, 75, 550], paje_b: [26, 75, 550], aguila: [18, 50, 320], mercurio: [26, 72, 450], flora: [20, 58, 420], calculo: [20, 60, 480], economia: [20, 60, 480], blason: [26, 75, 500], mensula: [13, 38, 260], capitel: [17, 50, 380] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */

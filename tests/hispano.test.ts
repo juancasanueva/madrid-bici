@@ -30,7 +30,7 @@ describe('the three fronts of the Banco Hispano Americano', () => {
   it('have a long balcony, and a small one under every window over it', () => {
     for (const [look, { a, b, axes }, name] of rows) { for (let u = a + 0.3; u < b - 0.2; u += 0.5) { expect(look.see(u, H.LEDGE[1] - 0.06, 2), `${name} ${u}`).toBeGreaterThan(0.6); expect(look.see(u, H.RAIL - 0.05, 2), `${name} ${u}`).toBeGreaterThan(0.3); expect(look.see(u, H.CORNICE[1] - 0.06, 2), `${name} ${u}`).toBeGreaterThan(0.5) } for (const u of axes) expect(out(look, u, H.BOX[0] - 0.05), `${name} ${u}`).toBeGreaterThan(0.3) }
   })
-  it('have flat pillars with heads of leaves through two storeys', () => { for (const [look, { pillars }, name] of rows) for (const [u] of pillars) for (const v of [12, 14, 16.5]) expect(out(look, u, v), `${name} ${u}, ${v}`).toBeGreaterThan(0.08); expect(named('corinth').length).toBe(H.WEST.pillars.length + H.SQUARE.pillars.length + H.EAST.pillars.length + 6) })
+  it('have flat pillars with heads of leaves through two storeys', () => { for (const [look, { pillars }, name] of rows) for (const [u] of pillars) for (const v of [12, 14, 16.5]) expect(out(look, u, v), `${name} ${u}, ${v}`).toBeGreaterThan(0.08); expect(named('capitel').length).toBe(H.WEST.pillars.length + H.SQUARE.pillars.length + H.EAST.pillars.length + 4); expect(named('corinth').length).toBe(2) })
   it('end in points over the parapet, and in a crest over every pavilion', () => {
     for (const [look, { pillars }, name] of rows) expect(pillars.filter(([u]) => out(look, u, 24.2, 2) > -0.6).length, name).toBeGreaterThan(3)
     const crests = named('blason'); expect(crests.length).toBe(4); for (const f of crests) { expect(high(f)).toBeGreaterThan(22.5); expect(high(f)).toBeLessThan(25) }
