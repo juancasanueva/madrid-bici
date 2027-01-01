@@ -1,4 +1,4 @@
-import { H, W, type Land, type Mesh } from './data'
+import { EAST, H, W, type Land, type Mesh } from './data'
 
 const CELL = 8, COLS = W / CELL, ROWS = Math.ceil(H / CELL)
 
@@ -29,7 +29,7 @@ export class Floor {
     const { pos, idx, tag } = this.mesh
     let best = -Infinity
     this.tag = -1
-    if (Math.abs(x) <= W / 2 && Math.abs(z) <= H / 2) {
+    if (x >= -W / 2 && x <= EAST && Math.abs(z) <= H / 2) {
       const cell = row(z) * COLS + col(x)
       for (let k = this.starts[cell]; k < this.starts[cell + 1]; k++) {
         const t = this.list[k], a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3

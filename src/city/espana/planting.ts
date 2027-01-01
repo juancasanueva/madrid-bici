@@ -13,7 +13,7 @@ export interface Plant { x: number; y: number; z: number; turn: number; size: nu
 interface Ground { tag: number; at: (x: number, z: number) => number }
 
 /** Metres from plant to plant, and from the outline to the first of them: the edge of stone lies between. */
-const APART = small ? 0.84 : 0.52, IN: Record<Bed[0], number> = { lawn: 0, shrub: 0.72, meadow: 0.75, bank: 0.3, row: 0.25, flower: 0.13, rosemary: 0.2, silver: 0.16, lily: 0.24, rose: 0.24 }
+const APART = small ? 0.84 : 0.52, IN: Record<Bed[0], number> = { lawn: 0, shrub: 0.72, meadow: 0.75, bank: 0.3, row: 0.25, flower: 0.13, rosemary: 0.2, silver: 0.16, lily: 0.24, rose: 0.24, begonia: 0.1 }
 /** Side of the squares they are drawn in, and how far off the last ones are seen. */
 const PLOT = 16, SEEN = small ? 70 : 150, SOIL = 14, LAWN = 4
 /** Flowers behind hedges and among trees are seen from no farther than this. */
@@ -46,10 +46,10 @@ export function sown([kind, edge]: Bed, floor: Ground, apart = APART): [Plant[],
     if (within(edge, x, z) < IN[kind]) continue
     const y = floor.at(x, z)
     if (floor.tag !== SOIL && floor.tag !== LAWN) continue
-    const what = kind === 'row' || kind === 'rosemary' || kind === 'rose' ? 1 : kind === 'silver' || kind === 'lily' ? 0 : kind === 'flower' ? 2 : kind === 'meadow' ? (chance < 0.12 ? 2 : 0) : growing(noiseAt, x, z)
+    const what = kind === 'row' || kind === 'rosemary' || kind === 'rose' ? 1 : kind === 'silver' || kind === 'lily' ? 0 : kind === 'flower' || kind === 'begonia' ? 2 : kind === 'meadow' ? (chance < 0.12 ? 2 : 0) : growing(noiseAt, x, z)
     // Here and there one has not taken.
-    if (kind !== 'row' && kind !== 'flower' && bare < (kind === 'rosemary' || kind === 'silver' || kind === 'lily' || kind === 'rose' ? 0.04 : 0.12)) continue
-    out[what].push({ x, y, z, turn, size: (kind === 'row' ? 1.5 : 1) * (0.72 + chance * 0.62), chance, hue: kind === 'flower' ? pansy(x, z, bare) : kind === 'rose' ? rosy(x, z, bare) : hue })
+    if (kind !== 'row' && kind !== 'flower' && kind !== 'begonia' && bare < (kind === 'rosemary' || kind === 'silver' || kind === 'lily' || kind === 'rose' ? 0.04 : 0.12)) continue
+    out[what].push({ x, y, z, turn, size: (kind === 'row' || kind === 'begonia' ? 1.5 : 1) * (0.72 + chance * 0.62), chance, hue: kind === 'flower' ? pansy(x, z, bare) : kind === 'begonia' ? 0.84 + bare * 0.1 : kind === 'rose' ? rosy(x, z, bare) : hue })
   }
   return out
 }
@@ -144,7 +144,7 @@ export class Planting {
     // Far off a leaf is three points wide: fewer of them, each as large as three, look the same.
     const last = [tuft(9, 0.017), bush(20, 0.37, 0.44, 0.24, GROWTH.shrub, 0), bush(13, 0.31, 0.3, 0.21, GROWTH.bloom, 5), bush(6, 0.28, 0.2, 0.2, LEAVES, 9, 1.9), shoots(12, 0, 0.044), tuft(10, 0.017, SILVER, 0.62), tuft(8, 0.027, LILY, 0.86, 0.12), bush(13, 0.31, 0.62, 0.23, GROWTH.shrub, 6, 2.4)], shapes = small ? [far] : [near, far, last]
     const plots = new Map<string, Plant[]>(), material = growth(light, seen)
-    for (const bed of beds) sown(bed, floor).forEach((list, own) => { const kind = bed[0] === 'flower' ? 3 : bed[0] === 'rosemary' ? 4 : bed[0] === 'silver' ? 5 : bed[0] === 'lily' ? 6 : bed[0] === 'rose' ? 7 : own; for (const p of list) { const key = `${kind},${Math.floor(p.x / PLOT)},${Math.floor(p.z / PLOT)}`, had = plots.get(key); had ? had.push(p) : plots.set(key, [p]) } })
+    for (const bed of beds) sown(bed, floor).forEach((list, own) => { const kind = bed[0] === 'flower' || bed[0] === 'begonia' ? 3 : bed[0] === 'rosemary' ? 4 : bed[0] === 'silver' ? 5 : bed[0] === 'lily' ? 6 : bed[0] === 'rose' ? 7 : own; for (const p of list) { const key = `${kind},${Math.floor(p.x / PLOT)},${Math.floor(p.z / PLOT)}`, had = plots.get(key); had ? had.push(p) : plots.set(key, [p]) } })
     this.count = [...plots.values()].reduce((n, l) => n + l.length, 0)
     for (const [key, list] of plots) {
       const [kind, i, j] = key.split(',').map(Number), r = dice(list.length + i * 7 + j)

@@ -5,15 +5,16 @@ import { divided, fence, type Spot, type Thing } from '../../thing'
 import { RAILING, walked } from '../places'
 import { BRICK, GRANITE, IRON, ring, rod, SMOOTH, type Ground } from './plan'
 
-const WALL = 0.5, COPING = 0.66, TOP = 2.55, STRETCH = 4.2
+const WALL = 0.5, COPING = 0.66, TOP = 2.55
+export const STRETCH = 4.2
 /** Farther from the square than this it is built of fewer pieces. */
 const NEAR = 95
 /** The two lines, each led on to the outer pier it ends at. */
 export const LINES: Spot[][] = [[...RAILING[0], walked(0, 12.3)], [walked(0, -12.3), ...RAILING[1]]]
 const MIDDLE = walked(0, 0)
 
-/** From one place to the next, the ground rising by `lift`. */
-function stretch(s: Shape, a: Spot, b: Spot, ground: Ground, fine: boolean) {
+/** From one place to the next, the ground rising by `lift`. gap: from bar to bar. */
+export function stretch(s: Shape, a: Spot, b: Spot, ground: Ground, fine: boolean, gap = fine ? 0.125 : 0.25) {
   const long = Math.hypot(b[0] - a[0], b[1] - a[1]), y = ground(...a), lift = ground(...b) - y, on = (u: number) => (lift * u) / long
   s.stand(a[0], y, a[1], Math.atan2(b[1] - a[1], b[0] - a[0]))
   // The wall: brick between blocks of granite, a slab over it.
@@ -23,7 +24,7 @@ function stretch(s: Shape, a: Spot, b: Spot, ground: Ground, fine: boolean) {
   // A stouter upright with a stay behind it.
   s.box(-0.028, COPING, -0.028, 0.028, TOP + 0.2, 0.028, IRON, 'b').lathe([[0.02, TOP + 0.2], [0.05, TOP + 0.25], [0.035, TOP + 0.32], [0.001, TOP + 0.4]], 5, IRON)
   if (fine) s.tube([[0, COPING + 1.05, -0.02], [0, COPING + 0.7, -0.16], [0, COPING + 0.02, -0.21]], 0.014, IRON, 4)
-  const n = Math.max(2, Math.round(long / (fine ? 0.125 : 0.25)))
+  const n = Math.max(2, Math.round(long / gap))
   for (let i = 1; i < n; i++) {
     const u = (long * i) / n, v = on(u)
     rod(s, u, COPING + v, TOP + 0.07 + v, i % 2 ? 0.2 : 0.12, 0.0115, IRON, 2)

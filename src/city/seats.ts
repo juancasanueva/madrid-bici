@@ -4,7 +4,7 @@ import type { Walker } from './crowd'
 export interface Seat {
   /** Where the hips are, how high the seat lies, and the way one looks. */
   x: number; z: number; high: number; look: number
-  of: 'table' | 'bench' | 'ledge' | 'shelter' | 'counter'
+  of: 'table' | 'bench' | 'ledge' | 'shelter' | 'counter' | 'boat'
   /** A place to stand at: then it lies as high as the floor. */
   stands?: boolean
   /** Under the lamps of a hall. */
@@ -28,4 +28,4 @@ export function seatsOf(of: 'table' | 'bench' | 'shelter', x: number, y: number,
   return list
 }
 /** How much of the seats is taken, where a street is as busy as that. */
-export const filled = (of: Seat['of'], much: number) => (of === 'table' ? 0.32 + 0.4 * Math.min(much * 1.6, 1) : of === 'ledge' ? 0.2 + 0.5 * much : of === 'counter' ? 0.25 + 0.5 * much : of === 'bench' ? 0.08 + 0.42 * much : 0.12 + 0.4 * much)
+export const filled = (of: Seat['of'], much: number) => (of === 'table' ? 0.32 + 0.4 * Math.min(much * 1.6, 1) : of === 'ledge' ? 0.2 + 0.5 * much : of === 'boat' ? 1 : of === 'counter' ? 0.25 + 0.5 * much : of === 'bench' ? 0.08 + 0.42 * much : 0.12 + 0.4 * much)

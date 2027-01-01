@@ -11,13 +11,14 @@ import mapbox_earcut as earcut
 import numpy as np
 import shapely
 from PIL import Image, ImageDraw
-from scipy import ndimage
 from shapely.geometry import box
 from shapely.ops import unary_union
 
 import build
+import far as country
 import fetch
 import picture
+import retiro
 from area import CX, CY, FAR, H, OUT, RAW, RIM, W, X0, X1, Y0, Y1
 from crowns import crowns
 
@@ -25,21 +26,6 @@ HALF_W, HALF_H = W / 2, H / 2
 WIDE, DEEP = W + 2 * RIM, H + 2 * RIM
 AREA, ALL = box(-HALF_W, -HALF_H, HALF_W, HALF_H), box(-WIDE / 2, -DEEP / 2, WIDE / 2, DEEP / 2)
 STEP, COARSE = 25, 100
-
-
-def far_land():
-    text = (RAW / "far.asc").read_text(errors="ignore")
-    text = text[text.index("ncols"):]
-    head = {k: float(v) for k, v in re.findall(r"(?m)^(ncols|nrows|xllcorner|yllcorner|cellsize)\s+(\S+)", text)}
-    cols, rows, cell = int(head["ncols"]), int(head["nrows"]), head["cellsize"]
-    body = " ".join(l for l in text.split("\n") if re.match(r"^\s*-?\d", l)).split()
-    grid = ndimage.gaussian_filter(np.array(body[: cols * rows], np.float32).reshape(rows, cols), 0.8) - build.BASE
-    top = head["yllcorner"] + rows * cell
-
-    def at(x, z):
-        x, z = np.asarray(x, float), np.asarray(z, float)
-        return ndimage.map_coordinates(grid, [(top - (CY - z)) / cell - 0.5, (x + CX - head["xllcorner"]) / cell - 0.5], order=1, mode="nearest")
-    return at
 
 
 def pictures():
@@ -73,13 +59,7 @@ def blank(image, wide, deep, hole):
 def main():
     gaps()
     near, far = pictures()
-    fine, land = build.Ground(build.terrain()), far_land()
-
-    def height(x, z):
-        x, z = np.asarray(x, float), np.asarray(z, float)
-        away = np.hypot(np.maximum(np.abs(x) - HALF_W, 0), np.maximum(np.abs(z) - HALF_H, 0))
-        k = np.clip(away / 120, 0, 1)
-        return fine.at(x, z) * (1 - k) + land(x, z) * k
+    height = country.joined(build.Ground(build.terrain()).at, build.BASE)
 
     # One net of lines, narrow near the area and wide towards the horizon.
     lines = lambda half: np.r_[np.arange(-FAR, -half, COARSE), np.arange(-half, half, STEP), np.arange(half, FAR, COARSE), FAR]
@@ -102,7 +82,7 @@ def main():
     blocks = []
     for (plot, floors), faces in groups.items():
         for shape in build.polygons(shapely.simplify(unary_union(faces).buffer(0.05), 0.7)):
-            if shape.area > 14 and ALL.contains(shape) and not shape.intersects(AREA):
+            if shape.area > 14 and ALL.contains(shape) and not shape.intersects(AREA) and not shape.intersects(retiro.BEYOND):
                 blocks.append((plot, floors, shape))
     build.say("rim blocks", len(blocks))
     feet = {}
@@ -146,17 +126,18 @@ def main():
         roof=(np.vstack(pos).astype(np.float32), dict(grain=build.FAR)), faces=np.concatenate(idx).astype(np.uint32)))
     build.say("rim walls", len(walls), "roof triangles", sum(map(len, idx)) // 3)
 
-    # Trees, but not those that stand on roofs or in the area itself.
+    # Trees, but not those that stand on roofs, in the area itself or where its ground goes on beyond the edge.
     col, row = crowns(near, 4 / 3, 9)
     x, z = (col + .5) * .75 - WIDE / 2, (row + .5) * .75 - DEEP / 2
     keep = ((np.abs(x) > HALF_W + 3) | (np.abs(z) > HALF_H + 3)) & (tops[(z + DEEP / 2).astype(int).clip(0, DEEP - 1), (x + WIDE / 2).astype(int).clip(0, WIDE - 1)] < -1e3)
+    keep &= ~shapely.contains_xy(retiro.BEYOND, x, z)
     x, z = x[keep], z[keep]
     build.write("rim.trees", np.c_[x, height(x, z), z].astype(np.float32))
     build.say("rim trees", len(x))
 
     picture.keep(blank(near.resize((WIDE, DEEP), Image.LANCZOS), WIDE, DEEP, (W - 20, H - 20)), OUT, "rim")
     picture.keep(blank(far.resize((2048, 2048), Image.LANCZOS), 2 * FAR, 2 * FAR, (WIDE - 60, DEEP - 60)), OUT, "far")
-    (OUT / "rim.json").write_text(json.dumps(dict(xs=xs.tolist(), zs=zs.tolist(), wide=WIDE, deep=DEEP, far=FAR)))
+    (OUT / "rim.json").write_text(json.dumps(dict(xs=xs.tolist(), zs=zs.tolist(), wide=WIDE, deep=DEEP, far=FAR, hole=list(retiro.BEYOND.bounds))))
     print({p.name: p.stat().st_size // 1024 for p in sorted(OUT.glob("*")) if p.name.startswith(("rim", "far"))})
 
 

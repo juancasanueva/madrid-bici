@@ -4,7 +4,7 @@ import { TextureNode, type Texture } from 'three/webgpu'
 
 const t = TSL as any
 export const {
-  Fn, If, Loop, Break, Discard, float, int, uint, bool, vec2, vec3, vec4, ivec2, uvec2, uvec3, mat3,
+  Fn, If, Loop, Break, Return, Discard, float, int, uint, bool, vec2, vec3, vec4, ivec2, uvec2, uvec3, mat3,
   uniform, attribute, varying, storage, texture, texture3D, textureLoad, textureStore, pmremTexture,
   positionGeometry, positionLocal, positionPrevious, positionWorld, normalGeometry, normalLocal, normalWorld, normalWorldGeometry, cameraPosition,
   cameraViewMatrix, screenCoordinate, screenUV, instanceIndex, vertexIndex, uv, time, deltaTime, output, velocity, mrt, pass,

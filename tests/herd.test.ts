@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { depthsFirst, Herd, SEEN_THROUGH, throughs } from '../src/core/herd'
+import { BUNCH, bunched, depthsFirst, Herd, SEEN_THROUGH, throughs } from '../src/core/herd'
 
 describe('ways through houses', () => {
   const gates = Array.from({ length: 12 }, (_, i): [number, number, number, number, number] => [i * 50, 0, i * 50, 10, 4])
@@ -54,4 +54,14 @@ describe('what hides itself many times over, like leaves', () => {
   })
   it('throws its shadow with its holes', () => expect(m.maskShadowNode).toBe(mask))
   it('reads the same list for its depths as for its light', () => expect(drawn.slice(0, 2).map((c) => [c.userData.start, c.geometry])).toEqual(drawn.slice(2, 4).map((c) => [c.userData.start, c.geometry])))
+})
+
+describe('bunches of things', () => {
+  const ball = (i: number): [number, number, number, number] => [i * 2, (i * 7) % 11, -i, 1 + (i % 3)]
+  it('reach round every one of them, the last bunch too', () => {
+    const count = BUNCH * 2 + 5, all = bunched(count, ball)
+    expect(all).toHaveLength(3 * 4)
+    for (let i = 0; i < count; i++) { const at = Math.floor(i / BUNCH) * 4, [x, y, z, r] = ball(i); expect(Math.hypot(x - all[at], y - all[at + 1], z - all[at + 2]) + r).toBeLessThanOrEqual(all[at + 3]) }
+  })
+  it('are no wider than they have to be', () => { const all = bunched(1, () => [3, 4, 5, 2]); expect([...all.slice(0, 3)]).toEqual([3, 4, 5]); expect(all[3]).toBeCloseTo(2, 1) })
 })

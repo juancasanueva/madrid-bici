@@ -553,7 +553,7 @@ export function buildFacades(city: City, light: Light) {
   }, (view) => {
     const house = material(view, 'house'), street = material(view, 'street'), far = material(view, 'far'), clear = material(view, 'clear')
     return shapes.map((_, k) => (k === C.pane ? [clear] : STREET.has(k) ? [street, street, far] : k === C.gate || UNTIL[k] ? [house] : [house, house, far]))
-  })
+  }, undefined, (i) => { const at = i * CELL, { cells } = made, high = cells[at + 5]; return [cells[at], cells[at + 1] + high * 0.5, cells[at + 2], Math.max(cells[at + 4], high) * 0.75 + 1] })
   herd.group.name = 'facades'
   // From here on only the graphics card reads them, and there are half a million.
   stow(herd.data)
