@@ -68,6 +68,8 @@ SIGHTS = [
     ("CaixaForum", 779, 790, 36, "2008", "A power station of 1901, cut loose from the ground: one rides in under its brick walls."),
     ("Iglesia de las Calatravas", 301, -3, 34, "1678", "Built for the nuns of an order of knights; their convent is gone, and its front has been red since 1858."),
     ("Cuartel General de la Armada", 850, 14, 42, "1928", "The Navy looks after its maps in here, among them the oldest one known that shows America, drawn in 1500."),
+    ("La Gran Peña", 456, -112, 26, "1916", "A club founded by army officers in 1869 has met here ever since the king opened the house."),
+    ("Casa del Cura de San José", 471, -106, 20, "1913", "The old house of the priest was the first to fall for the Gran Vía. Juan Moya gave this one its baroque front."),
     ("Iglesia de San José", 502, -98, 34, "1748", "In 1910 the king struck the first blow for the Gran Vía against the house beside it; the church was spared."),
     ("Viaducto de Segovia", -947, 457, 46, "1934", "The first bridge over this valley was of iron, in 1874. This one of concrete took its place."),
     ("Palacio de la Equitativa", 214, 64, 36, "1891", "An insurance company from New York built it. Heads of elephants hold up its long balcony."),

@@ -42,11 +42,11 @@ export function wound(s: Shape, flat: Shape, m: Round, step: number) {
 
 /** Where a straight wall begins, and which way it looks. */
 export interface Straight { from: Spot; turn: number }
-/** Puts a wall up where it belongs: `draw` builds it straight; what it carves is carried along. */
-export function raised(s: Shape, at: Round | Straight, carver: Carver, draw: (s: Shape) => void) {
+/** Puts a wall up where it belongs: `draw` builds it straight; what it carves is carried along. `least`: how wide a piece may be at least before it is cut to follow a bend. */
+export function raised(s: Shape, at: Round | Straight, carver: Carver, draw: (s: Shape) => void, least = 0.42) {
   if ('r' in at) {
     const flat = new Shape(), first = carver.list.length
-    draw(flat); wound(s, flat, at, Math.max(Math.abs(at.r) * 0.03, small ? 0.9 : 0.42))
+    draw(flat); wound(s, flat, at, Math.max(Math.abs(at.r) * 0.03, small ? 0.9 : least))
     for (const f of carver.list.slice(first)) { const [x, z, turn] = about(at, f.x, f.z); Object.assign(f, { x, z, turn: turn + f.turn }) }
   } else { s.stand(at.from[0], 0, at.from[1], at.turn); draw(s) }
   s.stand(0, 0, 0)

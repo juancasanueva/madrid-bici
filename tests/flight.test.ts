@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { Land } from '../src/city/data'
+import { granvia } from '../src/city/granvia'
+import { Shape } from '../src/city/shape'
 import { Flight } from '../src/ride/flight'
 import { stand } from '../src/title/spot'
 import { pane } from '../src/title/wall'
@@ -63,8 +65,22 @@ describe('the flight from the title page to the saddle', () => {
     for (const { p } of steps) expect(p.y - top(p.x, p.z, 7), `at ${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)}`).toBeGreaterThan(9)
   })
   it('keeps away from the towers that stand on their own', () => {
-    // Metrópolis, Telefónica, Capitol: middle, radius, height over the sea level of the map.
-    for (const [x, z, r, y] of [[420, -78, 14, 62], [52, -242, 16, 100], [-336, -248, 14, 72]]) for (const { p } of steps) if (p.y < y) expect(Math.hypot(p.x - x, p.z - z), `at ${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)}`).toBeGreaterThan(r + 5)
+    // Telefónica, Capitol: middle, radius, height over the sea level of the map.
+    for (const [x, z, r, y] of [[52, -242, 16, 100], [-336, -248, 14, 72]]) for (const { p } of steps) if (p.y < y) expect(Math.hypot(p.x - x, p.z - z), `at ${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)}`).toBeGreaterThan(r + 5)
+  })
+  it('keeps clear of the three houses at the mouth of the Gran Vía and of the statue on the dome', () => {
+    const lies = (x: number, z: number) => land.at(x, z), way = steps.filter(({ p }, i) => p.x > 380 && i % 3 === 0).map(({ p }) => p)
+    for (const house of granvia) {
+      const s = new Shape()
+      house.build(s, lies)
+      let near = Infinity
+      for (const p of way) {
+        for (let i = 0; i < s.pos.length; i += 3) near = Math.min(near, Math.hypot(s.pos[i] - p.x, s.pos[i + 1] - p.y, s.pos[i + 2] - p.z))
+        // No figure reaches farther than four metres from its foot.
+        for (const f of house.figures!(lies)) near = Math.min(near, Math.hypot(f.x - p.x, f.y - p.y, f.z - p.z) - 4)
+      }
+      expect(near, house.name).toBeGreaterThan(9)
+    }
   })
   it('never jerks: neither the way nor the gaze', () => {
     for (let i = 2; i < steps.length; i++) {
