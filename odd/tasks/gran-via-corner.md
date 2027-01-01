@@ -16,8 +16,8 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 
 ## Tasks
 - [x] T1 Ground: the three fronts cut out of their plots, house numbers, the old model gone (S2, S3, S4, S9) · inline
-- [ ] T2 Edificio Metrópolis: the round corner with its columns, arches and groups, the dome (S2, S6) · inline
-- [ ] T3 Edificio Metrópolis: the long fronts with their bays, roof and shops (S2, S7) · inline
+- [x] T2 Edificio Metrópolis: the round corner with its columns, arches and groups, the dome (S2, S6) · inline
+- [x] T3 Edificio Metrópolis: the long fronts with their bays, roof and shops (S2, S7) · inline
 - [ ] T4 La Gran Peña (S3) · inline
 - [ ] T5 The priest's house (S4, S7) · inline
 - [ ] T6 Sights, light, title painting, pace, memory, README, checks (S1, S5, S8) · inline
@@ -31,3 +31,10 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - RED: 6 of 11 ground tests failed before the city was built anew. Three builds were needed: the arc of the Peña's corner had to be closed up to its two fronts, and a new test (`has no slit beside it that one could slip through`) found two slits at the priest's house where a rider could get behind the walls; `STUBS` in `tools/city/granvia.py` close them.
 - `tests/sights.test.ts` looked for a wall of the register at San José's left corner; the priest's house is built by hand now, so its cut counts as well, and `LAST` closes the last metre of its front.
 - GREEN: `npx vitest run tests/granvia.test.ts tests/sights.test.ts` 22 of 22; the full suite before that had only those two failures in 2065 tests; `tsc` clean.
+
+### L5 2027-01-01 T2 and T3, the Edificio Metrópolis
+- Thirteen new figures in `tools/figures/granvia.py` (`public/models/granvia.bin.gz`), shaped for the game: the winged woman on the dome is no copy of the modern Victory.
+- Heights and axes were read from two photographs unrolled onto the walls of the land register, one for each long front.
+- RED: 5 of 21 tests in `tests/metropolis.test.ts` failed at first, three of them for real holes nobody had seen in pictures: the dome was open under the statue and round the foot of its crown, a slit of 8 cm stood open beside the doors of the corner shops, and the yard behind the tower had no roof. All are closed.
+- The house had 158,788 faces; round walls may now be cut into wider pieces (`least` in `raised`), railings have fewer bars: 130,096, under the limit of 140,000.
+- GREEN: `npx vitest run tests/metropolis.test.ts tests/granvia.test.ts tests/canalejas.test.ts tests/allende.test.ts tests/monument.test.ts` 68 of 68; `tsc` clean.

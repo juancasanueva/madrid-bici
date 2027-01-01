@@ -30,9 +30,9 @@ export const fine = (n: number) => (small ? Math.max(4, Math.round(n / 2)) : n)
 export const block = (s: Shape, u0: number, u1: number, v0: number, v1: number, w: number, what: Paint, skip = 'k', from = 0) => s.box(Math.min(u0, u1), v0, from, Math.max(u0, u1), v1, w, what, skip)
 export const between = (c: number, half: number, v0: number, v1: number): Hole => [c - half, c + half, v0, v1]
 
-/** Puts up a wall: u along it, v over the foot of the house, w out to the street. */
-export function on(s: Shape, front: Front, base: number, draw: (s: Shape) => void) {
-  if ('r' in front) { raised(s, front, carved, (flat) => { flat.stand(0, base, 0); draw(flat) }); return }
+/** Puts up a wall: u along it, v over the foot of the house, w out to the street; `least`: into how wide pieces a round one is cut. */
+export function on(s: Shape, front: Front, base: number, draw: (s: Shape) => void, least?: number) {
+  if ('r' in front) { raised(s, front, carved, (flat) => { flat.stand(0, base, 0); draw(flat) }, least); return }
   s.stand(front.from[0], base, front.from[1], front.turn); draw(s); s.stand(0, 0, 0)
 }
 /** A place before such a wall, on the map. */

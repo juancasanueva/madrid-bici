@@ -1,12 +1,7 @@
 /** Three houses about the Plaza de Canalejas: the Casa de Allende, the Edificio Meneses, the Banco Hispano Americano. */
-import type { Lamp } from '../../light/lamps'
-import type { Figure, Stuff } from '../oriente/figures'
+import type { Thing } from '../thing'
 import { candelabra } from '../oriente/lamps'
 import { ledge as above } from '../oriente/opera/plan'
-import { Shape } from '../shape'
-import type { Halo, Spot, Thing } from '../thing'
-import { walled } from '../villa'
-import { about } from '../wound'
 import { bay, roofs } from './allende/bay'
 import { side } from './allende/side'
 import { spire } from './allende/spire'
@@ -15,26 +10,12 @@ import { drum, lookout, middle, street, third } from './allende/tower'
 import { attic, balcony, first, street as grilles, upper } from './hispano/front'
 import { columns, crown, middle as porch, roof as bank } from './hispano/middle'
 import { CORNICE as FRIEZE, COLUMN, EAST, LEDGE as LONG, SQUARE as BOWED, WEST } from './hispano/plan'
+import { halo, house, lamp, low, MILD, spot, WARM } from './house'
 import { corner, roof, temple } from './meneses/corner'
 import { front, street as shops } from './meneses/front'
 import { LEDGE, SHOPS, SQUARE as BAYS, STREET } from './meneses/plan'
 import { BASE, BOW, CORNER, CUT, FOOT, HOLLOW, JERONIMO, PRINCIPE, SEVILLA, SIDE, SQUARE, TOWER } from './places'
-import { afresh, before, carved, cast, GREEN, on, PLUM, type Front } from './plan'
-
-type Tone = [number, number, number]
-type Ground = (x: number, z: number) => number
-const WARM: Tone = [1, 0.8, 0.54], MILD: Tone = [1, 0.88, 0.68]
-const spot = (front: Front, u: number, w: number): Spot => { if (!('r' in front)) return before(front, u, w); const [x, z] = about(front, u, w); return [x, z] }
-const lamp = (front: Front, u: number, w: number, high: number, power: number, reach: number, tone = WARM): Lamp => { const [x, z] = spot(front, u, w); return { x, z, high, power, reach, tone } }
-const halo = (front: Front, base: number, u: number, v: number, w: number, r: number, tone = MILD): Halo => { const [x, z] = spot(front, u, w); return { x, y: base + v, z, r, tone } }
-/** How high the pavement lies before a wall, over the foot of its house. */
-const low = (ground: Ground, front: Front, base: number) => (u: number) => ground(...spot(front, u, 0.6)) - base
-/** A house: what builds it, what its carvings are made of, from which height on they are lit from a ledge. */
-function house(name: string, cut: Spot[], base: number, draw: (s: Shape, ground: Ground) => void, of: (f: Omit<Figure, 'of' | 'lit'>) => Stuff, ledges: number, rest: Partial<Thing>): Thing {
-  let list: Figure[] = []
-  const build = (s: Shape, ground: Ground) => { afresh(); draw(s, ground); s.stand(0, 0, 0); list = carved.list.map((f): Figure => ({ ...f, of: of(f), lit: f.y > base + ledges ? 'ledge' : true })) }
-  return { name, holes: [], posts: [], room: walled({ x: 0, z: 0, turn: 0 }, cut), lamps: [], build, figures: (ground) => { if (!list.length) build(new Shape(), ground); return list }, ...rest }
-}
+import { cast, GREEN, on, PLUM } from './plan'
 
 export const allende = house('Casa de Allende', CUT.allende, FOOT, (s, ground) => {
   on(s, TOWER, FOOT, (f) => { street(f, low(ground, TOWER, FOOT)); middle(f) }); on(s, SQUARE, FOOT, (f) => bay(f, low(ground, SQUARE, FOOT))); on(s, SIDE, FOOT, (f) => side(f, low(ground, SIDE, FOOT))); roofs(s)
