@@ -61,6 +61,7 @@ SIGHTS = [
     ("Real Casa de la Aduana", 113, 79, 34, "1769", "Sabatini built it as the customs house of Madrid. Since 1845 the ministers of finance have worked behind its satyrs."),
     ("Real Academia de Bellas Artes", 164, 58, 22, "1774", "Charles III put art and nature under one roof here, as the words over the door say. Its museum is older than the Prado."),
     ("Casino de Madrid", 194, 46, 22, "1910", "No plan won the contest for the house of this club, so it bought the six best and had one made out of them."),
+    ("Antiguo Banco de Bilbao", 250, 47, 32, "1923", "The chariots on its towers shone like gold until the Civil War, when they lost their shine so that no bomber could steer by them."),
     ("CaixaForum", 779, 790, 36, "2008", "A power station of 1901, cut loose from the ground: one rides in under its brick walls."),
     ("Iglesia de las Calatravas", 301, -3, 34, "1678", "Built for the nuns of an order of knights; their convent is gone, and its front has been red since 1858."),
     ("Cuartel General de la Armada", 850, 14, 42, "1928", "The Navy looks after its maps in here, among them the oldest one known that shows America, drawn in 1500."),
