@@ -4,9 +4,15 @@ import { BLOCK, WALL, wallTable } from '../src/city/data'
 import { within } from '../src/city/espana/planting'
 import { PART } from '../src/city/kits'
 import { HOUSE, stylesOf } from '../src/city/layout'
-import { ADUANA, CASINO, FERNANDO, spot } from '../src/city/row/places'
+import { Floor } from '../src/city/floor'
+import { customs, row } from '../src/city/row'
+import * as A from '../src/city/row/aduana'
+import { ADUANA, CASINO, FERNANDO, spot, type House } from '../src/city/row/places'
+import { Shape } from '../src/city/shape'
+import type { Spot, Thing } from '../src/city/thing'
 import { axes } from '../src/city/villa/places'
 import { pack, unpacked } from './files'
+import { highest, measured, near, over, sight } from './solid'
 import { field, ground, land } from './town'
 
 const ROW = { aduana: ADUANA, fernando: FERNANDO, casino: CASINO }, NAMES = Object.keys(ROW) as (keyof typeof ROW)[]
@@ -39,3 +45,26 @@ describe('what the register of the land keeps of them', () => {
   })
 })
 
+const floor = new Floor(ground(), land), lies = (x: number, z: number) => floor.at(x, z)
+const built = (t: Thing, h: House) => { const s = new Shape(); t.build(s, lies); const mine = measured(s, h.axes, h.foot), seen = sight(s, mine), carved = t.figures!(lies).map((f) => { const [u, w] = axes(h.axes, f.x, f.z); return { ...f, u, w, v: f.y - h.foot } }); return { s, mine, see: seen, named: (...names: string[]) => carved.filter((f) => names.includes(f.name)) } }
+/** One of its flanks, looked at from the side. */
+const aside = ({ s }: ReturnType<typeof built>, h: House, left: Spot, a: number) => { const [x, z] = spot(h, ...left); return sight(s, measured(s, { x, z, turn: h.axes.turn - a }, h.foot)) }
+const arched = (half: number, spring: number, x: number) => spring + Math.sqrt(half * half - x * x)
+
+describe('the old customs house', () => {
+  const house = built(customs, ADUANA), { see, mine, named } = house
+  it('is a whole wall from the pavement to the cornice, its openings set back in it', () => { for (let u = -37.6; u < 37.6; u += 0.37) for (let v = A.street(u) + 0.05; v < A.CORNICE[1]; v += 0.43) expect(see(u, v, 1.6), `${u}, ${v}`).toBeGreaterThan(-0.9) })
+  it('goes down to the pavement that climbs before it', () => { for (let u = -37; u < 37.5; u += 2) { const y = lies(...spot(ADUANA, u, 0.6)) - ADUANA.foot; expect(Math.abs(y - A.street(u)), String(u)).toBeLessThan(0.3); expect(see(u, y + 0.1, 1.6), String(u)).toBeGreaterThan(-0.9) } })
+  it('has seventeen windows on every floor of brick, set back in white frames', () => { expect(A.BAYS).toHaveLength(17); for (const c of A.BAYS) for (const [half, a, b] of [A.FIRST, A.SECOND, A.ATTIC]) { expect(see(c + half * 0.5, (a + b) / 2 + 0.2, 0.2), `${c}, ${a}`).toBeLessThan(-0.05); expect(see(c + half + 0.1, (a + b) / 2, 0.3), `${c}, ${a}`).toBeGreaterThan(0.03) } })
+  it('has three arched gates and two low doors, one may walk up to them', () => { expect(A.GATES.map((i) => A.BAYS[i])).toEqual([-17.08, 0, 17.08]); for (const i of A.GATES) { expect(see(A.BAYS[i] + 0.5, 3, 0.3)).toBeLessThan(-0.3); expect(see(A.BAYS[i] + 0.5, arched(A.ARCH.half, A.ARCH.spring, 0.5) + 0.2, 0.3)).toBeGreaterThan(0.05) } for (const i of A.DOORS) expect(see(A.BAYS[i] + 0.4, 2, 0.3)).toBeLessThan(-0.2) })
+  it('has pediments by turns round and pointed, the arms of the king over the middle window', () => { const tip = (i: number, x: number) => highest(mine.filter(([u, v, w]) => Math.abs(u - A.BAYS[i] - x) < 0.25 && v > 11.9 && v < 13.4 && w > 0.3)); for (const i of [0, 2, 4, 6, 10, 12, 14, 16]) expect(tip(i, 0.95), 'a bow').toBeGreaterThan(tip(i + (i < 8 ? 1 : -1), 0.95) + 0.05); const [arms] = named('royal'); expect(arms.u).toBeCloseTo(0, 5); expect(arms.v).toBeGreaterThan(A.FIRST[2]) })
+  it('has a long balcony over the middle gate that four carved heads hold up', () => { const heads = named('satyr'); expect(heads.map((f) => f.u).sort((a, b) => a - b).map((u) => +u.toFixed(2))).toEqual([...A.ARM.heads]); for (const f of heads) { const top = f.v + 1.76 * f.size!; expect(top).toBeGreaterThan(6.9); expect(top).toBeLessThan(A.ARM.floor) } for (const u of [-7.6, -3, 3, 7.6]) expect(see(u, A.ARM.floor - 0.1, 2)).toBeCloseTo(A.ARM.out, 1); expect(customs.flags!(lies)).toHaveLength(1) })
+  it('has a heavy cornice on pairs of brackets, a low wall set back on it', () => { expect(see(2.1, 21.4, 2)).toBeGreaterThan(1.2); for (let i = 0; i < 17; i++) { const u = (i - 8) * 4.27 + 2.135; if (u < 37) for (const e of [-0.42, 0.42]) expect(see(u + e, 20.6, 1.25), String(u)).toBeGreaterThan(0.8) } expect(see(1, 22.2, 1)).toBeLessThan(-0.2); expect(highest(mine.filter(([u]) => Math.abs(u) > 9))).toBeCloseTo(A.TOP, 0) })
+  it('is closed where the house beside it is lower, and covered', () => { const look = aside(house, ADUANA, [37.69, 0], Math.PI / 2); for (let u = 0.4; u < 8.6; u += 0.9) for (let v = 1; v < 22; v += 1.3) expect(look(u, v, 1), `${u}, ${v}`).toBeGreaterThan(-0.7); for (let u = -36; u < 37; u += 1.7) for (const w of [-1, -4, -8]) expect(over(house.s, mine, u, w), `${u}, ${w}`).toBeGreaterThan(21.3) })
+})
+describe('the three of them', () => {
+  const all = [[customs, ADUANA]] as const
+  it('are sound: every corner a number, every facet a face, none too heavy', () => { for (const [t, h] of all) { const { s } = built(t, h); expect(s.pos.every(Number.isFinite), t.name).toBe(true); expect(s.idx.reduce((m, i) => Math.max(m, i), 0)).toBeLessThan(s.corners); expect(s.idx.length % 3).toBe(0); expect(s.corners, t.name).toBeLessThan(260000) } })
+  it('hide the plain masses that throw their shade', () => { for (const [t, h] of all) { const { s, mine } = built(t, h); for (const { eaves, ring } of h.parts) { const c = ring.reduce((m, p) => [m[0] + p[0] / ring.length, m[1] + p[1] / ring.length], [0, 0]); for (const [u, w] of ring) { const l = Math.hypot(c[0] - u, c[1] - w), p: Spot = [u + ((c[0] - u) * 1.3) / l, w + ((c[1] - w) * 1.3) / l]; if (within(ring, ...p) > 0.5) expect(over(s, mine, ...p), `${t.name} ${u}, ${w}`).toBeGreaterThan(eaves - 0.6) } } } })
+  it('stand in the game once, their lamps over everybody\'s head', () => { expect(row).toEqual([customs]); for (const t of row) for (const l of t.lamps!) expect(l.high).toBeGreaterThan(2.5); expect(readFileSync('src/game.ts', 'utf8').match(/\.\.\.row\b/g)).toHaveLength(1) })
+})
