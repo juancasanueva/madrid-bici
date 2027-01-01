@@ -49,7 +49,7 @@ const FRAMES = [0xefece2, 0xe6e0d2, 0x2f4a3a, 0x5a3b26, 0x3c3a37, 0xefece2, 0x6b
 const SLATS = [0x3f5b48, 0x4b6a55, 0x5e4430, 0x8a8f86, 0x74563c, 0xd9d3c4, 0x35503f]
 
 /** Houses everybody knows, in the order of KNOWN in tools/city/build.py, which writes their number above the flags. */
-export const HOUSE = { cibeles: 1, banco: 2, telefonica: 3, capitol: 4, metropolis: 5, bellas: 6, correos: 7, palacio: 8, almudena: 9, teatro: 10, espana: 11, torre: 12, prado: 13, francisco: 14, congreso: 15, miguel: 16, colon: 32, torres: 33, villa: 34, lujanes: 35, lujan: 36, cisneros: 37, isidro: 38, encarnacion: 39, cruz: 40, longoria: 41, salesas: 42, justicia: 43, hospicio: 44, descalzas: 45, espanol: 46, thyssen: 47, gines: 48, santacruz: 49, senado: 50, camara: 51, academia: 52, cason: 53, caixa: 54, calatravas: 55, navy: 56, jose: 57, equitativa: 58, manuel: 60, salamanca: 61 }
+export const HOUSE = { cibeles: 1, banco: 2, telefonica: 3, capitol: 4, metropolis: 5, bellas: 6, correos: 7, palacio: 8, almudena: 9, teatro: 10, espana: 11, torre: 12, prado: 13, francisco: 14, congreso: 15, miguel: 16, colon: 32, torres: 33, villa: 34, lujanes: 35, lujan: 36, cisneros: 37, isidro: 38, encarnacion: 39, cruz: 40, longoria: 41, salesas: 42, justicia: 43, hospicio: 44, descalzas: 45, espanol: 46, thyssen: 47, gines: 48, santacruz: 49, senado: 50, camara: 51, academia: 52, cason: 53, caixa: 54, calatravas: 55, navy: 56, jose: 57, equitativa: 58, manuel: 60, salamanca: 61, aduana: 62, fernando: 63, casino: 64 }
 const KNOWN: Record<number, Partial<Style>> = {
   [HOUSE.cibeles]: { wall: 0xe6dfd2, trim: 0xeee8dc, frame: 0x3c3a37, slats: 0xbdb5a6 }, [HOUSE.banco]: { wall: 0xdacfba, trim: 0xe6decf, frame: 0x3c3a37 }, [HOUSE.telefonica]: { wall: 0xdbcfb9, trim: 0xe4dac8, frame: 0x4a4036 },
   [HOUSE.capitol]: { wall: 0xcfc2ab, trim: 0xd9cfbc, frame: 0x3c3a37 }, [HOUSE.metropolis]: { wall: 0xebe5da, trim: 0xf0ebe1, frame: 0xe6e0d2 }, [HOUSE.bellas]: { wall: 0xddd2bd, trim: 0xe4dccc, frame: 0x3c3a37 },
@@ -60,9 +60,11 @@ const KNOWN: Record<number, Partial<Style>> = {
   [HOUSE.congreso]: { wall: 0xd0c4ae, trim: 0xded5c3, frame: 0x3c3a37 },
   // The old school beside San Isidro goes by the number of the church; behind the front of the Encarnación stand the cloisters.
   [HOUSE.isidro]: { wall: 0xe0cfb2, trim: 0xd2c9ba, frame: 0x5b4a3a, wide: 1.2 }, [HOUSE.encarnacion]: { wall: 0xb0705a, trim: 0xd8cdbb, frame: 0x3a2f27, layer: 6, wide: 1.1 },
+  // Behind the fronts on the Calle de Alcalá: brick and granite, pale ashlar, white stone.
+  [HOUSE.aduana]: { wall: 0xb0705a, trim: 0xcfc6b5, frame: 0x5b2a22, layer: 6, wide: 1.25 }, [HOUSE.fernando]: { wall: 0xd6cab2, trim: 0xe2d9c8, frame: 0xefece2, wide: 1.4 }, [HOUSE.casino]: { wall: 0xddd2bb, trim: 0xe9e1d0, frame: 0xe6e0d2 },
 }
 /** Those without shops on the street. */
-const CIVIC = new Set([HOUSE.cibeles, HOUSE.banco, HOUSE.correos, HOUSE.palacio, HOUSE.almudena, HOUSE.teatro, HOUSE.prado, HOUSE.francisco, HOUSE.congreso, HOUSE.colon, HOUSE.torres, HOUSE.villa, HOUSE.lujanes, HOUSE.lujan, HOUSE.cisneros, HOUSE.isidro, HOUSE.encarnacion, HOUSE.cruz, HOUSE.longoria, HOUSE.salesas, HOUSE.justicia, HOUSE.hospicio, HOUSE.descalzas, HOUSE.espanol, HOUSE.thyssen, HOUSE.gines, HOUSE.santacruz, HOUSE.senado, HOUSE.camara, HOUSE.academia, HOUSE.cason, HOUSE.caixa, HOUSE.calatravas, HOUSE.navy, HOUSE.jose, HOUSE.manuel, HOUSE.salamanca])
+const CIVIC = new Set([HOUSE.cibeles, HOUSE.banco, HOUSE.correos, HOUSE.palacio, HOUSE.almudena, HOUSE.teatro, HOUSE.prado, HOUSE.francisco, HOUSE.congreso, HOUSE.colon, HOUSE.torres, HOUSE.villa, HOUSE.lujanes, HOUSE.lujan, HOUSE.cisneros, HOUSE.isidro, HOUSE.encarnacion, HOUSE.cruz, HOUSE.longoria, HOUSE.salesas, HOUSE.justicia, HOUSE.hospicio, HOUSE.descalzas, HOUSE.espanol, HOUSE.thyssen, HOUSE.gines, HOUSE.santacruz, HOUSE.senado, HOUSE.camara, HOUSE.academia, HOUSE.cason, HOUSE.caixa, HOUSE.calatravas, HOUSE.navy, HOUSE.jose, HOUSE.manuel, HOUSE.salamanca, HOUSE.aduana, HOUSE.fernando, HOUSE.casino])
 /** A step out of the middle of a front. */
 const before = ({ x0, z0, x1, z1 }: Front): [number, number] => { const l = Math.hypot(x1 - x0, z1 - z0); return [(x0 + x1) / 2 + (z1 - z0) / l, (z0 + z1) / 2 - (x1 - x0) / l] }
 const ARCADE: Kit = { over: 8, bays: ['arcade'], high: 9.1, wide: 4.8 }

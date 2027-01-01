@@ -22,14 +22,14 @@ export function band(s: Shape, line: readonly (readonly [number, number])[], w: 
   for (let i = 0; i < last; i++) s.idx.push(k[i][0], k[i + 1][0], k[i + 1][1], k[i][0], k[i + 1][1], k[i][1])
 }
 /** Two scrolls that roll in from the ends of one bow, as a smith bends them: from the middle c, v so far to both sides and so high; down: it hangs. */
-export function scrolls(s: Shape, c: number, v: number, half: number, high: number, w: number, what: Paint, down = false, wide = 0.02) {
-  const n = small ? 5 : 9, y = down ? -1 : 1
+export function scrolls(s: Shape, c: number, v: number, half: number, high: number, w: number, what: Paint, down = false, wide = 0.02, n = small ? 5 : 9) {
+  const y = down ? -1 : 1
   for (const e of [-1, 1]) band(s, Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = Math.PI * (0.5 - 2.3 * t), r = 1 - t * 0.72; return [c + e * half * (0.5 + 0.5 * Math.cos(a) * r), v + y * high * (0.5 + 0.5 * Math.sin(a) * r)] as const }), w, wide, what)
 }
 /** A thin round of gold on a bar, and the point at its end. */
 export const point = (s: Shape, u: number, v: number, w: number, high: number, what: Paint) => s.lathe([[0.014, v], [0.034, v + high * 0.24], [0.018, v + high * 0.36], [0, v + high]], 4, what, u, w)
 export const knob = (s: Shape, u: number, v: number, w: number, r: number, what: Paint) => s.lathe([[0, v - r * 1.3], [r, v], [0, v + r * 1.3]], 4, what, u, w)
 /** A roll of stone, its end to the front: a line that winds in. */
-export const whorl = (s: Shape, u: number, v: number, w: number, r: number, from: number, turns: number, thick: number, what: Paint) => { const n = small ? 9 : 16; return s.tube(Array.from({ length: n + 1 }, (_, i): P3 => { const t = i / n, a = from + turns * Math.PI * 2 * t, d = r * (1 - 0.82 * t); return [u + Math.cos(a) * d, v + Math.sin(a) * d, w] }), Array.from({ length: n + 1 }, (_, i) => thick * (1 - 0.45 * (i / n))), what, 5) }
+export const whorl = (s: Shape, u: number, v: number, w: number, r: number, from: number, turns: number, thick: number, what: Paint, n = small ? 9 : 16) => s.tube(Array.from({ length: n + 1 }, (_, i): P3 => { const t = i / n, a = from + turns * Math.PI * 2 * t, d = r * (1 - 0.82 * t); return [u + Math.cos(a) * d, v + Math.sin(a) * d, w] }), Array.from({ length: n + 1 }, (_, i) => thick * (1 - 0.45 * (i / n))), what, 5)
 /** A vase with a lid, as they stand on pillars, from v upwards, k times as large as one of a metre. */
 export const urn = (s: Shape, u: number, v: number, w: number, k: number, what: Paint, n = 12) => s.lathe(([[0.24, 0], [0.24, 0.07], [0.1, 0.13], [0.09, 0.2], [0.2, 0.3], [0.29, 0.48], [0.31, 0.62], [0.28, 0.65], [0.33, 0.68], [0.33, 0.72], [0.19, 0.79], [0.1, 0.84], [0.12, 0.9], [0.07, 0.97], [0, 1]] as const).map(([r, y]) => [r * k, v + y * k] as const), small ? 7 : n, what, u, w)

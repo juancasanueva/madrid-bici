@@ -45,7 +45,7 @@ export function edge(l: Lancet, n: number, legs = true): Spot[] { const o = poin
 /** A moulding along such an edge: so wide, from one depth out to another. */
 export const hood = (s: Shape, line: Spot[], wide: number, w0: number, w1: number, what: Paint = LIGHT, ends = false) => dragged(s, line, small ? [[0, w0], [0, w1], [wide, w1 - 0.02], [wide, w0]] : [[0, w0], [0, w1 - 0.04], [wide * 0.22, w1], [wide * 0.6, w1], [wide * 0.72, w1 - 0.05], [wide, w1 - 0.07], [wide, w0]], what, ends)
 
-/** A wall from u0 to u1 that ends above in any line, with an opening in it or without, and the sides of that, so deep. */
+/** A wall from u0 to u1 that ends above in any line, with an opening in it or without, and the sides of that, so deep. An opening that begins at -Infinity is open below. */
 export function risen(s: Shape, u0: number, u1: number, v0: number, top: (u: number) => number, w: number, what: Paint, o?: Opening, deep = 0.4, within: Paint = DEEP, n = small ? 10 : 22, at: number[] = []) {
   const even = Array.from({ length: n + 1 }, (_, i) => u0 + ((u1 - u0) * i) / n), k = small ? 6 : 12, own = o ? Array.from({ length: k + 1 }, (_, i) => o.c - Math.cos((i / k) * Math.PI) * o.half) : []
   const us = [...even.filter((u) => !o || Math.abs(u - o.c) > o.half + 0.03), u0, u1, ...own, ...at].sort((a, b) => a - b).filter((u, i, all) => !i || u - all[i - 1] > 1e-4), back = w - deep
@@ -54,10 +54,11 @@ export function risen(s: Shape, u0: number, u1: number, v0: number, top: (u: num
     if (!o || Math.abs((a + b) / 2 - o.c) > o.half) { s.flat([[a, v0, w], [b, v0, w], [b, tb, w], [a, ta, w]], what); continue }
     const [x, y] = [a - o.c, b - o.c], [la, lb, ha, hb] = [o.low(x), o.low(y), o.high(x), o.high(y)]
     if (la > v0 + 1e-3) s.flat([[a, v0, w], [b, v0, w], [b, lb, w], [a, la, w]], what)
-    s.flat([[a, ha, w], [b, hb, w], [b, tb, w], [a, ta, w]], what).flat([[a, la, w], [b, lb, w], [b, lb, back], [a, la, back]], within).flat([[a, ha, back], [b, hb, back], [b, hb, w], [a, ha, w]], within)
+    s.flat([[a, ha, w], [b, hb, w], [b, tb, w], [a, ta, w]], what).flat([[a, ha, back], [b, hb, back], [b, hb, w], [a, ha, w]], within); if (la > -Infinity) s.flat([[a, la, w], [b, lb, w], [b, lb, back], [a, la, back]], within)
   }
   if (!o) return
-  const [l, h] = [o.low(o.half), o.high(o.half)]; s.flat([[o.c - o.half, l, w], [o.c - o.half, l, back], [o.c - o.half, h, back], [o.c - o.half, h, w]], within).flat([[o.c + o.half, l, back], [o.c + o.half, l, w], [o.c + o.half, h, w], [o.c + o.half, h, back]], within)
+  const [l, h] = [Math.max(o.low(o.half), v0), o.high(o.half)]; if (h - l < 1e-3) return
+  s.flat([[o.c - o.half, l, w], [o.c - o.half, l, back], [o.c - o.half, h, back], [o.c - o.half, h, w]], within).flat([[o.c + o.half, l, back], [o.c + o.half, l, w], [o.c + o.half, h, w], [o.c + o.half, h, back]], within)
 }
 /** What fills a narrow window: dark panes, a bar up the middle and some across. */
 export function glass(s: Shape, l: Lancet, w: number, seed = DARK, bars = 0.6) {

@@ -1,7 +1,7 @@
 /** What the Palacio de la Equitativa is made of and how high everything lies on it, in metres over the pavement at its round corner; what is carved, bent and forged on both fronts and round the corner alike. */
 import { small } from '../../core/small'
 import { band, scrolls } from '../armeria/iron'
-import { Carver } from '../cibeles/masonry'
+import { Carver, grooved } from '../cibeles/masonry'
 import { quad } from '../cortes/plan'
 import { slab } from '../espana/mould'
 import { lit } from '../mayor/arcades'
@@ -51,6 +51,12 @@ export const deg = (a: number) => (a * Math.PI * ROUND) / 180
 export function courses(s: Shape, u0: number, u1: number, v0: number, v1: number, out = STEP, high = 0.52, what: Paint = CREAM) {
   const n = Math.max(1, Math.round((v1 - v0) / high / (small ? 2 : 1))), h = (v1 - v0) / n, gap = 0.055
   s.box(u0 + 0.02, v0, 0, u1 - 0.02, v1, out * 0.35, GAP, 'ktb'); for (let i = 0; i < n; i++) s.box(u0, v0 + i * h + gap, 0, u1, v0 + (i + 1) * h, out, what, 'k')
+}
+/** A strip of wall without openings, blocks from the street at l to the cornice. */
+export function strip(s: Shape, a: number, b: number, l: number) {
+  quad(s, a, b, l - 0.4, CORNICE[0], 0, CREAM); block(s, a, b, l - 0.4, PLINTH - 0.14, 0.15, GRANITE, 'kb'); block(s, a, b, PLINTH - 0.14, PLINTH, 0.12)
+  courses(s, a, b, PLINTH, IMPOST[0], 0.09); block(s, a, b, IMPOST[0], IMPOST[1] - 0.1, 0.13); block(s, a, b, IMPOST[1] - 0.1, IMPOST[1], 0.19)
+  if (small) block(s, a, b, SLAB[1], BAND[0] - 0.14, STEP, CREAM, 'ktb'); else grooved(s, a, b, SLAB[1], BAND[0] - 0.14, STEP, CREAM, GAP, 0, 0.62); block(s, a + 0.08, b - 0.08, BAND[0] + 0.06, BAND[1] - 0.04, 0.06); block(s, a, b, LEDGE, CORNICE[0], STEP, CREAM, 'ktb')
 }
 /** A line of joints that spread from an arch, from `low` to v. */
 export function fan(s: Shape, c: number, half: number, low: (x: number) => number, v: number, n: number, w = 0.004) {

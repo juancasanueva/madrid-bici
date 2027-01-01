@@ -1,12 +1,12 @@
 /** The two fronts of the Palacio de la Equitativa, on the Calle de Sevilla and on the Calle de Alcalá: bays in five groups between strips of blocks, the middle one of three round a great arch; heads of elephants and pairs of brackets that carry a balcony as long as the front. */
 import { small } from '../../core/small'
-import { grooved, posts } from '../cibeles/masonry'
+import { posts } from '../cibeles/masonry'
 import { quad } from '../cortes/plan'
-import { GAP, lengths, storeys, street, top, type Kind } from './bays'
+import { lengths, storeys, street, top, type Kind } from './bays'
 import type { Shape } from '../shape'
 import type { Spot } from '../thing'
 import { LEFT, RIGHT, SOUTH, WEST } from './places'
-import { abacus, arm, BAND, block, BRONZE, carve, corbels, CORNICE, courses, CREAM, GOLD, GRANITE, GREEN, IMPOST, LEDGE, OUT, PLINTH, RAIL, SLAB, STEP, TOP, torch, wall } from './plan'
+import { abacus, arm, block, BRONZE, carve, corbels, CORNICE, CREAM, GOLD, GRANITE, GREEN, IMPOST, OUT, PLINTH, RAIL, SLAB, strip, TOP, torch, wall } from './plan'
 
 /** Each from its left end to its right one as one sees it from outside, and how many bays its groups have. */
 export const SEVILLA: { line: [Spot, Spot]; groups: number[]; corner: 1 | -1 } = { line: [SOUTH, LEFT], groups: [1, 5, 3, 5, 1], corner: 1 }, ALCALA: typeof SEVILLA = { line: [RIGHT, WEST], groups: [1, 4, 3, 4, 1], corner: -1 }
@@ -50,9 +50,7 @@ export function front(s: Shape, f: typeof SEVILLA, low: (u: number, w: number) =
   bays.forEach((b, i) => { street(s, b.u0, b.u1, b.c, b.kind, seed + i, lies(b.c), b.door); storeys(s, b.u0, b.u1, b.c, seed + 40 + i); top(s, b.u0, b.u1, b.c, seed + 80 + i) })
   // The strips: blocks from the street to the parapet.
   for (const [a, b] of strips) {
-    const l = lies((a + b) / 2); quad(s, a, b, l - 0.4, CORNICE[0], 0, CREAM); block(s, a, b, l - 0.4, PLINTH - 0.14, 0.15, GRANITE, 'kb'); block(s, a, b, PLINTH - 0.14, PLINTH, 0.12)
-    courses(s, a, b, PLINTH, IMPOST[0], 0.09); block(s, a, b, IMPOST[0], IMPOST[1] - 0.1, 0.13); block(s, a, b, IMPOST[1] - 0.1, IMPOST[1], 0.19)
-    if (small) block(s, a, b, SLAB[1], BAND[0] - 0.14, STEP, CREAM, 'ktb'); else grooved(s, a, b, SLAB[1], BAND[0] - 0.14, STEP, CREAM, GAP, 0, 0.62); block(s, a + 0.08, b - 0.08, BAND[0] + 0.06, BAND[1] - 0.04, 0.06); block(s, a, b, LEDGE, CORNICE[0], STEP, CREAM, 'ktb')
+    strip(s, a, b, lies((a + b) / 2))
   }
   lengths(s, 0, long)
   // What carries the balcony: elephants, brackets two by two.
