@@ -113,6 +113,57 @@ describe('a cedar', () => {
   it('costs no more than the others', () => { const sizes = forms.map((f) => f.index!.count / 3); expect(sizes[0]).toBeLessThan(9000); expect(sizes[1]).toBeLessThan(sizes[0] * 0.5); expect(sizes[2]).toBeLessThan(sizes[1] * 0.4) })
 })
 
+describe('the ahuehuete', () => {
+  const planted = plant([5, 5, 13, 25], 1, { ...open, tag: 4 }), { spec, seed } = SPECIES[planted.kind], forms = grow(seed, spec)
+  type Ring = { at: THREE.Vector3; r: number; along: number; sway: number }
+  /** The pieces of wood of a form, each a row of rings. */
+  const wood = (g: THREE.BufferGeometry) => {
+    const { position: p, own, uv } = g.attributes, tubes: Ring[][] = []
+    for (let i = 0; i < p.count; i++) {
+      if (own.getX(i) !== 0) continue
+      const from = i, along = uv.getY(i), spots: THREE.Vector3[] = []
+      // A ring ends where it began.
+      do spots.push(new THREE.Vector3().fromBufferAttribute(p, i)); while (uv.getX(i) < 1 && ++i < p.count)
+      const at = spots.slice(1).reduce((m, q) => m.add(q), new THREE.Vector3()).divideScalar(spots.length - 1)
+      if (along === 0) tubes.push([])
+      tubes.at(-1)!.push({ at, r: at.distanceTo(spots[0]), along, sway: own.getZ(from) })
+    }
+    return tubes
+  }
+  const still = (t: Ring[]) => t.at(-1)!.sway === 0
+  it('grows where it is known, as high as it is known to be', () => { expect(name(planted)).toBe('ahuehuete'); expect(spec.high * planted.size).toBeCloseTo(25, 0) })
+  it.each([0, 1, 2, 3])('has six trunks that all rise into the crown, in form %i', (f) => {
+    const arms = wood(forms[f]).filter(still)
+    expect(arms).toHaveLength(6)
+    for (const a of arms) { expect(a[0].at.y).toBeCloseTo(0, 1); expect(a.at(-1)!.at.y).toBeGreaterThan(spec.high * 0.62) }
+  })
+  it.each([0, 1, 2])('has no limb thicker than the trunk it leaves, in form %i', (f) => {
+    const tubes = wood(forms[f]), arms = wood(forms[0]).filter(still), limbs = tubes.filter((t) => !still(t)).filter((t) => t[0].r > 0.07)
+    expect(limbs.length).toBeGreaterThan(spec.limbs * 0.7)
+    for (const [{ at, r }] of limbs) {
+      // The trunk nearest by, between two of its rings.
+      let best = Infinity, thick = 0
+      for (const a of arms) for (let i = 1; i < a.length; i++) {
+        const line = new THREE.Line3(a[i - 1].at, a[i].at), t = line.closestPointToPointParameter(at, true), d = line.at(t, new THREE.Vector3()).distanceTo(at)
+        if (d < best) { best = d; thick = THREE.MathUtils.lerp(a[i - 1].r, a[i].r, t) }
+      }
+      if (best < 0.05) expect(r).toBeLessThan(thick)
+    }
+  })
+  it.each([0, 1, 2])('has leaves all round and at every height, with no hole to see through, in form %i', (f) => {
+    const { position: p, own } = forms[f].attributes, many = new Map<string, number>(), cells = 12 * 6
+    for (let i = 0; i < p.count; i++) {
+      const h = (p.getY(i) / spec.high - 0.22) / 0.6
+      if (own.getX(i) !== 1 || h < 0 || h >= 1) continue
+      const key = `${Math.floor((Math.atan2(p.getZ(i), p.getX(i)) / Math.PI + 1) * 6) % 12} ${Math.floor(h * 6)}`
+      many.set(key, (many.get(key) ?? 0) + 1)
+    }
+    const all = [...many.values()], mean = all.reduce((m, n) => m + n, 0) / cells
+    expect(all.filter((n) => n > mean * 0.25).length / cells).toBeGreaterThan(0.95)
+  })
+  it('costs no more than five of the others', () => { const sizes = forms.map((g) => g.index!.count / 3); expect(sizes[0]).toBeLessThan(40_000); expect(sizes[1]).toBeLessThan(sizes[0] * 0.5); expect(sizes[2]).toBeLessThan(sizes[1] * 0.4) })
+})
+
 describe('trees that stand close together', () => {
   const wood = Array.from({ length: 49 }, (_, i) => [100 + (i % 7) * 6, 100 + Math.floor(i / 7) * 6, 0, 0]), row = Array.from({ length: 12 }, (_, i) => [500 + i * 7, 0, 0, 0])
   const near = crowd([...wood, ...row, [900, 900, 0, 0]])
