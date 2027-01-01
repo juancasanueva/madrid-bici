@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { CUT } from '../src/city/granvia/places'
 import { at, HOUSES } from '../src/city/jose/places'
 import { groves, netting, unseen } from '../src/city/beyond'
 import { BLOCK, Field, H, W, WALL, wallTable, type Town } from '../src/city/data'
@@ -46,7 +47,8 @@ describe('fronts beside another house', () => {
     const walls = wallTable(pack('city/walls.bin.gz')), [left] = HOUSES.left.ring, right = HOUSES.block.ring[1]
     for (const [u, w] of [left, right]) {
       const [x, z] = at(u, w)
-      let best = 9
+      // The priest's house on its left is built by hand as well.
+      let best = Math.min(...CUT.parroco.map(([a, b]) => Math.hypot(a - x, b - z)))
       for (let i = 0; i < walls.length; i += WALL.width) if (walls[i + WALL.kind] === 0) for (const [a, b] of [[walls[i + 1], walls[i + 2]], [walls[i + 3], walls[i + 4]]] as const) best = Math.min(best, Math.hypot(a - x, b - z))
       expect(best, `${u}, ${w}`).toBeLessThan(0.1)
     }

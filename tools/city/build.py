@@ -79,7 +79,7 @@ BASE = 640.0  # metres above sea level that become height 0
 KERB = 0.13
 HALF_W, HALF_H = W / 2, H / 2
 # Houses everybody knows, by a place inside them; layout.ts dresses them in the same order, counted from one.
-KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 444, -77), ("bellas", 509, -6), ("correos", -110, 171),
+KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("capitol", -332, -250), ("metropolis", 430, -74.5), ("bellas", 509, -6), ("correos", -110, 171),
          ("palacio", -1000, 7), ("almudena", -965, 295), ("teatro", -679, -37), ("españa", -733, -646), ("torre", -816, -711), ("prado", 878, 486), ("francisco", -1019, 849), ("congreso", 503, 190), ("miguel", -554, 299), ("cervantes", 578, -122), ("biblioteca", 1120, -590),
          ("whale", -840, -645), ("asturiana", -845, -463), ("gallardo", -986, -588), ("teresa", -1040, -486), ("hotel", -770, -505),
          ("linares", 890, -190), ("buenavista", 676, -255), ("canovas", 583, 330), ("lealtad", 829, 290), ("jeronimos", 970, 408), ("claustro", 960, 450), ("armeria", -1061.6, 13.4), ("bolsa", 885, 118),
@@ -92,16 +92,18 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
          # So does the one on the corner of the Calle de Sevilla.
          ("bilbao", 285, 108),
          # And the three on the Plaza de Canalejas; the bank gives its look to all that is new behind it.
-         ("allende", 207, 195), ("meneses", 194, 192), ("hispano", 116, 132)]
+         ("allende", 207, 195), ("meneses", 194, 192), ("hispano", 116, 132),
+         # And those at the mouth of the Gran Vía, as the Edificio Metrópolis.
+         ("pena", 436, -137), ("parroco", 482, -118)]
 # Houses that go by the number of another: the old school beside San Isidro.
 ALSO = [("isidro", *isidro.SCHOOL)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.
-STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "villa": (5, 8, 10.2, 12, 14.6), "lujanes": (4, 6, 9, 11.6), "lujan": (4, 5.6, 8.8, 12, 15.2, 18.4, 21.6), "cisneros": (4, 7, 10, 13, 13), "isidro": (5, 9, 12.5, 16.6), "encarnacion": (5, 7.4, 10, 13), "aduana": (4.6, 5, 13, 17.5, 21.4, 22.4, 22.4, 25.5), "fernando": (5, 9, 13, 18.2, 18.2, 21.5), "casino": (5, 10, 16, 21.9, 24, 27), "bilbao": (5, 9.5, 13.5, 17, 20.5, 24.5, 28, 30.5, 30.5), "allende": (4.6, 7.5, 11.5, 15.5, 19, 20.5, 22, 23.5), "meneses": (4.6, 8, 12, 15.5, 18.5, 20.5, 22, 23.2)}
+STOREYS = {"palacio": (9.1, 9.1, 22, 31), "almudena": (5, 9.1, 9.1, 14), "prado": (5, 10.5, 13, 15.5), "villa": (5, 8, 10.2, 12, 14.6), "lujanes": (4, 6, 9, 11.6), "lujan": (4, 5.6, 8.8, 12, 15.2, 18.4, 21.6), "cisneros": (4, 7, 10, 13, 13), "isidro": (5, 9, 12.5, 16.6), "encarnacion": (5, 7.4, 10, 13), "aduana": (4.6, 5, 13, 17.5, 21.4, 22.4, 22.4, 25.5), "fernando": (5, 9, 13, 18.2, 18.2, 21.5), "casino": (5, 10, 16, 21.9, 24, 27), "bilbao": (5, 9.5, 13.5, 17, 20.5, 24.5, 28, 30.5, 30.5), "allende": (4.6, 7.5, 11.5, 15.5, 19, 20.5, 22, 23.5), "meneses": (4.6, 8, 12, 15.5, 18.5, 20.5, 22, 23.2), "metropolis": (5, 7.5, 12, 16, 20, 24, 24), "pena": (4.6, 10.5, 14.5, 18, 21.5, 25, 28.5, 31), "parroco": (4.6, 8, 12, 16, 19.6, 21.6)}
 # Parts of houses drawn by hand in marks.py: each has bays of its own, numbered on from the houses; the same order as PART in kits.ts.
 PARTS = ["espana_wing", "espana_side", "espana", "espana_top", "torre", "torre_top", "torre_wing", "capitol", "capitol_prow", "capitol_top", "telefonica", "bellas", "bellas_step", "bellas_tower", "cib_wing", "cib_attic", "cib_model", "cer_low", "cer_top", "bib_wing", "bib_pavilion", "bib_middle", "mayor", "panaderia", "opera"]
 FIRST_PART = 96
 # Houses that share their plot with others.
-ALONE = ("linares", "buenavista", "jeronimos", "armeria", "almudena", "congreso", "francisco", "villa", "lujanes", "lujan", "cisneros", "isidro", "encarnacion", "equitativa", "aduana", "fernando", "casino", "bilbao", "allende", "meneses", "hispano")
+ALONE = ("linares", "buenavista", "jeronimos", "armeria", "almudena", "congreso", "francisco", "villa", "lujanes", "lujan", "cisneros", "isidro", "encarnacion", "equitativa", "aduana", "fernando", "casino", "bilbao", "allende", "meneses", "hispano", "metropolis", "pena", "parroco")
 AREA = box(-HALF_W, -HALF_H, HALF_W, HALF_H)
 
 
