@@ -13,14 +13,18 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - Assumptions: all three become sights; no shops in them; behind their fronts, about their courts and on the Calle de la Aduana the houses stay as the land register has them, in the colours of the three; the house to the west (Alcalá 5-7, with the doorway of Ribera), which belongs to the ministry too, was not named and stays as it is.
 
 ## Tasks
-- [ ] T1 Ground: room for more house numbers, the three fronts cut out of their plots, no flats and no shops (S1, S5) · inline
-- [ ] T2 The customs house (S2) · inline
-- [ ] T3 The academy (S3) · inline
-- [ ] T4 The Casino: front, loggia, awnings, lamps (S4) · inline
-- [ ] T5 The Casino: the gate and the tower (S4) · inline
-- [ ] T6 Sights, light, pace, memory, README, checks (S1, S7) · inline
+- [x] T1 Ground: room for more house numbers, the three fronts cut out of their plots, no flats and no shops (S1, S5) · inline · d6b1c46
+- [x] T2 The customs house (S2) · inline · 22e7732
+- [x] T3 The academy (S3) · inline · 461b41f
+- [x] T4 The Casino: front, loggia, awnings, lamps (S4) · inline · a4123ba
+- [x] T5 The Casino: the gate and the tower (S4) · inline · a4123ba
+- [x] T6 Sights, light, pace, memory, README, checks (S1, S7) · inline
 
 ## Log
 - L1 2027-01-01, the user: "yes, start on these three", to "Shall I start on these three?", asked after a picture of how the street looks now and the lists quoted above.
 - L2 2027-01-01: no writer is delegated: the three share the ground of the city build and its one long run, and one set of helpers.
 - L3 2027-01-01: the land register has the three side by side without a gap: front of the customs house 75.4 m from (74.5, 84.2) to (144.8, 57.0), of the academy 35.2 m to (177.3, 43.6), of the Casino 30 m to (205.0, 32.1). The stone house to the right of the brick one on the photographs is the academy itself. The pavement climbs 2.1 m along the customs house from west to east and is level before the other two.
+- L4 2027-01-01, T1-T5: first pictures against the photographs. Mended by them: brick and doors darker, stone of the academy and the Casino less yellow, a plate across the arches of the gallery taken away (an opening may now be open below), vines with flowers round the arches, curtains in the Casino (numbers of their own for the shader of stone), courses that run on behind the ring of an arch, flags: that of the country on the academy and the Casino, that of the region on the academy, as in the photographs. A small booth of the street map stands 3 m before the eastern end of the Casino; one walks past behind it, so the test asks for a free strip along the wall.
+- L5 2027-01-01, beside the plan: the narrow sides of the Equitativa opposite were bare plaster where it steps out before its neighbours; they have courses of stone now (one commit of its own, test first).
+- L6 2027-01-01, T6: three sights (66 in all), texts out of what several sources agree on: customs house 1769, ministry since 1845; academy 1774; Casino 1910, a contest without a winner, six plans bought and made into one.
+- L7 2027-01-01, T6: light worked out anew and checked ("The light belongs to this city"). Full suite: 1,973 passed (a run before it, while two renders of another project had the processor four times overbooked, ended 20 tests at the limit of 20 s, none with a wrong result); `tsc` clean. Pace on the Calle de Alcalá at 1920x1080 once the computer was quiet: 60 pictures a second both ways at the same resolution as the published game, one second of 43 on the ride east. What the card needs for a picture at full resolution, in turns with the published game: 15.7 ms against 14.9 heading east, 13.2 against 13.4 heading west. Phone version: 860 MB on the card against 857, 227 MB for the page as before. Review assessment: medium, `review_due` false (`under_budget`).
