@@ -5,8 +5,9 @@ import { within } from '../src/city/espana/planting'
 import { PART } from '../src/city/kits'
 import { HOUSE, stylesOf } from '../src/city/layout'
 import { Floor } from '../src/city/floor'
-import { customs, row } from '../src/city/row'
+import { academy, customs, row } from '../src/city/row'
 import * as A from '../src/city/row/aduana'
+import * as F from '../src/city/row/fernando'
 import { ADUANA, CASINO, FERNANDO, spot, type House } from '../src/city/row/places'
 import { Shape } from '../src/city/shape'
 import type { Spot, Thing } from '../src/city/thing'
@@ -62,9 +63,22 @@ describe('the old customs house', () => {
   it('has a heavy cornice on pairs of brackets, a low wall set back on it', () => { expect(see(2.1, 21.4, 2)).toBeGreaterThan(1.2); for (let i = 0; i < 17; i++) { const u = (i - 8) * 4.27 + 2.135; if (u < 37) for (const e of [-0.42, 0.42]) expect(see(u + e, 20.6, 1.25), String(u)).toBeGreaterThan(0.8) } expect(see(1, 22.2, 1)).toBeLessThan(-0.2); expect(highest(mine.filter(([u]) => Math.abs(u) > 9))).toBeCloseTo(A.TOP, 0) })
   it('is closed where the house beside it is lower, and covered', () => { const look = aside(house, ADUANA, [37.69, 0], Math.PI / 2); for (let u = 0.4; u < 8.6; u += 0.9) for (let v = 1; v < 22; v += 1.3) expect(look(u, v, 1), `${u}, ${v}`).toBeGreaterThan(-0.7); for (let u = -36; u < 37; u += 1.7) for (const w of [-1, -4, -8]) expect(over(house.s, mine, u, w), `${u}, ${w}`).toBeGreaterThan(21.3) })
 })
+describe('the Real Academia de Bellas Artes de San Fernando', () => {
+  const house = built(academy, FERNANDO), { see, mine } = house, others = F.BAYS.filter((_, i) => i !== 3)
+  it('is a whole wall from the pavement to the cornice', () => { for (let u = -17.5; u < 17.5; u += 0.33) for (let v = 0.05; v < F.CORNICE[1]; v += 0.37) expect(see(u, v, 1.6), `${u}, ${v}`).toBeGreaterThan(-1.1) })
+  it('has seven windows on two floors over the street, every one behind a balcony of iron', () => { expect(F.BAYS).toHaveLength(7); for (const [i, c] of F.BAYS.entries()) for (const [[half, a, b], foot] of [[F.FIRST, i === 3 ? F.DOOR.floor : F.STRING[1]], [F.SECOND, F.NARROW]] as const) { expect(see(c + half * 0.5, b - 0.9, 0.3), `${c}, ${a}`).toBeLessThan(-0.05); const rail = mine.filter(([u, v, w]) => Math.abs(u - c) < 1.5 && v > foot + 0.9 && v < foot + 1.75 && w > 0.5); expect(rail.length, `${c}, ${a}`).toBeGreaterThan(40) } })
+  it('has cages of iron before the windows on the street, none before the door', () => { for (const c of others) expect(mine.filter(([u, v, w]) => Math.abs(u - c) < 1.3 && v > 4 && v < 6 && w > 0.35 && w < 0.5).length, String(c)).toBeGreaterThan(40); expect(mine.filter(([u, v, w]) => Math.abs(u - F.MIDST) < 1.2 && v > 1 && v < 5.5 && w > 0.1)).toHaveLength(0) })
+  it('has a doorway between two columns that stand free, a balcony over them', () => { for (const e of [-1, 1]) for (const v of [1.5, 3.5, 5.5]) { const w = see(F.MIDST + e * F.DOOR.at, v, 1.5); expect(w).toBeGreaterThan(F.DOOR.out + 0.2); expect(w).toBeLessThan(F.DOOR.out + 0.45) } expect(see(F.MIDST + 0.5, 3, 1.2)).toBeLessThan(-0.6); expect(see(F.MIDST, F.DOOR.floor - 0.1, 2)).toBeCloseTo(F.DOOR.reach, 1) })
+  it('carries two white pavilions with a niche between two windows, and two lanterns far back between them', () => { for (const [far, a, b] of F.PAVILIONS) { const l = Math.abs(b - a), mid = (a + b) / 2; expect(Math.abs(b)).toBeLessThan(Math.abs(far)); for (const e of [-1, 1]) expect(see(mid + e * l * 0.265 + 0.2, 21.2, 0)).toBeLessThan(-0.75); expect(see(mid, 22.9, 0)).toBeGreaterThan(-0.65) } for (const c of F.LANTERNS) expect(highest(near(mine, c, -10.1, 1))).toBeGreaterThan(28.9); expect(see(1.2, 20.5, -1)).toBeCloseTo(F.TILED.w, 0) })
+  it('flies two flags, that of the country over the door and red with seven stars beside it', () => {
+    const flags = academy.flags!(lies); expect(flags).toHaveLength(2); expect(flags[0].cloth).toBeUndefined(); const pale = (u: number, v: number) => flags[1].cloth!(u, v)[2] > 0.5; expect([0.2, 0.4, 0.6, 0.8].every((u) => pale(u, 0.64)) && [0.3, 0.5, 0.7].every((u) => pale(u, 0.36))).toBe(true); expect(pale(0.1, 0.36) || pale(0.5, 0.5) || pale(0.5, 0.9)).toBe(false)
+    for (const f of flags) { const [u, w] = axes(FERNANDO.axes, f.x, f.z); expect(mine.some(([a, v, b]) => Math.hypot(a - u, v - (f.y - FERNANDO.foot), b - w) < 0.3)).toBe(true); expect(f.y - FERNANDO.foot).toBeGreaterThan(8) }
+  })
+  it('has a roof everywhere', () => { for (let u = -16; u < 17; u += 1.7) for (const w of [-1, -4, -7, -10, -13]) expect(over(house.s, mine, u, w), `${u}, ${w}`).toBeGreaterThan(18) })
+})
 describe('the three of them', () => {
-  const all = [[customs, ADUANA]] as const
+  const all = [[customs, ADUANA], [academy, FERNANDO]] as const
   it('are sound: every corner a number, every facet a face, none too heavy', () => { for (const [t, h] of all) { const { s } = built(t, h); expect(s.pos.every(Number.isFinite), t.name).toBe(true); expect(s.idx.reduce((m, i) => Math.max(m, i), 0)).toBeLessThan(s.corners); expect(s.idx.length % 3).toBe(0); expect(s.corners, t.name).toBeLessThan(260000) } })
   it('hide the plain masses that throw their shade', () => { for (const [t, h] of all) { const { s, mine } = built(t, h); for (const { eaves, ring } of h.parts) { const c = ring.reduce((m, p) => [m[0] + p[0] / ring.length, m[1] + p[1] / ring.length], [0, 0]); for (const [u, w] of ring) { const l = Math.hypot(c[0] - u, c[1] - w), p: Spot = [u + ((c[0] - u) * 1.3) / l, w + ((c[1] - w) * 1.3) / l]; if (within(ring, ...p) > 0.5) expect(over(s, mine, ...p), `${t.name} ${u}, ${w}`).toBeGreaterThan(eaves - 0.6) } } } })
-  it('stand in the game once, their lamps over everybody\'s head', () => { expect(row).toEqual([customs]); for (const t of row) for (const l of t.lamps!) expect(l.high).toBeGreaterThan(2.5); expect(readFileSync('src/game.ts', 'utf8').match(/\.\.\.row\b/g)).toHaveLength(1) })
+  it('stand in the game once, their lamps over everybody\'s head', () => { expect(row).toEqual([customs, academy]); for (const t of row) for (const l of t.lamps!) expect(l.high).toBeGreaterThan(2.5); expect(readFileSync('src/game.ts', 'utf8').match(/\.\.\.row\b/g)).toHaveLength(1) })
 })
