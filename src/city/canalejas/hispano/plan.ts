@@ -1,4 +1,4 @@
-/** The Banco Hispano Americano, built from 1902 to 1905 to plans of Eduardo Adaro: how high its parts go over the pavement before its door, what it is made of, where its windows, its piers and its flat pillars stand, the small pieces its three fronts share. Widths are those of the land register, all else was read from photographs. */
+/** The Banco Hispano Americano, built from 1902 to 1906 to plans of Eduardo Adaro: how high its parts go over the pavement before its door, what it is made of, where its windows, its piers and its flat pillars stand, the small pieces its three fronts share. Widths are those of the land register, all else was read from photographs. */
 import { small } from '../../../core/small'
 import type { Spot } from '../../thing'
 import { lit } from '../../mayor/arcades'

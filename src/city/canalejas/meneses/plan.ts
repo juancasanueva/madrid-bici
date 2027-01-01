@@ -1,4 +1,4 @@
-/** The Edificio Meneses, built from 1914 to 1915 to plans of José María Mendoza Ussía and José de Aragón for a house of silversmiths: how high its parts go over the pavement, what it is made of, what comes back on its two fronts and its corner. Widths are those of the land register, all else was read from photographs. */
+/** The Edificio Meneses, built from 1914 to 1915 to plans of José María Mendoza Ussía and José de Aragón for the widow of a financier of that name: how high its parts go over the pavement, what it is made of, what comes back on its two fronts and its corner. Widths are those of the land register, all else was read from photographs. */
 import { small } from '../../../core/small'
 import { lit } from '../../mayor/arcades'
 import { glazed } from '../../oriente/opera/plan'

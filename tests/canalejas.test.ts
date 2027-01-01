@@ -40,3 +40,7 @@ describe('what the register of the land keeps of them', () => {
   })
   it('stays behind the fronts, each in one colour', () => { const styles = stylesOf(blocks, walls); for (const name of NAMES) { const own = Array.from({ length: blocks.length / BLOCK.width }, (_, b) => b).filter((b) => numbers(b) === HOUSE[name]); expect(own.length, name).toBeGreaterThan(name === 'meneses' ? 0 : 3); expect(new Set(own.map((b) => styles[b].wall)).size, name).toBe(1) } })
 })
+describe('the three houses', () => {
+  const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number; line: string }[] }, door: Record<keyof typeof CUT, [string, Front, number]> = { allende: ['Casa de Allende', TOWER, 0], meneses: ['Edificio Meneses', HOLLOW, 0], hispano: ['Banco Hispano Americano', BOW, 0] }
+  it('are sights to be found by riding up to each, and not before', () => { for (const name of NAMES) { const [title, front, u] = door[name], s = sights.find((q) => q.name === title)!, [x, z] = before(front, u, 4); expect(s, title).toBeDefined(); expect(field.wall(x, z), title).toBeGreaterThan(1); expect(Math.hypot(s.x - x, s.z - z), title).toBeLessThan(s.near - 5); expect(Math.hypot(s.x - 250, s.z - 47), title).toBeGreaterThan(s.near + 40) } })
+})
