@@ -147,15 +147,15 @@ export function grow(seed: number, s: Spec) {
 
   // Among many stems the trunk itself is one more of them.
   const arms = (s.stems ?? 1) > 4
-  const tip = straight ? v(0, s.high * 0.95, 0) : middle(s.clear + tall * (arms ? 0.6 : 0.16)).add(v(r.range(-0.15, 0.15), 0, r.range(-0.15, 0.15)))
+  const tip = straight ? v(0, s.high * 0.95, 0) : middle(s.clear + tall * (arms ? 0.7 : 0.16)).add(v(r.range(-0.15, 0.15), 0, r.range(-0.15, 0.15)))
   const trunk = curve(v(), tip, v(r.range(-0.12, 0.12) - s.lean * 0.12, 0, r.range(-0.16, 0.16)), 9, column ? 0 : 0.05, r)
   // Wider at the foot, where the roots begin.
-  const girth = (t: number) => s.trunk * (0.55 * Math.exp(-t * 16) + 1 - (straight || arms ? 0.9 : 0.34) * t)
+  const girth = (t: number) => s.trunk * (0.55 * Math.exp(-t * 16) + 1 - (straight ? 0.9 : arms ? 0.8 : 0.34) * t)
   forms.forEach((g, l) => g.tube(l > 1 ? [trunk[0], trunk[4], trunk[9]] : trunk, girth, [14, 7, 4, 3][l], 0))
-  // Several stems lean away from one another, their limbs begin low.
+  // Several stems lean away from one another, their limbs begin low. Many rise like the arms of a candlestick, out first and then up into the crown.
   const stems = Array.from({ length: (s.stems ?? 1) - 1 }, (_, i) => {
-    const turn = s.twin ? Math.PI : i * 2.2 + r.range(0.3, 1.1), out = (s.twin ? 0.3 : r.range(0.2, 0.3)) * s.wide, high = s.clear + tall * (s.twin ? 0.3 : r.range(0.24, 0.42))
-    const stem = curve(v(Math.cos(turn) * s.trunk * 0.7, 0, Math.sin(turn) * s.trunk * 0.7), v(Math.cos(turn) * out, high, Math.sin(turn) * out), v(Math.cos(turn) * out * 0.22, 0, Math.sin(turn) * out * 0.22), 9, 0.06, r)
+    const turn = s.twin ? Math.PI : i * 2.2 + r.range(0.3, 1.1), out = (s.twin ? 0.3 : r.range(0.2, 0.3)) * s.wide, high = s.clear + tall * (s.twin ? 0.3 : arms ? r.range(0.62, 0.78) : r.range(0.24, 0.42)), bow = out * (arms ? 0.5 : 0.22)
+    const stem = curve(v(Math.cos(turn) * s.trunk * 0.7, 0, Math.sin(turn) * s.trunk * 0.7), v(Math.cos(turn) * out, high, Math.sin(turn) * out), v(Math.cos(turn) * bow, 0, Math.sin(turn) * bow), 9, 0.06, r)
     forms.forEach((g, l) => g.tube(l === 3 ? [stem[0], stem[9]] : l === 2 ? [stem[0], stem[4], stem[9]] : stem, (t) => girth(t) * (s.twin ? 0.94 : 0.78), [11, 6, 4, 3][l], 0))
     return { stem, turn }
   })
@@ -165,14 +165,16 @@ export function grow(seed: number, s: Spec) {
   type Tip = { from: V; to: V; size: number }
   const twigs: Tip[] = [], boughs: Tip[] = []
   for (let b = 0; b < s.limbs; b++) {
-    const turn = b * 2.39996 + r.range(-0.3, 0.3), lift = (b + 0.5) / s.limbs
-    const end = shelves ? rim(turn, s.clear + tall * (0.05 + 0.91 * lift) + 0.35, 0.8) : column ? rim(turn, s.clear + tall * (0.12 + 0.72 * lift), 0.7) : rim(turn, s.clear + tall * (stems.length ? 0.03 + 0.88 * ((b * 0.618 + 0.35) % 1) : 0.3 + 0.64 * ((b * 0.618 + 0.35) % 1)), 0.72)
+    // By the golden angle and the golden share of the height all limbs lie on one winding line. A crown with many of them is filled evenly instead.
+    const turn = b * (arms ? 4.74304 : 2.39996) + r.range(-0.3, 0.3), lift = (b + 0.5) / s.limbs, level = (arms ? b * 0.56984 + 0.5 : b * 0.618 + 0.35) % 1
+    const end = shelves ? rim(turn, s.clear + tall * (0.05 + 0.91 * lift) + 0.35, 0.8) : column ? rim(turn, s.clear + tall * (0.12 + 0.72 * lift), 0.7) : rim(turn, s.clear + tall * (stems.length ? 0.03 + 0.88 * level : 0.3 + 0.64 * level), 0.72)
     const nearest = stems.reduce<{ stem: V[]; turn: number } | null>((best, one) => (Math.cos(one.turn - turn) > (best ? Math.cos(best.turn - turn) : 0.35) ? one : best), null)
-    const root = straight ? v(0, Math.max(end.y - (shelves ? 0.45 : 1.1), 0.5), 0) : along(nearest?.stem ?? trunk, stems.length ? Math.min(Math.max((end.y / s.high) * 1.25, 0.35), 1) : r.range(0.8, 1))
+    const arm = nearest?.stem ?? trunk, leaves = arms ? Math.min(Math.max((end.y - tall * 0.16) / arm[9].y, 0.3), 0.94) : stems.length ? Math.min(Math.max((end.y / s.high) * 1.25, 0.35), 1) : straight ? 0 : r.range(0.8, 1)
+    const root = straight ? v(0, Math.max(end.y - (shelves ? 0.45 : 1.1), 0.5), 0) : along(arm, leaves)
     const far = end.distanceTo(root)
     // Limbs climb steeply first and then bend outwards.
     const limb = curve(root, end, shelves ? v(0, far * 0.03, 0) : v(-(end.x - root.x) * 0.2, far * 0.1, -(end.z - root.z) * 0.2), 9, far * 0.03, r)
-    const thick = s.trunk * (column ? 0.22 : shelves ? 0.34 * (1.15 - lift) : 0.56)
+    const thick = arms ? Math.min(s.trunk * 0.56, girth(leaves) * (nearest ? 0.78 : 1) * 0.7) : s.trunk * (column ? 0.22 : shelves ? 0.34 * (1.15 - lift) : 0.56)
     forms.slice(0, 3).forEach((g, l) => { if (l < 2 || !column) g.tube(l === 2 ? [limb[0], limb[4], limb[9]] : l === 1 ? limb.filter((_, i) => i % 3 === 0) : limb, (t) => thick * (1 - 0.8 * t), [8, 5, 3][l], 0.25) })
     for (let k = 0; k <= s.branches; k++) {
       const last = k === s.branches, t = last ? 0.97 : 0.3 + (0.62 * (k + r.next() * 0.6)) / s.branches

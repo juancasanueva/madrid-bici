@@ -56,6 +56,8 @@ SIGHTS = [
     ("Parterre del Retiro", 1245, 321, 55, "1716", "A French garden for Philip V. Its ahuehuete, a cypress from Mexico, is often called the oldest tree in Madrid."),
     ("Paseo de las Estatuas", 1337, 154, 60, "1750", "Kings and queens of stone, carved for the roof of the Palacio Real and taken down again in 1760."),
     ("Estanque Grande del Retiro", 1478, 118, 45, "1634", "The pond of a palace that is gone. Across the water Alfonso XII rides above a half circle of columns."),
+    ("San Manuel y San Benito", 1410, -282, 42, "1910", "It bears the names of the patron saints of the couple who paid for it. Its dome takes after the churches of Byzantium."),
+    ("Palacio del Marqués de Salamanca", 950, -372, 48, "1855", "José de Salamanca lived here. He laid Madrid's first railway and the quarter that bears his name. The gates stand open."),
     ("CaixaForum", 779, 790, 36, "2008", "A power station of 1901, cut loose from the ground: one rides in under its brick walls."),
     ("Iglesia de las Calatravas", 301, -3, 34, "1678", "Built for the nuns of an order of knights; their convent is gone, and its front has been red since 1858."),
     ("Cuartel General de la Armada", 850, 14, 42, "1928", "The Navy looks after its maps in here, among them the oldest one known that shows America, drawn in 1500."),
