@@ -20,7 +20,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T3 Edificio Metrópolis: the long fronts with their bays, roof and shops (S2, S7) · inline
 - [x] T4 La Gran Peña (S3) · inline
 - [x] T5 The priest's house (S4, S7) · inline
-- [ ] T6 Sights, light, title painting, pace, memory, README, checks (S1, S5, S8) · inline
+- [x] T6 Sights, light, title painting, pace, memory, README, checks (S1, S5, S8) · inline
 
 ## Log
 - L1 2027-01-01, the user: "yes, start on this corner", to "Shall I start on this corner?", asked after pictures of the game beside photographs and the list quoted above.
@@ -48,3 +48,14 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - Heights and axes come from two photographs unrolled onto its two fronts, the plan of the turret from how wide its flat front and its round side look in a third one: 2.9 m wide before, a round wall 2.05 m from its axis behind.
 - RED: the leak check and the tests found the roof lying over the open floor of the bay, gaps between the leaves of door and shutters, open ends of ledges beside the bay; all closed.
 - GREEN: `npx vitest run tests/parroco.test.ts` 14 of 14; `tsc` clean.
+
+### L8 2027-01-01 T6, sights, light, painting, pace, memory
+- Two new sights (La Gran Peña 1916, Casa del Cura de San José 1913), 72 in all. The light was baked anew and its check says "The light belongs to this city." The tile painting of the title page was painted again from the game.
+- The flight of the title page keeps more than 9 m from the three houses and the statue on the dome (`tests/flight.test.ts`).
+- Pace at 1920x1080, riding past in both directions: 60 pictures a second in the published game and in this one, at the same resolution. The main pass of the busiest view costs the card about 2.4 ms more (8.6 to 11.0 ms); shadows cost the same.
+- Phone version at the corner: about 19 MB more (1,095 MB before, 1,114 MB now), far under what an iPhone allows.
+- README: three pictures that showed the old corner taken again, a new pair, a row for `src/city/granvia`.
+- Whole suite in three shards: 679 + 733 + 680 = 2,092 passed; `tsc` clean.
+- Commits: T1 `2ee5e2a`, figures `2d58610`, T2 and T3 `9c87458`, T4 `9d87c95`, T5 `d64c76e`, T6 `37f478f` and the one that holds this entry.
+- Risk: none. Houses, figures and pictures are added; the helper `raised` takes one more, optional number, and the other houses' tests hold.
+- Next: the user decides about push and merge, then tries it on the iPhone and the iPad.
