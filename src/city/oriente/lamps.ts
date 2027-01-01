@@ -51,17 +51,17 @@ function arm(s: Shape, a: number) {
 const map = (list: [number, number][]) => list.map(([u, w]) => { const [x, z] = turned(ORIGIN, u, w); return { x, z } })
 const single = map(POSTS), many = map(GREAT), TONE: [number, number, number] = [0.62, 0.42, 0.19], WARM: Lamp['tone'] = [1, 0.74, 0.44]
 
-/** Five lanterns each, one over four, wherever they stand; floor: how high the pavement lies there. */
-export const candelabra = (name: string, places: { x: number; z: number }[], floor: number): Thing => ({
+/** Five lanterns each, one over four, wherever they stand, or one over as many as told; floor: how high the pavement lies there. */
+export const candelabra = (name: string, places: { x: number; z: number }[], floor: number, arms = 4, turn = ORIGIN.turn): Thing => ({
   name, holes: [],
   posts: places.map((p) => ({ ...p, r: 0.42 })), room: places.map((p) => ({ ...p, r: 1.2 })),
   lamps: places.map((p) => ({ ...p, high: ARMS + 0.4, power: 1, tone: WARM, reach: 28 })),
-  halos: places.flatMap(({ x, z }) => [{ x, y: floor + OVER + 0.26, z, r: 0.8, tone: TONE }, ...around(4).map((a) => { const [p, q] = turned({ x, z, turn: ORIGIN.turn }, Math.cos(a) * REACH, Math.sin(a) * REACH); return { x: p, y: floor + ARMS + 0.24, z: q, r: 0.7, tone: TONE } })]),
+  halos: places.flatMap(({ x, z }) => [{ x, y: floor + OVER + 0.26, z, r: 0.8, tone: TONE }, ...around(arms).map((a) => { const [p, q] = turned({ x, z, turn }, Math.cos(a) * REACH, Math.sin(a) * REACH); return { x: p, y: floor + ARMS + 0.24, z: q, r: 0.7, tone: TONE } })]),
   build(s, ground) {
     for (const { x, z } of places) {
-      s.stand(x, ground(x, z), z, ORIGIN.turn)
+      s.stand(x, ground(x, z), z, turn)
       s.lathe([[0.46, -0.2], [0.46, 0.12], [0.43, 0.16], [0.36, 0.17]], 8, paint([0.4, 0.39, 0.365], 'stone', { rough: 0.8 }))
-      post(s, OVER, 1.35); for (const a of around(4)) arm(s, a); lantern(s, 0, OVER, 0)
+      post(s, OVER, 1.35); for (const a of around(arms)) arm(s, a); lantern(s, 0, OVER, 0)
     }
     s.stand(0, 0, 0)
   },

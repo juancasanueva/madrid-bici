@@ -1,4 +1,4 @@
-"""What is carved on three houses about the Plaza de Canalejas, shaped by formulas: a bear that holds a shield, two people in the dress of the sixteenth century, an eagle with two heads; a head in a winged cap with garlands; a face among flowers before a shell, two draped people with the tools of a counting house.
+"""What is carved on three houses about the Plaza de Canalejas, shaped by formulas: a bear that holds a shield, two people in the dress of the sixteenth century, an eagle with two heads; a head in a winged cap with garlands; a face among flowers before a shell, two draped people with the tools of a counting house; an oval in a rolled frame under a lily with leaves and garlands, a console with a leaf of acanthus.
 None of them is copied from the sculptures on the houses; everybody is clothed.
 
   uv run --with numpy,scipy,scikit-image,fast-simplification,pillow,zopfli python tools/figures/canalejas.py        all, into public/models/canalejas.bin.gz
@@ -230,9 +230,74 @@ def economia():
     return plinth(p, -0.35, 0.35)
 
 
+def curled(u, v, r, start, turns, n=22, shrink=0.8):
+    """A line that rolls up about a place."""
+    return [(u + np.cos(start + turns * TURN * t) * r * (1 - shrink * t), v + np.sin(start + turns * TURN * t) * r * (1 - shrink * t)) for t in np.linspace(0, 1, n)]
+
+
+def blason():
+    """A smooth oval in a rolled frame, a lily standing on it, leaves that bend out to both sides, garlands of fruit that hang from two rings. 2.5 wide, 2.3 high, the middle of the oval at 0; the wall behind it at z 0."""
+    c = Clay((-1.32, -1.1, -0.06), (1.32, 1.32, 0.5), 0.0125)
+    c.ball((0, 0, 0.0), (0.52, 0.56, 0.13), 0.02).ball((0, 0, 0.12), (0.3, 0.35, 0.17), 0.01)
+    c.line([(np.sin(a) * 0.365, np.cos(a) * 0.415, 0.15) for a in np.linspace(0, TURN, 33)], 0.062, 0.012, 2).line([(np.sin(a) * 0.5, np.cos(a) * 0.53 - 0.06 * np.maximum(-np.cos(a), 0) ** 4, 0.09) for a in np.linspace(0, TURN, 33)], 0.052, 0.01, 2)
+    # The lily: a leaf that stands up, two that bend over, a band, a point that hangs down over the oval.
+    c.line([(0, 0.5, 0.2), (0, 0.72, 0.24), (0, 0.98, 0.28), (0, 1.24, 0.17)], [0.06, 0.075, 0.15, 0.018], 0.015, 7).line([(0, 0.78, 0.36), (0, 1.0, 0.43), (0, 1.16, 0.33)], 0.018, 0.012, 5)
+    c.line([(0, 0.6, 0.24), (0, 0.42, 0.28), (0, 0.24, 0.28)], [0.07, 0.07, 0.012], 0.012, 5).line([(-0.17, 0.62, 0.25), (0, 0.63, 0.3), (0.17, 0.62, 0.25)], 0.045, 0.01, 4)
+    for s in (-1, 1):
+        c.line([(0.04 * s, 0.6, 0.22), (0.13 * s, 0.84, 0.25), (0.27 * s, 0.98, 0.24), (0.36 * s, 0.88, 0.22), (0.31 * s, 0.79, 0.22)], [0.05, 0.085, 0.09, 0.05, 0.014], 0.012, 7)
+        c.line([(u, v, 0.2 + 0.05 * k / 22) for k, (u, v) in enumerate(curled(0.25 * s, 0.5, 0.17, np.pi if s > 0 else 0, -1.5 * s))], np.linspace(0.055, 0.03, 22), 0.006, 2)
+        # Leaves: a rib, lobes to both sides of it that bend back.
+        for rib, lobe, n in (([(0.4 * s, 0.1, 0.1), (0.62 * s, 0.34, 0.2), (0.92 * s, 0.3, 0.22), (1.25 * s, 0.02, 0.1)], 0.2, 8), ([(0.34 * s, 0.32, 0.1), (0.48 * s, 0.6, 0.18), (0.7 * s, 0.68, 0.2), (0.88 * s, 0.52, 0.1)], 0.15, 6)):
+            line = along(rib, 8)
+            c.line(line, np.linspace(0.065, 0.02, len(line)), 0.02, 1)
+            for i in range(n):
+                k = int((i + 0.6) / n * (len(line) - 3))
+                o, d = line[k], line[k + 2] - line[k]
+                d = d / np.linalg.norm(d)
+                for e in (-1, 1):
+                    side, l = V(-d[1] * e, d[0] * e, 0), lobe * (1 - 0.55 * i / n)
+                    c.line([o, o + side * l * 0.55 + d * l * 0.35 + V(0, 0, 0.05), o + side * l + d * l * 0.95 + V(0, 0, -0.03)], [0.045, 0.055, 0.014], 0.018, 4)
+        # Two rings, fruit that hangs out of them.
+        c.line([((0.69 + np.sin(a) * 0.15) * s, -0.1 + np.cos(a) * 0.15, 0.14) for a in np.linspace(0, TURN, 17)], 0.04, 0.008, 2)
+        fruit(c, [(0.69 * s, -0.08, 0.17), (0.75 * s, -0.45, 0.19), (0.72 * s, -0.96, 0.12)], [0.07, 0.125, 0.05], 31 + s, 52, 0.014)
+    fruit(c, [(-0.68, -0.16, 0.15), (-0.42, -0.62, 0.2), (0, -0.84, 0.24), (0.42, -0.62, 0.2), (0.68, -0.16, 0.15)], [0.06, 0.11, 0.14, 0.11, 0.06], 37, 96, 0.014)
+    return c
+
+
+def mensula():
+    """A console that rolls up twice, to the front under its lid and back at its foot, a leaf of acanthus laid over it. 0.6 wide, 1.5 high, its top at 0, 0.95 out from the wall at z 0."""
+    c = Clay((-0.34, -1.56, -0.05), (0.34, 0.02, 0.98), 0.0105)
+    spine = along([(0, -0.36, 0.66), (0, -0.62, 0.62), (0, -0.86, 0.42), (0, -1.08, 0.24), (0, -1.34, 0.16)], 5)
+    thick = np.linspace(0.2, 0.1, len(spine))
+
+    def body(x, y, z):
+        d = np.minimum(np.hypot(y + 0.34, z - 0.62) - 0.25, np.hypot(y + 1.36, z - 0.14) - 0.12)
+        for p, r in zip(spine, thick):
+            d = np.minimum(d, np.hypot(y - p[1], z - p[2]) - r)
+        # All that lies between the scroll and the wall is stone.
+        d = np.minimum(d, np.maximum(np.maximum(z - np.interp(y, spine[::-1, 1], spine[::-1, 2]), -z - 0.04), np.maximum(y + 0.1, -(y + 1.36))) * 0.7)
+        return np.maximum(d, np.abs(x) - 0.19) * 0.8
+    c.put(body, (-0.24, -1.54, -0.05), (0.24, -0.06, 0.94), 0.012)
+    c.block((0, -0.05, 0.44), (0.3, 0.05, 0.5), 0.008).block((0, -0.115, 0.42), (0.25, 0.03, 0.46), 0.008)
+    for s in (-1, 1):
+        for y, z, r, a, t in ((-0.34, 0.62, 0.21, np.pi / 2, -1.7), (-1.36, 0.14, 0.095, -np.pi / 2, -1.3)):
+            c.line([(0.19 * s, v, u) for u, v in curled(z, y, r, a, t)], np.linspace(0.034, 0.02, 22), 0.006, 1)
+    # The leaf: a rib down the middle, lobes that bend over its edges, its tip rolled outwards.
+    front = [V(0, -0.14, 0.86), V(0, -0.34, 0.89), V(0, -0.58, 0.82), V(0, -0.84, 0.62), V(0, -1.06, 0.42), V(0, -1.28, 0.34)]
+    line = along(front, 5)
+    c.line(line, np.linspace(0.035, 0.065, len(line)), 0.015, 1)
+    c.ball(line[-1] + V(0, 0.0, 0.05), (0.13, 0.055, 0.06), 0.02)
+    for i in range(7):
+        k = 2 + int(i * (len(line) - 7) / 6)
+        o, l = line[k], 0.2 - 0.008 * i
+        for s in (-1, 1):
+            c.line([o + V(0.01 * s, 0.03, -0.01), o + V(0.11 * s, -0.01, 0.015), o + V(l * s, -0.085, -0.05), o + V((l + 0.012) * s, -0.13, -0.02)], [0.038, 0.058, 0.048, 0.016], 0.014, 5)
+    return c
+
+
 # Name: how it is shaped, how much larger than life, triangles close by, further off and far away. Nobody comes nearer than the height they stand at, five metres and more.
 FIGURES = {"osa": (osa, 1.0, (7000, 2400, 620)), "paje_a": (paje_a, 1.06, (9000, 3000, 700)), "paje_b": (paje_b, 1.06, (9000, 3000, 700)), "aguila": (aguila, 1.0, (8000, 2400, 700)),
-           "mercurio": (mercurio, 1.0, (8000, 2600, 700)), "flora": (flora, 1.0, (12000, 3800, 1100)), "calculo": (calculo, 1.0, (9000, 3000, 700)), "economia": (economia, 1.0, (9000, 3000, 700))}
+           "mercurio": (mercurio, 1.0, (8000, 2600, 700)), "flora": (flora, 1.0, (12000, 3800, 1100)), "calculo": (calculo, 1.0, (9000, 3000, 700)), "economia": (economia, 1.0, (9000, 3000, 700)), "blason": (blason, 1.0, (11000, 3600, 1000)), "mensula": (mensula, 1.0, (4200, 1300, 360))}
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["look"]:
