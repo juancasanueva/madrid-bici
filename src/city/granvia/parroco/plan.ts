@@ -1,4 +1,4 @@
-/** The priest's house of San José, built between 1910 and 1912 to plans of Juan Moya when the Gran Vía was cut through beside the church: how high its parts go over the pavement at its corner, what it is made of, where its windows are, the small pieces its two fronts and its corner share. Widths are those of the land register, all else was read from photographs. */
+/** The priest's house of San José, built between 1910 and 1913 in place of the first one that fell for the Gran Vía, its front after a drawing of Juan Moya: how high its parts go over the pavement at its corner, what it is made of, where its windows are, the small pieces its two fronts and its corner share. Widths are those of the land register, all else was read from photographs. */
 import { small } from '../../../core/small'
 import { dragged } from '../../cibeles/masonry'
 import { glass, outline, type Opening } from '../../jeronimos/gothic'

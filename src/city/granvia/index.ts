@@ -34,7 +34,7 @@ export const metropolis = house('Edificio Metrópolis', CUT.metropolis, M, (s, g
 export const pena = house('La Gran Peña', CUT.pena, LOW.pena, buildPena, made, 20, {
   lamps: [lamp(VIA, 2.9, 1.6, 3.2, 0.5, 10), lamp(MARQUES, 2.75, 1.6, 3.2, 0.5, 10)],
 })
-export const parroco = house('Casa del párroco de San José', CUT.parroco, LOW.parroco, buildParroco, grey, 20, {
+export const parroco = house('Casa del Cura de San José', CUT.parroco, LOW.parroco, buildParroco, grey, 20, {
   lamps: [lamp(BAY, 0, 1.6, 3, 0.45, 9), lamp(FRONT, 6.9, 1.4, 3, 0.4, 9), lamp(SIDE, 7.8, 1.4, 3, 0.4, 9)],
 })
 export const granvia = [metropolis, pena, parroco]
