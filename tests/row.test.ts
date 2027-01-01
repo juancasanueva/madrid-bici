@@ -5,10 +5,12 @@ import { within } from '../src/city/espana/planting'
 import { PART } from '../src/city/kits'
 import { HOUSE, stylesOf } from '../src/city/layout'
 import { Floor } from '../src/city/floor'
-import { academy, customs, row } from '../src/city/row'
+import { academy, club, customs, row } from '../src/city/row'
 import * as A from '../src/city/row/aduana'
+import * as C from '../src/city/row/casino'
 import * as F from '../src/city/row/fernando'
 import { ADUANA, CASINO, FERNANDO, spot, type House } from '../src/city/row/places'
+import { BOW, CLOCK, GABLE, GATE, MIDST, TALL } from '../src/city/row/tower'
 import { Shape } from '../src/city/shape'
 import type { Spot, Thing } from '../src/city/thing'
 import { axes } from '../src/city/villa/places'
@@ -76,9 +78,24 @@ describe('the Real Academia de Bellas Artes de San Fernando', () => {
   })
   it('has a roof everywhere', () => { for (let u = -16; u < 17; u += 1.7) for (const w of [-1, -4, -7, -10, -13]) expect(over(house.s, mine, u, w), `${u}, ${w}`).toBeGreaterThan(18) })
 })
+describe('the Casino de Madrid', () => {
+  const house = built(club, CASINO), { see, mine, named } = house
+  it('is a whole wall from the pavement to the cornice, the gallery deep in it', () => { for (let u = -14.9; u < 14.9; u += 0.31) for (let v = 0.05; v < C.CORNICE[1]; v += 0.37) expect(see(u, v, 2.3), `${u}, ${v}`).toBeGreaterThan(-C.DEPTH - 0.6) })
+  it('has five wide windows on the street under red awnings, lanterns between them', () => { expect(C.BAYS).toHaveLength(5); for (const c of C.BAYS) { expect(see(c + 0.5, 4.6, 0.7)).toBeLessThan(-0.35); expect(see(c + 0.5, C.SHADE.low - 0.1, 2)).toBeCloseTo(C.SHADE.out, 1); expect(see(c + 0.5, C.SHADE.low + 0.5, 2)).toBeGreaterThan(0.3) } for (const u of C.PIERS.slice(1, -1)) expect(mine.filter(([a, v, w]) => Math.hypot(a - u, w - C.SCONCE.w) < 0.3 && Math.abs(v - C.SCONCE.v) < 0.8).length).toBeGreaterThan(20) })
+  it('has five tall arches on columns before an open gallery, two children of stone on each', () => { for (const c of C.BAYS) { expect(see(c + 0.6, 10.6, 0.2)).toBeLessThan(-C.DEPTH + 0.1); expect(see(c + 0.6, arched(C.ARCH.half, C.ARCH.spring, 0.6) + 0.15, 0.6)).toBeGreaterThan(0.04) } for (const u of C.PIERS.slice(1, -1)) { const w = see(u, 11, 0.5); expect(w).toBeGreaterThan(-0.2); expect(w).toBeLessThan(0.05) } const kids = named('genius_a', 'genius_b'); expect(kids).toHaveLength(12); for (const c of [...C.BAYS, MIDST]) expect(kids.filter((k) => Math.abs(k.u - c) < 1)).toHaveLength(2) })
+  it('has arches that are open below, vines with flowers round every one', () => {
+    const flat = (c: number, half: number, v: number) => { let n = 0; for (let i = 0; i < house.s.idx.length; i += 3) if ([0, 1, 2].every((k) => { const [u, y, w] = mine[house.s.idx[i + k]]; return Math.abs(y - v) < 0.01 && Math.abs(u - c) < half + 0.01 && w < 0.01 && w > -0.95 })) n++; return n }
+    for (const c of C.BAYS) expect(flat(c, C.ARCH.half, C.ARCH.spring), String(c)).toBe(0); const flowers = named('flor'); for (const c of [...C.BAYS, MIDST]) expect(flowers.filter((f) => Math.abs(f.u - c) < 2)).toHaveLength(6)
+  })
+  it('has a long balcony before them, and a lamp on every pedestal of the roof', () => { for (const c of C.BAYS) expect(see(c, C.SLAB[1] - 0.1, 2.5)).toBeCloseTo(C.OUT, 1); for (const u of C.PIERS) expect(highest(near(mine, u, -0.15, 0.6))).toBeCloseTo(C.LAMP, 0); expect(club.halos!.length).toBeGreaterThan(14) })
+  it('has a great arch with a gate of iron, a balcony that swells out over it', () => { for (const [x, v] of [[0.9, 2], [-1.6, 3], [0.9, 5]]) { const w = see(MIDST + x + 0.07, v, 0.5); expect(w, `${x}, ${v}`).toBeLessThan(-0.8) } expect(mine.filter(([u, v, w]) => Math.hypot(u - MIDST, Math.max(v - GATE.spring, 0)) < GATE.half && v > 0 && Math.abs(w + 0.95) < 0.15).length).toBeGreaterThan(600); expect(see(MIDST, C.SLAB[1] - 0.05, 3)).toBeCloseTo(BOW.out + BOW.more, 1); expect(see(MIDST + 3.2, C.SLAB[1] - 0.05, 3)).toBeCloseTo(BOW.out, 1); expect(see(MIDST + 0.5, 11, 0.4)).toBeLessThan(-0.5); expect(see(MIDST + 0.5, arched(TALL.half, TALL.spring, 0.5) + 0.2, 0.6)).toBeGreaterThan(0.04) })
+  it('has a tower over the gate: a garlanded arch in a gable, a shield and a crown on its point', () => { const top = highest(mine); expect(top).toBeCloseTo(GABLE.tip, 0); const [x] = mine.find(([, v]) => v === top)!; expect(x).toBeCloseTo(MIDST, 1); for (const v of [25.6, 31]) expect(see(MIDST + 0.3, v, 0.3), String(v)).toBeLessThan(-0.9); for (const e of [-1, 1]) { expect(see(MIDST + e * 3, 26, 0.3)).toBeCloseTo(-0.12, 1); expect(see(MIDST + e * 3, GABLE.shoulder - 0.5, 0.3)).toBeGreaterThan(-0.2) } expect(named('escut')).toHaveLength(1); expect(named('drop').filter((f) => f.v > 23 && f.v < 33).length).toBeGreaterThan(8) })
+  it('has slates behind it and a clock to either side', () => { for (const e of [-1, 1]) { const dial = mine.filter(([u, v, w]) => Math.hypot(v - CLOCK.v, w - CLOCK.w) < CLOCK.r + 0.1 && e * (u - MIDST) > 3.6); expect(dial.length, String(e)).toBeGreaterThan(40) } expect(over(house.s, mine, MIDST, -6)).toBeGreaterThan(32) })
+  it('has a terrace behind the balustrade, closed flanks', () => { for (let u = -5; u < 14.5; u += 1.7) for (const w of [-1, -4, -7, -10]) expect(over(house.s, mine, u, w), `${u}, ${w}`).toBeGreaterThan(21.5); const look = aside(house, CASINO, [-14.5, -10.84], -Math.PI / 2); for (let u = 0.5; u < 10; u += 0.9) for (let v = 1; v < 21; v += 1.3) expect(look(u, v, 1.3), `${u}, ${v}`).toBeGreaterThan(-0.9) })
+})
 describe('the three of them', () => {
-  const all = [[customs, ADUANA], [academy, FERNANDO]] as const
+  const all = [[customs, ADUANA], [academy, FERNANDO], [club, CASINO]] as const
   it('are sound: every corner a number, every facet a face, none too heavy', () => { for (const [t, h] of all) { const { s } = built(t, h); expect(s.pos.every(Number.isFinite), t.name).toBe(true); expect(s.idx.reduce((m, i) => Math.max(m, i), 0)).toBeLessThan(s.corners); expect(s.idx.length % 3).toBe(0); expect(s.corners, t.name).toBeLessThan(260000) } })
   it('hide the plain masses that throw their shade', () => { for (const [t, h] of all) { const { s, mine } = built(t, h); for (const { eaves, ring } of h.parts) { const c = ring.reduce((m, p) => [m[0] + p[0] / ring.length, m[1] + p[1] / ring.length], [0, 0]); for (const [u, w] of ring) { const l = Math.hypot(c[0] - u, c[1] - w), p: Spot = [u + ((c[0] - u) * 1.3) / l, w + ((c[1] - w) * 1.3) / l]; if (within(ring, ...p) > 0.5) expect(over(s, mine, ...p), `${t.name} ${u}, ${w}`).toBeGreaterThan(eaves - 0.6) } } } })
-  it('stand in the game once, their lamps over everybody\'s head', () => { expect(row).toEqual([customs, academy]); for (const t of row) for (const l of t.lamps!) expect(l.high).toBeGreaterThan(2.5); expect(readFileSync('src/game.ts', 'utf8').match(/\.\.\.row\b/g)).toHaveLength(1) })
+  it('stand in the game once, their lamps over everybody\'s head', () => { expect(row).toEqual([customs, academy, club]); for (const t of row) for (const l of t.lamps!) expect(l.high).toBeGreaterThan(2.5); expect(readFileSync('src/game.ts', 'utf8').match(/\.\.\.row\b/g)).toHaveLength(1) })
 })
