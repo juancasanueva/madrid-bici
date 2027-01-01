@@ -102,3 +102,30 @@ describe('the lawns of the park', () => {
     for (const [x, z] of [[1264, 96], [1290, 206], [1410, 318], [1440, 318]]) expect(tag(x, z), `${x}, ${z}`).toBe(SAND)
   })
 })
+
+describe('what stands in the Parterre', () => {
+  const ramp = (e: number) => Array.from({ length: 18 }, (_, i): Spot => { const a = (e * (84 - i * 4.4) * Math.PI) / 180, r = (RAMP.in + RAMP.out) / 2; return [ROUND.x + r * Math.cos(a), ROUND.z + r * Math.sin(a)] })
+  it('leaves the ways open: from the gate along the lawns in the middle, past the stone of the writer, up both ramps to the walks above', () => {
+    for (const e of [-1, 1]) for (const [x, z] of divided([[1174, 322], [1186, 322], [1198, 321.5 + e * 5.5], [1296, 320 + e * 5], [1311, 319.8 + e * 5], [1314, 319.5 + e * 7], [1332.7, 318.5 + e * 7], [1332.7, 318.5 + e * 26], [1334.5, 318.5 + e * 30], [1342, 318.3 + e * 30.5], ...ramp(e), [1376, 318], [1386, 318]], 0.5)) expect(free(x, z), `${x}, ${z}`).toBeGreaterThan(0.45)
+  })
+  it('leaves a way round both pools and between the beds to the sides', () => {
+    for (const line of [[[1245, 274], [1244.6, 284.5]], [[1245, 313], [1245.2, 304.4]], [[1245.5, 327], [1246, 335.5]], [[1246, 363], [1246.2, 355]], [[1194, 276.9], [1229, 290]], [[1194, 315], [1231, 301]]] as Spot[][]) for (const [x, z] of divided(line, 0.5)) expect(free(x, z), `${x}, ${z}`).toBeGreaterThan(0.45)
+  })
+  it('keeps wheels from falling off its walls and into its pools', () => {
+    for (const [x, z] of divided([[1190, 269], [1349.6, 266.4]], 0.5)) expect(Math.min(free(x, z), free(x, z - 0.3))).toBeLessThan(0.3)
+    for (const pool of town.park.pools) for (const [x, z] of divided([...pool, pool[0]], 0.4)) expect(free(x, z), `${x}, ${z}`).toBeLessThan(0.2)
+  })
+  it('has its benches and lamps on sand or slabs, clear of the beds and of each other', () => {
+    const own = things.find((t) => t.name === 'lamps and benches of the Parterre')!
+    for (const { x, z } of own.room) { expect([SAND, SLAB], `${x}, ${z}: ${tag(x, z)}`).toContain(tag(x, z)); expect(own.room.filter((o) => Math.hypot(o.x - x, o.z - z) < 1.9), `${x}, ${z}`).toHaveLength(1) }
+  })
+  it('grows its cones in the borders of flowers', () => {
+    const cones = things.find((t) => t.name === 'box and yew of the Parterre')!.room
+    expect(cones.length).toBeGreaterThan(150); expect(cones.length).toBeLessThan(330)
+    for (const { x, z } of cones) expect(tag(x, z), `${x}, ${z}`).toBe(SOIL)
+  })
+  it('raises a terrace beside the court behind the gate, with steps down into it', () => {
+    for (const z of [310, 335]) expect(floor.at(1176, z) - LOW, `${z}`).toBeGreaterThan(0.6)
+    for (const { x0, x1, z0, z1 } of SIDES) { const x = (x0 + x1) / 2, out = z0 < 320 ? z0 : z1, into = z0 < 320 ? z1 : z0; expect(floor.at(x, out) - floor.at(x, into)).toBeGreaterThan(0.6) }
+  })
+})
