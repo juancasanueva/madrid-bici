@@ -129,3 +129,10 @@ describe('what stands in the Parterre', () => {
     for (const { x0, x1, z0, z1 } of SIDES) { const x = (x0 + x1) / 2, out = z0 < 320 ? z0 : z1, into = z0 < 320 ? z1 : z0; expect(floor.at(x, out) - floor.at(x, into)).toBeGreaterThan(0.6) }
   })
 })
+
+describe('the sights of the Retiro', () => {
+  it('are found where one can ride to', () => {
+    const { sights } = JSON.parse(readFileSync('public/city/places.json', 'utf8')) as { sights: { name: string; x: number; z: number; near: number }[] }
+    for (const name of ['Parterre del Retiro', 'Paseo de las Estatuas', 'Estanque Grande del Retiro']) { const s = sights.find((q) => q.name === name)!; expect(s, name).toBeTruthy(); expect(s.x).toBeLessThan(1488); expect(divided([[s.x - s.near * 0.6, s.z], [s.x, s.z]], 1).some(([x, z]) => x < 1487 && free(x, z) > 0.6), name).toBe(true) }
+  })
+})
