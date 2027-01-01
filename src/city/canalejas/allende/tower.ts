@@ -8,7 +8,7 @@ import { vase } from '../../jose/plan'
 import { coursed, square } from '../../row/plan'
 import type { P3, Paint, Shape } from '../../shape'
 import { ENDS } from '../places'
-import { ball, between, block, both, carve, coin, curl, fine, GRANITE, guard, JOINT, LOW, own, plain, quad, reveal, sash, shells, shop, slab, voussoirs, type Hole } from '../plan'
+import { ball, between, block, both, carve, coin, curl, fine, GRANITE, guard, JOINT, LOW, own, plain, quad, reveal, sash, shells, shop, slab, tendril, voussoirs, type Hole } from '../plan'
 import { ARCH, AXIS, AZURE, BRICK, brackets, CAPS, CORNICE, DEEP, deg, DRUM, EDGE, ENAMEL, EVEN, frieze, garlands, HEAD, ledge, LOWER, NECK, OCHRE, order, oriel, OUT, pedestal, PLINTH, RAIL, SASH, SECOND, SHADED, shellsOf, SHOPS, SKY, SLAB, SPRING, STONE, STRING, TEAL, THIRD, TILED, TOP, WHITE, WING } from './plan'
 
 const [A, B] = ENDS
@@ -84,12 +84,7 @@ function tiles(s: Shape, c: number, half: number) {
   const R = ARCH + 0.38, low = 27.92, n = small ? 4 : 9, over = (x: number) => Math.max(low, SPRING + Math.sqrt(Math.max(R * R - x * x, 0)))
   for (let i = 0; i < n; i++) both((e) => { const [a, b] = [(i / n) * half, ((i + 1) / n) * half]; s.flat(e > 0 ? [[c + a, over(a), 0.015], [c + b, over(b), 0.015], [c + b, TILED, 0.015], [c + a, TILED, 0.015]] : [[c - b, over(b), 0.015], [c - a, over(a), 0.015], [c - a, TILED, 0.015], [c - b, TILED, 0.015]], SKY) })
   if (small) return
-  both((e) => { for (const [x, y, r, turn, of] of [[0.42, 29.16, 0.15, 1.2, OCHRE], [0.72, 29.24, 0.13, -1.2, TEAL], [0.96, 28.5, 0.13, 1, OCHRE], [0.62, 28.96, 0.09, -1, ENAMEL]] as [number, number, number, number, Paint][]) tendril(s, c + e * x, y, r, e > 0 ? Math.PI : 0, e * turn, of) })
-}
-/** A painted tendril that rolls up, flat as the tile it lies on. */
-function tendril(s: Shape, u: number, v: number, r: number, from: number, turns: number, what: Paint) {
-  const n = 10, at = (i: number, side: number): P3 => { const t = i / n, a = from + t * turns * Math.PI * 2, q = r * (1 - t * 0.78) + side * 0.03 * (1 - t * 0.5); return [u + Math.cos(a) * q, v + Math.sin(a) * q, 0.03] }
-  for (let i = 0; i < n; i++) s.flat(turns > 0 ? [at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)] : [at(i, 1), at(i, -1), at(i + 1, -1), at(i + 1, 1)], what)
+  both((e) => { for (const [x, y, r, turn, of] of [[0.42, 29.16, 0.15, 1.2, OCHRE], [0.72, 29.24, 0.13, -1.2, TEAL], [0.96, 28.5, 0.13, 1, OCHRE], [0.62, 28.96, 0.09, -1, ENAMEL]] as [number, number, number, number, Paint][]) tendril(s, c + e * x, y, 0.03, r, e > 0 ? Math.PI : 0, e * turn, of) })
 }
 /** Between two arches: the head in its round, a small capital of tiles, fruit that hangs from it. */
 function pier(s: Shape, u: number) {

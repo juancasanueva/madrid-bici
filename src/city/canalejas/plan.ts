@@ -14,6 +14,8 @@ export { along, coin, column, curl, glazed, moulding, plain, quad, reveal, run, 
 
 export const GRANITE = lit(paint([0.335, 0.325, 0.3], 'blocks', { rough: 0.84 })), JOINT = lit(paint([0.21, 0.19, 0.15], 'plain', { rough: 0.92 }))
 export const IRON = paint([0.017, 0.018, 0.018], 'plain', { rough: 0.45, metal: 0.35 }), GILT = paint([0.72, 0.46, 0.12], 'plain', { rough: 0.34, metal: 0.45 }), BLACK = paint([0.013, 0.013, 0.014], 'plain', { rough: 0.9, shade: 0.6 }), DECK = paint([0.38, 0.36, 0.32], 'plain', { rough: 0.94 }), LEAD = paint([0.2, 0.208, 0.215], 'plain', { rough: 0.6, metal: 0.2 }), LETTERS = paint([0.78, 0.72, 0.58], 'plain', { rough: 0.5 })
+/** Boards of shops. */
+export const PLUM = paint([0.1, 0.028, 0.035], 'plain', { rough: 0.45 }), GREEN = paint([0.02, 0.07, 0.05], 'plain', { rough: 0.45 })
 
 /** How far all walls go down into the ground before the two houses side by side. */
 export const LOW = -0.8
@@ -40,6 +42,23 @@ let count = 0
 /** A number of its own for every window: most rooms are bright in the evening, some have curtains. */
 export const own = () => { const n = (count++ * 0.618) % 1; return n < 0.55 ? LIVELY : n }
 export const afresh = () => { count = 0; cast.clear(); carved.list = [] }
+
+/** A ledge that comes forward in steps: its lower and upper edge, how far out. */
+export const shelf = (s: Shape, u0: number, u1: number, [v0, v1]: readonly [number, number], out: number, what: Paint, ends = 'lr', w = 0) => { const h = v1 - v0; moulding(s, u0, u1, [[w, v0 - 0.02], [w + out * 0.45, v0], [w + out * 0.5, v0 + h * 0.25], [w + out * 0.86, v0 + h * 0.34], [w + out * 0.88, v0 + h * 0.62], [w + out, v0 + h * 0.76], [w + out, v1 - 0.02], [w, v1]], what, 0, 0, ends) }
+/** The same along a line on the plan. */
+export const rim = (s: Shape, line: Spot[], [v0, v1]: readonly [number, number], out: number, what: Paint, closed = false) => { const h = v1 - v0; run(s, line, [[-0.05, v0 - 0.02], [out * 0.45, v0], [out * 0.5, v0 + h * 0.25], [out * 0.86, v0 + h * 0.34], [out, v0 + h * 0.76], [out, v1 - 0.02], [-0.05, v1]], what, closed) }
+/** A block for something to stand on, with a foot and a lid that stand out. */
+export function stool(s: Shape, u: number, half: number, v0: number, v1: number, out: number, what: Paint) { block(s, u - half - 0.05, u + half + 0.05, v0, v0 + 0.16, out + 0.05, what); block(s, u - half, u + half, v0 + 0.16, v1 - 0.14, out, what, 'ktb'); block(s, u - half - 0.06, u + half + 0.06, v1 - 0.14, v1, out + 0.06, what) }
+/** Courses of smooth blocks with a groove between them. */
+export function stack(s: Shape, u0: number, u1: number, v0: number, v1: number, out: number, what: Paint, dark: Paint, high = 0.5) {
+  const n = Math.max(1, Math.round((v1 - v0) / high / (small ? 2 : 1))), h = (v1 - v0) / n; block(s, u0 + 0.02, u1 - 0.02, v0, v1, out - 0.05, dark, 'ktb')
+  for (let i = 0; i < n; i++) block(s, u0, u1, v0 + i * h + (i ? 0.025 : 0), v0 + (i + 1) * h - 0.025, out, what)
+}
+/** A tendril that rolls up, flat as a painted one: its middle, how far out, which way it begins and how often it turns. */
+export function tendril(s: Shape, u: number, v: number, w: number, r: number, from: number, turns: number, what: Paint, thick = 0.03, n = small ? 7 : 10) {
+  const at = (i: number, side: number): P3 => { const t = i / n, a = from + t * turns * Math.PI * 2, q = r * (1 - t * 0.78) + side * thick * (1 - t * 0.5); return [u + Math.cos(a) * q, v + Math.sin(a) * q, w] }
+  for (let i = 0; i < n; i++) s.flat(turns > 0 ? [at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)] : [at(i, 1), at(i, -1), at(i + 1, -1), at(i + 1, 1)], what)
+}
 
 /** Panes of wood in an opening, so deep in the wall. */
 export function sash(s: Shape, h: Hole, deep: number, cols: number, rows: number[], side: Paint, wood: Paint, thick = 0.055, w = 0) { reveal(s, h, w, deep, side); glazed(s, h, w - deep, own(), cols, small ? [] : rows, thick, wood) }

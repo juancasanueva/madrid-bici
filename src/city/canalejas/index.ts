@@ -11,8 +11,11 @@ import { side } from './allende/side'
 import { spire } from './allende/spire'
 import { CORNICE, SECOND } from './allende/plan'
 import { drum, lookout, middle, street, third } from './allende/tower'
-import { CUT, FOOT, SIDE, SQUARE, TOWER } from './places'
-import { afresh, before, carved, cast, on, type Front } from './plan'
+import { corner, roof, temple } from './meneses/corner'
+import { front, street as shops } from './meneses/front'
+import { LEDGE, SHOPS, SQUARE as BAYS, STREET } from './meneses/plan'
+import { CORNER, CUT, FOOT, HOLLOW, PRINCIPE, SIDE, SQUARE, TOWER } from './places'
+import { afresh, before, carved, cast, GREEN, on, PLUM, type Front } from './plan'
 
 type Tone = [number, number, number]
 type Ground = (x: number, z: number) => number
@@ -35,4 +38,10 @@ export const allende = house('Casa de Allende', CUT.allende, FOOT, (s, ground) =
 }, (f) => (cast.has(f) ? 'umber' : 'cream'), 14, {
   lamps: [...[-1.63, 1.63].map((u) => lamp(TOWER, u, 1.7, 3.6, 0.5, 12)), ...[2.55, 7, 10.4, 13.8].map((u) => lamp(SIDE, u, 1.6, 3.6, 0.45, 12)), lamp(SQUARE, 2.2, 1.5, 3.4, 0.3, 10)], halos: [halo(SQUARE, FOOT, 2.2, 3.15, 0.1, 0.5, WARM)],
 })
-export const canalejas: Thing[] = [allende]
+export const meneses = house('Edificio Meneses', CUT.meneses, FOOT, (s, ground) => {
+  const at = (from: number, v: number) => above(s, from, FOOT, v); on(s, HOLLOW, FOOT, (f) => { shops(f, [BAYS.a, BAYS.b], BAYS.piers, low(ground, HOLLOW, FOOT), [[SHOPS[0], PLUM, 1], [SHOPS[1], GREEN, 0], [SHOPS[2], PLUM, -1]]); front(f, BAYS) })
+  on(s, PRINCIPE, FOOT, (f) => { shops(f, [STREET.a, STREET.b], STREET.piers, low(ground, PRINCIPE, FOOT), [[SHOPS[5], GREEN, 1], undefined]); front(f, STREET) }); on(s, CORNER, FOOT, (f) => corner(f, low(ground, CORNER, FOOT))); roof(s); const top = s.corners; temple(s); at(top, LEDGE[1])
+}, (f) => (cast.has(f) ? 'umber' : 'chalk'), 18, {
+  lamps: [...[-2.8, 0, 2.6].map((u) => lamp(HOLLOW, u, 1.6, 3.4, 0.45, 12)), ...[-1.43, 1.43].map((u) => lamp(CORNER, u, 1.6, 3.4, 0.45, 12)), lamp(PRINCIPE, 1.5, 1.6, 3.4, 0.4, 10)],
+})
+export const canalejas: Thing[] = [allende, meneses]

@@ -17,7 +17,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T1 Ground: three house numbers, the fronts cut out of their plots, no flats before them (S1, S7) · inline
 - [x] T2 Casa de Allende: storeys, balconies, gallery, shops (S2, S5) · inline
 - [x] T3 Casa de Allende: the round tower and its spire (S2, S6) · inline
-- [ ] T4 Edificio Meneses: columns, corner window, shops, the round temple (S3, S5, S6) · inline
+- [x] T4 Edificio Meneses: columns, corner window, shops, the round temple (S3, S5, S6) · inline
 - [ ] T5 Banco Hispano Americano: the hollow front, balconies, door, lanterns, crest (S4) · inline
 - [ ] T6 Sights, light, pace, memory, README, checks (S1, S8) · inline
 
@@ -27,3 +27,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - L3 2027-01-01: the land register has all three fronts: the Casa de Allende 17.1 m along the Carrera de San Jerónimo, a round tower 3.8 m wide from its middle (199.7, 177.0), one bay of 4.4 m to the square; the Edificio Meneses a hollow front of 9.2 m, a round corner 2.6 m wide from its middle (185.9, 189.9), 6.5 m on the Calle del Príncipe; the bank 26.7 m on the Carrera de San Jerónimo, a hollow front of about 27 m, 17.2 m on the Calle de Sevilla as far as the Equitativa.
 - L4 2027-01-01: all 27 photographs measured. The bank's front on the Carrera de San Jerónimo is 30.8 m long (eight axes, two pavilions), not 27. House numbers 66 (allende), 67 (meneses), 68 (hispano). Ground tests: 3 red and 5 green before the build of the city, 8 green after it; the whole suite 2,007 green.
 - L5 2027-01-01: the Casa de Allende stands (T2, T3): 13 tests, written first, 8 of them red on the first run: two slits beside shop doors were real, the railings of the three shell balconies lay at the beginning of the wall. Pictures from the street rendered with what one sees from behind in red found every open underside (beams, pedestals, half round columns, the roof deck through a low arch). About 118,000 faces.
+- L6 2027-01-01: the Edificio Meneses stands (T4): 13 tests, 11 green on the first run; a name that another house had already, and slits under the bowed ledge, beside the panels and where the round corner leaves the fronts were mended. 62,000 faces.

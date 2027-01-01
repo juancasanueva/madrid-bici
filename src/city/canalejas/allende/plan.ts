@@ -6,7 +6,7 @@ import { paint, type Paint, type Shape } from '../../shape'
 import type { Spot } from '../../thing'
 import { facet } from '../../wound'
 import { TOWER } from '../places'
-import { block, both, carve, coin, curl, fine, glazed, ionic, moulding, own, quad, run, shells, slab, teeth, type Hole } from '../plan'
+import { block, both, carve, coin, curl, fine, glazed, ionic, own, quad, run, shelf, shells, slab, stool, teeth, type Hole } from '../plan'
 
 /** Yellow-white limestone, smooth, in blocks, in its own shade; red brick with pale joints, the two tones of what is set on end over an opening; grey painted wood; the dark wood of the gallery; slate and white painted zinc. */
 export const STONE = lit(paint([0.56, 0.51, 0.41], 'stone', { rough: 0.8 })), EVEN = lit(paint([0.535, 0.487, 0.39], 'blocks', { rough: 0.84 })), SHADED = lit(paint([0.38, 0.342, 0.267], 'stone', { rough: 0.88, shade: 0.3 })), BRICK = lit(paint([0.245, 0.13, 0.1], 'brick', { rough: 0.88 })), EDGE = lit(paint([0.27, 0.142, 0.108], 'plain', { rough: 0.88 })), DEEP = lit(paint([0.19, 0.1, 0.08], 'plain', { rough: 0.9 }))
@@ -36,10 +36,9 @@ const SIDE = scattered(5.62, 16.6, 9.45, 15.3, 0.56, 0.62, [...AXES.flatMap((c):
 const AROUND = scattered(-deg(64), deg(64), 19.95, 24.9, 0.62, 0.6, [[-1.25, 1.25, 19, 23.9], ...[-1, 1].flatMap((e): Hole[] => [[e * AXIS - 0.95, e * AXIS + 0.95, 19, 22.9], [e * 2.62 - 0.3, e * 2.62 + 0.3, 19, 21.1]]), ...[-72, -36, 0, 36, 72].map((a): Hole => [deg(a) - 0.52, deg(a) + 0.52, 23.9, 25.1]), ...[-54, -18, 18, 54].map((a): Hole => [deg(a) - 0.4, deg(a) + 0.4, 23.2, 25.1])])
 export const shellsOf = (where: 'side' | 'drum') => (where === 'side' ? SIDE : AROUND)
 
-/** A ledge that comes forward in steps, as it lies on all fronts: its lower and upper edge, how far out. */
-export const ledge = (s: Shape, u0: number, u1: number, [v0, v1]: readonly [number, number], out: number, what: Paint = STONE, ends = 'lr', w = 0) => { const h = v1 - v0; moulding(s, u0, u1, [[w, v0 - 0.02], [w + out * 0.45, v0], [w + out * 0.5, v0 + h * 0.25], [w + out * 0.86, v0 + h * 0.34], [w + out * 0.88, v0 + h * 0.62], [w + out, v0 + h * 0.76], [w + out, v1 - 0.02], [w, v1]], what, 0, 0, ends) }
-/** The same along a line on the plan. */
-export const rim = (s: Shape, line: Spot[], [v0, v1]: readonly [number, number], out: number, what: Paint = STONE, closed = false) => { const h = v1 - v0; run(s, line, [[-0.05, v0 - 0.02], [out * 0.45, v0], [out * 0.5, v0 + h * 0.25], [out * 0.86, v0 + h * 0.34], [out, v0 + h * 0.76], [out, v1 - 0.02], [-0.05, v1]], what, closed) }
+/** The ledges and pedestals of this house, of its own stone. */
+export const ledge = (s: Shape, u0: number, u1: number, over: readonly [number, number], out: number, what: Paint = STONE, ends = 'lr', w = 0) => shelf(s, u0, u1, over, out, what, ends, w)
+export const pedestal = (s: Shape, u: number, half: number, v0: number, v1: number, out: number, what: Paint = STONE) => stool(s, u, half, v0, v1, out, what)
 
 /** A tall column on a pedestal with the mask of a lion, the beam over it comes forward with it. */
 export function order(s: Shape, u: number) {
@@ -47,7 +46,6 @@ export function order(s: Shape, u: number) {
   ionic(s, u, 0.44, FOOTED, NECK, 0.34, STONE); block(s, u - 0.44, u + 0.44, NECK, SECOND[0], OUT - 0.02, STONE); block(s, u - 0.49, u + 0.49, NECK + 0.2, NECK + 0.28, OUT + 0.03, STONE)
   if (!small) for (const d of [-0.16, 0, 0.16]) block(s, u + d - 0.05, u + d + 0.05, NECK + 0.32, SECOND[0] - 0.04, OUT + 0.02, SHADED)
 }
-export function pedestal(s: Shape, u: number, half: number, v0: number, v1: number, out: number, what: Paint = STONE) { block(s, u - half - 0.05, u + half + 0.05, v0, v0 + 0.16, out + 0.05, what); block(s, u - half, u + half, v0 + 0.16, v1 - 0.14, out, what, 'ktb'); block(s, u - half - 0.06, u + half + 0.06, v1 - 0.14, v1, out + 0.06, what) }
 /** The frieze under the long balcony: three upright grooves and a flower by turns. */
 export function frieze(s: Shape, u0: number, u1: number, [v0, v1]: readonly [number, number], w = 0.1, gap = 0.86) {
   quad(s, u0, u1, v0, v1, w, STONE); const n = Math.max(1, Math.round((u1 - u0) / gap)), d = (u1 - u0) / n, m = (v0 + v1) / 2
