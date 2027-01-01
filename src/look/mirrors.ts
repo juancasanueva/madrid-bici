@@ -15,7 +15,8 @@ export interface Seen {
   /** 1 to look for things in the picture, 0 for houses and sky only. */
   near: Node
 }
-const STEPS = 18, REACH = 70
+/** How far a ray is followed, metres: further on the great pond of the Retiro, which shows what stands on its other shore. */
+const STEPS = 18, REACH = 70, ACROSS = 230, POND = 1465
 
 /** Colour, and 1 where there is water: divide by it after enlarging, so that dry ground beside it takes nothing away. */
 export const mirrors = (light: Light, seen: Seen): Node => {
@@ -44,6 +45,7 @@ export const mirrors = (light: Light, seen: Seen): Node => {
       const r = reflect(look, n).toVar()
       r.y.assign(max(r.y, 0.015)); r.assign(normalize(r))
       const ahead = place.transpose().mul(vec4(r, 0)).xyz.toVar()
+      const reach = select(water.y.greaterThan(1.5).and(spot.x.greaterThan(POND)), ACROSS, REACH).toVar()
       const hit = float(0).toVar(), found = vec2(0).toVar()
       If(seen.near.greaterThan(0.5), () => {
         const start = from.add(place.transpose().mul(vec4(flat, 0)).xyz.mul(away.mul(0.004).add(0.01))).toVar()
@@ -51,7 +53,7 @@ export const mirrors = (light: Light, seen: Seen): Node => {
         const seeAt = (q: Node): Node => { const c = project.mul(vec4(q, 1)).toVar(); return vec2(c.x.div(c.w).mul(0.5).add(0.5), float(0.5).sub(c.y.div(c.w).mul(0.5))) }
         Loop(STEPS, ({ i }: any) => {
           const share = float(i).add(other.mul(0.85).add(0.15)).div(STEPS)
-          t.assign(share.mul(share).mul(share).mul(REACH).add(share.mul(away.mul(0.12).add(0.1))))
+          t.assign(share.mul(share).mul(share).mul(reach).add(share.mul(away.mul(0.12).add(0.1))))
           p.assign(start.add(ahead.mul(t)))
           If(p.z.greaterThan(-0.08), () => { Break() })
           on.assign(seeAt(p))
@@ -70,7 +72,7 @@ export const mirrors = (light: Light, seen: Seen): Node => {
             If(off.lessThan(hi.mul(0.06).add(0.25)), () => {
               // Fades towards the edge of the picture, where nothing more is known.
               const edge = min(min(found.x, float(1).sub(found.x)).mul(9), found.y.mul(7))
-              hit.assign(clamp(edge, 0, 1).mul(smoothstep(REACH, REACH * 0.7, hi)))
+              hit.assign(clamp(edge, 0, 1).mul(smoothstep(reach, reach.mul(0.7), hi)))
               Break()
             })
           })
