@@ -9,14 +9,15 @@ import { evening, horizon } from '../light/hour'
 import { attribute, dot, float, Fn, floor, fract, fwidth, max, mix, normalize, positionGeometry, positionWorld, saturate, smoothstep, step, texture, varying, vec2, vec3, vec4, sin, type Node } from '../look/tsl'
 import { H, W } from './data'
 
-interface Rim { xs: number[]; zs: number[]; wide: number; deep: number; far: number }
+interface Rim { xs: number[]; zs: number[]; wide: number; deep: number; far: number; hole: number[] }
 
-/** Triangles of the net of lines, leaving out what lies in the area itself. */
-export function netting(xs: number[], zs: number[], wide = W, deep = H) {
+/** Triangles of the net of lines, leaving out what lies in the area itself. hole: x and z from, x and z to, where the ground of the area goes on beyond its edge. */
+export function netting(xs: number[], zs: number[], wide = W, deep = H, hole?: number[]) {
   const idx: number[] = [], n = xs.length
   for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < n; i++) {
     const x = (xs[i] + xs[i + 1]) / 2, z = (zs[j] + zs[j + 1]) / 2
     if (Math.abs(x) < wide / 2 && Math.abs(z) < deep / 2) continue
+    if (hole && x > hole[0] && z > hole[1] && x < hole[2] && z < hole[3]) continue
     const a = j * n + i
     idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1)
   }
@@ -78,7 +79,7 @@ export async function buildBeyond(light: Light) {
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    g.setIndex(new THREE.BufferAttribute(netting(rim.xs, rim.zs), 1))
+    g.setIndex(new THREE.BufferAttribute(netting(rim.xs, rim.zs, W, H, rim.hole), 1))
     g.computeVertexNormals()
     const m = new THREE.MeshBasicNodeMaterial()
     m.fog = false

@@ -102,6 +102,10 @@ const OLD: Spec = { high: 20, clear: 4, wide: 5.7, lean: 0, trunk: 0.46, limbs: 
 const COLUMN: Spec = { high: 16, clear: 2.6, wide: 1.5, lean: 0, trunk: 0.27, limbs: 22, branches: 3, twigs: 2, sprays: 7, card: 0.95, sheet: 3, belly: 0.3, shape: 'column', bark: S.bark, evergreen: true, close: true }
 /** The great elm of the botanical garden, "El Pantalones": two trunks on one foot, twice as high as the elms of the streets. */
 const TROUSERS: Spec = { high: 20, clear: 5.4, wide: 6.6, lean: 1.5, trunk: 0.52, limbs: 11, branches: 5, twigs: 4, sprays: 8, card: 1.05, sheet: 1, belly: 0.55, shape: 'crown', bark: S.bark, stems: 2, twin: true }
+/** The Montezuma cypress of the Parterre, the oldest tree of the city: many trunks like the arms of a candlestick on one stout foot, a crown as wide as it is high that turns to rust before the winter. */
+const AHUEHUETE: Spec = { high: 21, clear: 2.8, wide: 9.6, lean: 0, trunk: 0.72, limbs: 26, branches: 5, twigs: 5, sprays: 7, card: 1.85, sheet: 3, belly: 0.36, shape: 'crown', bark: S.bark, stems: 6, rusty: true }
+/** A horse chestnut of the parks: a dense dome low over a dark trunk, leaves like hands. */
+const CHESTNUT: Spec = { high: 12, clear: 3.1, wide: 3.7, lean: 0.3, trunk: 0.2, limbs: 6, branches: 4, twigs: 4, sprays: 9, card: 1, sheet: 0, belly: 0.42, shape: 'crown', bark: S.bark }
 /** Late in the year some have lost most of what they had. */
 const thin = (s: Spec): Spec => ({ ...s, sprays: Math.round(s.sprays * 0.42) })
 export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
@@ -111,9 +115,10 @@ export const SPECIES: { name: string; spec: Spec; seed: number }[] = [
   { name: 'cypress', spec: CYPRESS, seed: 3 }, { name: 'oak', spec: OAK, seed: 61 },
   { name: 'magnolia', spec: MAGNOLIA, seed: 71 }, { name: 'pine', spec: PINE, seed: 83 }, { name: 'cedar', spec: CEDAR, seed: 97 }, { name: 'fir', spec: FIR, seed: 101 },
   { name: 'column', spec: COLUMN, seed: 113 }, { name: 'old cedar', spec: OLD, seed: 127 }, { name: 'trousers', spec: TROUSERS, seed: 131 },
+  { name: 'ahuehuete', spec: AHUEHUETE, seed: 137 }, { name: 'chestnut', spec: CHESTNUT, seed: 139 }, { name: 'chestnut', spec: CHESTNUT, seed: 149 },
 ]
 const KINDS = (name: string) => SPECIES.flatMap((s, i) => (s.name === name ? [i] : []))
-const PLANES = KINDS('plane'), ELMS = KINDS('elm'), ACACIAS = KINDS('acacia')
+const PLANES = KINDS('plane'), ELMS = KINDS('elm'), ACACIAS = KINDS('acacia'), CHESTNUTS = KINDS('chestnut')
 
 /** A line from a to b that bows out and wanders a little. */
 const curve = (a: V, b: V, bow: V, n: number, wild = 0, r?: { range: (a: number, b: number) => number }) => {
@@ -140,10 +145,12 @@ export function grow(seed: number, s: Spec) {
   /** The place at the rim of the crown in this direction and height, or a share of the way there. */
   const rim = (turn: number, y: number, share = 1) => { const m = middle(y), k = reach(turn, y) * share; return v(m.x + Math.cos(turn) * k, y, m.z + Math.sin(turn) * k) }
 
-  const tip = straight ? v(0, s.high * 0.95, 0) : middle(s.clear + tall * 0.16).add(v(r.range(-0.15, 0.15), 0, r.range(-0.15, 0.15)))
+  // Among many stems the trunk itself is one more of them.
+  const arms = (s.stems ?? 1) > 4
+  const tip = straight ? v(0, s.high * 0.95, 0) : middle(s.clear + tall * (arms ? 0.6 : 0.16)).add(v(r.range(-0.15, 0.15), 0, r.range(-0.15, 0.15)))
   const trunk = curve(v(), tip, v(r.range(-0.12, 0.12) - s.lean * 0.12, 0, r.range(-0.16, 0.16)), 9, column ? 0 : 0.05, r)
   // Wider at the foot, where the roots begin.
-  const girth = (t: number) => s.trunk * (0.55 * Math.exp(-t * 16) + 1 - (straight ? 0.9 : 0.34) * t)
+  const girth = (t: number) => s.trunk * (0.55 * Math.exp(-t * 16) + 1 - (straight || arms ? 0.9 : 0.34) * t)
   forms.forEach((g, l) => g.tube(l > 1 ? [trunk[0], trunk[4], trunk[9]] : trunk, girth, [14, 7, 4, 3][l], 0))
   // Several stems lean away from one another, their limbs begin low.
   const stems = Array.from({ length: (s.stems ?? 1) - 1 }, (_, i) => {
@@ -252,17 +259,20 @@ export function plant([x, z, sort, high]: number[], n: number, around: { wall: (
   else if (sort === 10) kind = KINDS('column')[0]
   else if (sort === 11) kind = KINDS('old cedar')[0]
   else if (sort === 12) kind = KINDS('trousers')[0]
+  else if (sort === 13) kind = KINDS('ahuehuete')[0]
+  else if (sort === 14) kind = r.pick(CHESTNUTS)
   else if (green && r.chance(0.16)) kind = KINDS('oak')[0]
   else if (room >= 4 && (sort === 0 || around.avenue ? r.chance(0.86) : green && r.chance(0.45))) kind = r.pick(PLANES)
   else kind = r.chance(0.6) ? r.pick(ELMS) : r.pick(ACACIAS)
   const { spec } = SPECIES[kind]
-  const size = Math.min(Math.max(high > 3 ? high / spec.high : r.range(0.84, 1.12), sort === 7 ? 0.3 : 0.72), (sort >= 10 ? 21 : 16.5) / spec.high) * (sort === 3 ? 0.62 : 1)
+  const size = Math.min(Math.max(high > 3 ? high / spec.high : r.range(0.84, 1.12), sort === 7 ? 0.3 : 0.72), (sort === 13 ? 26 : sort >= 10 ? 21 : 16.5) / spec.high) * (sort === 3 ? 0.62 : 1)
   // Away from the wall, out over the street; the model's long side is its own x.
   const e = 0.75, gx = around.wall(x + e, z) - around.wall(x - e, z), gz = around.wall(x, z + e) - around.wall(x, z - e)
   const turn = Math.hypot(gx, gz) > 0.3 && room < 9 ? Math.atan2(gz, gx) + r.range(-0.4, 0.4) : r.next() * Math.PI * 2
   // Nobody cuts a cedar back: its boughs lie over the roof beside it.
   const wide = Math.min(1, Math.max((room + 0.5) / ((spec.wide - spec.lean) * size), sort === 11 ? 0.8 : 0.3))
-  return { x, z, kind, turn, size, wide, chance }
+  // The ahuehuete is the colour of rust when the city is told of.
+  return { x, z, kind, turn, size, wide, chance: sort === 13 ? 0.9 : chance }
 }
 
 /** So many trees within so many metres are a wood in part, and so many altogether. */
@@ -354,7 +364,9 @@ export function buildTrees(city: City, floor: Floor, light: Light) {
         const green = vec3(0.34, 0.6, 0.3), gold = vec3(1.12, 0.98, 0.42), ochre = vec3(1.08, 0.74, 0.32), russet = vec3(0.88, 0.5, 0.26)
         const tone = mix(mix(mix(green, vec3(0.78, 0.88, 0.4), smoothstep(0.08, 0.34, turned_)), gold, smoothstep(0.32, 0.55, turned_)), mix(ochre, russet, smoothstep(0.86, 1, turned_)), smoothstep(0.68, 0.92, turned_))
         const ever = mix(vec3(0.5, 0.62, 0.5), vec3(0.72, 0.8, 0.6), chance), glossy = mix(mix(vec3(0.4, 0.42, 0.28), vec3(0.74, 0.66, 0.36), chance), vec3(1.35, 0.78, 0.4), smoothstep(0.7, 0.9, fract(chance.mul(5.3).add(other.mul(0.35)))).mul(0.75))
-        const own_ = leaf.rgb.mul(mix(1, bit.mul(0.95).add(0.5), broken)).mul(mix(tone, mix(ever, glossy, sort.w), sort.z)).toVar()
+        // Needles that turn: their picture is as dark as that of a cypress.
+        const needles = mix(vec3(0.95, 0.98, 0.5), vec3(3.1, 1.16, 0.5), smoothstep(0.3, 0.75, turned_.add(chance.sub(0.5).mul(0.3))))
+        const own_ = leaf.rgb.mul(mix(1, bit.mul(0.95).add(0.5), broken)).mul(mix(mix(tone, needles, sort.w), mix(ever, glossy, sort.w), sort.z)).toVar()
         // Every leaf hangs its own way.
         slope.assign(vec2(bit, other).sub(0.5).mul(mix(0.5, 1.5, broken)))
         colour.assign(own_.mul(mix(0.78, 1.08, fract(chance.mul(7.7)))))

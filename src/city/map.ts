@@ -2,6 +2,8 @@
 export const W = 3000
 export const H = 1800
 export const KERB = 0.13
+/** So far to the east its ground goes on beyond the edge, about the great pond of the Retiro: seen, never ridden on. */
+export const EAST = 1700
 
 /** Height of the land by bilinear lookup, five metres a cell. */
 export class Land {
