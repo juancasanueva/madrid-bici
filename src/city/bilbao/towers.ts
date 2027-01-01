@@ -43,7 +43,7 @@ function tower(s: Shape, k: 0 | 1) {
   // Who sits at its corners, each on a block behind the balustrade's ends.
   both((e) => { s.box(e * SEATS - 0.66, TOP, -0.66, e * SEATS + 0.66, TOP + 0.05, 0.42, PALE, 'b'); carve(s, e * (k ? -1 : 1) < 0 ? 'oficio_a' : 'oficio_b', e * SEATS, 25.55, -0.28) })
   lights(s, from, BASE, foot)
-  from = s.corners; const p = PLINTH, [l0, l1] = p.ledge; s.box(-p.half, top, p.back, p.half, l0, p.w, WHITE, 'bt').box(-p.half - 0.14, top, p.back, p.half + 0.14, top + 0.42, p.w + 0.14, PALE, 'bk')
+  from = s.corners; const p = PLINTH, [l0, l1] = p.ledge; s.box(-p.half, BACKED - 0.1, p.back, p.half, top, back, WHITE, 'ftb'); s.box(-p.half, top, p.back, p.half, l0, p.w, WHITE, 'bt').box(-p.half - 0.14, top, p.back, p.half + 0.14, top + 0.42, p.w + 0.14, PALE, 'bk')
   // A band of square fields under the ledge, on the front and both flanks.
   s.box(-p.half - 0.05, l0 - 0.72, p.back, p.half + 0.05, l0 - 0.64, p.w + 0.05, PALE, 'k'); along(-p.half, p.half, 1.1, (u) => s.box(u - 0.42, l0 - 0.52, p.w, u + 0.42, l0 - 0.14, p.w + 0.05, PALE, 'k'), 1); both((e) => along(p.back, p.w, 1.1, (z) => s.box(e > 0 ? p.half : -p.half - 0.05, l0 - 0.52, z - 0.42, e > 0 ? p.half + 0.05 : -p.half, l0 - 0.14, z + 0.42, PALE, e > 0 ? 'l' : 'r'), 1))
   const rim = form([[0, l0], [0.1, l0], [0.45, l1 - 0.2], [0.45, l1], [-0.4, l1 + 0.03]], [[0, l0], [0.08, l0], [0.1, l0 + 0.12], [0.18, l0 + 0.18], [0.36, l0 + 0.26], [0.38, l1 - 0.14], [0.46, l1 - 0.05], [0.46, l1], [-0.4, l1 + 0.03]]); ledged(s, p.half, p.w, p.back, rim); behind(s, p.half, p.back, rim); teeth(s, -p.half, p.half, l0 + 0.03, l0 + 0.14, p.w + 0.06, p.w + 0.16, 0.2, PALE)
