@@ -6,6 +6,7 @@ import { Floor } from '../src/city/floor'
 import { about, along, ASCENT, beside, BEYOND, BOATHOUSE, COURT, FELIPE, FLOOR, FRONT, LANDING, LOW, MONUMENT, MURILLO, POND, RAMP, rising, RISES, ROUND, SHORE, SIDES, SPAIN, STELE, STEPS, TERRACE, UPPER, WALK, WALKED, WATER } from '../src/city/retiro/places'
 import { LINES } from '../src/city/retiro/fence'
 import { retiro } from '../src/city/retiro'
+import { LONG, MOORED, ROWED, STAGE } from '../src/city/retiro/pond'
 import { divided, turned, type Spot } from '../src/city/thing'
 import { ground, land, town } from './town'
 
@@ -41,6 +42,10 @@ describe('the great pond', () => {
   })
   it('has a walk of sand along it, on which nothing lies in the way', () => {
     for (let z = 5; z < 250; z += 7) { const x = POND[0][0] + ((z - POND[0][1]) / (POND[3][1] - POND[0][1])) * (POND[3][0] - POND[0][0]) - 5; expect(tag(x, z), `${x}, ${z}`).toBe(SAND); expect(Math.abs(floor.at(x, z) - SHORE), `${x}, ${z}`).toBeLessThan(0.45) }
+  })
+  it('has its landing stage the right way round: boats on the water, the house behind it on land', () => {
+    for (const { x, z } of [...MOORED, ...ROWED]) expect(tag(x, z), `boat at ${x}, ${z}`).toBe(WET)
+    for (const u of [-LONG, -6, 6, LONG]) for (const w of [-9.5, -5.2]) expect(tag(...turned(STAGE, u, w)), `house at ${u}, ${w}`).not.toBe(WET)
   })
   it('ends in the east at the floor of the monument', () => {
     for (const [a, r] of [[0, 0], [0, 28], [90, 27], [-90, 27], [180, 21]]) { expect(tag(...about(a, r)), `${a}, ${r}`).toBe(SLAB); expect(floor.at(...about(a, r))).toBeCloseTo(FLOOR, 1) }

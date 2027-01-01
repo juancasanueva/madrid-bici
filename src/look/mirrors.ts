@@ -29,8 +29,8 @@ export const mirrors = (light: Light, seen: Seen): Node => {
       const clip = vec4(at.x.mul(2).sub(1), float(1).sub(at.y).mul(2).sub(1), depth.sample(at).level(0).r, 1)
       const h = unproject.mul(clip).toVar(), from = h.xyz.div(h.w).toVar(), spot = place.mul(vec4(from, 1)).xyz.toVar()
       const away = from.length().toVar()
-      // The street rises and falls; the water lies along it.
-      const e = 1.5, flat = select(raised(spot), vec3(0, 1, 0), normalize(vec3(bake.ground(spot.xz.sub(vec2(e, 0))).sub(bake.ground(spot.xz.add(vec2(e, 0)))), 2 * e, bake.ground(spot.xz.sub(vec2(0, e))).sub(bake.ground(spot.xz.add(vec2(0, e)))))))
+      // The street rises and falls; the water lies along it. Open water is level, beyond the edge of the map as well, where nothing is known of the ground.
+      const e = 1.5, flat = select(raised(spot).or(water.y.greaterThan(1.5)), vec3(0, 1, 0), normalize(vec3(bake.ground(spot.xz.sub(vec2(e, 0))).sub(bake.ground(spot.xz.add(vec2(e, 0)))), 2 * e, bake.ground(spot.xz.sub(vec2(0, e))).sub(bake.ground(spot.xz.add(vec2(0, e)))))))
       // Damp stone throws the light back in a narrow fan. One ray a picture; the blending over time gathers them.
       const turn = interleavedGradientNoise(screenCoordinate.xy.add(seen.tick.mul(5.588))).toVar()
       const other = fract(turn.mul(17.31).add(seen.tick.mul(0.7548777))).toVar()
@@ -45,7 +45,7 @@ export const mirrors = (light: Light, seen: Seen): Node => {
       const r = reflect(look, n).toVar()
       r.y.assign(max(r.y, 0.015)); r.assign(normalize(r))
       const ahead = place.transpose().mul(vec4(r, 0)).xyz.toVar()
-      const reach = select(water.y.greaterThan(1.5).and(spot.x.greaterThan(POND)), ACROSS, REACH).toVar()
+      const pond = water.y.greaterThan(1.5).and(spot.x.greaterThan(POND)), reach = select(pond, ACROSS, REACH).toVar()
       const hit = float(0).toVar(), found = vec2(0).toVar()
       If(seen.near.greaterThan(0.5), () => {
         const start = from.add(place.transpose().mul(vec4(flat, 0)).xyz.mul(away.mul(0.004).add(0.01))).toVar()
@@ -81,8 +81,11 @@ export const mirrors = (light: Light, seen: Seen): Node => {
       })
       const c = vec3(0).toVar()
       If(hit.lessThan(0.99), () => {
-        const around = bake.around(spot.add(flat.mul(1.8)), flat)
-        c.assign(light.opposite(spot.add(flat.mul(0.4)), r, around.glow, false))
+        // No house stands near the great pond, and the heights of the city end in the middle of it.
+        If(pond, () => { c.assign(light.look.skyAt(r)) }).Else(() => {
+          const around = bake.around(spot.add(flat.mul(1.8)), flat)
+          c.assign(light.opposite(spot.add(flat.mul(0.4)), r, around.glow, false))
+        })
       })
       If(hit.greaterThan(0.01), () => { c.assign(mix(c, colour.sample(found).level(0).rgb, hit)) })
       out.assign(vec4(min(c, 12), 1))

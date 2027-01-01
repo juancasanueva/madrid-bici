@@ -71,8 +71,8 @@ export const ROWED: Standing[] = (() => {
   return out
 })()
 /** The landing stage lies along the eastern shore in its northern corner: u from its middle to the south, w out over the water. */
-const STAGE = { x: 1601.5, z: 4, turn: Math.atan2(267.6, 77.2) + Math.PI }, LONG = 19
-const MOORED: Standing[] = [0, 1].flatMap((row) => Array.from({ length: 15 }, (_, i) => { const [x, z] = turned(STAGE, -LONG + 1.4 + i * 2.55, 7.4 + row * 5); return { x, z, turn: STAGE.turn + Math.PI + ((i * 7) % 5 - 2) * 0.03 } }))
+export const STAGE = { x: 1607, z: 4, turn: Math.atan2(267.6, 77.2) }, LONG = 19
+export const MOORED: Standing[] = [0, 1].flatMap((row) => Array.from({ length: 15 }, (_, i) => { const [x, z] = turned(STAGE, -LONG + 1.4 + i * 2.55, 7.4 + row * 5); return { x, z, turn: STAGE.turn + Math.PI + ((i * 7) % 5 - 2) * 0.03 } }))
 const boats: Thing = {
   name: 'boats on the great pond', holes: [], posts: [], room: [], lamps: [],
   seats: () => ROWED.flatMap((b) => { const list: Seat[] = []; for (const [w, turn] of [[-1.2, 0], [0.4, Math.PI]] as const) { const [x, z] = turned(b, 0, w), t = b.turn + turn; list.push({ x, z, high: WATER + 0.27, look: Math.atan2(-Math.sin(t), -Math.cos(t)), of: 'boat', with: list, taken: null }) } return list }),
@@ -86,7 +86,7 @@ function parasol(s: Shape, r: number, high: number) {
   for (let i = 0; i < n; i++) s.flat([rim(i, high), rim(i + 1, high), rim(i + 1, high + 0.52, 0.12), rim(i, high + 0.52, 0.12)], CLOTH, true).flat([rim(i, high - 0.22), rim(i + 1, high - 0.22), rim(i + 1, high), rim(i, high)], CLOTH, true)
 }
 function landing(s: Shape) {
-  s.stand(STAGE.x, WATER, STAGE.z, STAGE.turn).box(-LONG, 0.22, 2, LONG, 0.42, 5.2, DECK).box(-3, 0.22, 5.2, 3, 0.42, 16, DECK, 'k').box(-LONG, 0.22, -2.6, LONG, 0.42, 2, DECK, 'f')
+  s.stand(STAGE.x, WATER, STAGE.z, STAGE.turn).box(-LONG, 0.22, 2, LONG, 0.42, 5.2, DECK).box(-3, 0.22, 5.2, 3, 0.42, 16, DECK, 'k').box(-LONG, 0.22, -3.7, LONG, 0.42, 2, DECK, 'f')
   for (const u of [-15, -7.5, 0, 7.5, 15]) { s.stand(...lifted(u, 3.4), STAGE.turn + u); parasol(s, 2.6, 2.5) }
   for (const w of [8.5, 13.5]) { s.stand(...lifted(0, w), STAGE.turn + w); parasol(s, 2.4, 2.5) }
   // The low white house behind it, where one pays.
