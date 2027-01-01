@@ -11,7 +11,6 @@ import mapbox_earcut as earcut
 import numpy as np
 import shapely
 from PIL import Image, ImageDraw
-from scipy import ndimage
 from shapely.geometry import box
 from shapely.ops import unary_union
 
