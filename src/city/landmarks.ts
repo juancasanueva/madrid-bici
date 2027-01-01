@@ -206,7 +206,7 @@ export async function buildLandmarks(city: City, light: Light, made: Layout, thi
   group.add(herd.group)
   // What stands free in the streets, built in code: its corners are where they belong, the mesh stays where it is.
   const placed = (all: THREE.BufferGeometry, name: string, until?: number, of?: THREE.Material) => {
-    const pieces = cut(all, until ? (of && !handheld ? CLIPPED : []) : handheld ? FAR.slice(1) : FAR), whole = pieces.reduce((box, g) => box.union(g.boundingBox!), new THREE.Box3())
+    const pieces = cut(all, until ? (of && !handheld ? CLIPPED : []) : handheld ? FAR.slice(-1) : FAR), whole = pieces.reduce((box, g) => box.union(g.boundingBox!), new THREE.Box3())
     for (const shape of pieces) for (const shadow of [false, true]) { const mesh = add(shape, shadow, of); mesh.name = name; still(mesh); if (!shadow) parts.push({ ...partOf(mesh), whole, until }) }
   }
   const glass: P3[][] = [], outer: P3[][] = [], pictures = new Shape()

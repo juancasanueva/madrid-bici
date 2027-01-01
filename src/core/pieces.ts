@@ -9,7 +9,7 @@ const FINE = [0.1, 0.2, 0.35]
 /** So many times as far away as it is thick a thing takes half a point of the picture. */
 const HALF = 1400
 /** Forms for far away: how close together corners become one, in metres, and from how far on. None moves by more than half a point, most by less than a quarter. */
-export const FAR = [{ side: 0.2, from: 230 }, { side: 0.45, from: 480 }]
+export const FAR = [{ side: 0.2, from: 230 }, { side: 0.3, from: 340 }, { side: 0.45, from: 480 }]
 /** So many corners make a form of its own worth its room. */
 const MANY = 3000
 

@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three/webgpu'
 import { stow } from './lean'
-import { Break, context, Fn, If, Loop, float, int, uint, vec3, storage, instanceIndex, uniform, uniformArray, atomicAdd, atomicStore, dot, select, vec2, type Node } from '../look/tsl'
+import { Break, context, Fn, If, Loop, Return, float, int, uint, vec3, storage, instanceIndex, uniform, uniformArray, atomicAdd, atomicStore, dot, select, vec2, type Node } from '../look/tsl'
 
 export interface Kind {
   name: string
@@ -115,9 +115,10 @@ export class Herd {
   /**
    * records: `stride` groups of four numbers a thing. The first group is x, y, z and the turn;
    * sphere() tells the middle (xyz) and radius (w) from the record; paint() makes the materials, by kind and fineness;
-   * farther() how many times as far off as it is a thing is taken to be when its shape is chosen.
+   * farther() how many times as far off as it is a thing is taken to be when its shape is chosen;
+   * round() tells the same as sphere() of the thing at a place in the list: for a herd so large that whole bunches of it are better asked at once.
    */
-  constructor(readonly kinds: Kind[], records: Float32Array, kindOf: Uint32Array, readonly stride: number, sphere: (read: (k: number) => Node) => Node, paint: (view: View) => THREE.Material[][], farther?: (read: (k: number) => Node) => Node) {
+  constructor(readonly kinds: Kind[], records: Float32Array, kindOf: Uint32Array, readonly stride: number, sphere: (read: (k: number) => Node) => Node, paint: (view: View) => THREE.Material[][], farther?: (read: (k: number) => Node) => Node, round?: (i: number) => [number, number, number, number]) {
     const count = kindOf.length
     // The graphics card takes no empty list.
     this.data = new THREE.StorageBufferAttribute(count ? records : new Float32Array(stride * 4), 4)
@@ -193,22 +194,39 @@ export class Herd {
     const write = storage(lists, 'uint', room)
     const kindAt = storage(of, 'uint', count).toReadOnly()
     this.clear = Fn(() => { atomicStore(counts.element(instanceIndex.mul(5).add(1)), uint(0)) })().compute(kinds.length * levels)
-    this.pick = Fn(() => {
-      const me = instanceIndex
-      const kind = kindAt.element(me).toVar()
-      const told = (k: number) => record.element(me.mul(stride).add(k)), ball = sphere(told).toVar()
-      const shown = float(1).toVar()
+    const inView = (ball: Node) => {
+      const all = float(1).toVar()
       for (let p = 0; p < 6; p++) {
         const plane = this.planes.element(p)
-        shown.mulAssign(select(dot(plane.xyz, ball.xyz).add(plane.w).greaterThan(ball.w.negate()), 1, 0))
+        all.mulAssign(select(dot(plane.xyz, ball.xyz).add(plane.w).greaterThan(ball.w.negate()), 1, 0))
       }
+      return all
+    }
+    const bunches = round && count ? storage(new THREE.StorageBufferAttribute(bunched(count, round), 4), 'vec4', Math.ceil(count / BUNCH)).toReadOnly() : null
+    this.pick = Fn(() => {
+      const me = instanceIndex
+      if (bunches) {
+        // Nothing of the bunch is in view, and no shadow of it can fall near the rider.
+        const all = bunches.element(me.div(BUNCH)).toVar(), from = all.xyz.sub(this.sunFoot).toVar(), along = dot(from, this.sunWay).toVar(), reach = this.reach.add(all.w).toVar()
+        const lit = from.sub(this.sunWay.mul(along)).length().greaterThan(reach).or(along.lessThan(reach.negate()))
+        If(inView(all).lessThan(0.5).and(lit), () => { Return() })
+      }
+      const kind = kindAt.element(me).toVar()
+      const told = (k: number) => record.element(me.mul(stride).add(k)), ball = sphere(told).toVar()
+      const shown = inView(ball)
       const away = ball.xyz.sub(this.eye).length().mul(this.near).toVar()
       const put = (slot: Node) => {
         const place = atomicAdd(counts.element(slot.mul(5).add(1)), uint(1))
         write.element(starting.element(slot).add(place)).assign(me)
       }
+      // What is too far away to be drawn at all need not be looked for behind houses.
+      const level = int(-1).toVar()
+      If(shown.greaterThan(0.5), () => {
+        const taken = farther ? away.mul(farther(told)) : away
+        for (let l = levels - 2; l >= 0; l--) level.assign(select(taken.lessThan(ends.element(kind.mul(levels).add(l))), l, level))
+      })
       const { roofs } = Herd
-      if (roofs) If(shown.greaterThan(0.5).and(away.greaterThan(18)).and(Herd.hides.mul(Herd.low).greaterThan(0.5)), () => {
+      if (roofs) If(level.greaterThanEqual(0).and(away.greaterThan(18)).and(Herd.hides.mul(Herd.low).greaterThan(0.5)), () => {
         // Hidden if houses stand before its top along five lines, from its left to its right.
         const to = ball.xyz.sub(this.eye).toVar(), long = to.xz.length().max(0.1).toVar()
         const side = vec3(to.z.negate(), 0, to.x).div(long).mul(ball.w).toVar(), top = to.add(vec3(0, ball.w, 0)).toVar()
@@ -232,13 +250,7 @@ export class Herd {
         })
         shown.mulAssign(sees.x.max(sees.y).max(sees.z).max(more.x).max(more.y).max(through).max(select(last.greaterThan(0), 0, 1)))
       })
-      If(shown.greaterThan(0.5), () => {
-        const level = int(-1).toVar(), taken = farther ? away.mul(farther(told)) : away
-        for (let l = levels - 2; l >= 0; l--) {
-          level.assign(select(taken.lessThan(ends.element(kind.mul(levels).add(l))), l, level))
-        }
-        If(level.greaterThanEqual(0), () => { put(kind.mul(levels).add(uint(level))) })
-      })
+      If(shown.greaterThan(0.5).and(level.greaterThanEqual(0)), () => { put(kind.mul(levels).add(uint(level))) })
       // Shadows: everything whose shadow can fall near the rider.
       const from = ball.xyz.sub(this.sunFoot)
       const along = dot(from, this.sunWay)
@@ -262,6 +274,23 @@ export class Herd {
   }
 }
 const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4()
+
+/** So many things that follow each other in the list are asked at once whether any of them may be in view. */
+export const BUNCH = 64
+/** A ball about every bunch of things: its middle and how far it reaches. */
+export function bunched(count: number, round: (i: number) => [number, number, number, number]) {
+  const out = new Float32Array(Math.max(Math.ceil(count / BUNCH), 1) * 4)
+  for (let b = 0; b * BUNCH < count; b++) {
+    const to = Math.min((b + 1) * BUNCH, count), low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]
+    for (let i = b * BUNCH; i < to; i++) { const ball = round(i); for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], ball[k] - ball[3]); high[k] = Math.max(high[k], ball[k] + ball[3]) } }
+    const at = low.map((v, k) => (v + high[k]) / 2)
+    let reach = 0
+    for (let i = b * BUNCH; i < to; i++) { const [x, y, z, r] = round(i); reach = Math.max(reach, Math.hypot(x - at[0], y - at[1], z - at[2]) + r) }
+    // A hair more, for what is lost where numbers are cut short.
+    out.set([...at, reach + 0.01], b * 4)
+  }
+  return out
+}
 
 /** Reads group k of the record of the thing now drawn. */
 export function reader({ record, listed, stride }: View) {
