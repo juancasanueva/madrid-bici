@@ -18,7 +18,7 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - [x] T1 Ground: the three fronts cut out of their plots, house numbers, the old model gone (S2, S3, S4, S9) · inline
 - [x] T2 Edificio Metrópolis: the round corner with its columns, arches and groups, the dome (S2, S6) · inline
 - [x] T3 Edificio Metrópolis: the long fronts with their bays, roof and shops (S2, S7) · inline
-- [ ] T4 La Gran Peña (S3) · inline
+- [x] T4 La Gran Peña (S3) · inline
 - [ ] T5 The priest's house (S4, S7) · inline
 - [ ] T6 Sights, light, title painting, pace, memory, README, checks (S1, S5, S8) · inline
 
@@ -38,3 +38,8 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 - RED: 5 of 21 tests in `tests/metropolis.test.ts` failed at first, three of them for real holes nobody had seen in pictures: the dome was open under the statue and round the foot of its crown, a slit of 8 cm stood open beside the doors of the corner shops, and the yard behind the tower had no roof. All are closed.
 - The house had 158,788 faces; round walls may now be cut into wider pieces (`least` in `raised`), railings have fewer bars: 130,096, under the limit of 140,000.
 - GREEN: `npx vitest run tests/metropolis.test.ts tests/granvia.test.ts tests/canalejas.test.ts tests/allende.test.ts tests/monument.test.ts` 68 of 68; `tsc` clean.
+
+### L6 2027-01-01 T4, La Gran Peña
+- Heights and axes come from a photograph unrolled onto the front on the Gran Vía and onto the round corner. What lies forward of the wall in it is displaced, which tells how far: the glazed storey 0.9 m, the pavilions 0.72 m.
+- RED: a slit as high as the house stood open beside the pavilion where the round corner begins (seen from the Gran Vía only), and the roof between the towers was open. Both closed; the test for the slit fails again if the corner ends where the land register ends it.
+- 116,839 faces. GREEN: `npx vitest run tests/pena.test.ts` 12 of 12; `tsc` clean.

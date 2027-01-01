@@ -4,7 +4,8 @@ import { ledge as above } from '../oriente/opera/plan'
 import { before, on } from '../canalejas/plan'
 import type { Shape } from '../shape'
 import type { Straight } from '../wound'
-import { ALCALA, CUT, GRACIA, LOW, TOWER } from './places'
+import { ALCALA, CUT, GRACIA, LOW, MARQUES, TOWER, VIA } from './places'
+import { build as buildPena, made } from './pena'
 import { attic as loft, flank, gables, SET } from './metropolis/attic'
 import { dome } from './metropolis/dome'
 import { cast, CORNICE, deg, DRUM, gilded, OUT, TERRACE } from './metropolis/plan'
@@ -29,4 +30,7 @@ export const metropolis = house('Edificio Metrópolis', CUT.metropolis, M, (s, g
 }, (f) => (gilded.has(f) ? 'gilt' : cast.has(f) ? 'umber' : 'chalk'), 9, {
   lamps: [-45, 0, 45].map((a) => lamp(TOWER, deg(a, TOWER.r), 1.7, 3.4, 0.5, 12)),
 })
-export const granvia = [metropolis]
+export const pena = house('La Gran Peña', CUT.pena, LOW.pena, buildPena, made, 20, {
+  lamps: [lamp(VIA, 2.9, 1.6, 3.2, 0.5, 10), lamp(MARQUES, 2.75, 1.6, 3.2, 0.5, 10)],
+})
+export const granvia = [metropolis, pena]
