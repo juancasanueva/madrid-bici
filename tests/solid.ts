@@ -16,6 +16,15 @@ export function over(s: Shape, all: Point[], u: number, w: number) {
   }
   return top
 }
+/** How high everything lies that is over or under a place. */
+export function levels(s: Shape, all: Point[], u: number, w: number) {
+  const list: number[] = []
+  for (let i = 0; i < s.idx.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => all[s.idx[i + k]]), d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-6) continue
+    const p = ((b[2] - c[2]) * (u - c[0]) + (c[0] - b[0]) * (w - c[2])) / d, q = ((c[2] - a[2]) * (u - c[0]) + (a[0] - c[0]) * (w - c[2])) / d; if (p >= 0 && q >= 0 && p + q <= 1) list.push(p * a[1] + q * b[1] + (1 - p - q) * c[1])
+  }
+  return list
+}
 export const near = (all: Point[], u: number, w: number, r: number) => all.filter((p) => Math.hypot(p[0] - u, p[2] - w) < r)
 export const highest = (list: Point[]) => list.reduce((m, p) => Math.max(m, p[1]), -Infinity)
 /** How far out the nearest thing stands where one looks straight at a wall, at so many places that its facets are first laid out in stripes; nearest: only what stands no further out than that. */
@@ -42,4 +51,10 @@ export function facing(s: Shape, front: Round | Straight, base: number) {
   }), idx: number[] = []
   for (let i = 0; i < s.idx.length; i += 3) { const k = s.idx.slice(i, i + 3), us = k.map((j) => all[j][0]); if (Math.max(...us) - Math.min(...us) < far && k.every((j) => Math.abs(all[j][2]) < 12)) idx.push(...k) }
   return { all, idx, see: sight({ idx }, all) }
+}
+/** Of the faces that end at a ring on a wall, how many of their corners look out to the street and how many into the wall, where nobody would see them. */
+export function looking({ all, idx }: { all: Point[]; idx: number[] }, u: number, v: number, r: number) {
+  let out = 0, back = 0; const on = (p: Point) => Math.abs(Math.hypot(p[0] - u, p[1] - v) - r) < 0.01
+  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => all[idx[i + k]]); if (![a, b, c].some((p) => on(p) && p[2] > 0 && p[2] < 0.3)) continue; const n = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (n > 1e-5) out++; else if (n < -1e-5) back++ }
+  return { out, back }
 }

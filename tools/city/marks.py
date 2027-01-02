@@ -14,6 +14,7 @@ import bolsa
 import botanico
 import canalejas
 import colon
+import correos
 import cortes
 import francisco
 import villa
@@ -39,6 +40,7 @@ import cason
 import jose
 import navy
 import laredo
+import telefonica
 import prensa
 import row
 import thyssen
@@ -96,7 +98,7 @@ def rect(x0, x1, o0, o1):
 
 
 spain = local(-728.9, -662.5, -.818, .576)
-phone, post, books = local(50.8, -232.8, .108, .994), local(876.25, -95.5, -.782, -.624), local(1055.8, -618.6, -.942, -.336)
+post, books = local(876.25, -95.5, -.782, -.624), local(1055.8, -618.6, -.942, -.336)
 TOWER = [(-814.5, -736.5), (-800.5, -712.5), (-803, -701), (-822, -688), (-834, -705), (-836, -716), (-830, -727)]
 # The prow of the Capitol is round.
 PROW = Polygon([(-356, -277.5), (-315.3, -242.5), (-384, -247), (-380, -258), (-366.5, -265), (-361, -275.5)])
@@ -112,9 +114,6 @@ MASSES = {
         ("torre_wing", 36, Polygon([(-824, -756), (-813, -734), (-830, -727), (-836, -716), (-834, -705), (-845.5, -701), (-863, -733), (-829.7, -747.5), (-831, -752)]))],
     "capitol": [
         ("capitol", 36, PROW), ("capitol_prow", 39.6, PROW.intersection(box(-342, -300, -300, -200))), ("capitol_top", 56.4, PROW.buffer(-1.1).intersection(box(-337, -300, -300, -200)))],
-    "telefonica": [
-        ("telefonica", 45.3, Polygon([(32.5, -288), (27, -238.5), (30, -235), (71.5, -230.5), (74.3, -232.3), (84.5, -265.5), (58, -274.5), (59, -280)])),
-        ("telefonica", 50.6, phone(*rect(-15, 15, -26, -1.6))), ("telefonica", 56.4, phone(*rect(-7.6, 7.6, -15.6, -.3)))],
     # The western block is built in code (src/city/cibeles/palace): left out are the arcade on the Paseo del Prado and the depth of the portal and the great arch. Its neighbour across the passage has bays of its own.
     "cibeles": [
         ("cib_wing", 20.8, Polygon([(937.6, -140), (957.4, -143), (957.8, -9.6), (938, -11)])),
@@ -143,7 +142,7 @@ HULL = garden((88, -16.9), (88, 16.3), (158.8, 34.9), (191.7, 19.3), (191.5, -19
 MASSES["teatro"] = [("opera", 8.7, garden(*bow((79.7, -16.1), (81.3, 15.9), 1.75), (97.5, 20.1), (96, -20.2), (85.6, -17.6))), ("opera", 27.8, garden(*bow((85.6, -17.6), (87.1, 17.4), 1.75), (97.5, 20.1), (96, -20.2))),
                     ("opera", 18.8, HULL), ("opera", 25.2, HULL.buffer(-1.4, join_style=2)), ("opera", 30.4, HULL.buffer(-3.6, join_style=2)), ("opera", 32.9, HULL.buffer(-8.2, join_style=2)),
                     ("opera", 40, garden((132.3, -21.2), (132.3, 17.3), (158.6, 17.3), (158.6, -21.2))), ("opera", 45.5, garden((132.3, -8), (132.3, 4), (158.6, 4), (158.6, -8)))]
-FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13, "almudena": .13, "miguel": 10.3, "congreso": 5.1, "bolsa": 2.2, "francisco": -5.1, "colon": 15.9, "torres": 14.1, "villa": 5.6, "lujanes": 5.6, "lujan": 4.9, "cisneros": 4.3, "isidro": 4.1, "encarnacion": 1.5, "cruz": 13.6, "longoria": 16.3, "salesas": 19.9, "justicia": 17, "hospicio": 25.2, "descalzas": 8.1, "espanol": 14.3, "thyssen": -3.2, "gines": 2.9, "santacruz": 15.1, "senado": senado.FOOT, "camara": senado.FOOT, "academia": academia.FOOT, "cason": cason.FOOT, "caixa": caixa.FOOT, "calatravas": calatravas.FOOT, "navy": navy.FOOT, "jose": jose.FOOT, "equitativa": equitativa.FOOT, "prensa": prensa.FOOT, "laredo": laredo.FOOT, "bellas": bellas.FOOT, "manuel": manuel.FOOT, "salamanca": salamanca.FOOT, "bilbao": bilbao.FOOT, **{name: place[3] for name, place in row.PLACES.items()}}
+FOOT = {"teatro": -.87, "whale": -4.6, "asturiana": -10.7, "gallardo": -8.4, "teresa": -12, "hotel": -6.2, "cibeles": 7.75, "linares": 4.65, "buenavista": 13.45, "banco": 2.1, "prado": -6, "canovas": -4, "lealtad": -2.2, "jeronimos": 4.7, "claustro": -1, "armeria": .13, "almudena": .13, "miguel": 10.3, "congreso": 5.1, "bolsa": 2.2, "francisco": -5.1, "colon": 15.9, "torres": 14.1, "villa": 5.6, "lujanes": 5.6, "lujan": 4.9, "cisneros": 4.3, "isidro": 4.1, "encarnacion": 1.5, "cruz": 13.6, "longoria": 16.3, "salesas": 19.9, "justicia": 17, "hospicio": 25.2, "descalzas": 8.1, "espanol": 14.3, "thyssen": -3.2, "gines": 2.9, "santacruz": 15.1, "senado": senado.FOOT, "camara": senado.FOOT, "academia": academia.FOOT, "cason": cason.FOOT, "caixa": caixa.FOOT, "calatravas": calatravas.FOOT, "navy": navy.FOOT, "jose": jose.FOOT, "equitativa": equitativa.FOOT, "prensa": prensa.FOOT, "laredo": laredo.FOOT, "bellas": bellas.FOOT, "correos": correos.FOOT, "telefonica": telefonica.FOOT, "manuel": manuel.FOOT, "salamanca": salamanca.FOOT, "bilbao": bilbao.FOOT, **{name: place[3] for name, place in row.PLACES.items()}}
 # About the Plaza de España, built in code as well (src/city/espana): the café like a whale, the house of the mining company, the Casa Gallardo, the church with the convent beside it, the white hotel.
 MASSES["whale"] = [("opera", 3.3, Polygon(streets.line(streets.ways[1373418367])).buffer(-.5))]
 MINES = Polygon([(-820.7, -471.2), (-827.3, -481.6), (-854.5, -460.5), (-857.4, -455), (-860.3, -429.6), (-847.9, -429.3), (-846.3, -448.7), (-843, -454.3)])
@@ -250,13 +249,13 @@ MASSES["longoria"] = [("opera", high, shape) for high, shape in longoria.masses(
 # The wing of the Thyssen (src/city/thyssen), the narrow bay of the Senate (src/city/senado) and the Palacio de la Equitativa (src/city/equitativa) are cut out of the plots they lie in, and so are the fronts of the customs house, the academy and the Casino (src/city/row), of the Banco de Bilbao (src/city/bilbao) of the three houses on the Plaza de Canalejas (src/city/canalejas) and of those at the mouth of the Gran Vía (src/city/granvia).
 for name, plan in (("thyssen", thyssen.drawn()), ("senado", senado.drawn()), ("equitativa", equitativa.drawn()), ("bilbao", bilbao.drawn()), *((name, row.drawn(name)) for name in row.PLACES), *((name, place.drawn(name)) for place in (canalejas, granvia) for name in place.CUT)):
     out.append(dict(name=f"plot_{name}", x=round(plan.centroid.x, 2), z=round(plan.centroid.y, 2), ring=[[round(a, 2), round(b, 2)] for a, b in plan.exterior.coords], cut=True, solid=False))
-# So do the church of the Salesas, the court beside it (src/city/salesas), the Hospicio (src/city/hospicio), the Descalzas Reales (src/city/descalzas), the Teatro Español (src/city/espanol), the Thyssen (src/city/thyssen), San Ginés (src/city/gines), Santa Cruz (src/city/santacruz), the Senate with its round hall (src/city/senado), the Academia (src/city/academia), the Casón (src/city/cason), CaixaForum (src/city/caixa), the church of the Calatravas (src/city/calatravas), the headquarters of the Navy (src/city/navy), San José (src/city/jose), the Equitativa, the Palacio de la Prensa (src/city/prensa), Gran Vía 1 (src/city/laredo), the Círculo de Bellas Artes (src/city/bellas), San Manuel y San Benito (src/city/manuel), the Palacio de Salamanca (src/city/salamanca), the three houses in a row on the Calle de Alcalá (src/city/row), the Banco de Bilbao and the three houses on the Plaza de Canalejas.
-for name, blocks in (("salesas", salesas.masses()), ("justicia", salesas.court()), ("hospicio", hospicio.masses()), ("descalzas", descalzas.masses()), ("espanol", espanol.masses()), ("thyssen", thyssen.masses()), ("gines", gines.masses()), ("santacruz", santacruz.masses()), ("senado", senado.masses()), ("camara", senado.modern()), ("academia", academia.masses()), ("cason", cason.masses()), ("caixa", caixa.masses()), ("calatravas", calatravas.masses()), ("navy", navy.masses()), ("jose", jose.masses()), ("equitativa", equitativa.masses()), ("prensa", prensa.masses()), ("laredo", laredo.masses()), ("bellas", bellas.masses()), ("manuel", manuel.masses()), ("salamanca", salamanca.masses()), ("bilbao", bilbao.masses()), *((name, row.masses(name)) for name in row.PLACES), *((name, place.masses(name)) for place in (canalejas, granvia) for name in place.CUT)):
+# So do the church of the Salesas, the court beside it (src/city/salesas), the Hospicio (src/city/hospicio), the Descalzas Reales (src/city/descalzas), the Teatro Español (src/city/espanol), the Thyssen (src/city/thyssen), San Ginés (src/city/gines), Santa Cruz (src/city/santacruz), the Senate with its round hall (src/city/senado), the Academia (src/city/academia), the Casón (src/city/cason), CaixaForum (src/city/caixa), the church of the Calatravas (src/city/calatravas), the headquarters of the Navy (src/city/navy), San José (src/city/jose), the Equitativa, the Palacio de la Prensa (src/city/prensa), Gran Vía 1 (src/city/laredo), the Círculo de Bellas Artes (src/city/bellas), the Casa de Correos (src/city/correos), the Edificio Telefónica (src/city/telefonica), San Manuel y San Benito (src/city/manuel), the Palacio de Salamanca (src/city/salamanca), the three houses in a row on the Calle de Alcalá (src/city/row), the Banco de Bilbao and the three houses on the Plaza de Canalejas.
+for name, blocks in (("salesas", salesas.masses()), ("justicia", salesas.court()), ("hospicio", hospicio.masses()), ("descalzas", descalzas.masses()), ("espanol", espanol.masses()), ("thyssen", thyssen.masses()), ("gines", gines.masses()), ("santacruz", santacruz.masses()), ("senado", senado.masses()), ("camara", senado.modern()), ("academia", academia.masses()), ("cason", cason.masses()), ("caixa", caixa.masses()), ("calatravas", calatravas.masses()), ("navy", navy.masses()), ("jose", jose.masses()), ("equitativa", equitativa.masses()), ("prensa", prensa.masses()), ("laredo", laredo.masses()), ("bellas", bellas.masses()), ("correos", correos.masses()), ("telefonica", telefonica.masses()), ("manuel", manuel.masses()), ("salamanca", salamanca.masses()), ("bilbao", bilbao.masses()), *((name, row.masses(name)) for name in row.PLACES), *((name, place.masses(name)) for place in (canalejas, granvia) for name in place.CUT)):
     MASSES[name] = [("opera", high, shape) for high, shape in blocks]
 for house, parts in MASSES.items():
     for part, high, shape in parts:
         # Nave, towers and dome bring roofs of their own, and so do the market, the Congreso, the Bolsa, San Francisco and the houses of Colón and the Plaza de la Villa; only the wings lie flat.
-        bare = {"bare": True} if house in ("miguel", "congreso", "bolsa", "francisco", "colon", "torres", "isidro", "encarnacion", "cruz", "longoria", "salesas", "justicia", "hospicio", "descalzas", "espanol", "thyssen", "gines", "santacruz", "senado", "camara", "academia", "cason", "caixa", "calatravas", "navy", "jose", "equitativa", "prensa", "laredo", "bellas", "manuel", "salamanca", "bilbao", *row.PLACES, *canalejas.CUT, *granvia.CUT, *villa.drawn()) or house == "almudena" and high != 16.6 else {}
+        bare = {"bare": True} if house in ("miguel", "congreso", "bolsa", "francisco", "colon", "torres", "isidro", "encarnacion", "cruz", "longoria", "salesas", "justicia", "hospicio", "descalzas", "espanol", "thyssen", "gines", "santacruz", "senado", "camara", "academia", "cason", "caixa", "calatravas", "navy", "jose", "equitativa", "prensa", "laredo", "bellas", "correos", "telefonica", "manuel", "salamanca", "bilbao", *row.PLACES, *canalejas.CUT, *granvia.CUT, *villa.drawn()) or house == "almudena" and high != 16.6 else {}
         out.append(dict(house=house, part=part, high=high, **bare, ring=[[round(a, 2), round(b, 2)] for a, b in shape.exterior.coords], **({"holes": [[[round(a, 2), round(b, 2)] for a, b in hole.coords] for hole in shape.interiors]} if shape.interiors else {}), **({"foot": FOOT[house]} if house in FOOT else {})))
 (RAW.parent / "landmarks.json").write_text(json.dumps(out))
 for way in (16322055, 192107181, 1353629692, 254145873, 4291319):

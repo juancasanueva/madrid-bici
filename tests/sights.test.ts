@@ -28,19 +28,6 @@ describe('landmarks', () => {
   })
 })
 
-describe('façades', () => {
-  it('have no slits at short steps of the wall', () => {
-    const walls = wallTable(pack('city/walls.bin.gz')), blocks = new Float32Array(unpacked('city/blocks.bin.gz'))
-    // The Casa de Correos once let the sky through beside its door.
-    const own = [] as number[][]
-    for (let i = 0; i < walls.length; i += WALL.width) if (blocks[walls[i] * BLOCK.width + BLOCK.flags] >> 3 === HOUSE.correos && walls[i + WALL.kind] === 0) own.push([...walls.subarray(i + 1, i + 5)])
-    const row = own.filter(([x0, z0, x1, z1]) => Math.max(z0, z1) < 169 && Math.min(x0, x1) > -122 && Math.max(x0, x1) < -75)
-    expect(row.length).toBeGreaterThanOrEqual(2)
-    const open = row.filter(([, , x1, z1]) => !own.some(([x0, z0]) => Math.hypot(x0 - x1, z0 - z1) < 0.03))
-    expect(open.length).toBeLessThanOrEqual(1)
-  })
-})
-
 describe('fronts beside another house', () => {
   it('reach up to it', () => {
     // Calle de Alcalá, where half a metre was open once: on both sides of San José the houses begin at its corners.
