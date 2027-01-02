@@ -12,10 +12,10 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
 
 ## Tasks
 - [x] T1 Ground: both houses fill their plots, the old models gone (S2, S3) · inline · `5a1b776` · 7 ground checks, 2,137 tests pass
-- [x] T2 Casa de Correos: four fronts, the middle with its doorway, balcony, gable and flags (S2, S4) · inline · `feat(correos)`
+- [x] T2 Casa de Correos: four fronts, the middle with its doorway, balcony, gable and flags (S2, S4) · inline · `41b183b`
 - [x] T3 Casa de Correos: the clock tower, the roof and the court of glass (S2) · inline · same commit · 14 checks of the house, 2,151 tests pass
-- [ ] T4 Telefónica: the walls up to the top of the set-back floors, their edges, the street floors (S3, S4) · inline
-- [ ] T5 Telefónica: the doorway, the tower with its arms, spires and blue clock (S3, S4) · inline
+- [x] T4 Telefónica: the walls up to the top of the set-back floors, their edges, the street floors (S3, S4) · inline · `feat(telefonica)`
+- [x] T5 Telefónica: the doorway, the tower with its arms, spires and blue clock (S3, S4) · inline · same commit · 19 checks of the house, 2,171 tests pass
 - [ ] T6 Sights, light, title painting if needed, pace, memory, README, checks (S1, S5) · inline
 
 ## Log
@@ -27,3 +27,4 @@ Delivery: `ask-on-risk`, one pull request at the end if the user says so; work-u
   - **Telefónica.** Gran Vía front from (30.05, -234.88) to (71.44, -230.58), 41.6 m, twelve columns of windows at 2.59, 6.22, 9.45, 12.7, 15.95, 19.15 and mirrored, 1.4 wide. Sills and heads: 33.6-36.2, 38.2-40.9, 42.95-45.75, 47.8-50.5, 52.6-55.0, 56.6-59.0, 60.65-63.0, 64.65-67.0, 68.65-71.0, 72.65-74.85. String 55.2-55.95. The corner floors end at 61.3 with a waved parapet to 62.6 and crests to 64.8, the strips of the side streets at 65.4, the twelve floors at 77.9 (consoles 74.3-76, cornice 76.4), the fourteen at 85.1, the shaped gable on Fuencarral (z -246.3 to -255) at 89.9. Street floors: cornice 32.9-33.7, capitals 30.6-31.3, upper windows 28.7-30.6, display windows 23.3-27.3; bays 5.9-9.75, 12.4-16.2 and mirrored, doorway 17.8-23.8 about 20.8, its opening to 29.8, balcony 33.0-35.0, its aedicule to 44. The east corner is cut 4.5 m wide, the register draws 3.25.
   - Tower: 13.8 m square, its face .5 behind the front, cornice 88.45-89.6, parapet 91.5, corner obelisks 95.8; windows 78.55, 80.4-82.4, 84.55-86.6 at 2.15, 5.83, 7.99, 11.67; arms 4.45-9.4 from 83 to 93.6; clock r 1.83 at 97.9 on all four sides, 5 m from the middle, between piers at 3.2 m; volutes 105.4, urns 108.2, four pinnacles 105.7-110 at the corners of a square of 6.4 m. Fuencarral windows at 6.85, 9.0, 11.1, 14.35, 16.5, 18.6, 21.85, 23.85, 25.9 and the carved ones at 3.0 and 29.9.
 - L4 2027-01-02: the Casa de Correos is done and looked at by day, in the evening and as phones see it. Its tower stands .4 m further back than read at first: its wall came through the sunk field of the gable. The eight carvings of both houses come from one pack, `tools/figures/reloj.py`.
+- L5 2027-01-02: the Telefónica is done and looked at by day, in the evening and as phones see it. In the evening white light rises from its ledges and the granite of the street floors stays grey: `house` takes two more choices for that, the other houses keep theirs. A search for walls that show their back found the rings of both clocks, the gables of the Telefónica and the lowest roof of the Casa de Correos built the wrong way round; all are mended, the rings and the roof with a test of their own that fails on the old code.

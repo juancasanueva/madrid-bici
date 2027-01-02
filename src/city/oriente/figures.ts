@@ -115,8 +115,8 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   'timpano', 'hercules', 'guirnalda', 'portada', 'copete', 'reales', 'venera', 'escudete'] as const
 /** Where they are kept. */
 export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz', 'models/equitativa.bin.gz', 'models/botanico.bin.gz', 'models/bilbao.bin.gz', 'models/canalejas.bin.gz', 'models/granvia.bin.gz', 'models/circulo.bin.gz', 'models/reloj.bin.gz'] as const
-/** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
-export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
+/** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it, there also white ones. */
+export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' | 'white' }
 
 /** Up to which distance the fine and the middling form are drawn, and from where on nobody sees it at all, metres. */
 const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse: [24, 75, 700], lion: [15, 48, 420], god: [16, 50, 400], god_child: [16, 50, 400], mask: [11, 32, 200], relief_a: [18, 50, 260], relief_b: [18, 50, 260], frieze: [15, 36, 160], trophy: [12, 36, 260], glory: [15, 46, 420], fray_a: [14, 42, 300], fray_b: [14, 42, 300], bust: [9, 28, 220], reaching: [9, 28, 220],
@@ -188,7 +188,7 @@ export function forms({ of, about }: Pack, least = 0): Map<string, THREE.BufferG
   return out
 }
 
-/** Four groups of four numbers for each: place and turn; size, roughness, metal, grime; colour and a number of its own, from 1 on where lamps shine up at it, from 2 on from a ledge close by; the ball it fits in. */
+/** Four groups of four numbers for each: place and turn; size, roughness, metal, grime; colour and a number of its own, from 1 on where lamps shine up at it, from 2 on from a ledge close by, from 3 on from white lamps there; the ball it fits in. */
 export function rows(list: Figure[], shapes: Map<string, THREE.BufferGeometry[]>) {
   const records = new Float32Array(list.length * 16), of = new Uint32Array(list.length)
   list.forEach(({ name, x, y, z, turn, size = 1, of: stuff, lit }, i) => {
@@ -196,7 +196,7 @@ export function rows(list: Figure[], shapes: Map<string, THREE.BufferGeometry[]>
     if (!g.boundingSphere) g.computeBoundingSphere()
     const { center: m, radius } = g.boundingSphere!
     of[i] = FIGURES.indexOf(name)
-    records.set([x, y, z, turn, size, rough, metal, grime, ...tone, ((i * 0.618) % 1) + (lit === 'ledge' ? 2 : lit ? 1 : 0), x + (m.x * c - m.z * s) * size, y + m.y * size, z + (m.x * s + m.z * c) * size, radius * size], i * 16)
+    records.set([x, y, z, turn, size, rough, metal, grime, ...tone, ((i * 0.618) % 1) + (lit === 'white' ? 3 : lit === 'ledge' ? 2 : lit ? 1 : 0), x + (m.x * c - m.z * s) * size, y + m.y * size, z + (m.x * s + m.z * c) * size, radius * size], i * 16)
   })
   return { records, of }
 }
@@ -226,7 +226,7 @@ function paint(light: Light, view: View) {
     const colour = mix(stone, metal_, bronze)
     // Metal throws back far more of a lamp near by than its colour tells.
     const high = max(at.y.sub(light.bake.ground(at.xz)), 0), over = select(tone.w.lessThan(2), high, high.min(4.5))
-    const lamps = colour.mul(mix(1, 2.5, bronze)).mul(flood(over, at.x.add(at.z))).mul(saturate(float(0.5).sub(n.y.mul(0.95)))).mul(open.pow(0.6)).mul(step(1, tone.w))
+    const lamps = colour.mul(mix(1, 2.5, bronze)).mul(flood(over, at.x.add(at.z), 1, step(3, tone.w))).mul(saturate(float(0.5).sub(n.y.mul(0.95)))).mul(open.pow(0.6)).mul(step(1, tone.w))
     return {
       glow: lamps, colour, rough: mix(rough, 0.78, green.mul(bronze)).add(fine.sub(0.5).mul(0.12)), metal: metal.mul(float(1).sub(green.mul(0.75))),
       slope: look.rough(S.concrete, face.div(0.9)).xy.mul(mix(0.28, 0.16, bronze)), crease: float(1).sub(shut.mul(0.62)).mul(mix(1, 0.75, smoothstep(0.1, -0.7, n.y))),
