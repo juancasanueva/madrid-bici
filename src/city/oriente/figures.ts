@@ -108,9 +108,11 @@ export const FIGURES = ['king_a', 'king_b', 'king_c', 'king_d', 'king_e', 'king_
   // About the Plaza de Canalejas.
   'osa', 'paje_a', 'paje_b', 'aguila', 'mercurio', 'flora', 'calculo', 'economia', 'blason', 'mensula', 'capitel',
   // On the Edificio Metrópolis and on its dome.
-  'reaper', 'bearer', 'hearth', 'flight', 'shelter', 'lean_a', 'lean_b', 'bow', 'strand', 'torch', 'rocaille', 'diadem'] as const
+  'reaper', 'bearer', 'hearth', 'flight', 'shelter', 'lean_a', 'lean_b', 'bow', 'strand', 'torch', 'rocaille', 'diadem',
+  // On Gran Vía 1, and on the Círculo de Bellas Artes.
+  'amores', 'telamon', 'faja', 'corro', 'atenea', 'pintura', 'concierto', 'escultura'] as const
 /** Where they are kept. */
-export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz', 'models/equitativa.bin.gz', 'models/botanico.bin.gz', 'models/bilbao.bin.gz', 'models/canalejas.bin.gz', 'models/granvia.bin.gz'] as const
+export const PACKS = ['models/oriente.bin.gz', 'models/espana.bin.gz', 'models/cibeles.bin.gz', 'models/palaces.bin.gz', 'models/alcala.bin.gz', 'models/neptuno.bin.gz', 'models/museo.bin.gz', 'models/lealtad.bin.gz', 'models/almudena.bin.gz', 'models/sabatini.bin.gz', 'models/cortes.bin.gz', 'models/colon.bin.gz', 'models/lope.bin.gz', 'models/cruz.bin.gz', 'models/longoria.bin.gz', 'models/salesas.bin.gz', 'models/hospicio.bin.gz', 'models/espanol.bin.gz', 'models/gines.bin.gz', 'models/senado.bin.gz', 'models/academia.bin.gz', 'models/calatravas.bin.gz', 'models/navy.bin.gz', 'models/jose.bin.gz', 'models/equitativa.bin.gz', 'models/botanico.bin.gz', 'models/bilbao.bin.gz', 'models/canalejas.bin.gz', 'models/granvia.bin.gz', 'models/circulo.bin.gz'] as const
 /** One statue: where its foot stands, which way it looks (0: south, as in the façades), how much larger than it was shaped; lit: lamps shine up at it in the evening, from the ground or, high on a house, from the ledge under it. */
 export interface Figure { name: (typeof FIGURES)[number]; x: number; y: number; z: number; turn: number; size?: number; of: Stuff; lit?: boolean | 'ledge' }
 
@@ -160,7 +162,8 @@ const UNTIL: Partial<Record<Figure['name'], [number, number, number]>> = { horse
   corcel_a: [48, 130, 1100], corcel_b: [48, 130, 1100], carro: [48, 130, 1100], auriga: [48, 130, 1100], oficio_a: [34, 95, 700], oficio_b: [34, 95, 700], cartela: [18, 52, 320],
   // From five metres up to twenty.
   osa: [18, 54, 420], paje_a: [26, 75, 550], paje_b: [26, 75, 550], aguila: [18, 50, 320], mercurio: [26, 72, 450], flora: [20, 58, 420], calculo: [20, 60, 480], economia: [20, 60, 480], blason: [26, 75, 500], mensula: [13, 38, 260], capitel: [17, 50, 380],
-  reaper: [26, 75, 550], bearer: [26, 75, 550], hearth: [26, 75, 550], flight: [30, 90, 2000], shelter: [34, 95, 800], lean_a: [26, 75, 500], lean_b: [26, 75, 500], bow: [32, 80, 700], strand: [32, 80, 700], torch: [30, 75, 700], rocaille: [30, 75, 600], diadem: [32, 85, 900] }
+  reaper: [26, 75, 550], bearer: [26, 75, 550], hearth: [26, 75, 550], flight: [30, 90, 2000], shelter: [34, 95, 800], lean_a: [26, 75, 500], lean_b: [26, 75, 500], bow: [32, 80, 700], strand: [32, 80, 700], torch: [30, 75, 700], rocaille: [30, 75, 600], diadem: [32, 85, 900],
+  amores: [22, 60, 260], telamon: [18, 50, 220], faja: [18, 50, 260], corro: [26, 70, 420], atenea: [60, 190, 2400], pintura: [30, 85, 500], concierto: [30, 85, 500], escultura: [30, 85, 500] }
 const KING: [number, number, number] = [13, 42, 420]
 
 /** The forms of every figure, from fine to coarse. `skin`: the normal, and in w how much light comes into the hollows. */

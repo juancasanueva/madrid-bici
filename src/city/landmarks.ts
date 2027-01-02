@@ -26,7 +26,7 @@ interface Spot { name: string; x: number; z: number; turn: number; up?: number; 
 const facing = (dx: number, dz: number) => Math.atan2(-dx, dz)
 /** Places drawn as seen from the front of a house, as in tools/city/marks.py: x to the right, o towards the eye. */
 const before = (x: number, z: number, dx: number, dz: number) => (a: number, o: number) => ({ x: x + a * dz + o * dx, z: z - a * dx + o * dz, turn: facing(dx, dz) })
-const SPAIN = before(-728.9, -662.5, -0.8176, 0.5757), ARTS = before(502, -35, -0.272, -0.962)
+const SPAIN = before(-728.9, -662.5, -0.8176, 0.5757)
 
 export const SPOTS: Spot[] = [
   { name: 'carlos', x: -130.3, z: 147.8, turn: facing(-0.63, 0.777) },
@@ -38,7 +38,6 @@ export const SPOTS: Spot[] = [
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
   { name: 'tor_mast', x: -818, z: -711, turn: 0.5, roof: PART.torreTop }, { name: 'capitol', x: -331, z: -248.4, turn: facing(1, 0), roof: PART.capitolTop },
   { name: 'cor_front', ...before(-109.8, 168.7, -0.115, -0.993)(0, 0.45), clear: 2.4, floor: HOUSE.correos, deep: 2.5 },
-  { name: 'bel_tower', ...ARTS(8.9, -16.25), roof: PART.bellas }, { name: 'bel_minerva', ...ARTS(-10.4, -9.4), roof: PART.bellasStep },
   { name: 'cer_corner', ...before(580.5, -118.1, 0.8, 0.6)(0, 0.75), clear: 3.6, floor: PART.cerLow, deep: 3 }, { name: 'bib_front', ...before(1055.8, -618.6, -0.942, -0.336)(0, 0.1), floor: PART.bibWing, deep: 5 },
   { name: 'esp_portal', ...SPAIN(0, 0.2) }, { name: 'esp_crown', ...SPAIN(0, -6), roof: PART.espanaTop },
 ]
