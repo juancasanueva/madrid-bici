@@ -40,13 +40,13 @@ function bracket(s: Shape, c: number) {
 /** The edge of the balcony: straight over the brackets, bowed between the two in the middle. */
 const edge = (out: number): Spot[] => { const n = small ? 6 : 12; return [[A - 0.02, 0], [A - 0.02, out], ...Array.from({ length: n + 1 }, (_, i): Spot => { const t = i / n; return [31 + t * 5.3, out + Math.sin(t * Math.PI) ** 2 * 0.3] }), [B + 0.02, out], [B + 0.02, 0]] }
 function balcony(s: Shape) {
-  run(s, edge(0.98), [[-0.5, 17.86], [-0.2, 17.9], [-0.12, 18.02], [0, 18.06], [0, FLOOR - 0.04], [-0.05, FLOOR]], STONE, false); lid(s, edge(0.95), FLOOR, STONE); lid(s, edge(0.5), 17.87, STONE, true); scrolls(s, edge(0.9), FLOOR, 1, 0.46)
+  run(s, edge(0.98), [[-0.5, 17.86], [-0.2, 17.9], [-0.12, 18.02], [0, 18.06], [0, FLOOR - 0.04], [-0.03, FLOOR], [-0.12, FLOOR]], STONE, false); lid(s, edge(0.9), FLOOR, STONE); lid(s, edge(0.5), 17.87, STONE, true); scrolls(s, edge(0.9), FLOOR, 1, 0.46)
   for (const u of POLES) { s.lathe([[0.075, FLOOR], [0.06, 19.6]], 6, IRON, u, TIP.w - 0.34).tube([[u, FLOOR + 0.4, TIP.w - 0.34], [u, TIP.v, TIP.w]], [0.045, 0.028], IRON, small ? 4 : 6); s.lathe([[0, TIP.v - 0.02], [0.06, TIP.v + 0.05], [0, TIP.v + 0.18]], 6, IRON, u, TIP.w) }
 }
 function gable(s: Shape) {
   const { half, foot, top } = GABLE, back = -0.34, out = 0.66, tip = top - 0.5, slope: Spot[] = [[AXIS - half, foot - 0.02], [AXIS, tip], [AXIS + half, foot - 0.02]]
-  s.flat([[AXIS - half + 0.4, foot - 0.02, back], [AXIS + half - 0.4, foot - 0.02, back], [AXIS, tip, back]], ASHLAR); s.flat([[AXIS - half, foot - 0.01, back], [AXIS - half, foot - 0.01, 0.62], [AXIS + half, foot - 0.01, 0.62], [AXIS + half, foot - 0.01, back]], STONE)
-  dragged(s, slope, [[-0.02, back], [-0.02, 0.12], [0.1, 0.16], [0.14, 0.44], [0.26, 0.5], [0.32, out], [0.5, out + 0.04], [0.54, -1.4]], STONE, false); carve(s, 'timpano', AXIS, foot, back + 0.02, 0.93)
+  s.flat([[AXIS - half + 0.4, foot - 0.02, back], [AXIS + half - 0.4, foot - 0.02, back], [AXIS, tip, back]], ASHLAR); s.flat([[AXIS - half + 0.3, foot - 0.01, back], [AXIS - half + 0.3, foot - 0.01, 0.62], [AXIS + half - 0.3, foot - 0.01, 0.62], [AXIS + half - 0.3, foot - 0.01, back]], STONE)
+  dragged(s, slope, [[-0.02, back], [-0.02, 0.12], [0.1, 0.16], [0.14, 0.44], [0.26, 0.5], [0.32, out], [0.5, out + 0.04], [0.54, -1.4]], STONE); carve(s, 'timpano', AXIS, foot, back + 0.02, 0.93)
 }
 
 export function middle(s: Shape, low: (u: number) => number) {

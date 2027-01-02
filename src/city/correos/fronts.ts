@@ -25,8 +25,8 @@ function head(s: Shape, a: number, b: number, w: number, sunk: readonly (readonl
   attic(s, a, b, w, sunk, brick)
 }
 export function attic(s: Shape, a: number, b: number, w: number, sunk: readonly (readonly [number, number])[], brick: boolean) {
-  const v = CORNICE[1] - 0.02, top = PARAPET - 0.16, z = w - 0.08; s.box(a, v, z - 0.42, b, top, z, STONE, 'bt'); s.box(a - 0.02, top, z - 0.47, b + 0.02, PARAPET - 0.04, z + 0.06, STONE, 'b')
-  let from = a; for (const [p, q] of [...sunk, [b, b] as const]) { if (p - from > 0.1) { block(s, from, p, v, top, z + 0.09, STONE, 'kb', z); block(s, from - 0.03, p + 0.03, top, PARAPET, z + 0.15, STONE, 'kb', z - 0.4) } from = q; if (q > p) block(s, p + 0.1, q - 0.1, v + 0.22, v + 0.72, z + 0.02, brick ? BRICK : STONE, 'k', z) }
+  const v = CORNICE[1] - 0.02, top = PARAPET - 0.16, z = w - 0.08; s.box(a, v, z - 0.42, b, top, z, STONE, 'bt'); s.box(a - 0.02, top, z - 0.47, b + 0.02, PARAPET - 0.04, z + 0.06, STONE)
+  let from = a; for (const [p, q] of [...sunk, [b, b] as const]) { if (p - from > 0.1) { block(s, from, p, v, top, z + 0.09, STONE, 'kb', z); block(s, from - 0.03, p + 0.03, top, PARAPET, z + 0.15, STONE, 'k', z - 0.4) } from = q; if (q > p) block(s, p + 0.1, q - 0.1, v + 0.22, v + 0.72, z + 0.02, brick ? BRICK : STONE, 'k', z) }
 }
 /** A piece of stone at a corner: smooth blocks with deep joints beside the edge and where the wall begins, in the middle one window over the other, a garland over the tallest. */
 export function wing(s: Shape, a: number, flip: boolean, low: Low) {
@@ -65,5 +65,5 @@ export function stucco(s: Shape, a: number, b: number, windows: readonly number[
 export function bend(s: Shape, half: number) {
   const [a, b] = [-half, half]; block(s, a, b, DOWN, PLINTH - 0.1, 0.12, GRANITE, 'kblr'); block(s, a, b, PLINTH - 0.1, PLINTH, 0.15, GRANITE, 'klr');
   const ring = (v0: number, v1: number, what: Paint) => stack(s, a, b, v0, v1, 0.05, what, JOINT, 0.545); ring(PLINTH, STRING[0], STONE); ring(STRING[1], BEAM[0], STONE); block(s, a, b, BEAM[1], CORNICE[0], 0.05, STONE, 'klr')
-  shelf(s, a, b, [STRING[0] + 0.25, STRING[1]], 0.26, STONE, ''); shelf(s, a, b, [STRING[0], STRING[0] + 0.2], 0.1, STONE, ''); shelf(s, a, b, BEAM, 0.14, STONE, ''); shelf(s, a, b, [CORNICE[0], CORNICE[1]], 0.62, STONE, ''); block(s, a, b, CORNICE[1] - 0.02, PARAPET - 0.16, 0, STONE, 'klr', -0.3); block(s, a, b, PARAPET - 0.16, PARAPET, 0.08, STONE, 'klr', -0.4)
+  shelf(s, a, b, [STRING[0] + 0.25, STRING[1]], 0.26, STONE, ''); shelf(s, a, b, [STRING[0], STRING[0] + 0.2], 0.1, STONE, ''); shelf(s, a, b, BEAM, 0.14, STONE, ''); shelf(s, a, b, [CORNICE[0], CORNICE[1]], 0.62, STONE, ''); block(s, a, b, CORNICE[1] - 0.02, PARAPET - 0.16, 0, STONE, 'klr', -0.55); block(s, a, b, PARAPET - 0.16, PARAPET, 0.08, STONE, 'klr', -0.55)
 }

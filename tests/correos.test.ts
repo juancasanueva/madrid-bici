@@ -10,7 +10,7 @@ import { before } from '../src/city/canalejas/plan'
 import { within } from '../src/city/espana/planting'
 import { Floor } from '../src/city/floor'
 import { Shape } from '../src/city/shape'
-import { facing, highest, measured, near, over } from './solid'
+import { facing, highest, looking, measured, near, over } from './solid'
 import { ground, land } from './town'
 
 const floor = new Floor(ground(), land), lies = (x: number, z: number) => floor.at(x, z), s = new Shape(); correos.build(s, lies)
@@ -49,12 +49,13 @@ describe('the middle of its front on the square', () => {
 })
 describe('its clock tower', () => {
   it('stands on a broad foot behind the gable', () => { const { u, w, top } = BASE; for (const [a, b] of [[u[0] + 0.3, w[1] - 0.3], [u[1] - 0.3, w[0] + 0.3]]) expect(over(s, all, ...before(SOL, a, b))).toBeCloseTo(top, 1); expect(SHAFT.top).toBeGreaterThan(top + 6) })
-  it('shows the hour on all four sides in a field of brick', () => { for (const front of SHAFT_SIDES) { const look = facing(s, front, 0), c = front.long / 2; for (const a of [0.3, 1.9, 3.5, 5.1]) expect(look.see(c + Math.sin(a) * DIAL.r * 0.5, DIAL.v + Math.cos(a) * DIAL.r * 0.5, 1)).toBeGreaterThan(0.01); expect(look.see(c, DIAL.v + DIAL.r + 0.05, 1)).toBeGreaterThan(0.1); expect(look.see(c, SHAFT.top - 0.05, 1)).toBeGreaterThan(0.4) } })
+  it('shows the hour on all four sides in a field of brick', () => { for (const front of SHAFT_SIDES) { const look = facing(s, front, 0), c = front.long / 2; const rim = looking(look, c, DIAL.v, DIAL.r + 0.02); expect(rim.out).toBeGreaterThan(30); expect(rim.back).toBe(0); for (const a of [0.3, 1.9, 3.5, 5.1]) expect(look.see(c + Math.sin(a) * DIAL.r * 0.5, DIAL.v + Math.cos(a) * DIAL.r * 0.5, 1)).toBeGreaterThan(0.01); expect(look.see(c, DIAL.v + DIAL.r + 0.05, 1)).toBeGreaterThan(0.1); expect(look.see(c, SHAFT.top - 0.05, 1)).toBeGreaterThan(0.4) } })
   it('carries an open cage with a round roof, in it a ball of gold, three bells before it', () => {
     const [x, z] = before(SOL, CAGE.u, CAGE.w); expect(over(s, all, x + 0.4, z)).toBeGreaterThan(CAGE.top - 0.4); expect(highest(near(all, x, z, 0.3))).toBeGreaterThan(CAGE.top + 2); const look = facing(s, SHAFT_SIDES[0], 0), c = CAGE.u - SHAFT.u[0]; expect(look.see(c, 41, 1)).toBeCloseTo(CAGE.w + 0.34, 0); let free = 0; for (let u = c - 1.5; u < c + 1.5; u += 0.1) if (look.see(u, 41.5, 2) < CAGE.w - 3) free++; expect(free).toBeGreaterThan(8)
   })
 })
 describe('its roofs', () => {
+  it('keep inside the walls: nothing lies out over the cornice', () => { for (const { name, front } of looks) for (const u of [12, front.long / 2 - 9, front.long - 12]) expect(over(s, all, ...before(front, u, 0.28)), `${name} ${u}`).toBeLessThan(CORNICE[1] + 0.03) })
   it('cover it wherever it stands: tiles all round, glass over the court', () => {
     let n = 0; for (let x = -144; x < -69; x += 1.3) for (let z = 165; z < 223; z += 1.3) if (within(CUT, x, z) > 1.2) { n++; const top = over(s, all, x, z), glass = within(COURT, x, z) > 0.5; expect(top, `${x}, ${z}`).toBeGreaterThan(EAVES - 0.2); if (glass) expect(top, `${x}, ${z}`).toBeLessThan(RIDGE + 0.3) } expect(n).toBeGreaterThan(1500)
   })

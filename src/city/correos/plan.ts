@@ -41,13 +41,13 @@ export function scrolls(s: Shape, line: readonly Spot[], v: number, high: number
 export function tall(s: Shape, c: number, w: number, balcony = true) {
   const h: Hole = [c - 0.75, c + 0.75, ...MAIN]; reveal(s, h, w, 0.4, STONE); glazed(s, h, w - 0.38, own(), 2, small ? [] : [0.73], 0.085, FRAME); frame(s, h, 0.3, w, 0.06); if (!small) frame(s, [c - 0.93, c + 0.93, MAIN[0], MAIN[1] + 0.18], 0.12, w + 0.02, 0.09)
   if (!balcony) return
-  const line = swell(c, 1.06, 0.6, small ? 4 : 8).map(([u, o]): Spot => [u, w + o]); run(s, line, [[-0.55, 17.84], [-0.3, 17.9], [-0.14, 18.03], [0, 18.07], [0, FLOOR - 0.03], [-0.03, FLOOR]], STONE, false); lid(s, line, FLOOR, STONE)
+  const line = swell(c, 1.06, 0.6, small ? 4 : 8).map(([u, o]): Spot => [u, w + o]); run(s, line, [[-0.55, 17.84], [-0.3, 17.9], [-0.14, 18.03], [0, 18.07], [0, FLOOR - 0.03], [-0.03, FLOOR], [-0.14, FLOOR]], STONE, false); lid(s, swell(c, 0.97, 0.52, small ? 4 : 8).map(([u, o]): Spot => [u, w + o]), FLOOR, STONE)
   scrolls(s, line.map(([u, o]): Spot => [c + (u - c) * 0.96, w + (o - w) * 0.93]), FLOOR, 0.95); hanging(s, c, w)
 }
 /** An arm of iron over a window with a small lamp on it. */
 export function hanging(s: Shape, c: number, w: number, top = 21.95) {
   s.bar([c, top, w], [c, top + 0.06, w + 0.62], 0.03, 0.04, IRON); if (!small) { tendril(s, c, top + 0.14, w + 0.3, 0.1, Math.PI, 1.2, IRON, 0.014, 6); s.bar([c, top - 0.28, w + 0.03], [c, top, w + 0.3], 0.02, 0.025, IRON) }
-  const y = top - 0.52, z = w + 0.62; s.lathe([[0.012, y + 0.36], [0.012, y + 0.58]], 4, IRON, c, z).lathe([[0.2, y + 0.14], [0.05, y + 0.24], [0.045, y + 0.38], [0, y + 0.4]], fine(8), IRON, c, z).lathe([[0, y - 0.07], [0.08, y - 0.03], [0.105, y + 0.06], [0.09, y + 0.15]], fine(8), GLOBE, c, z)
+  const y = top - 0.52, z = w + 0.62; s.lathe([[0.012, y + 0.36], [0.012, y + 0.58]], 4, IRON, c, z).lathe([[0, y + 0.13], [0.2, y + 0.14], [0.05, y + 0.24], [0.045, y + 0.38], [0, y + 0.4]], fine(8), IRON, c, z).lathe([[0, y - 0.07], [0.08, y - 0.03], [0.105, y + 0.06], [0.09, y + 0.15]], fine(8), GLOBE, c, z)
 }
 /** One of the small windows over the ground floor behind its straight little balcony on two brackets. */
 export function little(s: Shape, c: number, w: number) {

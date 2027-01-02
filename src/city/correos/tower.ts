@@ -37,7 +37,7 @@ function foot(s: Shape, long: number, front: boolean) {
 /** The dial: a rim of iron, a pale field that is lit at night, twelve numbers, sixty dots, two hands: ten minutes to nine. */
 function dial(s: Shape, c: number) {
   const { v, r } = DIAL, n = small ? 20 : 40, z = 0.03, p = (a: number, k: number, w: number): P3 => [c + Math.sin(a) * k, v + Math.cos(a) * k, w], full = (i: number, of = n) => (i / of) * Math.PI * 2
-  for (let i = 0; i < n; i++) { const [a, b] = [full(i), full(i + 1)]; s.flat([p(0, 0, z), p(b, r - 0.1, z), p(a, r - 0.1, z)], FACE); for (const [r0, z0, r1, z1] of [[r - 0.1, z, r - 0.08, 0.14], [r - 0.08, 0.14, r + 0.02, 0.19], [r + 0.02, 0.19, r + 0.1, 0.02]]) s.flat([p(b, r0, z0), p(a, r0, z0), p(a, r1, z1), p(b, r1, z1)], RIM) }
+  for (let i = 0; i < n; i++) { const [a, b] = [full(i), full(i + 1)]; s.flat([p(0, 0, z), p(b, r - 0.1, z), p(a, r - 0.1, z)], FACE); for (const [r0, z0, r1, z1] of [[r - 0.1, z, r - 0.08, 0.14], [r - 0.08, 0.14, r + 0.02, 0.19], [r + 0.02, 0.19, r + 0.1, 0.02]]) s.flat([p(a, r0, z0), p(b, r0, z0), p(b, r1, z1), p(a, r1, z1)], RIM) }
   for (let i = 0; i < 12; i++) { const a = full(i, 12), foot = r * 0.62; letter(s, ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'][i], 0.22, 0.032, FIGURE, (x, y) => { const q = foot + y; return [c + Math.sin(a) * q + Math.cos(a) * x, v + Math.cos(a) * q - Math.sin(a) * x, z + 0.012] }) }
   if (!small) for (let i = 0; i < 60; i++) { const a = full(i, 60); s.bar(p(a, r * 0.845, z + 0.012), p(a, r * 0.875, z + 0.012), i % 5 ? 0.02 : 0.045, 0.004, FIGURE, [0, 0, 1]) }
   for (const [a, k, t] of [[full(50, 60), 0.82, 0.05], [full(8.83, 12), 0.52, 0.075]]) { s.bar(p(a, -0.2, z + 0.03), p(a, r * k, z + 0.03), t, 0.012, FIGURE, [0, 0, 1]); s.bar(p(a, r * k * 0.55, z + 0.035), p(a, r * k * 0.8, z + 0.035), t * 2, 0.008, FIGURE, [0, 0, 1]) }
@@ -50,7 +50,7 @@ function shaft(s: Shape, long: number, front: boolean) {
   panel(s, c - 1.2, c + 1.2, ...FIELD); dial(s, c); moulding(s, 0, long, [[0, BAND[0] - 0.02], [0.07, BAND[0]], [0.14, BAND[1] - 0.06], [0, BAND[1]]], WHITE, 1, 1, '')
   moulding(s, 0, long, [[0, TOP[0] - 0.02], [0.2, TOP[0]], [0.24, TOP[0] + 0.16], [0.46, TOP[0] + 0.26], [0.5, TOP[1]], [-0.2, TOP[1] + 0.06]], WHITE, 1, 1, '')
   // The small gable, its roof of zinc that runs back to the cage.
-  const half = 1.95, slope: Spot[] = [[c - half, TOP[1]], [c, TIP - 0.24], [c + half, TOP[1]]]; s.flat([[c - half, TOP[1], 0.06], [c + half, TOP[1], 0.06], [c, TIP - 0.24, 0.06]], BRICK); dragged(s, slope, [[-0.1, 0.02], [-0.1, 0.2], [0.06, 0.28], [0.1, 0.48], [0.22, 0.52], [0.25, -1]], WHITE, false)
+  const half = 1.95, slope: Spot[] = [[c - half, TOP[1]], [c, TIP - 0.24], [c + half, TOP[1]]]; s.flat([[c - half, TOP[1], 0.06], [c + half, TOP[1], 0.06], [c, TIP - 0.24, 0.06]], BRICK, true); dragged(s, slope, [[-0.1, 0.02], [-0.1, 0.2], [0.06, 0.28], [0.1, 0.48], [0.22, 0.52], [0.25, -1]], WHITE, false)
   both((e) => s.flat(e > 0 ? [[c, TIP - 0.02, 0.4], [c + half, TOP[1] + 0.2, 0.4], [c + half, TOP[1] + 0.2, -1.4], [c, TIP - 0.02, -1.4]] : [[c, TIP - 0.02, 0.4], [c, TIP - 0.02, -1.4], [c - half, TOP[1] + 0.2, -1.4], [c - half, TOP[1] + 0.2, 0.4]], ZINC))
 }
 /** One bell, and the arm it hangs from. */
