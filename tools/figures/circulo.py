@@ -93,7 +93,7 @@ def faja():
         a = np.arctan2(x, z)
         sag = 0.11 * np.abs(np.cos(a * 1.0)) ** 2
         r = 0.216 + 0.018 * np.sin(a * 2 + y * 22 + 1.5 * np.sin(a)) + 0.012 * np.sin(a * 5 - y * 9)
-        return np.maximum(np.maximum(np.hypot(x, z) - r, 0.19 - np.hypot(x, z)), np.maximum(0.56 - sag - y, y - 0.96 + 0.05 * np.cos(a * 2))) * 0.7
+        return np.maximum(np.hypot(x, z) - r, np.maximum(0.56 - sag - y, y - 0.96 + 0.05 * np.cos(a * 2))) * 0.7
     c.put(wrap, (-0.3, 0.38, -0.3), (0.3, 1.04, 0.3), 0.01)
     c.hoop((0, 0.95, 0), 0.222, 0.03, 0.012).hoop((0, 0.9, 0), 0.226, 0.016, 0.01)
     for k in range(4):
@@ -245,7 +245,7 @@ def escultura():
 
 
 FIGURES = {"amores": (amores, 1.0, (5200, 1700, 520)), "telamon": (telamon, 1.0, (3600, 1200, 380)), "faja": (faja, 1.0, (3600, 1300, 420)), "corro": (corro, 1.0, (5200, 1700, 560)),
-           "atenea": (atenea, 1.0, (11000, 4200, 1500)), "pintura": (pintura, 1.0, (9000, 3000, 900)), "concierto": (concierto, 1.0, (9000, 3000, 900)), "escultura": (escultura, 1.0, (9000, 3000, 900))}
+           "atenea": (atenea, 1.0, (11000, 4200, 2000)), "pintura": (pintura, 1.0, (9000, 3000, 900)), "concierto": (concierto, 1.0, (9000, 3000, 900)), "escultura": (escultura, 1.0, (9000, 3000, 900))}
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["look"]:
