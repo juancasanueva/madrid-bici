@@ -94,7 +94,9 @@ KNOWN = [("cibeles", 893, -19), ("banco", 639, 21), ("telefonica", 71, -251), ("
          # And the three on the Plaza de Canalejas; the bank gives its look to all that is new behind it.
          ("allende", 207, 195), ("meneses", 194, 192), ("hispano", 116, 132),
          # And those at the mouth of the Gran Vía, as the Edificio Metrópolis.
-         ("pena", 436, -137), ("parroco", 482, -118)]
+         ("pena", 436, -137), ("parroco", 482, -118),
+         # The house with the round tower behind that one fills its plot, like the Círculo.
+         ("laredo", 385, -106)]
 # Houses that go by the number of another: the old school beside San Isidro.
 ALSO = [("isidro", *isidro.SCHOOL)]
 # What the cadastre does not tell, its storeys being all the same: metres up to the cornice, for one storey, two, three and so on.

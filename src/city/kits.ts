@@ -207,7 +207,6 @@ export const GREAT: Record<number, Kit[]> = {
   [PART.cibWing]: [{ over: 0, bays: ['cib_bay'], pier: ['cib_pier', 1.8], high: 20.8, wide: 4.5 }],
   // By its number in HOUSE: the Casa de Correos.
   7: [{ over: 10, bays: ['cor_a', 'cor_b'], high: 19.4, wide: 4.6 }],
-  [PART.bellas]: storeys(4.8, [one('bel_low', 25)], [], []), [PART.bellasStep]: storeys(4.8, [one('bel_low', 25)], [one('bel_step', 8.3)], []), [PART.bellasTower]: WHOLE,
   [PART.cerLow]: storeys(4, [one('cer_low', 19.6)], [], []), [PART.cerTop]: storeys(4, [one('cer_low', 22)], [], [one('cer_high', 6)]),
   [PART.bibWing]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibPavilion]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibMiddle]: WHOLE, [PART.opera]: WHOLE,
 }
