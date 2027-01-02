@@ -32,12 +32,9 @@ export const SPOTS: Spot[] = [
   { name: 'carlos', x: -130.3, z: 147.8, turn: facing(-0.63, 0.777) },
   { name: 'felipe', x: -414.3, z: 295.2, turn: facing(0.998, -0.055) },
   { name: 'oso', x: -9.1, z: 119.1, turn: facing(-0.19, -0.98) },
-  { name: 'telefonica', x: 51.4, z: -240.3, turn: 0.105, roof: PART.telefonica },
-  { name: 'correos', x: -109.6, z: 171.1, turn: -0.122, up: 10.3 + 23.1 },
   { name: 'chapel', x: -989, z: -107, turn: facing(-0.11, 0.993), roof: HOUSE.palacio },
   { name: 'cib_gate', x: 929.4, z: -138.2, turn: facing(-0.15, -0.989) }, { name: 'cib_gate', x: 930, z: -11.9, turn: facing(0.06, 0.998) },
   { name: 'tor_mast', x: -818, z: -711, turn: 0.5, roof: PART.torreTop }, { name: 'capitol', x: -331, z: -248.4, turn: facing(1, 0), roof: PART.capitolTop },
-  { name: 'cor_front', ...before(-109.8, 168.7, -0.115, -0.993)(0, 0.45), clear: 2.4, floor: HOUSE.correos, deep: 2.5 },
   { name: 'cer_corner', ...before(580.5, -118.1, 0.8, 0.6)(0, 0.75), clear: 3.6, floor: PART.cerLow, deep: 3 }, { name: 'bib_front', ...before(1055.8, -618.6, -0.942, -0.336)(0, 0.1), floor: PART.bibWing, deep: 5 },
   { name: 'esp_portal', ...SPAIN(0, 0.2) }, { name: 'esp_crown', ...SPAIN(0, -6), roof: PART.espanaTop },
 ]

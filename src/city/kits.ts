@@ -203,10 +203,7 @@ export const GREAT: Record<number, Kit[]> = {
   [PART.torre]: storeys(3.5, [one('tor_base', 7.4)], [one('tor_floor', 3.6, 'tor_balcony')], [one('tor_head', 6)]), [PART.torreTop]: storeys(3.5, [], [one('tor_floor', 3.6)], [one('tor_top', 3.2)]), [PART.torreWing]: storeys(3.5, [one('tor_base', 7.4)], [one('tor_floor', 3.6)], [one('tor_top', 3.2)]),
   [PART.capitol]: storeys(3.6, [one('cap_shop', 6.6)], [one('cap_floor', 3.55)], [one('cap_head', 4)]),
   [PART.capitolProw]: storeys(2.4, [one('cap_base', 6.6)], [one('cap_ribbon', 3.55)], [one('cap_crown', 4.6)], { round: true }), [PART.capitolTop]: storeys(2.4, [], [one('cap_ribbon_b', 3.55)], [one('cap_crown', 4.6)], { round: true }),
-  [PART.telefonica]: storeys(3.4, [one('tel_base', 9.4)], [one('tel_floor', 3.68)], [one('tel_head', 6.4)]),
   [PART.cibWing]: [{ over: 0, bays: ['cib_bay'], pier: ['cib_pier', 1.8], high: 20.8, wide: 4.5 }],
-  // By its number in HOUSE: the Casa de Correos.
-  7: [{ over: 10, bays: ['cor_a', 'cor_b'], high: 19.4, wide: 4.6 }],
   [PART.cerLow]: storeys(4, [one('cer_low', 19.6)], [], []), [PART.cerTop]: storeys(4, [one('cer_low', 22)], [], [one('cer_high', 6)]),
   [PART.bibWing]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibPavilion]: [{ over: 0, bays: ['bib_bay'], high: 16.8, wide: 4.4 }], [PART.bibMiddle]: WHOLE, [PART.opera]: WHOLE,
 }
